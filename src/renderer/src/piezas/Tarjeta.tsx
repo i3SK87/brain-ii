@@ -28,12 +28,10 @@ interface Props {
   alPasar: (paso: number) => void
   /** Borra la idea (la galaxia se encarga de despedirla). */
   alBorrar: (id: string) => Promise<void>
-  /** El atajo para apuntar, como se enseña: «Ctrl+Mayús+N». */
-  atajo: string
 }
 
 /** La tarjeta de abajo a la derecha: la idea elegida, con Editar y Borrar. */
-export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, atajo }: Props): React.JSX.Element {
+export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar }: Props): React.JSX.Element | null {
   const [editando, setEditando] = useState(false)
   const [borrador, setBorrador] = useState('')
   const [confirmar, setConfirmar] = useState(false)
@@ -58,11 +56,11 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
   }, [editando])
 
   if (!idea) {
+    // Sin ideas no hay nada que leer: el atajo ya se ve abajo a la izquierda.
+    if (!hayIdeas) return null
     return (
       <div className="tarjeta">
-        <span className="pista">
-          {hayIdeas ? 'Pulsa una estrella para leerla' : `Pulsa ${atajo} para apuntar tu primera idea`}
-        </span>
+        <span className="pista">Pulsa una estrella para leerla</span>
       </div>
     )
   }

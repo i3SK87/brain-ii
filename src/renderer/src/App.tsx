@@ -582,7 +582,6 @@ export function App(): React.JSX.Element {
         total={hermanas.length}
         alPasar={pasar}
         alBorrar={borrarIdea}
-        atajo={atajo}
       />
     </div>
   )
