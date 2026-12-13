@@ -1,0 +1,137 @@
+import { app, BrowserWindow, Menu, Tray, shell } from 'electron'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { Almacen } from './almacen'
+import { registrarIpc } from './ipc'
+import { iniciarActualizaciones } from './actualizaciones'
+import { cerrarCaptura, crearCaptura, mostrarCaptura, registrarAtajo } from './captura'
+
+const FONDO = '#0b0b0d'
+const NOMBRE = 'BRAIN II'
+const rutaIcono = join(__dirname, '../../resources/icon.ico')
+
+let ventana: BrowserWindow | null = null
+let bandeja: Tray | null = null
+/** Solo se cierra de verdad al salir desde la bandeja, al actualizar o al apagar Windows. */
+let saliendo = false
+
+/** Arranca con Windows, escondida en la bandeja; abierta a mano, se ve. */
+const EN_BANDEJA = '--bandeja'
+const arrancaEscondida = process.argv.includes(EN_BANDEJA)
+
+/** Carga una de las dos páginas: la galaxia (`index`) o el cuadro de Ctrl+Alt+N (`captura`). */
+function cargar(v: BrowserWindow, pagina: 'index' | 'captura'): void {
+  if (!app.isPackaged && process.env['ELECTRON_RENDERER_URL']) {
+    void v.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/${pagina}.html`)
+  } else {
+    void v.loadFile(join(__dirname, `../renderer/${pagina}.html`))
+  }
+}
+
+function crearVentana(): void {
+  ventana = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    minWidth: 960,
+    minHeight: 560,
+    show: false,
+    autoHideMenuBar: true,
+    backgroundColor: FONDO,
+    title: NOMBRE,
+    ...(existsSync(rutaIcono) ? { icon: rutaIcono } : {}),
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+      spellcheck: false
+    }
+  })
+
+  ventana.on('ready-to-show', () => ventana?.show())
+  // La X la esconde en la bandeja: Ctrl+Alt+N tiene que seguir funcionando.
+  ventana.on('close', (e) => {
+    if (saliendo) return
+    e.preventDefault()
+    ventana?.hide()
+  })
+  ventana.on('session-end', () => {
+    saliendo = true
+  })
+  ventana.on('closed', () => {
+    ventana = null
+  })
+  ventana.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  ventana.webContents.on('will-navigate', (e) => e.preventDefault())
+  cargar(ventana, 'index')
+}
+
+/** Saca la galaxia: la crea si aún no existe (arrancó en la bandeja). */
+function mostrar(): void {
+  if (!ventana) return crearVentana()
+  if (ventana.isMinimized()) ventana.restore()
+  ventana.show()
+  ventana.focus()
+}
+
+function crearBandeja(atajoLibre: boolean): void {
+  bandeja = new Tray(rutaIcono)
+  bandeja.setToolTip(NOMBRE)
+  bandeja.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: atajoLibre ? 'Apuntar una idea\tCtrl+Alt+N' : 'Apuntar una idea', click: mostrarCaptura },
+      { label: `Abrir ${NOMBRE}`, click: mostrar },
+      { type: 'separator' },
+      {
+        label: 'Salir',
+        click: () => {
+          saliendo = true
+          app.quit()
+        }
+      }
+    ])
+  )
+  bandeja.on('click', mostrar)
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  // Abrirla otra vez (desde Inicio, por ejemplo) saca la que ya está en la bandeja.
+  app.on('second-instance', () => mostrar())
+
+  app.whenReady().then(() => {
+    app.setAppUserModelId('com.brainii.desktop')
+    const datos = app.getPath('userData')
+    const almacen = new Almacen(datos)
+    // Una carpeta vacía para que Claude Code no cargue instrucciones de ningún proyecto.
+    registrarIpc(almacen, join(datos, 'claude'))
+
+    if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, args: [EN_BANDEJA] })
+    crearCaptura(cargar)
+    const atajoLibre = registrarAtajo()
+    if (!atajoLibre) console.error('[atajo] Ctrl+Alt+N lo tiene otro programa')
+    crearBandeja(atajoLibre)
+    // Escondida, la galaxia no se crea hasta que se abre: no gasta en la bandeja.
+    if (!arrancaEscondida) crearVentana()
+    iniciarActualizaciones((e) => ventana?.webContents.send('actualizacion:cambio', e))
+  })
+
+  app.on('window-all-closed', () => {
+    app.quit()
+  })
+
+  app.on('before-quit', () => {
+    saliendo = true
+  })
+
+  app.on('will-quit', () => cerrarCaptura())
+}
+
+// Por si algo intentara abrir una ventana nueva.
+app.on('web-contents-created', (_e, contenidos) => {
+  contenidos.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+})

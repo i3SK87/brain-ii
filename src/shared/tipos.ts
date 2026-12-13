@@ -1,0 +1,51 @@
+/** Una idea apuntada. Sin temas, está «sin clasificar». */
+export interface Idea {
+  /** El nombre de su archivo, sin «.md». */
+  id: string
+  texto: string
+  /** Cuándo se apuntó, en ISO. */
+  fecha: string
+  /** Los id de sus temas: uno o dos; vacío mientras no se clasifique. */
+  temas: string[]
+  /** Su subtema dentro de cada tema, por id: `{ juegos: 'zombis' }`. Puede faltar. */
+  subtemas: Record<string, string>
+}
+
+/** Un grupo de ideas parecidas dentro de un tema. */
+export interface Subtema {
+  id: string
+  nombre: string
+}
+
+/** Un cúmulo de la galaxia. El orden de creación decide su sitio. */
+export interface Tema {
+  id: string
+  nombre: string
+  color: string
+  subtemas: Subtema[]
+}
+
+export interface Galaxia {
+  ideas: Idea[]
+  temas: Tema[]
+}
+
+export type EstadoClasificar =
+  | { fase: 'quieto' }
+  | { fase: 'clasificando'; cuantas: number }
+  | { fase: 'error'; mensaje: string }
+
+export interface EstadoActualizacion {
+  fase: 'ociosa' | 'disponible' | 'descargando' | 'lista' | 'error'
+  version: string | null
+  porcentaje: number
+  mensaje: string | null
+}
+
+/** Lo que Claude Code devuelve para cada idea: sus temas y subtemas, por nombre. */
+export interface Asignacion {
+  id: string
+  temas: { tema: string; subtema: string }[]
+}
+
+export const ATAJO = 'Ctrl+Alt+N'

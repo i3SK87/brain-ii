@@ -1,0 +1,167 @@
+import { useMemo, useState, type Ref } from 'react'
+import type { Galaxia } from '@shared/tipos'
+import { normalizar } from '@shared/galaxia'
+
+const MAX_IDEAS = 8
+
+interface Resultado {
+  clave: string
+  tipo: 'tema' | 'idea'
+  /** El tema al que lleva (o el de la idea). */
+  tema: string | null
+  idea: string | null
+  texto: string
+  detalle: string
+  color: string
+}
+
+interface Props {
+  ref?: Ref<HTMLInputElement>
+  galaxia: Galaxia
+  consulta: string
+  alCambiar: (q: string) => void
+  alElegirTema: (id: string) => void
+  alElegirIdea: (id: string) => void
+}
+
+/** Un trozo del texto alrededor de lo encontrado, para que se vea por qué ha salido. */
+function recorte(texto: string, q: string): string {
+  const plano = texto.replace(/\s+/g, ' ')
+  const i = normalizar(plano).indexOf(q)
+  if (i < 0 || plano.length <= 70) return plano.length > 70 ? plano.slice(0, 69) + '…' : plano
+  const desde = Math.max(0, i - 24)
+  return (desde > 0 ? '…' : '') + plano.slice(desde, desde + 68) + (desde + 68 < plano.length ? '…' : '')
+}
+
+/** El buscador de la barra de arriba: temas, subtemas e ideas. Mientras se escribe, la galaxia apaga lo que no coincide. */
+export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alElegirIdea }: Props): React.JSX.Element {
+  const [abierto, setAbierto] = useState(false)
+  const [activo, setActivo] = useState(0)
+
+  const resultados = useMemo<Resultado[]>(() => {
+    const q = normalizar(consulta.trim())
+    if (!q) return []
+    const fuera: Resultado[] = []
+    const cuantas = (tema: string, sub?: string): number =>
+      galaxia.ideas.filter((i) => i.temas.includes(tema) && (!sub || i.subtemas[tema] === sub)).length
+    for (const t of galaxia.temas) {
+      if (normalizar(t.nombre).includes(q))
+        fuera.push({ clave: `t:${t.id}`, tipo: 'tema', tema: t.id, idea: null, texto: t.nombre, detalle: `${cuantas(t.id)}`, color: t.color })
+      for (const s of t.subtemas)
+        if (normalizar(s.nombre).includes(q))
+          fuera.push({ clave: `s:${t.id}/${s.id}`, tipo: 'tema', tema: t.id, idea: null, texto: `${t.nombre} › ${s.nombre}`, detalle: `${cuantas(t.id, s.id)}`, color: t.color })
+    }
+    const colores = new Map(galaxia.temas.map((t) => [t.id, t.color]))
+    const ideas = galaxia.ideas
+      .filter((i) => normalizar(i.texto).includes(q))
+      .sort((a, b) => (a.fecha < b.fecha ? 1 : -1))
+      .slice(0, MAX_IDEAS)
+    for (const i of ideas)
+      fuera.push({
+        clave: `i:${i.id}`,
+        tipo: 'idea',
+        tema: i.temas[0] ?? null,
+        idea: i.id,
+        texto: recorte(i.texto, q),
+        detalle: '',
+        color: colores.get(i.temas[0]) ?? '#5d5d66'
+      })
+    return fuera
+  }, [galaxia, consulta])
+
+  const elegir = (r: Resultado | undefined): void => {
+    if (!r) return
+    setAbierto(false)
+    if (r.idea) alElegirIdea(r.idea)
+    else if (r.tema) alElegirTema(r.tema)
+  }
+
+  const temas = resultados.filter((r) => r.tipo === 'tema')
+  const ideas = resultados.filter((r) => r.tipo === 'idea')
+  const fila = (r: Resultado): React.JSX.Element => {
+    const i = resultados.indexOf(r)
+    return (
+      <li
+        key={r.clave}
+        id={`resultado-${i}`}
+        role="option"
+        aria-selected={i === activo}
+        className={i === activo ? 'activo' : undefined}
+        onMouseEnter={() => setActivo(i)}
+        // Antes de que el cuadro pierda el foco y cierre la lista.
+        onMouseDown={(e) => {
+          e.preventDefault()
+          elegir(r)
+        }}
+      >
+        <i style={{ background: r.color }} />
+        <span className="texto">{r.texto}</span>
+        {r.detalle && <span className="detalle">{r.detalle}</span>}
+      </li>
+    )
+  }
+
+  const visible = abierto && consulta.trim() !== ''
+  return (
+    <div className="buscador">
+      <svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true">
+        <circle cx="5.5" cy="5.5" r="4.25" stroke="currentColor" fill="none" strokeWidth="1.3" />
+        <path d="M8.7 8.7 12 12" stroke="currentColor" strokeWidth="1.3" />
+      </svg>
+      <input
+        ref={ref}
+        type="search"
+        role="combobox"
+        aria-label="Buscar temas e ideas"
+        aria-expanded={visible}
+        aria-controls="resultados"
+        aria-activedescendant={visible && resultados.length ? `resultado-${activo}` : undefined}
+        placeholder="Buscar ideas y temas"
+        value={consulta}
+        spellCheck={false}
+        onChange={(e) => {
+          alCambiar(e.target.value)
+          setActivo(0)
+          setAbierto(true)
+        }}
+        onFocus={() => setAbierto(true)}
+        onBlur={() => setAbierto(false)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault()
+            setActivo((a) => Math.min(a + 1, resultados.length - 1))
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault()
+            setActivo((a) => Math.max(a - 1, 0))
+          } else if (e.key === 'Enter') {
+            e.preventDefault()
+            elegir(resultados[activo])
+            e.currentTarget.blur()
+          } else if (e.key === 'Escape') {
+            e.preventDefault()
+            alCambiar('')
+            e.currentTarget.blur()
+          }
+        }}
+      />
+      {!consulta && <kbd className="tecla">Ctrl+F</kbd>}
+      {visible && (
+        <div className="resultados" id="resultados" role="listbox" aria-label="Resultados">
+          {resultados.length === 0 && <p className="nada">Nada con «{consulta.trim()}»</p>}
+          {temas.length > 0 && (
+            <>
+              <p className="grupo">Temas</p>
+              <ul>{temas.map(fila)}</ul>
+            </>
+          )}
+          {ideas.length > 0 && (
+            <>
+              <p className="grupo">Ideas</p>
+              <ul>{ideas.map(fila)}</ul>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

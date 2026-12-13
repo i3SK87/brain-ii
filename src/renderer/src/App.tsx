@@ -1,0 +1,521 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { EstadoClasificar, Galaxia, Idea } from '@shared/tipos'
+import {
+  ALTO,
+  ANCHO,
+  CAMARA_NORMAL,
+  CX,
+  CY,
+  RELOJ_CERO,
+  VIAJE,
+  ZOOM_MAX,
+  ZOOM_MIN,
+  ZOOM_TEMA,
+  anclaTema,
+  crearPolvo,
+  escena,
+  normalizar,
+  ordenPorFecha,
+  posicionMota,
+  type Camara,
+  type Escena,
+  type Llegada,
+  type Punto,
+  type Reloj
+} from '@shared/galaxia'
+import { Actualizacion } from './piezas/Actualizacion'
+import { Buscador } from './piezas/Buscador'
+import { Logo } from './piezas/Logo'
+import { Tarjeta } from './piezas/Tarjeta'
+import calavera from './recursos/calavera.webp'
+
+const POLVO = crearPolvo()
+/** ~30 fotogramas por segundo: el movimiento es lento y así gasta poco. */
+const CADA_MS = 33
+/** Lo rápido que la cámara alcanza su sitio (más, más rápido). */
+const CAMARA_RAPIDEZ = 6
+/** Lo rápido que un tema se abre o se cierra al pasar el ratón. */
+const APERTURA_RAPIDEZ = 5
+/** Con el ratón encima, las ideas de un tema van a esta fracción de su velocidad. */
+const LENTO = 0.1
+/** Lo que se acerca o aleja cada pulsación de + y −. */
+const PASO_ZOOM = 1.4
+
+const ideas = (n: number): string => (n === 1 ? '1 idea' : `${n} ideas`)
+const acercarse = (a: number, b: number, k: number): number => a + (b - a) * k
+const limitarZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z))
+
+function textoEstado(clas: EstadoClasificar, pendientes: number, total: number): string {
+  if (clas.fase === 'clasificando') return `Claude Code está leyendo ${ideas(clas.cuantas)}…`
+  if (clas.fase === 'error') return clas.mensaje
+  if (pendientes > 0) return `${pendientes} sin clasificar`
+  return total > 0 ? 'Todo clasificado' : ''
+}
+
+/** Lo que se busca: las ideas cuyo texto, tema o subtema lo contiene. */
+function coincidencias(g: Galaxia, consulta: string): Set<string> | null {
+  const q = normalizar(consulta.trim())
+  if (!q) return null
+  const temas = new Map(g.temas.map((t) => [t.id, t]))
+  return new Set(
+    g.ideas
+      .filter((i) => {
+        if (normalizar(i.texto).includes(q)) return true
+        return i.temas.some((id) => {
+          const t = temas.get(id)
+          if (!t) return false
+          const sub = t.subtemas.find((s) => s.id === i.subtemas[id])
+          return normalizar(t.nombre).includes(q) || (!!sub && normalizar(sub.nombre).includes(q))
+        })
+      })
+      .map((i) => i.id)
+  )
+}
+
+/** El tema por el que se pasa de una idea a otra: el elegido si es suyo; si no, el primero. */
+function temaDeNavegacion(idea: Idea, foco: string | null): string | null {
+  if (idea.temas.length === 0) return null
+  return foco && idea.temas.includes(foco) ? foco : idea.temas[0]
+}
+
+export function App(): React.JSX.Element {
+  const [galaxia, setGalaxia] = useState<Galaxia>({ ideas: [], temas: [] })
+  const [clas, setClas] = useState<EstadoClasificar>({ fase: 'quieto' })
+  const [sel, setSel] = useState<string | null>(null)
+  const [foco, setFoco] = useState<string | null>(null)
+  const [consulta, setConsulta] = useState('')
+  const [arrastrando, setArrastrando] = useState(false)
+  const [, setTic] = useState(0)
+  const repintar = useCallback(() => setTic((n) => n + 1), [])
+
+  const quieto = useRef(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const reloj = useRef<Reloj>({ ...RELOJ_CERO, fases: {}, abiertos: {} })
+  /** Adónde va la cámara: el zoom y lo que se ha movido respecto a su ancla (el tema elegido o el centro). */
+  const vista = useRef({ z: 1, ox: 0, oy: 0 })
+  const camara = useRef<Camara>(CAMARA_NORMAL)
+  const llegadas = useRef<Record<string, Llegada>>({})
+  /** Dónde se vio por última vez cada idea sin clasificar: de ahí sale al clasificarse. */
+  const enFila = useRef<Record<string, Punto>>({})
+  const anterior = useRef<Galaxia | null>(null)
+  const ultimaEscena = useRef<Escena | null>(null)
+  const puntero = useRef<Punto | null>(null)
+  const encima = useRef<string | null>(null)
+  const arrastre = useRef<{ x: number; y: number; ox: number; oy: number; movido: boolean } | null>(null)
+  const lienzo = useRef<SVGSVGElement>(null)
+  const buscador = useRef<HTMLInputElement>(null)
+  const estado = useRef({ galaxia, foco })
+  estado.current = { galaxia, foco }
+
+  const recibir = useCallback((g: Galaxia) => {
+    const antes = anterior.current
+    if (antes && !quieto.current) {
+      const pendientesAntes = new Set(antes.ideas.filter((i) => i.temas.length === 0).map((i) => i.id))
+      let k = 0
+      for (const idea of g.ideas) {
+        if (idea.temas.length > 0 && pendientesAntes.has(idea.id)) {
+          const desde = enFila.current[idea.id] ?? { x: ANCHO / 2, y: ALTO - 84 }
+          llegadas.current[idea.id] = { t0: reloj.current.t + k * 0.18, ...desde }
+          k++
+        }
+      }
+    }
+    anterior.current = g
+    setGalaxia(g)
+    setSel((s) => (s && g.ideas.some((i) => i.id === s) ? s : null))
+    setFoco((z) => (z && g.temas.some((x) => x.id === z) ? z : null))
+  }, [])
+
+  useEffect(() => {
+    const traer = (): void => {
+      window.brain.galaxia.obtener().then(recibir, (e) => console.error(e))
+    }
+    traer()
+    window.brain.clasificar.estado().then(setClas, () => undefined)
+    const dejar1 = window.brain.galaxia.alCambiar(traer)
+    const dejar2 = window.brain.clasificar.alCambiar(setClas)
+    return () => {
+      dejar1()
+      dejar2()
+    }
+  }, [recibir])
+
+  /** El sitio exacto al que apunta la cámara ahora mismo. */
+  const objetivo = useCallback((): Camara => {
+    const { galaxia: g, foco: f } = estado.current
+    const ancla = (f && anclaTema(g, f, reloj.current)) || { x: CX, y: CY }
+    const v = vista.current
+    return { z: v.z, x: ancla.x + v.ox, y: ancla.y + v.oy }
+  }, [])
+
+  /** El tema que tiene el ratón encima: el más cercano cuyo cúmulo lo cubre. */
+  const temaBajoPuntero = useCallback((): string | null => {
+    const p = puntero.current
+    const e = ultimaEscena.current
+    if (!p || !e || arrastre.current?.movido) return null
+    let mejor: string | null = null
+    let dist = Infinity
+    for (const t of e.temas) {
+      const d = Math.hypot(p.x - t.x, p.y - t.y)
+      if (d < t.radio + 24 && d < dist) {
+        mejor = t.id
+        dist = d
+      }
+    }
+    return mejor
+  }, [])
+
+  // El reloj de la animación. Con «reducir animaciones» de Windows, todo quieto.
+  useEffect(() => {
+    if (quieto.current) return
+    let ultimo = performance.now()
+    let id = 0
+    const bucle = (ahora: number): void => {
+      id = requestAnimationFrame(bucle)
+      if (ahora - ultimo < CADA_MS) return
+      const dt = Math.min(0.1, (ahora - ultimo) / 1000)
+      ultimo = ahora
+      const r = reloj.current
+      encima.current = temaBajoPuntero()
+      let maximo = 0
+      for (const t of estado.current.galaxia.temas) {
+        const a = acercarse(r.abiertos[t.id] ?? 0, encima.current === t.id ? 1 : 0, 1 - Math.exp(-dt * APERTURA_RAPIDEZ))
+        r.abiertos[t.id] = a
+        r.fases[t.id] = (r.fases[t.id] ?? r.t) + dt * (1 - (1 - LENTO) * a)
+        maximo = Math.max(maximo, a)
+      }
+      r.giro += dt * (1 - (1 - LENTO) * maximo)
+      r.t += dt
+      const o = objetivo()
+      const c = camara.current
+      const k = 1 - Math.exp(-dt * CAMARA_RAPIDEZ)
+      camara.current = { z: acercarse(c.z, o.z, k), x: acercarse(c.x, o.x, k), y: acercarse(c.y, o.y, k) }
+      repintar()
+    }
+    id = requestAnimationFrame(bucle)
+    return () => cancelAnimationFrame(id)
+  }, [objetivo, temaBajoPuntero, repintar])
+
+  // Sin animación, la cámara salta y el tema se abre de golpe.
+  if (quieto.current) {
+    camara.current = objetivo()
+    for (const t of galaxia.temas) reloj.current.abiertos[t.id] = encima.current === t.id ? 1 : 0
+  }
+
+  const resaltar = useMemo(() => coincidencias(galaxia, consulta), [galaxia, consulta])
+  const esc = escena({ galaxia, reloj: reloj.current, foco, camara: camara.current, llegadas: llegadas.current, resaltar })
+  ultimaEscena.current = esc
+  for (const i of esc.ideas) if (i.hueco !== null) enFila.current[i.id] = { x: i.x, y: i.y }
+  for (const [id, ll] of Object.entries(llegadas.current)) if (reloj.current.t > ll.t0 + VIAJE + 1) delete llegadas.current[id]
+
+  /** Elegir un tema: la cámara va hacia él y se acerca. Sin tema, vuelve a toda la galaxia. */
+  const enfocar = useCallback(
+    (id: string | null) => {
+      vista.current = { z: id ? ZOOM_TEMA : 1, ox: 0, oy: 0 }
+      estado.current.foco = id
+      setFoco(id)
+      repintar()
+    },
+    [repintar]
+  )
+
+  /** Acercar o alejar dejando quieto lo que hay bajo el punto `p` del lienzo. */
+  const zoom = useCallback(
+    (factor: number, p: Punto = { x: CX, y: CY }) => {
+      const o = objetivo()
+      const z = limitarZoom(o.z * factor)
+      // El punto del mundo que está bajo `p` tiene que seguir bajo `p` después.
+      const wx = o.x + (p.x - CX) / o.z
+      const wy = o.y + (p.y - CY) / o.z
+      const ancla = { x: o.x - vista.current.ox, y: o.y - vista.current.oy }
+      vista.current = { z, ox: wx - (p.x - CX) / z - ancla.x, oy: wy - (p.y - CY) / z - ancla.y }
+      repintar()
+    },
+    [objetivo, repintar]
+  )
+
+  const encuadrar = useCallback(() => {
+    vista.current = { z: estado.current.foco ? ZOOM_TEMA : 1, ox: 0, oy: 0 }
+    repintar()
+  }, [repintar])
+
+  /** Del ratón a las coordenadas del lienzo de 1280 × 800. */
+  const aLienzo = (e: { clientX: number; clientY: number }): Punto | null => {
+    const m = lienzo.current?.getScreenCTM()
+    if (!m) return null
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse())
+    return { x: p.x, y: p.y }
+  }
+
+  const alMover = (e: React.PointerEvent<SVGSVGElement>): void => {
+    const p = aLienzo(e)
+    puntero.current = p
+    const a = arrastre.current
+    if (a && p) {
+      const dx = p.x - a.x
+      const dy = p.y - a.y
+      if (!a.movido && Math.hypot(dx, dy) > 4) {
+        a.movido = true
+        setArrastrando(true)
+      }
+      if (a.movido) {
+        const z = vista.current.z
+        vista.current = { ...vista.current, ox: a.ox - dx / z, oy: a.oy - dy / z }
+        if (quieto.current) repintar()
+      }
+    }
+    if (quieto.current) {
+      const t = temaBajoPuntero()
+      if (t !== encima.current) {
+        encima.current = t
+        repintar()
+      }
+    }
+  }
+
+  const alPulsar = (e: React.PointerEvent<SVGSVGElement>): void => {
+    if (e.button !== 0 || (e.target as Element).closest('.pinchable')) return
+    const p = aLienzo(e)
+    if (!p) return
+    arrastre.current = { ...p, ox: vista.current.ox, oy: vista.current.oy, movido: false }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+
+  const alSoltar = (): void => {
+    arrastre.current = null
+    setArrastrando(false)
+  }
+
+  const alRodar = (e: React.WheelEvent<SVGSVGElement>): void => {
+    const p = aLienzo(e)
+    if (!p) return
+    const lineas = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 800 : 1
+    zoom(Math.exp(-e.deltaY * lineas * 0.0015), p)
+  }
+
+  // La tarjeta: las ideas de su mismo tema, para pasar de una a otra.
+  const ideaSel = galaxia.ideas.find((i) => i.id === sel) ?? null
+  const hermanas = useMemo(() => {
+    if (!ideaSel) return []
+    const tema = temaDeNavegacion(ideaSel, foco)
+    return galaxia.ideas.filter((i) => (tema ? i.temas.includes(tema) : i.temas.length === 0)).sort(ordenPorFecha)
+  }, [galaxia, ideaSel, foco])
+  const posicion = ideaSel ? hermanas.findIndex((i) => i.id === ideaSel.id) : -1
+  const pasar = useCallback(
+    (paso: number) => {
+      if (posicion < 0 || hermanas.length < 2) return
+      setSel(hermanas[(posicion + paso + hermanas.length) % hermanas.length].id)
+    },
+    [hermanas, posicion]
+  )
+
+  const elegirIdea = useCallback(
+    (id: string) => {
+      const idea = estado.current.galaxia.ideas.find((i) => i.id === id)
+      if (!idea) return
+      setSel(id)
+      const tema = temaDeNavegacion(idea, estado.current.foco)
+      if (tema) enfocar(tema)
+    },
+    [enfocar]
+  )
+
+  // Atajos de la galaxia; no cuando se escribe en un cuadro de texto.
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent): void => {
+      if ((e.ctrlKey && e.key.toLowerCase() === 'f') || (e.key === '/' && !escribiendo(e))) {
+        e.preventDefault()
+        buscador.current?.focus()
+        buscador.current?.select()
+        return
+      }
+      if (escribiendo(e) || e.ctrlKey || e.altKey || e.metaKey) return
+      if (e.key === '+' || e.key === '=') zoom(PASO_ZOOM)
+      else if (e.key === '-') zoom(1 / PASO_ZOOM)
+      else if (e.key === '0') encuadrar()
+      else if (e.key === 'ArrowRight') pasar(1)
+      else if (e.key === 'ArrowLeft') pasar(-1)
+      else if (e.key === 'Escape') {
+        if (sel) setSel(null)
+        else if (estado.current.foco) enfocar(null)
+      } else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [zoom, encuadrar, pasar, enfocar, sel])
+
+  const pendientes = galaxia.ideas.filter((i) => i.temas.length === 0).length
+  const temaFoco = galaxia.temas.find((x) => x.id === foco)
+  const rotulosSub = esc.subtemas.filter((s) => s.tema === foco || (reloj.current.abiertos[s.tema] ?? 0) > 0.5)
+
+  return (
+    <div className="galaxia">
+      <svg
+        ref={lienzo}
+        className={arrastrando ? 'arrastrando' : undefined}
+        viewBox={`0 0 ${ANCHO} ${ALTO}`}
+        preserveAspectRatio="xMidYMid meet"
+        role="img"
+        aria-label="Galaxia de ideas"
+        onPointerMove={alMover}
+        onPointerDown={alPulsar}
+        onPointerUp={alSoltar}
+        onPointerCancel={alSoltar}
+        onPointerLeave={() => (puntero.current = null)}
+        onWheel={alRodar}
+      >
+        <g aria-hidden="true" transform={esc.polvo}>
+          {POLVO.map((m, i) => {
+            const p = posicionMota(m, esc.giro)
+            return (
+              <circle
+                key={i}
+                cx={p.x.toFixed(1)}
+                cy={p.y.toFixed(1)}
+                r={m.r.toFixed(2)}
+                fill="#ffffff"
+                fillOpacity={m.o.toFixed(2)}
+                style={{ animation: `tw ${m.dur.toFixed(1)}s ease-in-out ${m.del.toFixed(1)}s infinite` }}
+              />
+            )
+          })}
+        </g>
+
+        {esc.rayos.map((r, i) => (
+          <line key={i} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke={r.color} strokeWidth="1.2" style={{ strokeOpacity: r.op, transition: 'stroke-opacity .6s ease' }} />
+        ))}
+
+        <g transform={`translate(${esc.sol.x.toFixed(1)} ${esc.sol.y.toFixed(1)}) scale(${esc.solEscala.toFixed(3)})`}>
+          <image href={calavera} x={-80} y={-82} width={160} height={163} style={{ mixBlendMode: 'screen' }}>
+            <title>Calavera: BodyParts3D © DBCLS (CC BY-SA 2.1 JP); animación de Jahobr, Wikimedia Commons</title>
+          </image>
+        </g>
+
+        {esc.lineas.map((l, i) => (
+          <line key={i} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={l.color} strokeWidth="1" style={{ strokeOpacity: l.op, transition: 'stroke-opacity .6s ease' }} />
+        ))}
+
+        {rotulosSub.map((s) => (
+          <text key={`${s.tema}/${s.id}`} x={s.x} y={s.y - s.radio - 4} fill={s.color} textAnchor="middle" className="rotulo-subtema" aria-hidden="true">
+            {s.nombre.toLocaleUpperCase('es-ES')}
+          </text>
+        ))}
+
+        {esc.temas.map((x) => (
+          <g
+            key={x.id}
+            className="pinchable"
+            role="button"
+            tabIndex={0}
+            aria-label={foco === x.id ? 'Volver a toda la galaxia' : `Acercar a ${x.nombre}`}
+            onClick={() => enfocar(foco === x.id ? null : x.id)}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && enfocar(foco === x.id ? null : x.id)}
+            style={{ opacity: x.o, transition: 'opacity .6s ease' }}
+          >
+            <circle cx={x.x} cy={x.y} r={30} fill="#ffffff" fillOpacity={0} />
+            <circle cx={x.x} cy={x.y} r={3} fill={x.color} fillOpacity={0.6} />
+            <text x={x.x} y={x.y - 16} fill={x.color} textAnchor="middle" className="rotulo-tema">
+              {x.nombre.toLocaleUpperCase('es-ES')}
+            </text>
+          </g>
+        ))}
+
+        {esc.ideas.map((n, i) => (
+          <g
+            key={n.id}
+            className="pinchable"
+            role="button"
+            tabIndex={0}
+            aria-label={galaxia.ideas.find((x) => x.id === n.id)?.texto ?? 'Idea'}
+            transform={`translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`}
+            onClick={() => setSel(n.id)}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setSel(n.id)}
+            style={{ opacity: n.o, transition: 'opacity .6s ease' }}
+          >
+            <circle r={14} fill={n.color} style={{ fillOpacity: 0.1, transition: 'fill 1s ease' }} />
+            <circle className="punto" r={n.r} fill={n.color} style={{ animation: `tw 4.5s ease-in-out ${((i * 0.7) % 4.5).toFixed(1)}s infinite`, transition: 'fill 1s ease' }} />
+            {sel === n.id && <circle r={9} fill="none" stroke="#e6e6ea" strokeWidth={1.2} />}
+          </g>
+        ))}
+      </svg>
+
+      <header className="barra">
+        <div className="marca">
+          <Logo />
+          <span>BRAIN II</span>
+          {temaFoco && (
+            <>
+              <span className="barra-sep">/</span>
+              <span>{temaFoco.nombre.toLocaleUpperCase('es-ES')}</span>
+              <button type="button" className="enlace" onClick={() => enfocar(null)}>
+                ← Toda la galaxia
+              </button>
+            </>
+          )}
+        </div>
+        <Buscador
+          ref={buscador}
+          galaxia={galaxia}
+          consulta={consulta}
+          alCambiar={setConsulta}
+          alElegirTema={(id) => {
+            setConsulta('')
+            enfocar(id)
+          }}
+          alElegirIdea={(id) => {
+            setConsulta('')
+            elegirIdea(id)
+          }}
+        />
+        <div className="acciones">
+          <Actualizacion />
+          <span className={clas.fase === 'error' ? 'estado error' : 'estado'} role="status">
+            {textoEstado(clas, pendientes, galaxia.ideas.length)}
+          </span>
+          <button
+            type="button"
+            className="boton"
+            disabled={pendientes === 0 || clas.fase === 'clasificando'}
+            onClick={() => void window.brain.clasificar.empezar().catch((e) => setClas({ fase: 'error', mensaje: String(e?.message ?? e) }))}
+          >
+            {clas.fase === 'clasificando' ? 'Clasificando…' : 'Clasificar'}
+          </button>
+        </div>
+      </header>
+
+      <div className="zoom" role="group" aria-label="Zoom">
+        <button type="button" title="Acercar (+)" aria-label="Acercar" onClick={() => zoom(PASO_ZOOM)}>
+          +
+        </button>
+        <button type="button" title="Alejar (−)" aria-label="Alejar" onClick={() => zoom(1 / PASO_ZOOM)}>
+          −
+        </button>
+        <button type="button" title="Encuadrar (0)" aria-label="Encuadrar" onClick={encuadrar}>
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+            <path d="M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9" stroke="currentColor" fill="none" strokeWidth="1.3" />
+          </svg>
+        </button>
+      </div>
+
+      <div className="atajo">
+        <kbd>Ctrl+Alt+N</kbd>
+        <span>apuntar una idea</span>
+      </div>
+
+      <Tarjeta
+        idea={ideaSel}
+        temas={galaxia.temas}
+        hayIdeas={galaxia.ideas.length > 0}
+        posicion={posicion}
+        total={hermanas.length}
+        alPasar={pasar}
+        alBorrar={() => setSel(null)}
+      />
+    </div>
+  )
+}
+
+function escribiendo(e: KeyboardEvent): boolean {
+  const el = e.target as HTMLElement | null
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
+}

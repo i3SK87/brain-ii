@@ -1,0 +1,39 @@
+appId: com.brainii.desktop
+productName: BRAIN II
+directories:
+  buildResources: resources
+  output: release
+files:
+  - out/**
+  - '!out/test/**'
+  - package.json
+  # El icono lo necesitan la ventana y la bandeja en tiempo de ejecución.
+  - resources/icon.ico
+  - resources/icon.png
+win:
+  # No hay certificado: no se comprueba firma, sí el sha512 contra el «latest.yml».
+  verifyUpdateCodeSignature: false
+  target:
+    - target: nsis
+      arch: [x64]
+  # Sin espacios: GitHub cambia los espacios de los nombres por puntos y el
+  # «latest.yml» dejaría de encontrar el instalador.
+  artifactName: BRAIN-II-${version}-portable.${ext}
+nsis:
+  artifactName: BRAIN-II-${version}-Setup.${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: BRAIN II
+  installerLanguages: [es_ES]
+  language: 1034
+  # Las ideas viven en %APPDATA%\BRAIN II y desinstalar no se las lleva.
+  deleteAppDataOnUninstall: false
+# De dónde saca las versiones nuevas, como GG, BONK y CLAC: las releases del
+# repo, que es público y no pide token.
+publish:
+  provider: github
+  owner: i3SK87
+  repo: brain-ii

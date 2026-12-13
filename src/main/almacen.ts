@@ -1,0 +1,226 @@
+/**
+ * Las ideas, un archivo por idea, en `%APPDATA%\BRAIN II\ideas`:
+ *
+ *   ---
+ *   fecha: 2026-12-13T19:12:45.123Z
+ *   temas: juegos/zombis, cafe
+ *   ---
+ *   El texto de la idea, tal cual.
+ *
+ * Cada tema va con su subtema detrás de una barra, si lo tiene. Los temas
+ * (nombre, color y subtemas) van aparte en `temas.json`, en orden de creación,
+ * que es lo que decide su sitio en la galaxia. Todo se escribe a un temporal y
+ * se renombra encima, para que un corte a medias no deje un archivo roto.
+ */
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { randomBytes } from 'node:crypto'
+import type { Asignacion, Galaxia, Idea, Subtema, Tema } from '@shared/tipos'
+import { PALETA, aId, mismoNombre, nombreLimpio } from '@shared/temas'
+
+const MAX_TEXTO = 4000
+
+function escribir(ruta: string, contenido: string): void {
+  const tmp = `${ruta}.${randomBytes(3).toString('hex')}.tmp`
+  writeFileSync(tmp, contenido, 'utf8')
+  renameSync(tmp, ruta)
+}
+
+export function aArchivo(idea: Idea): string {
+  const temas = idea.temas.map((t) => (idea.subtemas[t] ? `${t}/${idea.subtemas[t]}` : t))
+  return `---\nfecha: ${idea.fecha}\ntemas: ${temas.join(', ')}\n---\n${idea.texto}\n`
+}
+
+/** Lee un archivo de idea. Si no tiene cabecera, todo es texto y la fecha la pone quien llama. */
+export function deArchivo(id: string, contenido: string, fechaSiFalta: string): Idea {
+  const texto = contenido.replace(/^﻿/, '').replace(/\r\n/g, '\n')
+  const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(texto)
+  if (!m) return { id, texto: texto.trim(), fecha: fechaSiFalta, temas: [], subtemas: {} }
+  let fecha = fechaSiFalta
+  const temas: string[] = []
+  const subtemas: Record<string, string> = {}
+  for (const linea of m[1].split('\n')) {
+    const i = linea.indexOf(':')
+    if (i < 0) continue
+    const clave = linea.slice(0, i).trim()
+    const valor = linea.slice(i + 1).trim()
+    if (clave === 'fecha' && !Number.isNaN(Date.parse(valor))) fecha = valor
+    if (clave === 'temas')
+      for (const trozo of valor.split(',')) {
+        const [tema, sub] = trozo.split('/').map((s) => s.trim())
+        if (!tema || temas.includes(tema)) continue
+        temas.push(tema)
+        if (sub) subtemas[tema] = sub
+      }
+  }
+  return { id, texto: m[2].replace(/\n$/, ''), fecha, temas, subtemas }
+}
+
+function nuevoId(fecha: Date): string {
+  const d = (n: number): string => String(n).padStart(2, '0')
+  const sello = `${fecha.getFullYear()}${d(fecha.getMonth() + 1)}${d(fecha.getDate())}-${d(fecha.getHours())}${d(fecha.getMinutes())}${d(fecha.getSeconds())}`
+  return `${sello}-${randomBytes(2).toString('hex')}`
+}
+
+function limpiarTexto(texto: string): string {
+  const t = texto.replace(/\r\n/g, '\n').trim()
+  if (!t) throw new Error('La idea está vacía.')
+  if (t.length > MAX_TEXTO) throw new Error(`Como mucho ${MAX_TEXTO} caracteres por idea.`)
+  return t
+}
+
+export class Almacen {
+  private readonly carpeta: string
+  private readonly rutaTemas: string
+  private ideas = new Map<string, Idea>()
+  private temas: Tema[] = []
+
+  constructor(raiz: string) {
+    this.carpeta = join(raiz, 'ideas')
+    this.rutaTemas = join(raiz, 'temas.json')
+    mkdirSync(this.carpeta, { recursive: true })
+    this.cargar()
+  }
+
+  private cargar(): void {
+    this.ideas.clear()
+    for (const nombre of readdirSync(this.carpeta)) {
+      if (!nombre.endsWith('.md')) continue
+      const id = nombre.slice(0, -3)
+      try {
+        const contenido = readFileSync(join(this.carpeta, nombre), 'utf8')
+        const idea = deArchivo(id, contenido, new Date(0).toISOString())
+        if (idea.texto) this.ideas.set(id, idea)
+      } catch (e) {
+        console.error('[almacén] no se ha podido leer', nombre, e)
+      }
+    }
+    this.temas = []
+    if (existsSync(this.rutaTemas)) {
+      try {
+        const leidos = JSON.parse(readFileSync(this.rutaTemas, 'utf8')) as Tema[]
+        if (Array.isArray(leidos))
+          this.temas = leidos
+            .filter((t) => t && typeof t.id === 'string' && typeof t.nombre === 'string')
+            .map((t) => ({ ...t, subtemas: Array.isArray(t.subtemas) ? t.subtemas : [] }))
+      } catch (e) {
+        console.error('[almacén] temas.json roto; se empieza sin temas', e)
+      }
+    }
+    // Una idea que apunte a un tema que ya no existe vuelve a estar sin clasificar;
+    // un subtema que no existe se olvida.
+    const validos = new Map(this.temas.map((t) => [t.id, new Set(t.subtemas.map((s) => s.id))]))
+    for (const idea of this.ideas.values()) {
+      idea.temas = idea.temas.filter((id) => validos.has(id))
+      for (const [tema, sub] of Object.entries(idea.subtemas))
+        if (!idea.temas.includes(tema) || !validos.get(tema)!.has(sub)) delete idea.subtemas[tema]
+    }
+  }
+
+  galaxia(): Galaxia {
+    return structuredClone({ ideas: [...this.ideas.values()], temas: this.temas })
+  }
+
+  sinClasificar(): Idea[] {
+    return [...this.ideas.values()].filter((i) => i.temas.length === 0)
+  }
+
+  guardar(texto: string, ahora = new Date()): Idea {
+    const idea: Idea = { id: nuevoId(ahora), texto: limpiarTexto(texto), fecha: ahora.toISOString(), temas: [], subtemas: {} }
+    this.escribirIdea(idea)
+    return idea
+  }
+
+  /** Cambia el texto. Sus temas se quedan como estaban. */
+  editar(id: string, texto: string): Idea {
+    const idea = this.ideas.get(id)
+    if (!idea) throw new Error('Esa idea ya no existe.')
+    const nueva = { ...idea, texto: limpiarTexto(texto) }
+    this.escribirIdea(nueva)
+    return nueva
+  }
+
+  borrar(id: string): void {
+    if (!this.ideas.has(id)) return
+    rmSync(join(this.carpeta, `${id}.md`), { force: true })
+    this.ideas.delete(id)
+    this.quitarTemasVacios()
+  }
+
+  /**
+   * Lo que ha dicho Claude Code: cada idea a sus temas y subtemas, por nombre.
+   * Los que no existen se crean; los id que no son de ideas pendientes se ignoran.
+   * Devuelve cuántas ideas se han clasificado.
+   */
+  aplicar(asignaciones: Asignacion[]): number {
+    let hechas = 0
+    for (const a of asignaciones) {
+      const idea = this.ideas.get(a.id)
+      if (!idea || idea.temas.length > 0) continue
+      const ids: string[] = []
+      const subs: Record<string, string> = {}
+      for (const { tema: nombre, subtema } of a.temas.slice(0, 2)) {
+        if (!nombre.trim()) continue
+        const tema = this.temaPorNombre(nombre)
+        if (ids.includes(tema.id)) continue
+        ids.push(tema.id)
+        if (subtema.trim() && !mismoNombre(subtema, tema.nombre)) subs[tema.id] = this.subtemaPorNombre(tema, subtema).id
+      }
+      if (ids.length === 0) continue
+      this.escribirIdea({ ...idea, temas: ids, subtemas: subs })
+      hechas++
+    }
+    this.guardarTemas()
+    return hechas
+  }
+
+  private temaPorNombre(nombre: string): Tema {
+    const hay = this.temas.find((t) => mismoNombre(t.nombre, nombre))
+    if (hay) return hay
+    const limpio = nombreLimpio(nombre)
+    let id = aId(limpio)
+    const usados = new Set(this.temas.map((t) => t.id))
+    for (let n = 2; usados.has(id); n++) id = `${aId(limpio)}-${n}`
+    const tema: Tema = { id, nombre: limpio, color: PALETA[this.temas.length % PALETA.length], subtemas: [] }
+    this.temas.push(tema)
+    return tema
+  }
+
+  private subtemaPorNombre(tema: Tema, nombre: string): Subtema {
+    const hay = tema.subtemas.find((s) => mismoNombre(s.nombre, nombre))
+    if (hay) return hay
+    const limpio = nombreLimpio(nombre)
+    let id = aId(limpio)
+    const usados = new Set(tema.subtemas.map((s) => s.id))
+    for (let n = 2; usados.has(id); n++) id = `${aId(limpio)}-${n}`
+    const sub: Subtema = { id, nombre: limpio }
+    tema.subtemas.push(sub)
+    return sub
+  }
+
+  private quitarTemasVacios(): void {
+    const ideas = [...this.ideas.values()]
+    const enUso = new Set(ideas.flatMap((i) => i.temas))
+    const subsEnUso = new Set(ideas.flatMap((i) => Object.entries(i.subtemas).map(([t, s]) => `${t}/${s}`)))
+    const antes = this.temas.length
+    this.temas = this.temas.filter((t) => enUso.has(t.id))
+    let cambia = this.temas.length !== antes
+    for (const t of this.temas) {
+      const quedan = t.subtemas.filter((s) => subsEnUso.has(`${t.id}/${s.id}`))
+      if (quedan.length !== t.subtemas.length) {
+        t.subtemas = quedan
+        cambia = true
+      }
+    }
+    if (cambia) this.guardarTemas()
+  }
+
+  private guardarTemas(): void {
+    escribir(this.rutaTemas, JSON.stringify(this.temas, null, 2) + '\n')
+  }
+
+  private escribirIdea(idea: Idea): void {
+    escribir(join(this.carpeta, `${idea.id}.md`), aArchivo(idea))
+    this.ideas.set(idea.id, idea)
+  }
+}
