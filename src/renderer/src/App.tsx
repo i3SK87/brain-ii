@@ -52,8 +52,8 @@ const Polvo = memo(function Polvo(): React.JSX.Element {
     </>
   )
 })
-/** Lo mínimo entre dos fotogramas, en ms: deja pasar 120 y 144 Hz y parte a la mitad 240 Hz. */
-const MINIMO_MS = 1000 / 150
+/** Lo mínimo entre dos fotogramas, en ms: unos 30 por segundo (el movimiento es lento y así gasta poco). */
+const MINIMO_MS = 31
 /** Lo rápido que la cámara alcanza su sitio (más, más rápido). */
 const CAMARA_RAPIDEZ = 6
 /** Lo que tarda la cámara en entrar en un tema o subtema, o en salir, en segundos. */
@@ -219,27 +219,48 @@ export function App(): React.JSX.Element {
 
   /**
    * El tema que tiene el ratón encima: el que tiene algo suyo (su punto, uno
-   * de sus subtemas o una de sus ideas) pegado al ratón. Ya abierto, aguanta
-   * con algo más de margen, para que no parpadee.
+   * de sus subtemas o una de sus ideas) pegado al ratón.
+   *
+   * Para abrirse cuenta dónde está cada cosa con el tema cerrado, que no se
+   * mueve al abrirlo: si contase dónde está ahora, al abrirse se alejaría del
+   * ratón, se cerraría, volvería y se abriría otra vez (el parpadeo). Ya
+   * abierto, aguanta cerca de su sitio cerrado o del abierto, con algo más de
+   * margen: así se puede ir tras una idea que se ha separado.
    */
   const temaBajoPuntero = useCallback((): string | null => {
     const p = puntero.current
-    const e = ultimaEscena.current
-    if (!p || !e || arrastre.current?.movido) return null
-    const cerca = new Map<string, number>()
-    const anotar = (tema: string, x: number, y: number): void => {
-      const d = Math.hypot(p.x - x, p.y - y)
-      if (d < (cerca.get(tema) ?? Infinity)) cerca.set(tema, d)
+    const ahora = ultimaEscena.current
+    if (!p || !ahora || arrastre.current?.movido) return null
+    const { galaxia: g, foco: f, subfoco: sf } = estado.current
+    const cerrada = escena({
+      galaxia: g,
+      reloj: { ...reloj.current, abiertos: {} },
+      foco: f,
+      subfoco: sf,
+      camara: camara.current,
+      llegadas: {}
+    })
+    const temasDe = new Map(g.ideas.map((i) => [i.id, i.temas]))
+    /** Lo más cerca que queda el ratón de algo de cada tema, en una escena. */
+    const distancias = (e: Escena): Map<string, number> => {
+      const cerca = new Map<string, number>()
+      const anotar = (tema: string, x: number, y: number): void => {
+        const d = Math.hypot(p.x - x, p.y - y)
+        if (d < (cerca.get(tema) ?? Infinity)) cerca.set(tema, d)
+      }
+      for (const t of e.temas) anotar(t.id, t.x, t.y)
+      for (const s of e.subtemas) anotar(s.tema, s.x, s.y)
+      for (const n of e.ideas) if (n.hueco === null) for (const t of temasDe.get(n.id) ?? []) anotar(t, n.x, n.y)
+      return cerca
     }
-    for (const t of e.temas) anotar(t.id, t.x, t.y)
-    for (const s of e.subtemas) anotar(s.tema, s.x, s.y)
-    const temasDe = new Map(estado.current.galaxia.ideas.map((i) => [i.id, i.temas]))
-    for (const n of e.ideas) if (n.hueco === null) for (const t of temasDe.get(n.id) ?? []) anotar(t, n.x, n.y)
+    const enCerrada = distancias(cerrada)
+    const enAhora = distancias(ahora)
     let mejor: string | null = null
     let dist = Infinity
-    for (const [tema, d] of cerca) {
-      const alcance = encima.current === tema ? APERTURA_SIGUE : APERTURA_ENTRA
-      if (d < alcance && d < dist) {
+    for (const [tema, dc] of enCerrada) {
+      const sigue = encima.current === tema
+      const d = sigue ? Math.min(dc, enAhora.get(tema) ?? Infinity) : dc
+      if (d < (sigue ? APERTURA_SIGUE : APERTURA_ENTRA) && d < dist) {
         mejor = tema
         dist = d
       }
@@ -254,7 +275,6 @@ export function App(): React.JSX.Element {
     let id = 0
     const bucle = (ahora: number): void => {
       id = requestAnimationFrame(bucle)
-      // Hasta unos 120 por segundo: en un monitor de 240 Hz, uno de cada dos refrescos; en 120 o 144 Hz, todos.
       if (ahora - ultimo < MINIMO_MS) return
       const dt = Math.min(0.1, (ahora - ultimo) / 1000)
       ultimo = ahora
