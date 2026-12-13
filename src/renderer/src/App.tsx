@@ -437,7 +437,7 @@ export function App(): React.JSX.Element {
         ))}
 
         {rotulosSub.map((s) => (
-          <text key={`${s.tema}/${s.id}`} x={s.x} y={s.y - s.radio - 4} fill={s.color} textAnchor="middle" className="rotulo-subtema" aria-hidden="true">
+          <text key={`${s.tema}/${s.id}`} x={s.x} y={s.y - s.radio} fill={s.color} textAnchor="middle" className="rotulo-subtema" aria-hidden="true">
             {s.nombre.toLocaleUpperCase('es-ES')}
           </text>
         ))}

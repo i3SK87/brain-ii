@@ -1,6 +1,6 @@
 /**
- * El cuadro de apuntar: una ventana sin marco que flota encima de todo: en la
- * esquina de la galaxia si está abierta, o en el centro de la pantalla. Se crea al
+ * El cuadro de apuntar: una ventana sin marco que flota encima de todo: bajo
+ * la calavera si la galaxia está abierta, o en el centro de la pantalla. Se crea al
  * arrancar y se esconde, para que salga al instante.
  *
  * El atajo se puede cambiar desde la galaxia (se guarda en los ajustes).
@@ -18,8 +18,15 @@ const ALTO = 280
  * margen para la sombra). Medido en `estilos.css`: `.cuadro`.
  */
 const CAJA = { izq: 24, arriba: 20, ancho: 653, alto: 183 }
-/** Lo que se separa de la esquina de la galaxia: lo mismo que la tarjeta de las ideas. */
-const MARGEN = { derecha: 24, abajo: 22 }
+/**
+ * La galaxia se pinta en un lienzo de 1280 × 800 que se escala para caber
+ * (como `preserveAspectRatio="xMidYMid meet"`). La calavera acaba a 482 de
+ * alto en ese lienzo: 400 de centro más 82 de media calavera.
+ */
+const LIENZO = { ancho: 1280, alto: 800, pieCalavera: 482 }
+/** Lo que ocupa abajo la zona de Clasificar (botón, su texto y margen), en píxeles: el cuadro no la tapa. */
+const ZONA_CLASIFICAR = 120
+const HUECO = 12
 
 let ventana: BrowserWindow | null = null
 /** La ventana de la galaxia, si existe. */
@@ -78,9 +85,8 @@ export function fijarPrincipal(fn: () => BrowserWindow | null): void {
 }
 
 /**
- * Con la galaxia abierta, el cuadro sale en su esquina de abajo a la
- * derecha; con ella minimizada o en la bandeja, en el centro de la pantalla
- * donde está el ratón.
+ * Con la galaxia abierta, el cuadro sale centrado bajo la calavera; con ella
+ * minimizada o en la bandeja, en el centro de la pantalla donde está el ratón.
  */
 export function mostrarCaptura(): void {
   if (!ventana) return
@@ -88,9 +94,13 @@ export function mostrarCaptura(): void {
   let x: number
   let y: number
   if (g && !g.isDestroyed() && g.isVisible() && !g.isMinimized()) {
+    // Centrado y justo bajo la calavera; si no cabe, sube lo justo para no tapar Clasificar.
     const c = g.getContentBounds()
-    x = c.x + c.width - MARGEN.derecha - (CAJA.izq + CAJA.ancho)
-    y = c.y + c.height - MARGEN.abajo - (CAJA.arriba + CAJA.alto)
+    const k = Math.min(c.width / LIENZO.ancho, c.height / LIENZO.alto)
+    const pie = (c.height - LIENZO.alto * k) / 2 + LIENZO.pieCalavera * k
+    const arriba = Math.min(pie + HUECO, c.height - ZONA_CLASIFICAR - HUECO - CAJA.alto)
+    x = c.x + c.width / 2 - (CAJA.izq + CAJA.ancho / 2)
+    y = c.y + Math.max(HUECO, arriba) - CAJA.arriba
   } else {
     const p = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
     x = p.x + p.width / 2 - (CAJA.izq + CAJA.ancho / 2)

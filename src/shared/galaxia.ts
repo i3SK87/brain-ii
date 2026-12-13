@@ -93,7 +93,7 @@ export interface SubtemaEnEscena extends Punto {
   id: string
   nombre: string
   color: string
-  /** Lo que ocupa su corrillo en pantalla, hacia arriba. */
+  /** Dónde va su rótulo: tanto por encima de su centro (lo que sube su corrillo, más un hueco fijo). */
   radio: number
 }
 
@@ -130,6 +130,9 @@ export interface Escena {
   giro: { cos: number; sin: number }
   polvo: string
 }
+
+/** Lo que separa el rótulo de un subtema de sus ideas, en píxeles: no crece con el zoom. */
+const ROTULO_SEPARACION = 18
 
 /** Lo que separa, como mínimo, dos ideas vecinas de un corrillo (en el plano, sin abrir). */
 const ESPACIO = 22
@@ -309,7 +312,8 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
     const grupos = corrillos(galaxia, tema.id, suyas)
     const solo = grupos.length === 1
     // Los corrillos, repartidos por igual alrededor del tema y lo bastante lejos para no pisarse.
-    const anillosDe = grupos.map((g) => anillos(g.ideas.length, solo ? 42 : 15, solo ? 20 : 18))
+    // Un subtema con una sola idea la tiene en su centro, justo bajo su rótulo.
+    const anillosDe = grupos.map((g) => (!solo && g.ideas.length === 1 ? [{ r: 0, n: 1 }] : anillos(g.ideas.length, solo ? 42 : 15, solo ? 20 : 18)))
     const radioMayor = Math.max(0, ...anillosDe.map((a) => a.at(-1)?.r ?? 0))
     const n = grupos.length
     const dist = solo ? 0 : Math.max(62, n > 1 ? (2 * radioMayor + ESPACIO) / (2 * Math.sin(Math.PI / n)) : 0)
@@ -321,7 +325,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
       let j = 0
       anillosDe[kk].forEach((anillo, m) => {
         for (let q = 0; q < anillo.n; q++, j++) {
-          const a = (q * 2 * Math.PI) / anillo.n + m * 0.7 + fase * (6 / anillo.r)
+          const a = anillo.r > 0 ? (q * 2 * Math.PI) / anillo.n + m * 0.7 + fase * (6 / anillo.r) : 0
           const r = anillo.r * abre
           colocar(g.ideas[j], [tema.id], pantalla({ x: centro.x + Math.cos(a) * r, y: centro.y + Math.sin(a) * r }))
         }
@@ -332,7 +336,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
       if (sub && !solo) {
         const pc = pantalla(centro)
         // El disco está inclinado: hacia arriba, el corrillo mide menos que a lo ancho.
-        subtemas.push({ tema: tema.id, id: sub.id, nombre: sub.nombre, color: tema.color, x: pc.x, y: pc.y, radio: (rMax + 10) * aPantalla * (PY / PX) })
+        subtemas.push({ tema: tema.id, id: sub.id, nombre: sub.nombre, color: tema.color, x: pc.x, y: pc.y, radio: rMax * aPantalla * (PY / PX) + ROTULO_SEPARACION })
       }
     })
     radioTema.set(tema.id, alcance * aPantalla)
