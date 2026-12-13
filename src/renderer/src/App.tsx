@@ -37,6 +37,10 @@ const POLVO = crearPolvo()
 const CADA_MS = 33
 /** Lo rápido que la cámara alcanza su sitio (más, más rápido). */
 const CAMARA_RAPIDEZ = 6
+/** Lo que tarda la cámara en entrar en un tema o subtema, o en salir, en segundos. */
+const VIAJE_CAMARA = 1.3
+/** Arranca y frena despacio. */
+const suaveCamara = (p: number): number => (1 - Math.cos(Math.PI * p)) / 2
 /** Lo que tarda un tema en abrirse o cerrarse del todo al pasar el ratón, en segundos (con arranque y frenada suaves). */
 const APERTURA_DURA = 1.4
 /** Lo cerca que tiene que estar el ratón de algo de un tema (su punto, un subtema o una idea) para abrirlo, en píxeles del lienzo. */
@@ -125,6 +129,8 @@ export function App(): React.JSX.Element {
   /** Adónde va la cámara: el zoom y lo que se ha movido respecto a su ancla (el tema elegido o el centro). */
   const vista = useRef({ z: 1, ox: 0, oy: 0 })
   const camara = useRef<Camara>(CAMARA_NORMAL)
+  /** Si la cámara va de camino a un tema (o fuera de él): desde dónde y desde cuándo. */
+  const viajeCamara = useRef<{ desde: Camara; t0: number } | null>(null)
   const llegadas = useRef<Record<string, Llegada>>({})
   /** Dónde se vio por última vez cada idea sin clasificar: de ahí sale al clasificarse. */
   const enFila = useRef<Record<string, Punto>>({})
@@ -249,8 +255,18 @@ export function App(): React.JSX.Element {
       r.t += dt
       const o = objetivo()
       const c = camara.current
-      const k = 1 - Math.exp(-dt * CAMARA_RAPIDEZ)
-      camara.current = { z: acercarse(c.z, o.z, k), x: acercarse(c.x, o.x, k), y: acercarse(c.y, o.y, k) }
+      const v = viajeCamara.current
+      if (v) {
+        // Entrar o salir de un tema: un viaje con su duración, suave al empezar y al acabar.
+        const p = Math.min(1, (ahora - v.t0) / 1000 / VIAJE_CAMARA)
+        const e = suaveCamara(p)
+        camara.current = { z: v.desde.z * Math.pow(o.z / v.desde.z, e), x: acercarse(v.desde.x, o.x, e), y: acercarse(v.desde.y, o.y, e) }
+        if (p >= 1) viajeCamara.current = null
+      } else {
+        // La rueda, los botones y el arrastre: la cámara los sigue enseguida.
+        const k = 1 - Math.exp(-dt * CAMARA_RAPIDEZ)
+        camara.current = { z: acercarse(c.z, o.z, k), x: acercarse(c.x, o.x, k), y: acercarse(c.y, o.y, k) }
+      }
       repintar()
     }
     id = requestAnimationFrame(bucle)
@@ -302,6 +318,7 @@ export function App(): React.JSX.Element {
     (id: string | null, sub: string | null = null) => {
       const s = id ? sub : null
       vista.current = { z: s ? ZOOM_SUBTEMA : id ? ZOOM_TEMA : 1, ox: 0, oy: 0 }
+      viajeCamara.current = { desde: { ...camara.current }, t0: performance.now() }
       estado.current.foco = id
       estado.current.subfoco = s
       setFoco(id)
@@ -321,6 +338,7 @@ export function App(): React.JSX.Element {
       const wy = o.y + (p.y - CY) / o.z
       const ancla = { x: o.x - vista.current.ox, y: o.y - vista.current.oy }
       vista.current = { z, ox: wx - (p.x - CX) / z - ancla.x, oy: wy - (p.y - CY) / z - ancla.y }
+      viajeCamara.current = null
       repintar()
     },
     [objetivo, repintar]
@@ -351,6 +369,7 @@ export function App(): React.JSX.Element {
       if (a.movido) {
         const z = vista.current.z
         vista.current = { ...vista.current, ox: a.ox - dx / z, oy: a.oy - dy / z }
+        viajeCamara.current = null
         if (quieto.current) repintar()
       }
     }
