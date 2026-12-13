@@ -38,7 +38,14 @@ body { margin: 0; background: var(--fondo); color: var(--texto); font-family: va
 .marca, .acciones { flex: 0 0 auto; }
 .acciones { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .estado { font: 400 12px var(--mono); color: var(--apagado); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.estado.error { color: var(--aviso); white-space: normal; text-align: right; max-width: 420px; }
+.estado.error { color: var(--aviso); white-space: normal; text-align: right; }
+
+/* Clasificar, abajo en el centro, con su recuento o su aviso centrado encima. */
+.clasificar { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.clasificar .boton { display: inline-flex; align-items: center; gap: 8px; }
+.carga { animation: girar .8s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+.clasificar .estado { width: max-content; max-width: min(420px, calc(100vw - 720px)); white-space: normal; text-align: center; }
 
 .boton { font: 600 12px var(--mono); letter-spacing: .04em; color: var(--fondo); background: var(--texto); border: 0; border-radius: 8px; height: 36px; padding: 0 16px; cursor: pointer; white-space: nowrap; }
 .boton:hover { background: #fff; }
@@ -119,3 +126,5 @@ body.captura { background: transparent; }
 .cuadro .pie kbd { padding: 2px 6px; }
 .cuadro .pie .error { color: var(--aviso); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+.clasificar .estado:empty { display: none; }

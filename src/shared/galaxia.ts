@@ -24,10 +24,9 @@ export const CY = ALTO / 2
 const GIRO = (2 * Math.PI) / 300
 const PX = 0.92
 const PY = 0.69
-/** La fila de las ideas sin clasificar, abajo. */
-const FILA_Y = 716
-const FILA_X = 300
-const FILA_ANCHO = 560
+/** La columna de las ideas sin clasificar, a la izquierda, centrada en alto. */
+const FILA_X = 56
+const FILA_ALTO = 540
 /** Lo que tarda una idea recién clasificada en llegar a su órbita. */
 export const VIAJE = 1.6
 const ANILLOS = [
@@ -198,10 +197,10 @@ export function sinClasificar(g: Galaxia): Idea[] {
   return g.ideas.filter((i) => i.temas.length === 0).sort(ordenPorFecha)
 }
 
-/** Dónde se pinta el hueco `i` de la fila de abajo (de `n`). */
+/** Dónde se pinta el hueco `i` de la columna de la izquierda (de `n`). */
 export function huecoFila(i: number, n: number, t: number): Punto {
-  const paso = n > 1 ? Math.min(112, FILA_ANCHO / (n - 1)) : 0
-  return { x: FILA_X + i * paso, y: FILA_Y + Math.sin(t * 0.9 + i * 1.3) * 4 }
+  const paso = n > 1 ? Math.min(64, FILA_ALTO / (n - 1)) : 0
+  return { x: FILA_X + Math.sin(t * 0.9 + i * 1.3) * 4, y: CY - ((n - 1) * paso) / 2 + i * paso }
 }
 
 /** El vaivén de unos píxeles de cada tema. */

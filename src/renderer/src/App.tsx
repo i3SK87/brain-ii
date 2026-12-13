@@ -57,12 +57,12 @@ interface Fugaz {
   t0: number
 }
 
-const ideas = (n: number): string => (n === 1 ? '1 idea' : `${n} ideas`)
 const acercarse = (a: number, b: number, k: number): number => a + (b - a) * k
 const limitarZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z))
 
 function textoEstado(clas: EstadoClasificar, pendientes: number, total: number): string {
-  if (clas.fase === 'clasificando') return `Claude Code está leyendo ${ideas(clas.cuantas)}…`
+  // Mientras clasifica, basta con el icono de carga del botón.
+  if (clas.fase === 'clasificando') return ''
   if (clas.fase === 'error') return clas.mensaje
   if (pendientes > 0) return `${pendientes} sin clasificar`
   return total > 0 ? 'Todo clasificado' : ''
@@ -534,9 +534,6 @@ export function App(): React.JSX.Element {
         />
         <div className="acciones">
           <Actualizacion />
-          <span className={clas.fase === 'error' ? 'estado error' : 'estado'} role="status">
-            {textoEstado(clas, pendientes, galaxia.ideas.length)}
-          </span>
           <button
             type="button"
             className="boton secundario"
@@ -545,16 +542,33 @@ export function App(): React.JSX.Element {
           >
             + Apuntar
           </button>
-          <button
-            type="button"
-            className="boton"
-            disabled={pendientes === 0 || clas.fase === 'clasificando'}
-            onClick={() => void window.brain.clasificar.empezar().catch((e) => setClas({ fase: 'error', mensaje: String(e?.message ?? e) }))}
-          >
-            {clas.fase === 'clasificando' ? 'Clasificando…' : 'Clasificar'}
-          </button>
         </div>
       </header>
+
+      <div className="clasificar">
+        <span className={clas.fase === 'error' ? 'estado error' : 'estado'} role="status">
+          {textoEstado(clas, pendientes, galaxia.ideas.length)}
+        </span>
+        <button
+          type="button"
+          className="boton"
+          disabled={pendientes === 0 || clas.fase === 'clasificando'}
+          aria-busy={clas.fase === 'clasificando'}
+          onClick={() => void window.brain.clasificar.empezar().catch((e) => setClas({ fase: 'error', mensaje: String(e?.message ?? e) }))}
+        >
+          {clas.fase === 'clasificando' ? (
+            <>
+              <svg className="carga" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeOpacity=".25" strokeWidth="1.6" fill="none" />
+                <path d="M7 1.5a5.5 5.5 0 0 1 5.5 5.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+              </svg>
+              Clasificando
+            </>
+          ) : (
+            'Clasificar'
+          )}
+        </button>
+      </div>
 
       <div className="zoom" role="group" aria-label="Zoom">
         <button type="button" title="Acercar (+)" aria-label="Acercar" onClick={() => zoom(PASO_ZOOM)}>
