@@ -1,7 +1,7 @@
 {
   "name": "brain-ii",
   "productName": "BRAIN II",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Ideas al vuelo con Ctrl+Alt+N, ordenadas en una galaxia",
   "author": "okli2",
   "private": true,
@@ -16,7 +16,6 @@
     "icono": "node scripts/icono.mjs"
   },
   "devDependencies": {
-    "@fontsource/inter": "^5.2.8",
     "@fontsource/jetbrains-mono": "^5.2.8",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",

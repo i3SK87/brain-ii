@@ -2,7 +2,8 @@ import { BrowserWindow, ipcMain } from 'electron'
 import type { Almacen } from './almacen'
 import { clasificar } from './clasificar'
 import { descargarActualizacion, estadoActualizacion, instalarActualizacion } from './actualizaciones'
-import { esconderCaptura } from './captura'
+import { cambiarAtajo, esconderCaptura, estadoAtajo, pausarAtajo } from './captura'
+import type { AlmacenAjustes } from './ajustes'
 import type { EstadoClasificar } from '@shared/tipos'
 
 /** Cada respuesta va en un sobre: así los errores llegan con su mensaje y no como «Error invoking remote method». */
@@ -22,7 +23,7 @@ function avisarTodas(canal: string, dato?: unknown): void {
   for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send(canal, dato)
 }
 
-export function registrarIpc(almacen: Almacen, carpetaClaude: string): void {
+export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaClaude: string, alCambiarAtajo: () => void): void {
   let estado: EstadoClasificar = { fase: 'quieto' }
   const poner = (e: EstadoClasificar): void => {
     estado = e
@@ -66,6 +67,16 @@ export function registrarIpc(almacen: Almacen, carpetaClaude: string): void {
   })
 
   manejar('captura:cerrar', () => esconderCaptura())
+
+  manejar('atajo:estado', () => estadoAtajo())
+  manejar('atajo:pausar', (pausa: boolean) => pausarAtajo(!!pausa))
+  manejar('atajo:cambiar', (acelerador: string) => {
+    if (!cambiarAtajo(String(acelerador))) throw new Error('Ese atajo no se puede usar: lo tiene otro programa o Windows')
+    ajustes.poner({ atajo: String(acelerador) })
+    alCambiarAtajo()
+    avisarTodas('atajo:cambio', estadoAtajo())
+    return estadoAtajo()
+  })
 
   manejar('actualizacion:estado', () => estadoActualizacion())
   manejar('actualizacion:descargar', () => descargarActualizacion())

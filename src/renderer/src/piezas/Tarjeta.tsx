@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Idea, Tema } from '@shared/tipos'
+import { MAX_TEXTO, type Idea, type Tema } from '@shared/tipos'
+import { Contador } from './Contador'
 
 function fechaCorta(iso: string): string {
   const d = new Date(iso)
@@ -25,12 +26,14 @@ interface Props {
   total: number
   /** Pasar a la idea siguiente (1) o a la anterior (−1) de su tema. */
   alPasar: (paso: number) => void
-  /** Para soltar la selección cuando la idea se borra. */
-  alBorrar: () => void
+  /** Borra la idea (la galaxia se encarga de despedirla). */
+  alBorrar: (id: string) => Promise<void>
+  /** El atajo para apuntar, como se enseña: «Ctrl+Alt+N». */
+  atajo: string
 }
 
 /** La tarjeta de abajo a la derecha: la idea elegida, con Editar y Borrar. */
-export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar }: Props): React.JSX.Element {
+export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, atajo }: Props): React.JSX.Element {
   const [editando, setEditando] = useState(false)
   const [borrador, setBorrador] = useState('')
   const [confirmar, setConfirmar] = useState(false)
@@ -58,7 +61,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
     return (
       <div className="tarjeta">
         <span className="pista">
-          {hayIdeas ? 'Pulsa una estrella para leerla' : 'Pulsa Ctrl+Alt+N para apuntar tu primera idea'}
+          {hayIdeas ? 'Pulsa una estrella para leerla' : `Pulsa ${atajo} para apuntar tu primera idea`}
         </span>
       </div>
     )
@@ -78,8 +81,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
   const borrar = async (): Promise<void> => {
     if (!confirmar) return setConfirmar(true)
     try {
-      await window.brain.ideas.borrar(idea.id)
-      alBorrar()
+      await alBorrar(idea.id)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
@@ -113,6 +115,9 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
           <textarea
             id="editar"
             ref={campo}
+            spellCheck
+            lang="es"
+            maxLength={Math.max(MAX_TEXTO, idea.texto.length)}
             value={borrador}
             onChange={(e) => setBorrador(e.target.value)}
             onKeyDown={(e) => {
@@ -148,6 +153,11 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
           })
         )}
       </div>
+      {editando && (
+        <span className="cuenta">
+          <Contador largo={borrador.length} />
+        </span>
+      )}
       {error && <span className="error">{error}</span>}
       <div className="pie">
         {editando ? (

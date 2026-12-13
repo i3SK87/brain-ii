@@ -1,0 +1,80 @@
+/**
+ * Atajos: de una pulsación del teclado al formato de Electron («Control+Alt+N»)
+ * y de ahí a como se enseña («Ctrl+Alt+N»).
+ */
+
+export interface Pulsacion {
+  code: string
+  ctrlKey: boolean
+  altKey: boolean
+  shiftKey: boolean
+  metaKey: boolean
+}
+
+const SIGNOS: Record<string, string> = {
+  Minus: '-',
+  Equal: '=',
+  Comma: ',',
+  Period: '.',
+  Slash: '/',
+  Semicolon: ';',
+  Quote: "'",
+  BracketLeft: '[',
+  BracketRight: ']',
+  Backslash: '\\',
+  Backquote: '`',
+  Space: 'Space',
+  Enter: 'Enter',
+  Tab: 'Tab',
+  Backspace: 'Backspace',
+  Delete: 'Delete',
+  Insert: 'Insert',
+  Home: 'Home',
+  End: 'End',
+  PageUp: 'PageUp',
+  PageDown: 'PageDown',
+  ArrowUp: 'Up',
+  ArrowDown: 'Down',
+  ArrowLeft: 'Left',
+  ArrowRight: 'Right'
+}
+
+/** La tecla «de verdad» de la pulsación, sin modificadores; null si solo son modificadores o no vale. */
+function tecla(code: string): string | null {
+  let m = /^Key([A-Z])$/.exec(code)
+  if (m) return m[1]
+  m = /^Digit(\d)$/.exec(code)
+  if (m) return m[1]
+  m = /^Numpad(\d)$/.exec(code)
+  if (m) return `num${m[1]}`
+  m = /^F(\d{1,2})$/.exec(code)
+  if (m && +m[1] >= 1 && +m[1] <= 24) return `F${m[1]}`
+  return SIGNOS[code] ?? null
+}
+
+export type Grabado = { acelerador: string } | { falta: string }
+
+/**
+ * Convierte una pulsación en un atajo. Tiene que llevar Ctrl, Alt o Win: con
+ * solo Mayús (o sin nada) taparía letras normales al escribir en cualquier sitio.
+ */
+export function aAcelerador(p: Pulsacion): Grabado | null {
+  const t = tecla(p.code)
+  if (!t) return null
+  if (!p.ctrlKey && !p.altKey && !p.metaKey) return { falta: 'Tiene que llevar Ctrl, Alt o Win' }
+  const partes: string[] = []
+  if (p.ctrlKey) partes.push('Control')
+  if (p.altKey) partes.push('Alt')
+  if (p.shiftKey) partes.push('Shift')
+  if (p.metaKey) partes.push('Super')
+  partes.push(t)
+  return { acelerador: partes.join('+') }
+}
+
+/** «Control+Alt+N» → «Ctrl+Alt+N». */
+export function aTexto(acelerador: string): string {
+  return acelerador
+    .split('+')
+    .map((p) => ({ Control: 'Ctrl', CommandOrControl: 'Ctrl', Super: 'Win', Shift: 'Mayús', Space: 'Espacio' })[p] ?? p)
+    .join('+')
+}

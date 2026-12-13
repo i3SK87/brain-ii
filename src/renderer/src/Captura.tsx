@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { MAX_TEXTO } from '@shared/tipos'
+import { Contador } from './piezas/Contador'
 
 /** El cuadro de Ctrl+Alt+N: escribes, Ctrl+Enter guarda y se va; Esc se va sin guardar. */
 export function Captura(): React.JSX.Element {
@@ -61,6 +63,9 @@ export function Captura(): React.JSX.Element {
         id="idea"
         ref={campo}
         autoFocus
+        spellCheck
+        lang="es"
+        maxLength={MAX_TEXTO}
         placeholder="Suelta la idea…"
         value={texto}
         onChange={(e) => setTexto(e.target.value)}
@@ -69,6 +74,7 @@ export function Captura(): React.JSX.Element {
       <div className="pie">
         {error ? <span className="error">{error}</span> : <span>{pendientes === 1 ? '1 sin clasificar' : `${pendientes} sin clasificar`}</span>}
         <div className="teclas">
+          <Contador largo={texto.length} />
           <span>
             <kbd>Ctrl+↵</kbd>guardar
           </span>

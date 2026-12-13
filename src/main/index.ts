@@ -4,7 +4,10 @@ import { join } from 'node:path'
 import { Almacen } from './almacen'
 import { registrarIpc } from './ipc'
 import { iniciarActualizaciones } from './actualizaciones'
-import { cerrarCaptura, crearCaptura, mostrarCaptura, registrarAtajo } from './captura'
+import { cerrarCaptura, crearCaptura, estadoAtajo, mostrarCaptura, registrarAtajo } from './captura'
+import { AlmacenAjustes } from './ajustes'
+import { menuDeTexto, prepararCorrector } from './ortografia'
+import { aTexto } from '@shared/atajos'
 
 const FONDO = '#0b0b0d'
 const NOMBRE = 'BRAIN II'
@@ -44,9 +47,10 @@ function crearVentana(): void {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
-      spellcheck: false
+      spellcheck: true
     }
   })
+  menuDeTexto(ventana)
 
   ventana.on('ready-to-show', () => ventana?.show())
   // La X la esconde en la bandeja: Ctrl+Alt+N tiene que seguir funcionando.
@@ -74,12 +78,14 @@ function mostrar(): void {
   ventana.focus()
 }
 
-function crearBandeja(atajoLibre: boolean): void {
-  bandeja = new Tray(rutaIcono)
-  bandeja.setToolTip(NOMBRE)
+/** El menú de la bandeja, con el atajo de ahora. Se rehace al cambiarlo. */
+function menuBandeja(): void {
+  if (!bandeja) return
+  const { acelerador, activo } = estadoAtajo()
+  bandeja.setToolTip(activo ? `${NOMBRE} · ${aTexto(acelerador)} para apuntar` : NOMBRE)
   bandeja.setContextMenu(
     Menu.buildFromTemplate([
-      { label: atajoLibre ? 'Apuntar una idea\tCtrl+Alt+N' : 'Apuntar una idea', click: mostrarCaptura },
+      { label: activo ? `Apuntar una idea\t${aTexto(acelerador)}` : 'Apuntar una idea', click: mostrarCaptura },
       { label: `Abrir ${NOMBRE}`, click: mostrar },
       { type: 'separator' },
       {
@@ -91,6 +97,11 @@ function crearBandeja(atajoLibre: boolean): void {
       }
     ])
   )
+}
+
+function crearBandeja(): void {
+  bandeja = new Tray(rutaIcono)
+  menuBandeja()
   bandeja.on('click', mostrar)
 }
 
@@ -104,14 +115,15 @@ if (!app.requestSingleInstanceLock()) {
     app.setAppUserModelId('com.brainii.desktop')
     const datos = app.getPath('userData')
     const almacen = new Almacen(datos)
+    const ajustes = new AlmacenAjustes(datos)
     // Una carpeta vacía para que Claude Code no cargue instrucciones de ningún proyecto.
-    registrarIpc(almacen, join(datos, 'claude'))
+    registrarIpc(almacen, ajustes, join(datos, 'claude'), menuBandeja)
 
     if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, args: [EN_BANDEJA] })
+    prepararCorrector()
     crearCaptura(cargar)
-    const atajoLibre = registrarAtajo()
-    if (!atajoLibre) console.error('[atajo] Ctrl+Alt+N lo tiene otro programa')
-    crearBandeja(atajoLibre)
+    if (!registrarAtajo(ajustes.get().atajo)) console.error(`[atajo] ${ajustes.get().atajo} lo tiene otro programa`)
+    crearBandeja()
     // Escondida, la galaxia no se crea hasta que se abre: no gasta en la bandeja.
     if (!arrancaEscondida) crearVentana()
     iniciarActualizaciones((e) => ventana?.webContents.send('actualizacion:cambio', e))

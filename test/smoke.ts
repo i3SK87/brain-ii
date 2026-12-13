@@ -12,6 +12,7 @@ import { Almacen, aArchivo, deArchivo } from '../src/main/almacen'
 import { buscarClaude, clasificar, construirPrompt, interpretar, type Lanzador } from '../src/main/clasificar'
 import { ALTO, ANCHO, CAMARA_NORMAL, ZOOM_TEMA, anclaTema, escena, type Reloj } from '../src/shared/galaxia'
 import { aId, nombreLimpio } from '../src/shared/temas'
+import { aAcelerador, aTexto } from '../src/shared/atajos'
 import type { Galaxia, Idea } from '../src/shared/tipos'
 
 let fallos = 0
@@ -70,6 +71,11 @@ async function main(): Promise<void> {
     igual(almacen.sinClasificar().length, 3)
   })
   await prueba('no guarda ideas vacías', () => lanza(() => almacen.guardar('   \n  '), /vacía/))
+  await prueba('como mucho 140 caracteres, como un tuit del Twitter original', async () => {
+    await lanza(() => almacen.guardar('x'.repeat(141)), /140/)
+    const justa = almacen.guardar('y'.repeat(140))
+    almacen.borrar(justa.id)
+  })
 
   await prueba('aplicar crea temas y reutiliza los que ya hay, sin tildes ni mayúsculas', () => {
     const hechas = almacen.aplicar([
@@ -121,6 +127,17 @@ async function main(): Promise<void> {
     igual(aId('Café'), 'cafe')
     igual(aId('¿¿??'), 'tema')
     igual(nombreLimpio('  café   de  especialidad '), 'Café de especialidad')
+  })
+
+  console.log('Atajos')
+  await prueba('de la pulsación al atajo y a como se enseña', () => {
+    const p = (code: string, m: Partial<{ ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean }> = {}) => ({ code, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...m })
+    igual(aAcelerador(p('KeyN', { ctrlKey: true, altKey: true })), { acelerador: 'Control+Alt+N' })
+    igual(aAcelerador(p('Space', { metaKey: true, shiftKey: true })), { acelerador: 'Shift+Super+Space' })
+    igual(aAcelerador(p('ControlLeft', { ctrlKey: true })), null, 'solo modificadores:')
+    igual(aAcelerador(p('KeyN', { shiftKey: true })), { falta: 'Tiene que llevar Ctrl, Alt o Win' })
+    igual(aTexto('Control+Alt+N'), 'Ctrl+Alt+N')
+    igual(aTexto('Shift+Super+Space'), 'Mayús+Win+Espacio')
   })
 
   console.log('Claude Code')

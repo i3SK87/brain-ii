@@ -1,5 +1,5 @@
-/* BRAIN II: casi negro y grises, un color apagado por tema. Rótulos en
-   JetBrains Mono, el texto de las ideas en Inter. Como la maqueta. */
+/* BRAIN II: casi negro y grises, un color apagado por tema. Todo en
+   JetBrains Mono, también lo que se escribe. */
 :root {
   --fondo: #0b0b0d;
   --panel: #131316;
@@ -10,7 +10,7 @@
   --apagado: #8a8a93;
   --aviso: #f0a487;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
-  --sans: Inter, system-ui, sans-serif;
+  --sans: var(--mono);
 }
 
 * { box-sizing: border-box; }
@@ -49,17 +49,26 @@ body { margin: 0; background: var(--fondo); color: var(--texto); font-family: va
 .boton:focus-visible, .enlace:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
 
 .atajo { position: absolute; left: 24px; bottom: 22px; display: flex; align-items: center; gap: 8px; font: 400 12px var(--mono); color: var(--apagado); }
+.atajo .grabar { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+.atajo .grabar:hover kbd { border-color: #4a4a52; color: var(--texto); }
+.atajo .grabar:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; border-radius: 5px; }
+.atajo .grabando kbd { border-color: var(--claro); color: var(--texto); }
+.atajo .aviso { color: var(--aviso); }
+.contador { font: 400 11px var(--mono); color: var(--apagado); font-variant-numeric: tabular-nums; }
+.contador.cerca { color: #f2b880; }
+.contador.lleno { color: var(--aviso); }
 kbd { font: 400 inherit var(--mono); border: 1px solid var(--borde-fuerte); border-radius: 5px; padding: 2px 7px; color: var(--claro); }
 
 .tarjeta { position: absolute; right: 24px; bottom: 22px; width: 320px; padding: 16px 18px; background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; display: flex; flex-direction: column; gap: 10px; user-select: text; }
 .tarjeta .fecha { font: 400 11px var(--mono); color: var(--apagado); }
-.tarjeta .texto { font-size: 15px; line-height: 1.45; color: var(--texto); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
+.tarjeta .texto { font: 400 14px/1.55 var(--mono); color: var(--texto); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
 .tarjeta .pista { font: 400 12px var(--mono); color: var(--apagado); }
 .chips { display: flex; flex-wrap: wrap; gap: 12px; }
 .chip { display: flex; align-items: center; gap: 6px; font: 400 11px var(--mono); color: var(--claro); }
 .chip i { width: 6px; height: 6px; border-radius: 3px; }
 .tarjeta .pie { display: flex; justify-content: flex-end; gap: 4px; margin: -4px -8px -8px 0; }
-.tarjeta textarea { width: 100%; min-height: 96px; max-height: 40vh; resize: vertical; background: #0f0f12; border: 1px solid var(--borde-fuerte); border-radius: 8px; padding: 10px 12px; color: var(--texto); font: 400 15px/1.45 var(--sans); }
+.tarjeta textarea { width: 100%; min-height: 96px; max-height: 40vh; resize: vertical; background: #0f0f12; border: 1px solid var(--borde-fuerte); border-radius: 8px; padding: 10px 12px; color: var(--texto); font: 400 14px/1.55 var(--mono); }
+.tarjeta .cuenta { display: flex; justify-content: flex-end; margin-top: -4px; }
 .tarjeta textarea:focus { outline: none; border-color: #4a4a52; }
 .tarjeta .error { font: 400 11px var(--mono); color: var(--aviso); }
 
@@ -75,7 +84,7 @@ kbd { font: 400 inherit var(--mono); border: 1px solid var(--borde-fuerte); bord
 .resultados .grupo { margin: 8px 10px 4px; font: 600 10px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--apagado); }
 .resultados .nada { margin: 10px; font: 400 12px var(--mono); color: var(--apagado); }
 .resultados ul { list-style: none; margin: 0; padding: 0; }
-.resultados li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; color: var(--claro); }
+.resultados li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; cursor: pointer; font: 400 12px var(--mono); color: var(--claro); }
 .resultados li.activo { background: #1c1c21; color: var(--texto); }
 .resultados li i { flex: 0 0 6px; width: 6px; height: 6px; border-radius: 3px; }
 .resultados li .texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -98,7 +107,7 @@ kbd { font: 400 inherit var(--mono); border: 1px solid var(--borde-fuerte); bord
 /* El cuadro de Ctrl+Alt+N */
 body.captura { background: transparent; }
 .cuadro { margin: 20px 24px 40px; background: var(--panel); border: 1px solid #2a2a30; border-radius: 14px; box-shadow: 0 16px 40px rgba(0, 0, 0, .55); display: flex; flex-direction: column; overflow: hidden; }
-.cuadro textarea { width: 100%; height: 132px; resize: none; background: transparent; border: 0; padding: 22px 24px 8px; font: 400 18px/1.5 var(--sans); color: var(--texto); }
+.cuadro textarea { width: 100%; height: 132px; resize: none; background: transparent; border: 0; padding: 22px 24px 8px; font: 400 17px/1.55 var(--mono); color: var(--texto); }
 .cuadro textarea::placeholder { color: var(--apagado); }
 .cuadro textarea:focus { outline: none; }
 .cuadro .pie { display: flex; align-items: center; justify-content: space-between; padding: 12px 24px 16px; border-top: 1px solid #1f1f24; font: 400 11px var(--mono); color: var(--apagado); }

@@ -23,7 +23,9 @@ import {
   type Punto,
   type Reloj
 } from '@shared/galaxia'
+import { aTexto } from '@shared/atajos'
 import { Actualizacion } from './piezas/Actualizacion'
+import { Atajo } from './piezas/Atajo'
 import { Buscador } from './piezas/Buscador'
 import { Logo } from './piezas/Logo'
 import { Tarjeta } from './piezas/Tarjeta'
@@ -40,6 +42,20 @@ const APERTURA_RAPIDEZ = 5
 const LENTO = 0.1
 /** Lo que se acerca o aleja cada pulsación de + y −. */
 const PASO_ZOOM = 1.4
+/** Lo que dura la estrella fugaz de una idea borrada. */
+const FUGAZ = 1.3
+
+/** Una idea borrada, despidiéndose como estrella fugaz. */
+interface Fugaz {
+  id: string
+  x: number
+  y: number
+  /** Hacia dónde sale disparada (unitario). */
+  dx: number
+  dy: number
+  color: string
+  t0: number
+}
 
 const ideas = (n: number): string => (n === 1 ? '1 idea' : `${n} ideas`)
 const acercarse = (a: number, b: number, k: number): number => a + (b - a) * k
@@ -85,6 +101,7 @@ export function App(): React.JSX.Element {
   const [foco, setFoco] = useState<string | null>(null)
   const [consulta, setConsulta] = useState('')
   const [arrastrando, setArrastrando] = useState(false)
+  const [atajo, setAtajo] = useState('')
   const [, setTic] = useState(0)
   const repintar = useCallback(() => setTic((n) => n + 1), [])
 
@@ -101,6 +118,7 @@ export function App(): React.JSX.Element {
   const puntero = useRef<Punto | null>(null)
   const encima = useRef<string | null>(null)
   const arrastre = useRef<{ x: number; y: number; ox: number; oy: number; movido: boolean } | null>(null)
+  const fugaces = useRef<Fugaz[]>([])
   const lienzo = useRef<SVGSVGElement>(null)
   const buscador = useRef<HTMLInputElement>(null)
   const estado = useRef({ galaxia, foco })
@@ -133,9 +151,12 @@ export function App(): React.JSX.Element {
     window.brain.clasificar.estado().then(setClas, () => undefined)
     const dejar1 = window.brain.galaxia.alCambiar(traer)
     const dejar2 = window.brain.clasificar.alCambiar(setClas)
+    window.brain.atajo.estado().then((e) => setAtajo(aTexto(e.acelerador)), () => undefined)
+    const dejar3 = window.brain.atajo.alCambiar((e) => setAtajo(aTexto(e.acelerador)))
     return () => {
       dejar1()
       dejar2()
+      dejar3()
     }
   }, [recibir])
 
@@ -206,6 +227,28 @@ export function App(): React.JSX.Element {
   ultimaEscena.current = esc
   for (const i of esc.ideas) if (i.hueco !== null) enFila.current[i.id] = { x: i.x, y: i.y }
   for (const [id, ll] of Object.entries(llegadas.current)) if (reloj.current.t > ll.t0 + VIAJE + 1) delete llegadas.current[id]
+  fugaces.current = fugaces.current.filter((f) => reloj.current.t < f.t0 + FUGAZ)
+  const despidiendose = new Set(fugaces.current.map((f) => f.id))
+
+  /**
+   * Borrar una idea: su estrella sale disparada hacia fuera de la galaxia, con
+   * estela, y se apaga. Sin animaciones, se borra sin más.
+   */
+  const borrarIdea = async (id: string): Promise<void> => {
+    const n = ultimaEscena.current?.ideas.find((i) => i.id === id)
+    if (n && !quieto.current) {
+      // Hacia fuera desde el centro de la pantalla, algo inclinada hacia abajo, como cae una fugaz.
+      let dx = n.x - CX
+      let dy = n.y - CY
+      const l = Math.hypot(dx, dy) || 1
+      dx = dx / l + 0.35
+      dy = dy / l + 0.55
+      const m = Math.hypot(dx, dy) || 1
+      fugaces.current.push({ id, x: n.x, y: n.y, dx: dx / m, dy: dy / m, color: n.gris ? '#b8b8c0' : n.color, t0: reloj.current.t })
+    }
+    setSel(null)
+    await window.brain.ideas.borrar(id)
+  }
 
   /** Elegir un tema: la cámara va hacia él y se acerca. Sin tema, vuelve a toda la galaxia. */
   const enfocar = useCallback(
@@ -420,7 +463,7 @@ export function App(): React.JSX.Element {
           </g>
         ))}
 
-        {esc.ideas.map((n, i) => (
+        {esc.ideas.filter((n) => !despidiendose.has(n.id)).map((n, i) => (
           <g
             key={n.id}
             className="pinchable"
@@ -437,6 +480,30 @@ export function App(): React.JSX.Element {
             {sel === n.id && <circle r={9} fill="none" stroke="#e6e6ea" strokeWidth={1.2} />}
           </g>
         ))}
+        {fugaces.current.map((f) => {
+          const p = Math.min(1, (reloj.current.t - f.t0) / FUGAZ)
+          // Arranca despacio y acelera; la estela crece y todo se apaga al final.
+          const d = 620 * p * p
+          const cola = 150 * Math.min(1, p * 2.5)
+          const hx = f.x + f.dx * d
+          const hy = f.y + f.dy * d
+          const op = 1 - Math.pow(p, 1.8)
+          const destello = Math.max(0, 1 - p * 5)
+          return (
+            <g key={f.id} aria-hidden="true" style={{ opacity: op }}>
+              <defs>
+                <linearGradient id={`fugaz-${f.id}`} gradientUnits="userSpaceOnUse" x1={hx - f.dx * cola} y1={hy - f.dy * cola} x2={hx} y2={hy}>
+                  <stop offset="0" stopColor={f.color} stopOpacity="0" />
+                  <stop offset="1" stopColor={f.color} stopOpacity="0.9" />
+                </linearGradient>
+              </defs>
+              <line x1={hx - f.dx * cola} y1={hy - f.dy * cola} x2={hx} y2={hy} stroke={`url(#fugaz-${f.id})`} strokeWidth={2} strokeLinecap="round" />
+              <circle cx={f.x} cy={f.y} r={6 + 22 * (1 - destello)} fill={f.color} fillOpacity={0.25 * destello} />
+              <circle cx={hx} cy={hy} r={10} fill={f.color} fillOpacity={0.15} />
+              <circle cx={hx} cy={hy} r={2.6} fill="#ffffff" />
+            </g>
+          )
+        })}
       </svg>
 
       <header className="barra">
@@ -497,10 +564,7 @@ export function App(): React.JSX.Element {
         </button>
       </div>
 
-      <div className="atajo">
-        <kbd>Ctrl+Alt+N</kbd>
-        <span>apuntar una idea</span>
-      </div>
+      <Atajo />
 
       <Tarjeta
         idea={ideaSel}
@@ -509,7 +573,8 @@ export function App(): React.JSX.Element {
         posicion={posicion}
         total={hermanas.length}
         alPasar={pasar}
-        alBorrar={() => setSel(null)}
+        alBorrar={borrarIdea}
+        atajo={atajo}
       />
     </div>
   )

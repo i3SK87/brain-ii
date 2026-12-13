@@ -15,10 +15,9 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
-import type { Asignacion, Galaxia, Idea, Subtema, Tema } from '@shared/tipos'
+import { MAX_TEXTO, type Asignacion, type Galaxia, type Idea, type Subtema, type Tema } from '@shared/tipos'
 import { PALETA, aId, mismoNombre, nombreLimpio } from '@shared/temas'
 
-const MAX_TEXTO = 4000
 
 function escribir(ruta: string, contenido: string): void {
   const tmp = `${ruta}.${randomBytes(3).toString('hex')}.tmp`

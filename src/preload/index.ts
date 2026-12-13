@@ -42,6 +42,12 @@ const api = {
     cerrar: () => llamar<void>('captura:cerrar'),
     alMostrar: (fn: () => void) => escuchar('captura:mostrar', fn)
   },
+  atajo: {
+    estado: () => llamar<{ acelerador: string; activo: boolean }>('atajo:estado'),
+    pausar: (pausa: boolean) => llamar<void>('atajo:pausar', pausa),
+    cambiar: (acelerador: string) => llamar<{ acelerador: string; activo: boolean }>('atajo:cambiar', acelerador),
+    alCambiar: (fn: (e: { acelerador: string; activo: boolean }) => void) => escuchar('atajo:cambio', fn)
+  },
   actualizacion: {
     estado: () => llamar<EstadoActualizacion>('actualizacion:estado'),
     descargar: () => llamar<boolean>('actualizacion:descargar'),

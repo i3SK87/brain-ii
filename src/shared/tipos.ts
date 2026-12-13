@@ -48,4 +48,5 @@ export interface Asignacion {
   temas: { tema: string; subtema: string }[]
 }
 
-export const ATAJO = 'Ctrl+Alt+N'
+/** Como mucho, lo que cabía en un tuit del Twitter original. */
+export const MAX_TEXTO = 140
