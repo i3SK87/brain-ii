@@ -59,7 +59,7 @@ export function Atajo(): React.JSX.Element {
   return (
     <div className="atajo">
       <button type="button" className="boton secundario" title={`Apuntar una nota (${texto})`} onClick={() => void window.brain.captura.abrir()}>
-        + Nota
+        Nueva nota
       </button>
       <button
         type="button"
