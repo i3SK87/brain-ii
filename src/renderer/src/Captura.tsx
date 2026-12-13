@@ -74,7 +74,7 @@ export function Captura(): React.JSX.Element {
         spellCheck
         lang="es"
         maxLength={MAX_TEXTO}
-        placeholder="Suelta la idea…"
+        placeholder="Añade un concepto o una idea..."
         value={texto}
         onChange={(e) => setTexto(e.target.value)}
         onKeyDown={(e) => void tecla(e)}
