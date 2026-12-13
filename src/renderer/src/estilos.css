@@ -133,7 +133,9 @@ body.captura { background: transparent; }
 .cuadro .guardar { height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; background: var(--texto); color: var(--fondo); border: 0; border-radius: 7px; font: 600 11px var(--mono); cursor: pointer; }
 .cuadro .guardar kbd { background: rgba(0, 0, 0, .12); border-color: transparent; color: inherit; }
 .cuadro .guardar:disabled { background: #2a2a30; color: var(--apagado); cursor: default; }
-.cuadro .guardar:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
+.cuadro .guardar:focus-visible, .cuadro .cerrar:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
+.cuadro .cerrar { height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; background: transparent; color: var(--texto); border: 1px solid var(--borde); border-radius: 7px; font: 600 11px var(--mono); cursor: pointer; }
+.cuadro .cerrar:hover { border-color: #4a4a52; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 .clasificar .estado:empty { display: none; }

@@ -44,6 +44,12 @@ const APERTURA_ENTRA = 22
 /** Ya abierto, lo que puede alejarse de lo más cercano del tema sin que se cierre. */
 const APERTURA_SIGUE = 36
 const suave = (p: number): number => p * p * (3 - 2 * p)
+/**
+ * Cuánto se separan las ideas al abrir un tema, según el zoom: del todo en la
+ * galaxia entera y nada desde el zoom de un tema (ahí ya se ven grandes; si se
+ * separasen, se escaparían del ratón). Frenar, frenan siempre.
+ */
+const separacion = (z: number): number => Math.min(1, Math.max(0, (ZOOM_TEMA - z) / (ZOOM_TEMA - 1)))
 /** Lo que hay que girar la rueda hacia abajo de seguido para encuadrar: unos cinco golpes de rueda. */
 const GIRO_LARGO = 500
 /** La pausa (ms) que corta un giro largo. */
@@ -241,7 +247,7 @@ export function App(): React.JSX.Element {
         const p = meta > antes ? Math.min(meta, antes + paso) : Math.max(meta, antes - paso)
         progreso.current[t.id] = p
         const a = suave(p)
-        r.abiertos[t.id] = a
+        r.abiertos[t.id] = a * separacion(camara.current.z)
         r.fases[t.id] = (r.fases[t.id] ?? r.t) + dt * (1 - (1 - LENTO) * a)
         maximo = Math.max(maximo, a)
       }
@@ -260,7 +266,10 @@ export function App(): React.JSX.Element {
   // Sin animación, la cámara salta y el tema se abre de golpe.
   if (quieto.current) {
     camara.current = objetivo()
-    for (const t of galaxia.temas) reloj.current.abiertos[t.id] = encima.current === t.id ? 1 : 0
+    for (const t of galaxia.temas) {
+      progreso.current[t.id] = encima.current === t.id ? 1 : 0
+      reloj.current.abiertos[t.id] = progreso.current[t.id] * separacion(camara.current.z)
+    }
   }
 
   const resaltar = useMemo(() => coincidencias(galaxia, consulta), [galaxia, consulta])
@@ -453,7 +462,7 @@ export function App(): React.JSX.Element {
   const temaFoco = galaxia.temas.find((x) => x.id === foco)
   const subFoco = temaFoco?.subtemas.find((s) => s.id === subfoco)
   /** Los rótulos de los subtemas, al mirar su tema o pasar el ratón por él. */
-  const conRotulo = (tema: string): boolean => tema === foco || (reloj.current.abiertos[tema] ?? 0) > 0.5
+  const conRotulo = (tema: string): boolean => tema === foco || (progreso.current[tema] ?? 0) > 0.5
 
   return (
     <div className="galaxia">

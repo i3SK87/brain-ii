@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { MAX_TEXTO } from '@shared/tipos'
 import { Contador } from './piezas/Contador'
 
-/** El cuadro de apuntar: escribes, Ctrl+Enter (o el botón Guardar) guarda y se va; Esc se va sin guardar. */
+/** El cuadro de apuntar: escribes, Ctrl+Enter (o el botón Guardar) guarda y se va; Esc (o Cerrar) se va sin guardar. */
 export function Captura(): React.JSX.Element {
   const [texto, setTexto] = useState('')
   const [pendientes, setPendientes] = useState(0)
@@ -44,12 +44,16 @@ export function Captura(): React.JSX.Element {
     }
   }
 
+  const cerrar = async (): Promise<void> => {
+    setTexto('')
+    setError(null)
+    await window.brain.captura.cerrar()
+  }
+
   const tecla = async (e: React.KeyboardEvent<HTMLTextAreaElement>): Promise<void> => {
     if (e.key === 'Escape') {
       e.preventDefault()
-      setTexto('')
-      setError(null)
-      await window.brain.captura.cerrar()
+      await cerrar()
       return
     }
     if (e.key === 'Enter' && e.ctrlKey) {
@@ -79,9 +83,9 @@ export function Captura(): React.JSX.Element {
         {error ? <span className="error">{error}</span> : <span>{pendientes === 1 ? '1 sin clasificar' : `${pendientes} sin clasificar`}</span>}
         <div className="teclas">
           <Contador largo={texto.length} />
-          <span>
-            <kbd>Esc</kbd>cerrar
-          </span>
+          <button type="button" className="cerrar" title="Cerrar sin guardar (Esc)" onClick={() => void cerrar()}>
+            Cerrar <kbd>Esc</kbd>
+          </button>
           <button type="button" className="guardar" disabled={!texto.trim()} title="Guardar (Ctrl+Enter)" onClick={() => void guardar()}>
             Guardar <kbd>Ctrl+↵</kbd>
           </button>
