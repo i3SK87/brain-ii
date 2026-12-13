@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { EstadoClasificar, Galaxia, Idea } from '@shared/tipos'
 import {
   ALTO,
@@ -18,7 +18,7 @@ import {
   escena,
   normalizar,
   ordenPorFecha,
-  posicionMota,
+  giroPolvo,
   type Camara,
   type Escena,
   type Llegada,
@@ -33,6 +33,27 @@ import { Tarjeta } from './piezas/Tarjeta'
 import calavera from './recursos/calavera.webp'
 
 const POLVO = crearPolvo()
+
+/** Las motas del fondo, siempre las mismas: se pintan una vez y luego solo gira su capa. */
+const Polvo = memo(function Polvo(): React.JSX.Element {
+  return (
+    <>
+      {POLVO.map((m, i) => (
+        <circle
+          key={i}
+          cx={m.px.toFixed(1)}
+          cy={m.py.toFixed(1)}
+          r={(m.r / 0.8).toFixed(2)}
+          fill="#ffffff"
+          fillOpacity={m.o.toFixed(2)}
+          style={{ animation: `tw ${m.dur.toFixed(1)}s ease-in-out ${m.del.toFixed(1)}s infinite` }}
+        />
+      ))}
+    </>
+  )
+})
+/** Lo mínimo entre dos fotogramas, en ms: deja pasar 120 y 144 Hz y parte a la mitad 240 Hz. */
+const MINIMO_MS = 1000 / 150
 /** Lo rápido que la cámara alcanza su sitio (más, más rápido). */
 const CAMARA_RAPIDEZ = 6
 /** Lo que tarda la cámara en entrar en un tema o subtema, o en salir, en segundos. */
@@ -233,6 +254,8 @@ export function App(): React.JSX.Element {
     let id = 0
     const bucle = (ahora: number): void => {
       id = requestAnimationFrame(bucle)
+      // Hasta unos 120 por segundo: en un monitor de 240 Hz, uno de cada dos refrescos; en 120 o 144 Hz, todos.
+      if (ahora - ultimo < MINIMO_MS) return
       const dt = Math.min(0.1, (ahora - ultimo) / 1000)
       ultimo = ahora
       const r = reloj.current
@@ -486,20 +509,9 @@ export function App(): React.JSX.Element {
         onWheel={alRodar}
       >
         <g aria-hidden="true" transform={esc.polvo}>
-          {POLVO.map((m, i) => {
-            const p = posicionMota(m, esc.giro)
-            return (
-              <circle
-                key={i}
-                cx={p.x.toFixed(1)}
-                cy={p.y.toFixed(1)}
-                r={m.r.toFixed(2)}
-                fill="#ffffff"
-                fillOpacity={m.o.toFixed(2)}
-                style={{ animation: `tw ${m.dur.toFixed(1)}s ease-in-out ${m.del.toFixed(1)}s infinite` }}
-              />
-            )
-          })}
+          <g transform={giroPolvo(esc.giro)}>
+            <Polvo />
+          </g>
         </g>
 
         {esc.rayos.map((r, i) => (

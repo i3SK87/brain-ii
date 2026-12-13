@@ -503,9 +503,15 @@ export function crearPolvo(n = 160): Mota[] {
   })
 }
 
-/** Dónde se pinta una mota con el giro de este instante (sin la escala de los temas: el fondo llena siempre). */
-export function posicionMota(m: Mota, giro: { cos: number; sin: number }): Punto {
-  return { x: CX + PX * (m.px * giro.cos - m.py * giro.sin), y: CY + PY * (m.px * giro.sin + m.py * giro.cos) }
+/**
+ * El giro y la inclinación del polvo, como una transformación de su capa
+ * entera: así las motas no se recolocan una a una en cada fotograma. (Sin la
+ * escala de los temas: el fondo llena siempre.)
+ */
+export function giroPolvo(giro: { cos: number; sin: number }): string {
+  const c = giro.cos.toFixed(5)
+  const s = giro.sin.toFixed(5)
+  return `translate(${CX} ${CY}) scale(${PX} ${PY}) matrix(${c} ${s} ${(-giro.sin).toFixed(5)} ${c} 0 0)`
 }
 
 /** Para buscar: sin tildes ni mayúsculas. */
