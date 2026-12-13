@@ -86,8 +86,10 @@ export interface TemaEnEscena extends Punto {
   color: string
   /** Opacidad: los demás se apagan al acercarse a uno. */
   o: number
-  /** Lo que ocupa su cúmulo en pantalla, para saber si el ratón está encima. */
+  /** Lo que ocupa su cúmulo en pantalla ahora (abierto o no): mientras el ratón siga dentro, sigue abierto. */
   radio: number
+  /** Lo que ocupa cerrado: para abrirse, el ratón tiene que entrar aquí. */
+  radioCerrado: number
 }
 
 export interface SubtemaEnEscena extends Punto {
@@ -274,7 +276,12 @@ interface Corrillo {
  * del tema, lo bastante lejos para no pisarse, con sus ideas en anillos a su
  * alrededor.
  */
-function disponer(galaxia: Galaxia, temaId: string, base: Punto, reloj: Reloj): { solo: boolean; corrillos: Corrillo[]; alcance: number } {
+function disponer(
+  galaxia: Galaxia,
+  temaId: string,
+  base: Punto,
+  reloj: Reloj
+): { solo: boolean; corrillos: Corrillo[]; alcance: number; alcanceCerrado: number } {
   const validos = new Set(galaxia.temas.map((x) => x.id))
   const suyas = [...galaxia.ideas].sort(ordenPorFecha).filter((i) => {
     const v = i.temas.filter((id) => validos.has(id))
@@ -289,7 +296,8 @@ function disponer(galaxia: Galaxia, temaId: string, base: Punto, reloj: Reloj): 
   const radioMayor = Math.max(0, ...anillosDe.map((a) => a.at(-1)?.r ?? 0))
   const n = grupos.length
   const dist = solo ? 0 : Math.max(radioMayor + 56, 96, n > 1 ? (2 * radioMayor + 2 * ESPACIO) / (2 * Math.sin(Math.PI / n)) : 0)
-  let alcance = 50
+  let alcance = 30
+  let alcanceCerrado = 30
   const fuera = grupos.map((g, kk) => {
     // Cada corrillo gira muy despacio alrededor del tema.
     const ac = (kk * 2 * Math.PI) / n + 0.6 + fase * 0.05
@@ -303,10 +311,12 @@ function disponer(galaxia: Galaxia, temaId: string, base: Punto, reloj: Reloj): 
         ideas.push({ idea: g.ideas[j], p: { x: centro.x + Math.cos(a) * r, y: centro.y + Math.sin(a) * r } })
       }
     })
-    alcance = Math.max(alcance, dist * abre + (anillosDe[kk].at(-1)?.r ?? 0) * abre + 14)
+    const rMax = anillosDe[kk].at(-1)?.r ?? 0
+    alcance = Math.max(alcance, (dist + rMax) * abre + 8)
+    alcanceCerrado = Math.max(alcanceCerrado, dist + rMax + 8)
     return { id: g.id, centro, ideas }
   })
-  return { solo, corrillos: fuera, alcance }
+  return { solo, corrillos: fuera, alcance, alcanceCerrado }
 }
 
 /** Dónde está el subtema `sub` del tema `tema` en el lienzo, sin cámara: a lo que se ancla la cámara al acercarse a él. */
@@ -339,6 +349,7 @@ export function escena({ galaxia, reloj, foco, subfoco = null, camara, llegadas,
   const lineas: Linea[] = []
   const subtemas: SubtemaEnEscena[] = []
   const radioTema = new Map<string, number>()
+  const radioCerrado = new Map<string, number>()
 
   /** Dentro de lo que se mira: su tema y, si se mira un subtema, ese subtema. */
   const mirada = (idea: Idea, temasValidos: string[]): boolean =>
@@ -386,6 +397,7 @@ export function escena({ galaxia, reloj, foco, subfoco = null, camara, llegadas,
       }
     }
     radioTema.set(tema.id, d.alcance * aPantalla)
+    radioCerrado.set(tema.id, d.alcanceCerrado * aPantalla)
   }
 
   // Las de dos temas, entre los dos.
@@ -431,7 +443,8 @@ export function escena({ galaxia, reloj, foco, subfoco = null, camara, llegadas,
     color: x.color,
     ...enPantalla.get(x.id)!,
     o: (!foco || foco === x.id ? 1 : 0.25) * (temaVisible(x.id) ? 1 : 0.3),
-    radio: radioTema.get(x.id) ?? 50
+    radio: radioTema.get(x.id) ?? 30,
+    radioCerrado: radioCerrado.get(x.id) ?? 30
   }))
 
   const sol = pantalla({ x: 0, y: 0 })

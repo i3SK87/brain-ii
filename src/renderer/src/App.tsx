@@ -37,8 +37,11 @@ const POLVO = crearPolvo()
 const CADA_MS = 33
 /** Lo rápido que la cámara alcanza su sitio (más, más rápido). */
 const CAMARA_RAPIDEZ = 6
-/** Lo rápido que un tema se abre o se cierra al pasar el ratón. */
-const APERTURA_RAPIDEZ = 5
+/** Lo que tarda un tema en abrirse o cerrarse del todo al pasar el ratón, en segundos (con arranque y frenada suaves). */
+const APERTURA_DURA = 1.4
+/** Lo que se acerca el ratón al cúmulo cerrado para abrirlo, en píxeles del lienzo. */
+const APERTURA_MARGEN = 6
+const suave = (p: number): number => p * p * (3 - 2 * p)
 /** Con el ratón encima, las ideas de un tema van a esta fracción de su velocidad. */
 const LENTO = 0.1
 /** Lo que se acerca o aleja cada pulsación de + y −. */
@@ -109,6 +112,8 @@ export function App(): React.JSX.Element {
 
   const quieto = useRef(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const reloj = useRef<Reloj>({ ...RELOJ_CERO, fases: {}, abiertos: {} })
+  /** Por tema, por dónde va su apertura (0–1), antes de suavizarla. */
+  const progreso = useRef<Record<string, number>>({})
   /** Adónde va la cámara: el zoom y lo que se ha movido respecto a su ancla (el tema elegido o el centro). */
   const vista = useRef({ z: 1, ox: 0, oy: 0 })
   const camara = useRef<Camara>(CAMARA_NORMAL)
@@ -186,7 +191,9 @@ export function App(): React.JSX.Element {
     let dist = Infinity
     for (const t of e.temas) {
       const d = Math.hypot(p.x - t.x, p.y - t.y)
-      if (d < t.radio + 24 && d < dist) {
+      // Para abrirse hay que entrar en el cúmulo cerrado; ya abierto, aguanta mientras se siga encima.
+      const alcance = (encima.current === t.id ? t.radio : t.radioCerrado) + APERTURA_MARGEN
+      if (d < alcance && d < dist) {
         mejor = t.id
         dist = d
       }
@@ -208,7 +215,13 @@ export function App(): React.JSX.Element {
       encima.current = temaBajoPuntero()
       let maximo = 0
       for (const t of estado.current.galaxia.temas) {
-        const a = acercarse(r.abiertos[t.id] ?? 0, encima.current === t.id ? 1 : 0, 1 - Math.exp(-dt * APERTURA_RAPIDEZ))
+        // Avanza a ritmo fijo y se suaviza al usarlo: arranca y frena despacio.
+        const antes = progreso.current[t.id] ?? 0
+        const meta = encima.current === t.id ? 1 : 0
+        const paso = dt / APERTURA_DURA
+        const p = meta > antes ? Math.min(meta, antes + paso) : Math.max(meta, antes - paso)
+        progreso.current[t.id] = p
+        const a = suave(p)
         r.abiertos[t.id] = a
         r.fases[t.id] = (r.fases[t.id] ?? r.t) + dt * (1 - (1 - LENTO) * a)
         maximo = Math.max(maximo, a)
@@ -344,6 +357,8 @@ export function App(): React.JSX.Element {
   }
 
   const alRodar = (e: React.WheelEvent<SVGSVGElement>): void => {
+    // Rueda hacia abajo: lo mismo que Encuadrar. Hacia arriba, se acerca a lo que hay bajo el ratón.
+    if (e.deltaY > 0) return encuadrar()
     const p = aLienzo(e)
     if (!p) return
     const lineas = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 800 : 1
@@ -451,7 +466,15 @@ export function App(): React.JSX.Element {
           <line key={i} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke={r.color} strokeWidth="1.2" style={{ strokeOpacity: r.op, transition: 'stroke-opacity .6s ease' }} />
         ))}
 
-        <g transform={`translate(${esc.sol.x.toFixed(1)} ${esc.sol.y.toFixed(1)}) scale(${esc.solEscala.toFixed(3)})`}>
+        <g
+          className="pinchable"
+          role="button"
+          tabIndex={0}
+          aria-label="Encuadrar toda la galaxia"
+          onClick={encuadrar}
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && encuadrar()}
+          transform={`translate(${esc.sol.x.toFixed(1)} ${esc.sol.y.toFixed(1)}) scale(${esc.solEscala.toFixed(3)})`}
+        >
           <image href={calavera} x={-80} y={-82} width={160} height={163} style={{ mixBlendMode: 'screen' }}>
             <title>Calavera: BodyParts3D © DBCLS (CC BY-SA 2.1 JP); animación de Jahobr, Wikimedia Commons</title>
           </image>
