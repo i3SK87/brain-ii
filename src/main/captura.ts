@@ -1,6 +1,6 @@
 /**
- * El cuadro de apuntar: una ventana sin marco que flota encima de todo, en
- * el monitor donde está el ratón, a un tercio de la altura. Se crea al
+ * El cuadro de apuntar: una ventana sin marco que flota encima de todo: en la
+ * esquina de la galaxia si está abierta, o en el centro de la pantalla. Se crea al
  * arrancar y se esconde, para que salga al instante.
  *
  * El atajo se puede cambiar desde la galaxia (se guarda en los ajustes).
@@ -13,8 +13,17 @@ import { hayMenuAbierto, menuDeTexto } from './ortografia'
 
 const ANCHO = 700
 const ALTO = 280
+/**
+ * Dónde está la caja visible dentro de su ventana transparente (el resto es
+ * margen para la sombra). Medido en `estilos.css`: `.cuadro`.
+ */
+const CAJA = { izq: 24, arriba: 20, ancho: 653, alto: 183 }
+/** Lo que se separa de la esquina de la galaxia: lo mismo que la tarjeta de las ideas. */
+const MARGEN = { derecha: 24, abajo: 22 }
 
 let ventana: BrowserWindow | null = null
+/** La ventana de la galaxia, si existe. */
+let principal: () => BrowserWindow | null = () => null
 /** El atajo puesto ahora, y si Windows lo ha dado por bueno. */
 let atajo = ''
 let atajoActivo = false
@@ -53,15 +62,30 @@ export function crearCaptura(cargar: (v: BrowserWindow, pagina: 'captura') => vo
   cargar(ventana, 'captura')
 }
 
+export function fijarPrincipal(fn: () => BrowserWindow | null): void {
+  principal = fn
+}
+
+/**
+ * Con la galaxia abierta, el cuadro sale en su esquina de abajo a la
+ * derecha; con ella minimizada o en la bandeja, en el centro de la pantalla
+ * donde está el ratón.
+ */
 export function mostrarCaptura(): void {
   if (!ventana) return
-  const pantalla = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
-  ventana.setBounds({
-    x: Math.round(pantalla.x + (pantalla.width - ANCHO) / 2),
-    y: Math.round(pantalla.y + pantalla.height * 0.22),
-    width: ANCHO,
-    height: ALTO
-  })
+  const g = principal()
+  let x: number
+  let y: number
+  if (g && !g.isDestroyed() && g.isVisible() && !g.isMinimized()) {
+    const c = g.getContentBounds()
+    x = c.x + c.width - MARGEN.derecha - (CAJA.izq + CAJA.ancho)
+    y = c.y + c.height - MARGEN.abajo - (CAJA.arriba + CAJA.alto)
+  } else {
+    const p = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
+    x = p.x + p.width / 2 - (CAJA.izq + CAJA.ancho / 2)
+    y = p.y + p.height / 2 - (CAJA.arriba + CAJA.alto / 2)
+  }
+  ventana.setBounds({ x: Math.round(x), y: Math.round(y), width: ANCHO, height: ALTO })
   ventana.show()
   ventana.focus()
   ventana.webContents.send('captura:mostrar')

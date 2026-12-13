@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { Almacen } from './almacen'
 import { registrarIpc } from './ipc'
 import { iniciarActualizaciones } from './actualizaciones'
-import { cerrarCaptura, crearCaptura, estadoAtajo, mostrarCaptura, registrarAtajo } from './captura'
+import { cerrarCaptura, crearCaptura, estadoAtajo, fijarPrincipal, mostrarCaptura, registrarAtajo } from './captura'
 import { AlmacenAjustes } from './ajustes'
 import { menuDeTexto, prepararCorrector } from './ortografia'
 import { aTexto } from '@shared/atajos'
@@ -122,6 +122,7 @@ if (!app.requestSingleInstanceLock()) {
     if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, args: [EN_BANDEJA] })
     prepararCorrector()
     crearCaptura(cargar)
+    fijarPrincipal(() => ventana)
     if (!registrarAtajo(ajustes.get().atajo)) console.error(`[atajo] ${ajustes.get().atajo} lo tiene otro programa`)
     crearBandeja()
     // Escondida, la galaxia no se crea hasta que se abre: no gasta en la bandeja.
