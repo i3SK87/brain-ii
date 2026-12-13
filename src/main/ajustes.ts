@@ -6,11 +6,11 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export interface Ajustes {
-  /** En formato de Electron: «Control+Alt+N». */
+  /** En formato de Electron: «Control+Shift+N». */
   atajo: string
 }
 
-export const POR_DEFECTO: Ajustes = { atajo: 'Control+Alt+N' }
+export const POR_DEFECTO: Ajustes = { atajo: 'Control+Shift+N' }
 
 export class AlmacenAjustes {
   private readonly ruta: string

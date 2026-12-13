@@ -28,7 +28,7 @@ interface Props {
   alPasar: (paso: number) => void
   /** Borra la idea (la galaxia se encarga de despedirla). */
   alBorrar: (id: string) => Promise<void>
-  /** El atajo para apuntar, como se enseña: «Ctrl+Alt+N». */
+  /** El atajo para apuntar, como se enseña: «Ctrl+Mayús+N». */
   atajo: string
 }
 

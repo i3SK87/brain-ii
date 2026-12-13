@@ -22,7 +22,7 @@ let saliendo = false
 const EN_BANDEJA = '--bandeja'
 const arrancaEscondida = process.argv.includes(EN_BANDEJA)
 
-/** Carga una de las dos páginas: la galaxia (`index`) o el cuadro de Ctrl+Alt+N (`captura`). */
+/** Carga una de las dos páginas: la galaxia (`index`) o el cuadro de apuntar (`captura`). */
 function cargar(v: BrowserWindow, pagina: 'index' | 'captura'): void {
   if (!app.isPackaged && process.env['ELECTRON_RENDERER_URL']) {
     void v.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/${pagina}.html`)
@@ -53,7 +53,7 @@ function crearVentana(): void {
   menuDeTexto(ventana)
 
   ventana.on('ready-to-show', () => ventana?.show())
-  // La X la esconde en la bandeja: Ctrl+Alt+N tiene que seguir funcionando.
+  // La X la esconde en la bandeja: el atajo tiene que seguir funcionando.
   ventana.on('close', (e) => {
     if (saliendo) return
     e.preventDefault()

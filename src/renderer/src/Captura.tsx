@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { MAX_TEXTO } from '@shared/tipos'
 import { Contador } from './piezas/Contador'
 
-/** El cuadro de Ctrl+Alt+N: escribes, Ctrl+Enter guarda y se va; Esc se va sin guardar. */
+/** El cuadro de apuntar: escribes, Ctrl+Enter guarda y se va; Esc se va sin guardar. */
 export function Captura(): React.JSX.Element {
   const [texto, setTexto] = useState('')
   const [pendientes, setPendientes] = useState(0)

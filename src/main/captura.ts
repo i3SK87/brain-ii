@@ -1,5 +1,5 @@
 /**
- * El cuadro de Ctrl+Alt+N: una ventana sin marco que flota encima de todo, en
+ * El cuadro de apuntar: una ventana sin marco que flota encima de todo, en
  * el monitor donde está el ratón, a un tercio de la altura. Se crea al
  * arrancar y se esconde, para que salga al instante.
  *

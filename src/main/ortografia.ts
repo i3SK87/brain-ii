@@ -5,7 +5,7 @@
  */
 import { Menu, session, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
 
-/** Mientras el menú está abierto, el cuadro de Ctrl+Alt+N no debe esconderse al perder el foco. */
+/** Mientras el menú está abierto, el cuadro de apuntar no debe esconderse al perder el foco. */
 let menuAbierto = false
 export const hayMenuAbierto = (): boolean => menuAbierto
 

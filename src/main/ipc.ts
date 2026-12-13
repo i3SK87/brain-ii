@@ -18,7 +18,7 @@ function manejar(canal: string, fn: (...args: never[]) => unknown): void {
   })
 }
 
-/** A todas las ventanas: la galaxia y el cuadro de Ctrl+Alt+N. */
+/** A todas las ventanas: la galaxia y el cuadro de apuntar. */
 function avisarTodas(canal: string, dato?: unknown): void {
   for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send(canal, dato)
 }

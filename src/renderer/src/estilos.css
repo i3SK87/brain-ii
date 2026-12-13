@@ -106,7 +106,7 @@ kbd { font: 400 inherit var(--mono); border: 1px solid var(--borde-fuerte); bord
 .tarjeta .flecha:focus-visible { outline: 1px solid var(--claro); }
 .chip .sub { color: var(--apagado); }
 
-/* El cuadro de Ctrl+Alt+N */
+/* El cuadro de apuntar */
 body.captura { background: transparent; }
 .cuadro { margin: 20px 24px 40px; background: var(--panel); border: 1px solid #2a2a30; border-radius: 14px; box-shadow: 0 16px 40px rgba(0, 0, 0, .55); display: flex; flex-direction: column; overflow: hidden; }
 .cuadro textarea { width: 100%; height: 132px; resize: none; background: transparent; border: 0; padding: 22px 24px 8px; font: 400 17px/1.55 var(--mono); color: var(--texto); }
