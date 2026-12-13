@@ -114,6 +114,16 @@ async function main(): Promise<void> {
     igual(readdirSync(join(carpeta, 'ideas')).length, 1)
     igual((JSON.parse(readFileSync(join(carpeta, 'temas.json'), 'utf8')) as unknown[]).length, 1)
   })
+  await prueba('desclasificar la deja sin tema y quita el tema vacío', () => {
+    const d = almacen.guardar('Una idea que cambia de tema')
+    almacen.aplicar([{ id: d.id, temas: [{ tema: 'Pasajero', subtema: 'Uno' }] }])
+    igual(almacen.galaxia().temas.some((t) => t.nombre === 'Pasajero'), true)
+    const sin = almacen.desclasificar(d.id)
+    igual(sin.temas, [])
+    igual(almacen.galaxia().temas.some((t) => t.nombre === 'Pasajero'), false)
+    igual(almacen.sinClasificar().some((i) => i.id === d.id), true)
+    almacen.borrar(d.id)
+  })
   await prueba('un temas.json roto no tumba la app y las ideas vuelven a estar sin clasificar', () => {
     writeFileSync(join(carpeta, 'temas.json'), '{roto')
     const otra = new Almacen(carpeta)

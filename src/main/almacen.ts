@@ -139,6 +139,16 @@ export class Almacen {
     return nueva
   }
 
+  /** Vuelve a dejarla sin clasificar (para que Claude Code la lea otra vez). */
+  desclasificar(id: string): Idea {
+    const idea = this.ideas.get(id)
+    if (!idea) throw new Error('Esa idea ya no existe.')
+    const nueva = { ...idea, temas: [], subtemas: {} }
+    this.escribirIdea(nueva)
+    this.quitarTemasVacios()
+    return nueva
+  }
+
   borrar(id: string): void {
     if (!this.ideas.has(id)) return
     rmSync(join(this.carpeta, `${id}.md`), { force: true })

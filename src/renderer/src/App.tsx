@@ -23,7 +23,6 @@ import {
   type Punto,
   type Reloj
 } from '@shared/galaxia'
-import { aTexto } from '@shared/atajos'
 import { Actualizacion } from './piezas/Actualizacion'
 import { Atajo } from './piezas/Atajo'
 import { Buscador } from './piezas/Buscador'
@@ -101,7 +100,6 @@ export function App(): React.JSX.Element {
   const [foco, setFoco] = useState<string | null>(null)
   const [consulta, setConsulta] = useState('')
   const [arrastrando, setArrastrando] = useState(false)
-  const [atajo, setAtajo] = useState('')
   const [, setTic] = useState(0)
   const repintar = useCallback(() => setTic((n) => n + 1), [])
 
@@ -151,12 +149,9 @@ export function App(): React.JSX.Element {
     window.brain.clasificar.estado().then(setClas, () => undefined)
     const dejar1 = window.brain.galaxia.alCambiar(traer)
     const dejar2 = window.brain.clasificar.alCambiar(setClas)
-    window.brain.atajo.estado().then((e) => setAtajo(aTexto(e.acelerador)), () => undefined)
-    const dejar3 = window.brain.atajo.alCambiar((e) => setAtajo(aTexto(e.acelerador)))
     return () => {
       dejar1()
       dejar2()
-      dejar3()
     }
   }, [recibir])
 
@@ -518,30 +513,22 @@ export function App(): React.JSX.Element {
             </>
           )}
         </div>
-        <Buscador
-          ref={buscador}
-          galaxia={galaxia}
-          consulta={consulta}
-          alCambiar={setConsulta}
-          alElegirTema={(id) => {
-            setConsulta('')
-            enfocar(id)
-          }}
-          alElegirIdea={(id) => {
-            setConsulta('')
-            elegirIdea(id)
-          }}
-        />
         <div className="acciones">
           <Actualizacion />
-          <button
-            type="button"
-            className="boton secundario"
-            title={atajo ? `Apuntar una idea (${atajo})` : 'Apuntar una idea'}
-            onClick={() => void window.brain.captura.abrir()}
-          >
-            + Apuntar
-          </button>
+          <Buscador
+            ref={buscador}
+            galaxia={galaxia}
+            consulta={consulta}
+            alCambiar={setConsulta}
+            alElegirTema={(id) => {
+              setConsulta('')
+              enfocar(id)
+            }}
+            alElegirIdea={(id) => {
+              setConsulta('')
+              elegirIdea(id)
+            }}
+          />
         </div>
       </header>
 
@@ -562,7 +549,7 @@ export function App(): React.JSX.Element {
                 <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeOpacity=".25" strokeWidth="1.6" fill="none" />
                 <path d="M7 1.5a5.5 5.5 0 0 1 5.5 5.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
               </svg>
-              Clasificando
+              Clasificar
             </>
           ) : (
             'Clasificar'

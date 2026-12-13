@@ -58,6 +58,9 @@ export function Atajo(): React.JSX.Element {
   const texto = estado ? aTexto(estado.acelerador) : '…'
   return (
     <div className="atajo">
+      <button type="button" className="boton secundario" title={`Apuntar una nota (${texto})`} onClick={() => void window.brain.captura.abrir()}>
+        + Nota
+      </button>
       <button
         type="button"
         className={grabando ? 'grabar grabando' : 'grabar'}
@@ -74,9 +77,7 @@ export function Atajo(): React.JSX.Element {
         <span>{aviso ?? 'Esc cancela'}</span>
       ) : estado && !estado.activo ? (
         <span className="aviso">lo tiene otro programa · pulsa para cambiarlo</span>
-      ) : (
-        <span>apuntar una idea</span>
-      )}
+      ) : null}
       {aviso && !grabando && <span className="aviso">{aviso}</span>}
     </div>
   )

@@ -43,6 +43,11 @@ export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaC
     cambio()
     return idea
   })
+  manejar('ideas:desclasificar', (id: string) => {
+    const idea = almacen.desclasificar(String(id))
+    cambio()
+    return idea
+  })
   manejar('ideas:borrar', (id: string) => {
     almacen.borrar(String(id))
     cambio()

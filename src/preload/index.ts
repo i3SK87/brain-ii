@@ -31,6 +31,7 @@ const api = {
   ideas: {
     guardar: (texto: string) => llamar<Idea>('ideas:guardar', texto),
     editar: (id: string, texto: string) => llamar<Idea>('ideas:editar', id, texto),
+    desclasificar: (id: string) => llamar<Idea>('ideas:desclasificar', id),
     borrar: (id: string) => llamar<boolean>('ideas:borrar', id)
   },
   clasificar: {

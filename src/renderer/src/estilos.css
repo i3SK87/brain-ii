@@ -57,7 +57,7 @@ body { margin: 0; background: var(--fondo); color: var(--texto); font-family: va
 .enlace.peligro { color: var(--aviso); }
 .boton:focus-visible, .enlace:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
 
-.atajo { position: absolute; left: 24px; bottom: 22px; display: flex; align-items: center; gap: 8px; font: 400 12px var(--mono); color: var(--apagado); }
+.atajo { position: absolute; left: 24px; bottom: 22px; display: flex; align-items: center; gap: 10px; font: 400 12px var(--mono); color: var(--apagado); }
 .atajo .grabar { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
 .atajo .grabar:hover kbd { border-color: #4a4a52; color: var(--texto); }
 .atajo .grabar:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; border-radius: 5px; }
@@ -71,25 +71,29 @@ kbd { font: 400 inherit var(--mono); border: 1px solid var(--borde-fuerte); bord
 .tarjeta { position: absolute; right: 24px; bottom: 22px; width: 320px; padding: 16px 18px; background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; display: flex; flex-direction: column; gap: 10px; user-select: text; }
 .tarjeta .fecha { font: 400 11px var(--mono); color: var(--apagado); }
 .tarjeta .texto { font: 400 14px/1.55 var(--mono); color: var(--texto); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
+.tarjeta.vacia { width: auto; }
 .tarjeta .pista { font: 400 12px var(--mono); color: var(--apagado); }
 .chips { display: flex; flex-wrap: wrap; gap: 12px; }
 .chip { display: flex; align-items: center; gap: 6px; font: 400 11px var(--mono); color: var(--claro); }
 .chip i { width: 6px; height: 6px; border-radius: 3px; }
-.tarjeta .pie { display: flex; justify-content: flex-end; gap: 4px; margin: -4px -8px -8px 0; }
+.tarjeta .pie { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin: -4px -8px -8px 0; }
+.tarjeta .pie .pregunta { margin-right: auto; font: 400 11px var(--mono); color: var(--apagado); }
 .tarjeta textarea { width: 100%; min-height: 96px; max-height: 40vh; resize: vertical; background: #0f0f12; border: 1px solid var(--borde-fuerte); border-radius: 8px; padding: 10px 12px; color: var(--texto); font: 400 14px/1.55 var(--mono); }
 .tarjeta .cuenta { display: flex; justify-content: flex-end; margin-top: -4px; }
 .tarjeta textarea:focus { outline: none; border-color: #4a4a52; }
 .tarjeta .error { font: 400 11px var(--mono); color: var(--aviso); }
 
 /* El buscador */
-.buscador { position: relative; flex: 0 1 300px; min-width: 170px; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; color: var(--apagado); }
+/* min-width: su ancho en reposo, para que no encoja al ocultarse Ctrl+F mientras se escribe. */
+.buscador { position: relative; flex: 0 0 auto; min-width: 249px; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; color: var(--apagado); }
 .buscador:focus-within { border-color: #3a3a42; color: var(--claro); }
-.buscador input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; color: var(--texto); font: 400 12px var(--mono); }
+/* Lo justo para lo que se lee (el texto de ayuda o lo escrito), sin hueco a la derecha. */
+.buscador input { field-sizing: content; max-width: 260px; min-width: 0; height: 100%; background: none; border: 0; color: var(--texto); font: 400 12px var(--mono); }
 .buscador input::placeholder { color: var(--apagado); }
 .buscador input:focus { outline: none; }
 .buscador input::-webkit-search-cancel-button { display: none; }
 .buscador .tecla { font-size: 10px; padding: 1px 5px; color: var(--apagado); }
-.resultados { position: absolute; top: 42px; left: -1px; width: 380px; max-height: 60vh; overflow-y: auto; padding: 6px; background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; box-shadow: 0 16px 40px rgba(0, 0, 0, .5); z-index: 5; }
+.resultados { position: absolute; top: 42px; right: -1px; width: 380px; max-height: 60vh; overflow-y: auto; padding: 6px; background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; box-shadow: 0 16px 40px rgba(0, 0, 0, .5); z-index: 5; }
 .resultados .grupo { margin: 8px 10px 4px; font: 600 10px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--apagado); }
 .resultados .nada { margin: 10px; font: 400 12px var(--mono); color: var(--apagado); }
 .resultados ul { list-style: none; margin: 0; padding: 0; }

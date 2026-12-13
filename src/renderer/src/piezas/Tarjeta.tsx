@@ -35,6 +35,8 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
   const [editando, setEditando] = useState(false)
   const [borrador, setBorrador] = useState('')
   const [confirmar, setConfirmar] = useState(false)
+  /** Tras editar una idea con tema: ¿se vuelve a clasificar o se queda donde está? */
+  const [preguntar, setPreguntar] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const campo = useRef<HTMLTextAreaElement>(null)
 
@@ -42,6 +44,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
   useEffect(() => {
     setEditando(false)
     setConfirmar(false)
+    setPreguntar(false)
     setError(null)
   }, [idea?.id])
 
@@ -59,7 +62,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
     // Sin ideas no hay nada que leer: el atajo ya se ve abajo a la izquierda.
     if (!hayIdeas) return null
     return (
-      <div className="tarjeta">
+      <div className="tarjeta vacia">
         <span className="pista">Pulsa una estrella para leerla</span>
       </div>
     )
@@ -68,9 +71,21 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
   const guardar = async (): Promise<void> => {
     if (!borrador.trim()) return
     try {
+      const cambiada = borrador.trim() !== idea.texto.trim()
       await window.brain.ideas.editar(idea.id, borrador)
       setEditando(false)
       setError(null)
+      if (cambiada && idea.temas.length > 0) setPreguntar(true)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  const reclasificar = async (): Promise<void> => {
+    setPreguntar(false)
+    try {
+      await window.brain.ideas.desclasificar(idea.id)
+      await window.brain.clasificar.empezar()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
@@ -158,7 +173,17 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
       )}
       {error && <span className="error">{error}</span>}
       <div className="pie">
-        {editando ? (
+        {preguntar ? (
+          <>
+            <span className="pregunta">¿La vuelves a clasificar?</span>
+            <button type="button" className="enlace" onClick={() => setPreguntar(false)}>
+              Dejarla
+            </button>
+            <button type="button" className="enlace" onClick={() => void reclasificar()}>
+              Reclasificar
+            </button>
+          </>
+        ) : editando ? (
           <>
             <button type="button" className="enlace" onClick={() => setEditando(false)}>
               Cancelar
