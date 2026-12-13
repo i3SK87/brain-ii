@@ -33,8 +33,6 @@ import { Tarjeta } from './piezas/Tarjeta'
 import calavera from './recursos/calavera.webp'
 
 const POLVO = crearPolvo()
-/** ~30 fotogramas por segundo: el movimiento es lento y así gasta poco. */
-const CADA_MS = 33
 /** Lo rápido que la cámara alcanza su sitio (más, más rápido). */
 const CAMARA_RAPIDEZ = 6
 /** Lo que tarda la cámara en entrar en un tema o subtema, o en salir, en segundos. */
@@ -126,6 +124,8 @@ export function App(): React.JSX.Element {
   const reloj = useRef<Reloj>({ ...RELOJ_CERO, fases: {}, abiertos: {} })
   /** Por tema, por dónde va su apertura (0–1), antes de suavizarla. */
   const progreso = useRef<Record<string, number>>({})
+  /** Por tema, hacia dónde va su apertura (1 abrirse, 0 cerrarse): no cambia hasta llegar. */
+  const rumbo = useRef<Record<string, number>>({})
   /** Adónde va la cámara: el zoom y lo que se ha movido respecto a su ancla (el tema elegido o el centro). */
   const vista = useRef({ z: 1, ox: 0, oy: 0 })
   const camara = useRef<Camara>(CAMARA_NORMAL)
@@ -233,7 +233,6 @@ export function App(): React.JSX.Element {
     let id = 0
     const bucle = (ahora: number): void => {
       id = requestAnimationFrame(bucle)
-      if (ahora - ultimo < CADA_MS) return
       const dt = Math.min(0.1, (ahora - ultimo) / 1000)
       ultimo = ahora
       const r = reloj.current
@@ -242,7 +241,9 @@ export function App(): React.JSX.Element {
       for (const t of estado.current.galaxia.temas) {
         // Avanza a ritmo fijo y se suaviza al usarlo: arranca y frena despacio.
         const antes = progreso.current[t.id] ?? 0
-        const meta = encima.current === t.id ? 1 : 0
+        // Lo empezado se acaba: solo se cambia de rumbo del todo abierto o del todo cerrado (si no, parpadea).
+        if (antes <= 0 || antes >= 1) rumbo.current[t.id] = encima.current === t.id ? 1 : 0
+        const meta = rumbo.current[t.id] ?? 0
         const paso = dt / APERTURA_DURA
         const p = meta > antes ? Math.min(meta, antes + paso) : Math.max(meta, antes - paso)
         progreso.current[t.id] = p
