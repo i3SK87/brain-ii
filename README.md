@@ -2,7 +2,7 @@
 
 Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una galaxia.
 
-- **Ctrl+Alt+N**, estés donde estés (también con la app en la bandeja): sale un cuadro, escribes la idea, **Ctrl+Enter** la guarda y **Esc** lo cierra sin guardar. El atajo se cambia pulsándolo abajo a la izquierda de la galaxia.
+- **Ctrl+Alt+N**, estés donde estés (también con la app en la bandeja): sale un cuadro, escribes la idea, **Ctrl+Enter** la guarda y **Esc** lo cierra sin guardar. El atajo se cambia pulsándolo abajo a la izquierda de la galaxia. También se abre con el botón «+ Apuntar» de arriba o desde el menú de la bandeja.
 - Como mucho **140 caracteres** por idea, como un tuit del Twitter original, con contador.
 - Corrector en español: subraya lo mal escrito, y el clic derecho da las sugerencias y «Añadir al diccionario».
 - Cada idea es un archivo `.md` en `%APPDATA%\BRAIN II\ideas`.

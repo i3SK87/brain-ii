@@ -40,6 +40,7 @@ const api = {
   },
   captura: {
     cerrar: () => llamar<void>('captura:cerrar'),
+    abrir: () => llamar<void>('captura:abrir'),
     alMostrar: (fn: () => void) => escuchar('captura:mostrar', fn)
   },
   atajo: {

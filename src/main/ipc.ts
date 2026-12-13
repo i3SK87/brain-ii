@@ -2,7 +2,7 @@ import { BrowserWindow, ipcMain } from 'electron'
 import type { Almacen } from './almacen'
 import { clasificar } from './clasificar'
 import { descargarActualizacion, estadoActualizacion, instalarActualizacion } from './actualizaciones'
-import { cambiarAtajo, esconderCaptura, estadoAtajo, pausarAtajo } from './captura'
+import { cambiarAtajo, esconderCaptura, estadoAtajo, mostrarCaptura, pausarAtajo } from './captura'
 import type { AlmacenAjustes } from './ajustes'
 import type { EstadoClasificar } from '@shared/tipos'
 
@@ -67,6 +67,7 @@ export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaC
   })
 
   manejar('captura:cerrar', () => esconderCaptura())
+  manejar('captura:abrir', () => mostrarCaptura())
 
   manejar('atajo:estado', () => estadoAtajo())
   manejar('atajo:pausar', (pausa: boolean) => pausarAtajo(!!pausa))

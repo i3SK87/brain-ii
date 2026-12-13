@@ -541,6 +541,14 @@ export function App(): React.JSX.Element {
           </span>
           <button
             type="button"
+            className="boton secundario"
+            title={atajo ? `Apuntar una idea (${atajo})` : 'Apuntar una idea'}
+            onClick={() => void window.brain.captura.abrir()}
+          >
+            + Apuntar
+          </button>
+          <button
+            type="button"
             className="boton"
             disabled={pendientes === 0 || clas.fase === 'clasificando'}
             onClick={() => void window.brain.clasificar.empezar().catch((e) => setClas({ fase: 'error', mensaje: String(e?.message ?? e) }))}
