@@ -84,7 +84,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
   const reclasificar = async (): Promise<void> => {
     setPreguntar(false)
     try {
-      await window.brain.ideas.desclasificar(idea.id)
+      await window.brain.ideas.reclasificar(idea.id)
       await window.brain.clasificar.empezar()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))

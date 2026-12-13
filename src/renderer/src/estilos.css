@@ -28,7 +28,7 @@ body { margin: 0; background: var(--fondo); color: var(--texto); font-family: va
 .pinchable:focus { outline: none; }
 .pinchable:focus-visible circle.punto { stroke: var(--texto); stroke-width: 1; }
 .rotulo-tema { font: 600 11px var(--mono); letter-spacing: .14em; }
-.rotulo-subtema { font: 400 9px var(--mono); letter-spacing: .12em; fill-opacity: .75; pointer-events: none; }
+.rotulo-subtema { font: 400 9px var(--mono); letter-spacing: .12em; fill-opacity: .8; }
 .galaxia > svg { cursor: grab; touch-action: none; }
 .galaxia > svg.arrastrando, .galaxia > svg.arrastrando .pinchable { cursor: grabbing; }
 
@@ -124,11 +124,16 @@ body.captura { background: transparent; }
 .cuadro textarea { width: 100%; height: 132px; resize: none; background: transparent; border: 0; padding: 22px 24px 8px; font: 400 17px/1.55 var(--mono); color: var(--texto); }
 .cuadro textarea::placeholder { color: var(--apagado); }
 .cuadro textarea:focus { outline: none; }
-.cuadro .pie { display: flex; align-items: center; justify-content: space-between; padding: 12px 24px 16px; border-top: 1px solid #1f1f24; font: 400 11px var(--mono); color: var(--apagado); }
+.cuadro .pie { display: flex; align-items: center; justify-content: space-between; padding: 9px 16px 11px 24px; border-top: 1px solid #1f1f24; font: 400 11px var(--mono); color: var(--apagado); }
 .cuadro .pie .teclas { display: flex; align-items: center; gap: 14px; }
 .cuadro .pie .teclas span { display: flex; align-items: center; gap: 6px; }
 .cuadro .pie kbd { padding: 2px 6px; }
 .cuadro .pie .error { color: var(--aviso); }
+/* El botón cabe en el pie sin hacerlo más alto: el cuadro mide lo que dice CAJA en captura.ts. */
+.cuadro .guardar { height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; background: var(--texto); color: var(--fondo); border: 0; border-radius: 7px; font: 600 11px var(--mono); cursor: pointer; }
+.cuadro .guardar kbd { background: rgba(0, 0, 0, .12); border-color: transparent; color: inherit; }
+.cuadro .guardar:disabled { background: #2a2a30; color: var(--apagado); cursor: default; }
+.cuadro .guardar:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 .clasificar .estado:empty { display: none; }

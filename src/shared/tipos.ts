@@ -9,6 +9,8 @@ export interface Idea {
   temas: string[]
   /** Su subtema dentro de cada tema, por id: `{ juegos: 'zombis' }`. Puede faltar. */
   subtemas: Record<string, string>
+  /** Editada y pendiente de volver a clasificar: sigue en su sitio hasta que Claude Code la reubique. */
+  reclasificar?: boolean
 }
 
 /** Un grupo de ideas parecidas dentro de un tema. */

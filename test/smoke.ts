@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Almacen, aArchivo, deArchivo } from '../src/main/almacen'
 import { buscarClaude, clasificar, construirPrompt, interpretar, type Lanzador } from '../src/main/clasificar'
-import { ALTO, ANCHO, CAMARA_NORMAL, ZOOM_TEMA, anclaTema, escena, type Reloj } from '../src/shared/galaxia'
+import { ALTO, ANCHO, CAMARA_NORMAL, ZOOM_SUBTEMA, ZOOM_TEMA, anclaSubtema, anclaTema, escena, type Reloj } from '../src/shared/galaxia'
 import { aId, nombreLimpio } from '../src/shared/temas'
 import { aAcelerador, aTexto } from '../src/shared/atajos'
 import type { Galaxia, Idea } from '../src/shared/tipos'
@@ -114,14 +114,18 @@ async function main(): Promise<void> {
     igual(readdirSync(join(carpeta, 'ideas')).length, 1)
     igual((JSON.parse(readFileSync(join(carpeta, 'temas.json'), 'utf8')) as unknown[]).length, 1)
   })
-  await prueba('desclasificar la deja sin tema y quita el tema vacío', () => {
+  await prueba('reclasificar la deja en su tema hasta que llega el nuevo, y quita el viejo si se vacía', () => {
     const d = almacen.guardar('Una idea que cambia de tema')
     almacen.aplicar([{ id: d.id, temas: [{ tema: 'Pasajero', subtema: 'Uno' }] }])
-    igual(almacen.galaxia().temas.some((t) => t.nombre === 'Pasajero'), true)
-    const sin = almacen.desclasificar(d.id)
-    igual(sin.temas, [])
-    igual(almacen.galaxia().temas.some((t) => t.nombre === 'Pasajero'), false)
-    igual(almacen.sinClasificar().some((i) => i.id === d.id), true)
+    const marcada = almacen.reclasificar(d.id)
+    igual(marcada.temas.length, 1, 'se queda en su tema:')
+    igual(almacen.sinClasificar().some((i) => i.id === d.id), true, 'Claude Code la vuelve a leer:')
+    igual(deArchivo(d.id, aArchivo(marcada), '').reclasificar, true, 'la marca sobrevive al archivo:')
+    igual(almacen.aplicar([{ id: d.id, temas: [{ tema: 'Destino', subtema: 'Dos' }] }]), 1)
+    const ya = almacen.galaxia().ideas.find((i) => i.id === d.id)!
+    igual(ya.reclasificar, undefined)
+    igual(almacen.galaxia().temas.some((t) => t.nombre === 'Pasajero'), false, 'el tema viejo, vacío, se va:')
+    igual(almacen.galaxia().temas.some((t) => t.nombre === 'Destino'), true)
     almacen.borrar(d.id)
   })
   await prueba('un temas.json roto no tumba la app y las ideas vuelven a estar sin clasificar', () => {
@@ -269,6 +273,26 @@ async function main(): Promise<void> {
     const t2 = e.temas.find((x) => x.id === 't2')!
     cierto(Math.abs(t2.x - ANCHO / 2) < 0.01 && Math.abs(t2.y - ALTO / 2) < 0.01, `no está centrado: ${t2.x},${t2.y}`)
     igual(e.temas.filter((x) => x.o < 1).length, 3, 'los demás, apagados:')
+  })
+  await prueba('un subtema es un nodo: sus ideas se unen a él, él al tema, y el zoom lo centra', () => {
+    const g = muchas(3, 9, 0, 0, 3)
+    const r = reloj(40)
+    const ancla = anclaSubtema(g, 't1', 's2', r)!
+    const e = escena({ galaxia: g, reloj: r, foco: 't1', subfoco: 's2', camara: { z: ZOOM_SUBTEMA, ...ancla }, llegadas: {} })
+    const s2 = e.subtemas.find((s) => s.tema === 't1' && s.id === 's2')!
+    cierto(Math.abs(s2.x - ANCHO / 2) < 0.01 && Math.abs(s2.y - ALTO / 2) < 0.01, `no está centrado: ${s2.x},${s2.y}`)
+    const t1 = e.temas.find((x) => x.id === 't1')!
+    const toca = (l: { x1: number; y1: number; x2: number; y2: number }, p: { x: number; y: number }): boolean =>
+      Math.hypot(l.x2 - p.x, l.y2 - p.y) < 0.01 || Math.hypot(l.x1 - p.x, l.y1 - p.y) < 0.01
+    cierto(e.lineas.some((l) => toca(l, s2) && toca(l, t1)), 'el subtema no está unido a su tema')
+    for (const idea of g.ideas.filter((i) => i.temas[0] === 't1' && i.subtemas.t1 === 's2')) {
+      const p = e.ideas.find((x) => x.id === idea.id)!
+      cierto(e.lineas.some((l) => toca(l, p) && toca(l, s2)), `${idea.id} no está unida a su subtema`)
+      igual(p.o, 1, 'las del subtema, encendidas:')
+    }
+    const otra = e.ideas.find((x) => g.ideas.find((i) => i.id === x.id)!.subtemas.t1 === 's0')!
+    cierto(otra.o < 1, 'las de otro subtema, apagadas')
+    igual(anclaSubtema(muchas(2, 3, 0, 0), 't0', 's0', r), null, 'sin subtemas no hay ancla:')
   })
   await prueba('la búsqueda apaga lo que no coincide', () => {
     const g = muchas(2, 3, 0, 2)

@@ -4,6 +4,7 @@
  *   ---
  *   fecha: 2026-12-13T19:12:45.123Z
  *   temas: juegos/zombis, cafe
+ *   reclasificar: sí        (solo si espera a volver a clasificarse)
  *   ---
  *   El texto de la idea, tal cual.
  *
@@ -27,7 +28,8 @@ function escribir(ruta: string, contenido: string): void {
 
 export function aArchivo(idea: Idea): string {
   const temas = idea.temas.map((t) => (idea.subtemas[t] ? `${t}/${idea.subtemas[t]}` : t))
-  return `---\nfecha: ${idea.fecha}\ntemas: ${temas.join(', ')}\n---\n${idea.texto}\n`
+  const marca = idea.reclasificar ? 'reclasificar: sí\n' : ''
+  return `---\nfecha: ${idea.fecha}\ntemas: ${temas.join(', ')}\n${marca}---\n${idea.texto}\n`
 }
 
 /** Lee un archivo de idea. Si no tiene cabecera, todo es texto y la fecha la pone quien llama. */
@@ -36,6 +38,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
   const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(texto)
   if (!m) return { id, texto: texto.trim(), fecha: fechaSiFalta, temas: [], subtemas: {} }
   let fecha = fechaSiFalta
+  let reclasificar = false
   const temas: string[] = []
   const subtemas: Record<string, string> = {}
   for (const linea of m[1].split('\n')) {
@@ -44,6 +47,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
     const clave = linea.slice(0, i).trim()
     const valor = linea.slice(i + 1).trim()
     if (clave === 'fecha' && !Number.isNaN(Date.parse(valor))) fecha = valor
+    if (clave === 'reclasificar') reclasificar = valor === 'sí'
     if (clave === 'temas')
       for (const trozo of valor.split(',')) {
         const [tema, sub] = trozo.split('/').map((s) => s.trim())
@@ -52,7 +56,9 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
         if (sub) subtemas[tema] = sub
       }
   }
-  return { id, texto: m[2].replace(/\n$/, ''), fecha, temas, subtemas }
+  const idea: Idea = { id, texto: m[2].replace(/\n$/, ''), fecha, temas, subtemas }
+  if (reclasificar) idea.reclasificar = true
+  return idea
 }
 
 function nuevoId(fecha: Date): string {
@@ -121,7 +127,7 @@ export class Almacen {
   }
 
   sinClasificar(): Idea[] {
-    return [...this.ideas.values()].filter((i) => i.temas.length === 0)
+    return [...this.ideas.values()].filter((i) => i.temas.length === 0 || i.reclasificar)
   }
 
   guardar(texto: string, ahora = new Date()): Idea {
@@ -139,13 +145,12 @@ export class Almacen {
     return nueva
   }
 
-  /** Vuelve a dejarla sin clasificar (para que Claude Code la lea otra vez). */
-  desclasificar(id: string): Idea {
+  /** La marca para que Claude Code la lea otra vez; mientras, se queda en su tema. */
+  reclasificar(id: string): Idea {
     const idea = this.ideas.get(id)
     if (!idea) throw new Error('Esa idea ya no existe.')
-    const nueva = { ...idea, temas: [], subtemas: {} }
+    const nueva: Idea = idea.temas.length > 0 ? { ...idea, reclasificar: true } : idea
     this.escribirIdea(nueva)
-    this.quitarTemasVacios()
     return nueva
   }
 
@@ -165,7 +170,7 @@ export class Almacen {
     let hechas = 0
     for (const a of asignaciones) {
       const idea = this.ideas.get(a.id)
-      if (!idea || idea.temas.length > 0) continue
+      if (!idea || (idea.temas.length > 0 && !idea.reclasificar)) continue
       const ids: string[] = []
       const subs: Record<string, string> = {}
       for (const { tema: nombre, subtema } of a.temas.slice(0, 2)) {
@@ -176,9 +181,13 @@ export class Almacen {
         if (subtema.trim() && !mismoNombre(subtema, tema.nombre)) subs[tema.id] = this.subtemaPorNombre(tema, subtema).id
       }
       if (ids.length === 0) continue
-      this.escribirIdea({ ...idea, temas: ids, subtemas: subs })
+      const nueva: Idea = { ...idea, temas: ids, subtemas: subs }
+      delete nueva.reclasificar
+      this.escribirIdea(nueva)
       hechas++
     }
+    // Una reclasificada puede dejar vacío el tema (o el subtema) del que sale.
+    this.quitarTemasVacios()
     this.guardarTemas()
     return hechas
   }

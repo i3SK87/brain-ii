@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { MAX_TEXTO } from '@shared/tipos'
 import { Contador } from './piezas/Contador'
 
-/** El cuadro de apuntar: escribes, Ctrl+Enter guarda y se va; Esc se va sin guardar. */
+/** El cuadro de apuntar: escribes, Ctrl+Enter (o el botón Guardar) guarda y se va; Esc se va sin guardar. */
 export function Captura(): React.JSX.Element {
   const [texto, setTexto] = useState('')
   const [pendientes, setPendientes] = useState(0)
@@ -11,7 +11,7 @@ export function Captura(): React.JSX.Element {
 
   useEffect(() => {
     const contar = (): void => {
-      window.brain.galaxia.obtener().then((g) => setPendientes(g.ideas.filter((i) => i.temas.length === 0).length), () => undefined)
+      window.brain.galaxia.obtener().then((g) => setPendientes(g.ideas.filter((i) => i.temas.length === 0 || i.reclasificar).length), () => undefined)
     }
     contar()
     const dejar1 = window.brain.galaxia.alCambiar(contar)
@@ -32,6 +32,18 @@ export function Captura(): React.JSX.Element {
     }
   }, [])
 
+  const guardar = async (): Promise<void> => {
+    if (!texto.trim()) return
+    try {
+      await window.brain.ideas.guardar(texto)
+      setTexto('')
+      setError(null)
+      await window.brain.captura.cerrar()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
   const tecla = async (e: React.KeyboardEvent<HTMLTextAreaElement>): Promise<void> => {
     if (e.key === 'Escape') {
       e.preventDefault()
@@ -42,15 +54,7 @@ export function Captura(): React.JSX.Element {
     }
     if (e.key === 'Enter' && e.ctrlKey) {
       e.preventDefault()
-      if (!texto.trim()) return
-      try {
-        await window.brain.ideas.guardar(texto)
-        setTexto('')
-        setError(null)
-        await window.brain.captura.cerrar()
-      } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
-      }
+      await guardar()
     }
   }
 
@@ -76,11 +80,11 @@ export function Captura(): React.JSX.Element {
         <div className="teclas">
           <Contador largo={texto.length} />
           <span>
-            <kbd>Ctrl+↵</kbd>guardar
-          </span>
-          <span>
             <kbd>Esc</kbd>cerrar
           </span>
+          <button type="button" className="guardar" disabled={!texto.trim()} title="Guardar (Ctrl+Enter)" onClick={() => void guardar()}>
+            Guardar <kbd>Ctrl+↵</kbd>
+          </button>
         </div>
       </div>
     </div>
