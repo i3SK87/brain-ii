@@ -310,7 +310,8 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
     const fase = reloj.fases[tema.id] ?? t
     const abre = 1 + APERTURA * (reloj.abiertos[tema.id] ?? 0)
     const grupos = corrillos(galaxia, tema.id, suyas)
-    const solo = grupos.length === 1
+    // «Solo» es un tema sin subtemas: si su único corrillo es un subtema, va aparte y con su rótulo.
+    const solo = grupos.length === 1 && grupos[0].id === ''
     // Los corrillos, repartidos por igual alrededor del tema y lo bastante lejos para no pisarse.
     // Un subtema con una sola idea la tiene en su centro, justo bajo su rótulo.
     const anillosDe = grupos.map((g) => (!solo && g.ideas.length === 1 ? [{ r: 0, n: 1 }] : anillos(g.ideas.length, solo ? 42 : 15, solo ? 20 : 18)))
