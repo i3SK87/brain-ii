@@ -59,6 +59,17 @@ export function crearCaptura(cargar: (v: BrowserWindow, pagina: 'captura') => vo
   menuDeTexto(ventana)
   ventana.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   ventana.webContents.on('will-navigate', (e) => e.preventDefault())
+  // La primera vez que se enseñaba salía arriba a la izquierda; las siguientes, bien.
+  // Así, al cargar se enseña y se esconde una vez sin que se vea, y la primera de
+  // verdad ya es «la segunda».
+  ventana.webContents.once('did-finish-load', () => {
+    const v = ventana
+    if (!v || v.isVisible()) return
+    v.setOpacity(0)
+    v.showInactive()
+    v.hide()
+    v.setOpacity(1)
+  })
   cargar(ventana, 'captura')
 }
 
@@ -85,8 +96,11 @@ export function mostrarCaptura(): void {
     x = p.x + p.width / 2 - (CAJA.izq + CAJA.ancho / 2)
     y = p.y + p.height / 2 - (CAJA.arriba + CAJA.alto / 2)
   }
-  ventana.setBounds({ x: Math.round(x), y: Math.round(y), width: ANCHO, height: ALTO })
+  const sitio = { x: Math.round(x), y: Math.round(y), width: ANCHO, height: ALTO }
+  ventana.setBounds(sitio)
   ventana.show()
+  // Y otra vez ya enseñada, por si Windows no ha hecho caso a la de antes.
+  ventana.setBounds(sitio)
   ventana.focus()
   ventana.webContents.send('captura:mostrar')
 }
