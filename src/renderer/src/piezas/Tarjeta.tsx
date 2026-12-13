@@ -63,7 +63,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
     if (!hayIdeas) return null
     return (
       <div className="tarjeta vacia">
-        <span className="pista">Pulsa una estrella para leerla</span>
+        <span className="pista">Pulsa un nodo para leerlo</span>
       </div>
     )
   }
