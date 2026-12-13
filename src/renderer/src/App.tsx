@@ -42,6 +42,10 @@ const APERTURA_DURA = 1.4
 /** Lo que se acerca el ratón al cúmulo cerrado para abrirlo, en píxeles del lienzo. */
 const APERTURA_MARGEN = 6
 const suave = (p: number): number => p * p * (3 - 2 * p)
+/** Lo que hay que girar la rueda hacia abajo de seguido para encuadrar: unos cinco golpes de rueda. */
+const GIRO_LARGO = 500
+/** La pausa (ms) que corta un giro largo. */
+const GIRO_PAUSA = 250
 /** Con el ratón encima, las ideas de un tema van a esta fracción de su velocidad. */
 const LENTO = 0.1
 /** Lo que se acerca o aleja cada pulsación de + y −. */
@@ -126,6 +130,8 @@ export function App(): React.JSX.Element {
   const encima = useRef<string | null>(null)
   const arrastre = useRef<{ x: number; y: number; ox: number; oy: number; movido: boolean } | null>(null)
   const fugaces = useRef<Fugaz[]>([])
+  /** Lo que se lleva girado hacia abajo sin parar, para encuadrar con un giro largo. */
+  const giroLargo = useRef({ suma: 0, ultimo: 0 })
   const lienzo = useRef<SVGSVGElement>(null)
   const buscador = useRef<HTMLInputElement>(null)
   const estado = useRef({ galaxia, foco, subfoco })
@@ -357,12 +363,19 @@ export function App(): React.JSX.Element {
   }
 
   const alRodar = (e: React.WheelEvent<SVGSVGElement>): void => {
-    // Rueda hacia abajo: lo mismo que Encuadrar. Hacia arriba, se acerca a lo que hay bajo el ratón.
-    if (e.deltaY > 0) return encuadrar()
     const p = aLienzo(e)
     if (!p) return
     const lineas = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 800 : 1
-    zoom(Math.exp(-e.deltaY * lineas * 0.0015), p)
+    const d = e.deltaY * lineas
+    // Un giro largo y seguido hacia abajo (sin pausas de más de un cuarto de segundo) encuadra.
+    const ahora = performance.now()
+    const g = giroLargo.current
+    giroLargo.current = d > 0 && ahora - g.ultimo < GIRO_PAUSA ? { suma: g.suma + d, ultimo: ahora } : { suma: Math.max(0, d), ultimo: ahora }
+    if (giroLargo.current.suma >= GIRO_LARGO) {
+      giroLargo.current = { suma: 0, ultimo: 0 }
+      return encuadrar()
+    }
+    zoom(Math.exp(-d * 0.0015), p)
   }
 
   // La tarjeta: las ideas de su mismo tema, para pasar de una a otra.
