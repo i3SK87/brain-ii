@@ -28,7 +28,7 @@ body { margin: 0; background: var(--fondo); color: var(--texto); font-family: va
 .pinchable:focus { outline: none; }
 .pinchable:focus-visible circle.punto { stroke: var(--texto); stroke-width: 1; }
 .rotulo-tema { font: 600 11px var(--mono); letter-spacing: .14em; }
-.rotulo-subtema { font: 400 9px var(--mono); letter-spacing: .12em; fill-opacity: .8; }
+.rotulo-subtema { font: 600 11px var(--mono); letter-spacing: .14em; fill-opacity: .8; }
 .galaxia > svg { cursor: grab; touch-action: none; }
 .galaxia > svg.arrastrando, .galaxia > svg.arrastrando .pinchable { cursor: grabbing; }
 
@@ -85,7 +85,7 @@ kbd { font: 400 inherit var(--mono); border: 1px solid var(--borde-fuerte); bord
 
 /* El buscador */
 /* min-width: su ancho en reposo, para que no encoja al ocultarse Ctrl+F mientras se escribe. */
-.buscador { position: relative; flex: 0 0 auto; min-width: 249px; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; color: var(--apagado); }
+.buscador { position: relative; flex: 0 0 auto; min-width: 278px; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; color: var(--apagado); }
 .buscador:focus-within { border-color: #3a3a42; color: var(--claro); }
 /* Lo justo para lo que se lee (el texto de ayuda o lo escrito), sin hueco a la derecha. */
 .buscador input { field-sizing: content; max-width: 260px; min-width: 0; height: 100%; background: none; border: 0; color: var(--texto); font: 400 12px var(--mono); }

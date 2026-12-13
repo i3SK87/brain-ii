@@ -39,8 +39,10 @@ const CADA_MS = 33
 const CAMARA_RAPIDEZ = 6
 /** Lo que tarda un tema en abrirse o cerrarse del todo al pasar el ratón, en segundos (con arranque y frenada suaves). */
 const APERTURA_DURA = 1.4
-/** Lo que se acerca el ratón al cúmulo cerrado para abrirlo, en píxeles del lienzo. */
-const APERTURA_MARGEN = 6
+/** Lo cerca que tiene que estar el ratón de algo de un tema (su punto, un subtema o una idea) para abrirlo, en píxeles del lienzo. */
+const APERTURA_ENTRA = 22
+/** Ya abierto, lo que puede alejarse de lo más cercano del tema sin que se cierre. */
+const APERTURA_SIGUE = 36
 const suave = (p: number): number => p * p * (3 - 2 * p)
 /** Lo que hay que girar la rueda hacia abajo de seguido para encuadrar: unos cinco golpes de rueda. */
 const GIRO_LARGO = 500
@@ -188,19 +190,30 @@ export function App(): React.JSX.Element {
     return { z: v.z, x: ancla.x + v.ox, y: ancla.y + v.oy }
   }, [])
 
-  /** El tema que tiene el ratón encima: el más cercano cuyo cúmulo lo cubre. */
+  /**
+   * El tema que tiene el ratón encima: el que tiene algo suyo (su punto, uno
+   * de sus subtemas o una de sus ideas) pegado al ratón. Ya abierto, aguanta
+   * con algo más de margen, para que no parpadee.
+   */
   const temaBajoPuntero = useCallback((): string | null => {
     const p = puntero.current
     const e = ultimaEscena.current
     if (!p || !e || arrastre.current?.movido) return null
+    const cerca = new Map<string, number>()
+    const anotar = (tema: string, x: number, y: number): void => {
+      const d = Math.hypot(p.x - x, p.y - y)
+      if (d < (cerca.get(tema) ?? Infinity)) cerca.set(tema, d)
+    }
+    for (const t of e.temas) anotar(t.id, t.x, t.y)
+    for (const s of e.subtemas) anotar(s.tema, s.x, s.y)
+    const temasDe = new Map(estado.current.galaxia.ideas.map((i) => [i.id, i.temas]))
+    for (const n of e.ideas) if (n.hueco === null) for (const t of temasDe.get(n.id) ?? []) anotar(t, n.x, n.y)
     let mejor: string | null = null
     let dist = Infinity
-    for (const t of e.temas) {
-      const d = Math.hypot(p.x - t.x, p.y - t.y)
-      // Para abrirse hay que entrar en el cúmulo cerrado; ya abierto, aguanta mientras se siga encima.
-      const alcance = (encima.current === t.id ? t.radio : t.radioCerrado) + APERTURA_MARGEN
+    for (const [tema, d] of cerca) {
+      const alcance = encima.current === tema ? APERTURA_SIGUE : APERTURA_ENTRA
       if (d < alcance && d < dist) {
-        mejor = t.id
+        mejor = tema
         dist = d
       }
     }
