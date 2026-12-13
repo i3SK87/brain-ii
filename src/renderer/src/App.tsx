@@ -276,10 +276,8 @@ export function App(): React.JSX.Element {
     [objetivo, repintar]
   )
 
-  const encuadrar = useCallback(() => {
-    vista.current = { z: estado.current.foco ? ZOOM_TEMA : 1, ox: 0, oy: 0 }
-    repintar()
-  }, [repintar])
+  /** Encuadrar: vuelta a la galaxia entera, también desde dentro de un tema (lo sale). */
+  const encuadrar = useCallback(() => enfocar(null), [enfocar])
 
   /** Del ratón a las coordenadas del lienzo de 1280 × 800. */
   const aLienzo = (e: { clientX: number; clientY: number }): Punto | null => {
