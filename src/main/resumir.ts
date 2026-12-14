@@ -1,13 +1,18 @@
 /**
  * De lo dicho en una nota de voz (ya pasado a texto) a una nota de 140
- * caracteres, con Claude Code como al clasificar: Haiku, sin herramientas,
+ * caracteres, con Claude Code como al clasificar pero con Sonnet: probado con
+ * audios de hasta 5 minutos, Haiku se dejaba el segundo tema si se hablaba
+ * de dos, y Sonnet además tardaba menos. Sin herramientas,
  * sin guardar la sesión y con un esquema que obliga a contestar `{ nota }`.
  * La transcripción va por la entrada estándar y no se guarda en ningún sitio.
  */
 import { mkdirSync } from 'node:fs'
 import { MAX_TEXTO } from '@shared/tipos'
 import { recortarNota } from '@shared/voz'
-import { MODELO, buscarClaude, lanzarClaude, leerSalida, type Lanzador } from './clasificar'
+import { buscarClaude, lanzarClaude, leerSalida, type Lanzador } from './clasificar'
+
+/** El modelo que resume las notas de voz (clasificar sigue con Haiku). */
+export const MODELO_RESUMEN = 'sonnet'
 
 export const ESQUEMA_NOTA = {
   type: 'object',
@@ -68,7 +73,7 @@ export function interpretarNota(salida: string): string {
 export async function resumir(transcripcion: string, cwd: string, lanzar: Lanzador = lanzarClaude, exe = buscarClaude()): Promise<string> {
   if (!exe) throw new Error('No encuentro Claude Code en este equipo.')
   mkdirSync(cwd, { recursive: true })
-  const args = ['-p', '--model', MODELO, '--tools', '', '--json-schema', JSON.stringify(ESQUEMA_NOTA), '--output-format', 'json', '--no-session-persistence']
+  const args = ['-p', '--model', MODELO_RESUMEN, '--tools', '', '--json-schema', JSON.stringify(ESQUEMA_NOTA), '--output-format', 'json', '--no-session-persistence']
   const nota = interpretarNota(await lanzar(exe, args, promptResumen(transcripcion), cwd))
   if (nota.length <= MAX_TEXTO) return nota
   const corta = interpretarNota(await lanzar(exe, args, promptAcortar(nota), cwd))

@@ -249,7 +249,7 @@ async function main(): Promise<void> {
     const nota = await resumir('vale pues eso, notas de voz', carpeta, falso, 'claude.exe')
     igual(nota, 'Añadir notas de voz a BRAIN II con su propio atajo')
     cierto(entrada === promptResumen('vale pues eso, notas de voz') && entrada.includes('140'), 'el prompt no va por la entrada')
-    cierto(opciones.includes('--json-schema') && opciones.includes('haiku'), 'faltan opciones')
+    cierto(opciones.includes('--json-schema') && opciones.includes('sonnet'), 'faltan opciones')
     await lanza(() => interpretarNota(JSON.stringify({ is_error: false, structured_output: { nota: '  ' } })), /no ha devuelto/)
   })
   await prueba('si la nota pasa de 140, Claude la acorta; cortar es lo último', async () => {
