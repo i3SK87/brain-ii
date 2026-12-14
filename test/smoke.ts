@@ -13,7 +13,7 @@ import { buscarClaude, clasificar, construirPrompt, interpretar, type Lanzador }
 import { ALTO, ANCHO, CAMARA_NORMAL, ZOOM_TEMA, anclaTema, escena, type Reloj } from '../src/shared/galaxia'
 import { PALETA, aId, colorLibre, leerEtiqueta, nombreLimpio } from '../src/shared/temas'
 import { aAcelerador, aTexto } from '../src/shared/atajos'
-import { aWav, haySonido, limpiarTranscripcion, recortarNota } from '../src/shared/voz'
+import { aWav, haySonido, limpiarTranscripcion, recortarNota, vigilarSilencio } from '../src/shared/voz'
 import { interpretarNota, promptAcortar, promptResumen, resumir } from '../src/main/resumir'
 import type { Galaxia, Idea } from '../src/shared/tipos'
 import { esEnlaceWeb, sinHechas, trozosConEnlaces } from '../src/shared/vista'
@@ -361,6 +361,23 @@ async function main(): Promise<void> {
       cierto(!g.temas.some((t) => t.nombre === 'Alquiler'), 'ha vuelto a crear el tema juntado')
       igual(g.ideas.find((n) => n.id === v.id)!.temas, [g.temas.find((t) => t.nombre === 'Obras')!.id])
     })
+  }
+
+  console.log('Parar solo al callarse')
+  {
+    const voz = 0.1
+    const nada = 0.002
+    /** Pasa una secuencia de [volumen, ms que dura] cada 100 ms y dice en qué ms paró (o null). */
+    const cuandoPara = (tramos: Array<[number, number]>): number | null => {
+      const v = vigilarSilencio(3000)
+      let t = 0
+      for (const [rms, dura] of tramos)
+        for (let i = 0; i < dura; i += 100, t += 100) if (v(rms, t)) return t
+      return null
+    }
+    await prueba('tras hablar, tres segundos callado lo para', () => igual(cuandoPara([[nada, 1000], [voz, 2000], [nada, 5000]]), 6000))
+    await prueba('las pausas cortas al hablar no lo paran', () => igual(cuandoPara([[voz, 1500], [nada, 2000], [voz, 1500], [nada, 2500]]), null))
+    await prueba('sin haber hablado no para (ni con un golpe suelto)', () => igual(cuandoPara([[nada, 4000], [voz, 100], [nada, 6000]]), null))
   }
 
   console.log('Notas de voz con su audio')

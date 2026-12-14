@@ -1,7 +1,7 @@
 /**
  * Las notas de voz. Con su atajo empieza a grabar y sale una ventanita en el
  * centro de la pantalla con el tiempo y un botón de parar; con el atajo otra
- * vez (o el botón) para. El audio se guarda siempre, junto a la nota.
+ * vez, el botón o tres segundos callado después de hablar, para. El audio se guarda siempre, junto a la nota.
  *
  * Con Claude, además, Whisper lo pasa a texto en el propio equipo y Claude
  * Code lo resume en 140 caracteres: ese resumen es el texto de la nota. Sin

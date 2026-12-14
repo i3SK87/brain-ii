@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { MUESTREO, aWav, haySonido, type EstadoVoz } from '@shared/voz'
+import { MUESTREO, aWav, haySonido, vigilarSilencio, type EstadoVoz } from '@shared/voz'
 import { aTexto } from '@shared/atajos'
 
 interface EnCurso {
@@ -8,6 +8,32 @@ interface EnCurso {
   trozos: Blob[]
   /** Se cumple cuando la grabadora ha soltado lo último. */
   acabado: Promise<void>
+  /** Lo que escucha el volumen para parar solo tras un silencio. */
+  oido: { ctx: AudioContext; reloj: ReturnType<typeof setInterval> }
+}
+
+/**
+ * Escucha el volumen del micrófono cada 100 ms: tras hablar y quedarse
+ * callado unos segundos, para la grabación como el botón Parar.
+ */
+function escucharSilencio(pista: MediaStream, alCallar: () => void): EnCurso['oido'] {
+  const ctx = new AudioContext()
+  const analizador = ctx.createAnalyser()
+  analizador.fftSize = 2048
+  ctx.createMediaStreamSource(pista).connect(analizador)
+  const datos = new Float32Array(analizador.fftSize)
+  const vigilar = vigilarSilencio()
+  let parado = false
+  const reloj = setInterval(() => {
+    analizador.getFloatTimeDomainData(datos)
+    let suma = 0
+    for (const v of datos) suma += v * v
+    if (!parado && vigilar(Math.sqrt(suma / datos.length), performance.now())) {
+      parado = true
+      alCallar()
+    }
+  }, 100)
+  return { ctx, reloj }
 }
 
 /** De lo grabado (webm con opus) a muestras de 16 kHz, mono, 16 bits, que es lo que quiere Whisper. */
@@ -54,6 +80,8 @@ export function Grabacion(): React.JSX.Element | null {
         return
       }
       grabacion.current = null
+      clearInterval(g.oido.reloj)
+      void g.oido.ctx.close()
       g.grabadora.stop()
       await g.acabado
       for (const p of g.pista.getTracks()) p.stop()
@@ -78,7 +106,9 @@ export function Grabacion(): React.JSX.Element | null {
         grabadora.addEventListener('dataavailable', (e) => e.data.size > 0 && trozos.push(e.data))
         // Por trozos de un segundo, para no tener una grabación larga entera en un solo búfer.
         grabadora.start(1000)
-        grabacion.current = { pista, grabadora, trozos, acabado }
+        // Callado tras hablar: se para solo, como con el botón (el proceso principal lleva la cuenta).
+        const oido = escucharSilencio(pista, () => void window.brain.voz.alternar())
+        grabacion.current = { pista, grabadora, trozos, acabado, oido }
         if (pararAlEmpezar.current) await parar()
       } catch (e) {
         void window.brain.voz.fallo(errorDeMicro(e))
