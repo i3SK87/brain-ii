@@ -734,7 +734,7 @@ export function App(): React.JSX.Element {
         viewBox={`0 0 ${ANCHO} ${ALTO}`}
         preserveAspectRatio="xMidYMid meet"
         role="img"
-        aria-label="Galaxia de ideas"
+        aria-label="Red de ideas"
         onPointerMove={alMover}
         onPointerDown={alPulsar}
         onPointerUp={alSoltar}
@@ -756,7 +756,7 @@ export function App(): React.JSX.Element {
           className="pinchable"
           role="button"
           tabIndex={0}
-          aria-label="Encuadrar toda la galaxia"
+          aria-label="Encuadrar toda la red"
           onClick={encuadrar}
           onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && encuadrar()}
           transform={`translate(${esc.sol.x.toFixed(1)} ${esc.sol.y.toFixed(1)}) scale(${esc.solEscala.toFixed(3)})`}
@@ -808,7 +808,7 @@ export function App(): React.JSX.Element {
             className="pinchable"
             role="button"
             tabIndex={0}
-            aria-label={foco === x.id ? 'Volver a toda la galaxia' : `Acercar a ${x.nombre}`}
+            aria-label={foco === x.id ? 'Volver a toda la red' : `Acercar a ${x.nombre}`}
             onClick={() => enfocar(foco === x.id ? null : x.id)}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && enfocar(foco === x.id ? null : x.id)}
             style={{ opacity: x.o, transition: 'opacity .6s ease' }}
@@ -965,8 +965,8 @@ export function App(): React.JSX.Element {
             <>
               <span className="barra-sep">/</span>
               <span className="tema-foco">{temaFoco.nombre.toLocaleUpperCase('es-ES')}</span>
-              <button type="button" className="enlace" title="Toda la galaxia" onClick={() => enfocar(null)}>
-                ←<span className="largo"> Toda la galaxia</span>
+              <button type="button" className="enlace" title="Toda la red" onClick={() => enfocar(null)}>
+                ←<span className="largo"> Toda la red</span>
               </button>
             </>
           )}
@@ -976,8 +976,8 @@ export function App(): React.JSX.Element {
           <button
             type="button"
             className={modo === 'lista' ? 'rueda abierta' : 'rueda'}
-            title={modo === 'lista' ? 'Ver la galaxia' : 'Ver la lista'}
-            aria-label={modo === 'lista' ? 'Ver la galaxia' : 'Ver todas las notas en una lista'}
+            title={modo === 'lista' ? 'Ver la red' : 'Ver la lista'}
+            aria-label={modo === 'lista' ? 'Ver la red' : 'Ver todas las notas en una lista'}
             aria-pressed={modo === 'lista'}
             onClick={() => setModo((v) => (v === 'lista' ? 'galaxia' : 'lista'))}
           >
