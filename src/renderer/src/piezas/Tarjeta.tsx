@@ -38,6 +38,8 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
   /** Tras editar una idea con tema: ¿se vuelve a clasificar o se queda donde está? */
   const [preguntar, setPreguntar] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** Recién copiada: el icono pasa a ser una marca un momento. */
+  const [copiada, setCopiada] = useState(false)
   const campo = useRef<HTMLTextAreaElement>(null)
 
   // Otra idea: fuera lo que estuviera a medias.
@@ -45,8 +47,15 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
     setEditando(false)
     setConfirmar(false)
     setPreguntar(false)
+    setCopiada(false)
     setError(null)
   }, [idea?.id])
+
+  useEffect(() => {
+    if (!copiada) return
+    const reloj = setTimeout(() => setCopiada(false), 1500)
+    return () => clearTimeout(reloj)
+  }, [copiada])
 
   useEffect(() => {
     if (!confirmar) return
@@ -91,6 +100,15 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
     }
   }
 
+  const copiar = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(idea.texto)
+      setCopiada(true)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
   const borrar = async (): Promise<void> => {
     if (!confirmar) return setConfirmar(true)
     try {
@@ -116,6 +134,28 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
             </span>
             <button type="button" className="flecha" aria-label="Idea siguiente del tema (→)" title="Siguiente (→)" onClick={() => alPasar(1)}>
               ›
+            </button>
+          </div>
+        )}
+        {!editando && (
+          <div className="pasar copiar">
+            <button
+              type="button"
+              className="flecha"
+              aria-label={copiada ? 'Copiada' : 'Copiar el texto'}
+              title={copiada ? 'Copiada' : 'Copiar'}
+              onClick={() => void copiar()}
+            >
+              {copiada ? (
+                <svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true">
+                  <path d="M2.5 6.8 5.2 9.4 10.5 3.8" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              ) : (
+                <svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true">
+                  <rect x="4.15" y="4.15" width="7.2" height="7.2" rx="1.4" stroke="currentColor" strokeWidth="1.2" fill="none" />
+                  <path d="M8.85 2.6V2.4a1.4 1.4 0 0 0-1.4-1.4H2.4A1.4 1.4 0 0 0 1 2.4v5.05a1.4 1.4 0 0 0 1.4 1.4h.2" stroke="currentColor" strokeWidth="1.2" fill="none" />
+                </svg>
+              )}
             </button>
           </div>
         )}

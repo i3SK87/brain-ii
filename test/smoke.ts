@@ -10,8 +10,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Almacen, aArchivo, deArchivo } from '../src/main/almacen'
 import { buscarClaude, clasificar, construirPrompt, interpretar, type Lanzador } from '../src/main/clasificar'
-import { ALTO, ANCHO, CAMARA_NORMAL, ZOOM_SUBTEMA, ZOOM_TEMA, anclaSubtema, anclaTema, escena, type Reloj } from '../src/shared/galaxia'
-import { aId, nombreLimpio } from '../src/shared/temas'
+import { ALTO, ANCHO, CAMARA_NORMAL, ZOOM_TEMA, anclaTema, escena, type Reloj } from '../src/shared/galaxia'
+import { PALETA, aId, colorLibre, nombreLimpio } from '../src/shared/temas'
 import { aAcelerador, aTexto } from '../src/shared/atajos'
 import type { Galaxia, Idea } from '../src/shared/tipos'
 
@@ -128,6 +128,23 @@ async function main(): Promise<void> {
     igual(almacen.galaxia().temas.some((t) => t.nombre === 'Destino'), true)
     almacen.borrar(d.id)
   })
+  await prueba('dos temas no comparten color: ni al crearse ni si ya venían repetidos', () => {
+    const cuantos = almacen.galaxia().temas.length
+    const nuevas = Array.from({ length: 13 }, (_, k) => almacen.guardar(`Idea de color ${k}`))
+    almacen.aplicar(nuevas.map((n, k) => ({ id: n.id, temas: [{ tema: `Color ${k}`, subtema: '' }] })))
+    const colores = almacen.galaxia().temas.map((t) => t.color)
+    igual(colores.length, cuantos + 13)
+    igual(new Set(colores).size, colores.length, 'repetidos al crearse:')
+    const json = JSON.parse(readFileSync(join(carpeta, 'temas.json'), 'utf8')) as { color: string }[]
+    json[2].color = json[0].color
+    json[5].color = json[1].color
+    writeFileSync(join(carpeta, 'temas.json'), JSON.stringify(json))
+    const otra = new Almacen(carpeta)
+    const tras = otra.galaxia().temas.map((t) => t.color)
+    igual(new Set(tras).size, tras.length, 'repetidos tras reabrir:')
+    igual(tras[0], json[0].color, 'el primero conserva el suyo:')
+    for (const n of nuevas) otra.borrar(n.id)
+  })
   await prueba('un temas.json roto no tumba la app y las ideas vuelven a estar sin clasificar', () => {
     writeFileSync(join(carpeta, 'temas.json'), '{roto')
     const otra = new Almacen(carpeta)
@@ -141,6 +158,17 @@ async function main(): Promise<void> {
     igual(aId('Café'), 'cafe')
     igual(aId('¿¿??'), 'tema')
     igual(nombreLimpio('  café   de  especialidad '), 'Café de especialidad')
+  })
+  await prueba('colores libres: primero la paleta, luego otros nuevos que no se repiten', () => {
+    igual(colorLibre([]), PALETA[0])
+    igual(colorLibre([PALETA[0], PALETA[2]]), PALETA[1])
+    const usados = [...PALETA]
+    for (let k = 0; k < 30; k++) {
+      const c = colorLibre(usados)
+      cierto(/^#[0-9a-f]{6}$/.test(c), `color raro: ${c}`)
+      cierto(!usados.includes(c), `repetido: ${c}`)
+      usados.push(c)
+    }
   })
 
   console.log('Atajos')
@@ -234,14 +262,15 @@ async function main(): Promise<void> {
       console.log(`      x ${peor.x.map((v) => v.toFixed(0)).join('–')}, y ${peor.y.map((v) => v.toFixed(0)).join('–')}`)
     })
   }
-  await prueba('con subtemas, las ideas se juntan por corrillos y salen sus rótulos', () => {
+  await prueba('las ideas con subtema giran alrededor de su tema, unidas a él, sin nodos de subtema', () => {
     const g = muchas(2, 9, 0, 0, 3)
     const e = escena({ galaxia: g, reloj: reloj(5), foco: null, camara: CAMARA_NORMAL, llegadas: {} })
-    igual(e.subtemas.filter((s) => s.tema === 't0').map((s) => s.id), ['s0', 's1', 's2'])
+    cierto(!('subtemas' in e), 'sigue habiendo nodos de subtema')
+    const t0 = e.temas.find((x) => x.id === 't0')!
     for (const idea of g.ideas.filter((i) => i.temas[0] === 't0')) {
       const p = e.ideas.find((x) => x.id === idea.id)!
-      const d = e.subtemas.filter((s) => s.tema === 't0').map((s) => ({ id: s.id, d: Math.hypot(s.x - p.x, s.y - p.y) }))
-      igual(d.sort((x, y) => x.d - y.d)[0].id, idea.subtemas.t0, `${idea.id} lejos de su corrillo:`)
+      cierto(e.lineas.some((l) => Math.hypot(l.x1 - p.x, l.y1 - p.y) < 0.01 && Math.hypot(l.x2 - t0.x, l.y2 - t0.y) < 0.01), `${idea.id} no está unida a su tema`)
+      cierto(Math.hypot(p.x - t0.x, p.y - t0.y) < 90, `${idea.id} lejos de su tema`)
     }
   })
   await prueba('con el ratón encima, un tema se abre y sus ideas se separan', () => {
@@ -273,26 +302,6 @@ async function main(): Promise<void> {
     const t2 = e.temas.find((x) => x.id === 't2')!
     cierto(Math.abs(t2.x - ANCHO / 2) < 0.01 && Math.abs(t2.y - ALTO / 2) < 0.01, `no está centrado: ${t2.x},${t2.y}`)
     igual(e.temas.filter((x) => x.o < 1).length, 3, 'los demás, apagados:')
-  })
-  await prueba('un subtema es un nodo: sus ideas se unen a él, él al tema, y el zoom lo centra', () => {
-    const g = muchas(3, 9, 0, 0, 3)
-    const r = reloj(40)
-    const ancla = anclaSubtema(g, 't1', 's2', r)!
-    const e = escena({ galaxia: g, reloj: r, foco: 't1', subfoco: 's2', camara: { z: ZOOM_SUBTEMA, ...ancla }, llegadas: {} })
-    const s2 = e.subtemas.find((s) => s.tema === 't1' && s.id === 's2')!
-    cierto(Math.abs(s2.x - ANCHO / 2) < 0.01 && Math.abs(s2.y - ALTO / 2) < 0.01, `no está centrado: ${s2.x},${s2.y}`)
-    const t1 = e.temas.find((x) => x.id === 't1')!
-    const toca = (l: { x1: number; y1: number; x2: number; y2: number }, p: { x: number; y: number }): boolean =>
-      Math.hypot(l.x2 - p.x, l.y2 - p.y) < 0.01 || Math.hypot(l.x1 - p.x, l.y1 - p.y) < 0.01
-    cierto(e.lineas.some((l) => toca(l, s2) && toca(l, t1)), 'el subtema no está unido a su tema')
-    for (const idea of g.ideas.filter((i) => i.temas[0] === 't1' && i.subtemas.t1 === 's2')) {
-      const p = e.ideas.find((x) => x.id === idea.id)!
-      cierto(e.lineas.some((l) => toca(l, p) && toca(l, s2)), `${idea.id} no está unida a su subtema`)
-      igual(p.o, 1, 'las del subtema, encendidas:')
-    }
-    const otra = e.ideas.find((x) => g.ideas.find((i) => i.id === x.id)!.subtemas.t1 === 's0')!
-    cierto(otra.o < 1, 'las de otro subtema, apagadas')
-    igual(anclaSubtema(muchas(2, 3, 0, 0), 't0', 's0', r), null, 'sin subtemas no hay ancla:')
   })
   await prueba('la búsqueda apaga lo que no coincide', () => {
     const g = muchas(2, 3, 0, 2)

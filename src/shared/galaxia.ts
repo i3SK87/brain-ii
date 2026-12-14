@@ -9,10 +9,6 @@
  * Los giros no salen del reloj directamente sino de «fases» que avanza quien
  * pinta: así un tema puede frenar (al pasar el ratón por encima) sin que sus
  * ideas den un salto.
- *
- * Dentro de cada tema, las ideas se juntan por subtema: cada subtema es un
- * nodo propio (una capa más) que gira alrededor del tema, unido a él, y sus
- * ideas giran alrededor del subtema, unidas a él.
  */
 import type { Galaxia, Idea } from './tipos'
 
@@ -43,7 +39,6 @@ const APERTURA = 1.1
 const MEDIO_MINIMO = 220
 
 export const ZOOM_TEMA = 2.4
-export const ZOOM_SUBTEMA = 4.6
 export const ZOOM_MIN = 0.5
 export const ZOOM_MAX = 6
 
@@ -90,15 +85,6 @@ export interface TemaEnEscena extends Punto {
   radio: number
 }
 
-export interface SubtemaEnEscena extends Punto {
-  tema: string
-  id: string
-  nombre: string
-  color: string
-  /** Opacidad: se apaga si se mira otro tema u otro subtema. */
-  o: number
-}
-
 export interface IdeaEnEscena extends Punto {
   id: string
   color: string
@@ -121,7 +107,6 @@ export interface Linea {
 
 export interface Escena {
   temas: TemaEnEscena[]
-  subtemas: SubtemaEnEscena[]
   ideas: IdeaEnEscena[]
   lineas: Linea[]
   rayos: Linea[]
@@ -133,7 +118,7 @@ export interface Escena {
   polvo: string
 }
 
-/** Lo que separa, como mínimo, dos ideas vecinas de un corrillo (en el plano, sin abrir). */
+/** Lo que separa, como mínimo, dos ideas vecinas de un tema (en el plano, sin abrir). */
 const ESPACIO = 22
 
 /**
@@ -236,50 +221,17 @@ export interface Entrada {
   reloj: Reloj
   /** El tema elegido: los demás se apagan. */
   foco: string | null
-  /** Dentro del tema elegido, el subtema elegido: lo demás del tema se apaga. */
-  subfoco?: string | null
   camara: Camara
   llegadas: Record<string, Llegada>
   /** Si hay búsqueda, las ideas que coinciden; las demás se apagan. */
   resaltar?: Set<string> | null
 }
 
-/** Los subtemas de un tema con alguna idea de un solo tema, en su orden. */
-function corrillos(galaxia: Galaxia, temaId: string, ideas: Idea[]): { id: string; ideas: Idea[] }[] {
-  const tema = galaxia.temas.find((t) => t.id === temaId)
-  const orden = new Map((tema?.subtemas ?? []).map((s, i) => [s.id, i]))
-  const grupos = new Map<string, Idea[]>()
-  for (const idea of ideas) {
-    const sub = idea.subtemas[temaId]
-    const clave = sub && orden.has(sub) ? sub : ''
-    if (!grupos.has(clave)) grupos.set(clave, [])
-    grupos.get(clave)!.push(idea)
-  }
-  return [...grupos.entries()]
-    .sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : orden.get(a)! - orden.get(b)!))
-    .map(([id, lista]) => ({ id, ideas: lista }))
-}
-
-/** Un corrillo de un tema: su centro en el plano y dónde va cada una de sus ideas. */
-interface Corrillo {
-  /** El id de su subtema, o '' para las ideas del tema sin subtema. */
-  id: string
-  centro: Punto
-  ideas: { idea: Idea; p: Punto }[]
-}
-
 /**
- * Cómo se reparten en el plano las ideas de un solo tema. Sin subtemas, giran
- * alrededor del tema. Con subtemas, cada subtema es un nodo que gira alrededor
- * del tema, lo bastante lejos para no pisarse, con sus ideas en anillos a su
- * alrededor.
+ * Dónde va en el plano cada idea de un solo tema: en anillos alrededor del
+ * tema. También lo que ocupa el cúmulo, para saber su radio.
  */
-function disponer(
-  galaxia: Galaxia,
-  temaId: string,
-  base: Punto,
-  reloj: Reloj
-): { solo: boolean; corrillos: Corrillo[]; alcance: number } {
+function disponer(galaxia: Galaxia, temaId: string, base: Punto, reloj: Reloj): { ideas: { idea: Idea; p: Punto }[]; alcance: number } {
   const validos = new Set(galaxia.temas.map((x) => x.id))
   const suyas = [...galaxia.ideas].sort(ordenPorFecha).filter((i) => {
     const v = i.temas.filter((id) => validos.has(id))
@@ -287,45 +239,20 @@ function disponer(
   })
   const fase = reloj.fases[temaId] ?? reloj.t
   const abre = 1 + APERTURA * (reloj.abiertos[temaId] ?? 0)
-  const grupos = corrillos(galaxia, temaId, suyas)
-  // «Solo» es un tema sin subtemas: sus ideas, alrededor del tema mismo.
-  const solo = grupos.length === 1 && grupos[0].id === ''
-  const anillosDe = grupos.map((g) => anillos(g.ideas.length, solo ? 42 : 24, solo ? 20 : 18))
-  const radioMayor = Math.max(0, ...anillosDe.map((a) => a.at(-1)?.r ?? 0))
-  const n = grupos.length
-  const dist = solo ? 0 : Math.max(radioMayor + 56, 96, n > 1 ? (2 * radioMayor + 2 * ESPACIO) / (2 * Math.sin(Math.PI / n)) : 0)
-  let alcance = 30
-  const fuera = grupos.map((g, kk) => {
-    // Cada corrillo gira muy despacio alrededor del tema.
-    const ac = (kk * 2 * Math.PI) / n + 0.6 + fase * 0.05
-    const centro = { x: base.x + Math.cos(ac) * dist * abre, y: base.y + Math.sin(ac) * dist * abre }
-    const ideas: Corrillo['ideas'] = []
-    let j = 0
-    anillosDe[kk].forEach((anillo, m) => {
-      for (let q = 0; q < anillo.n; q++, j++) {
-        const a = (q * 2 * Math.PI) / anillo.n + m * 0.7 + fase * (6 / anillo.r)
-        const r = anillo.r * abre
-        ideas.push({ idea: g.ideas[j], p: { x: centro.x + Math.cos(a) * r, y: centro.y + Math.sin(a) * r } })
-      }
-    })
-    const rMax = anillosDe[kk].at(-1)?.r ?? 0
-    alcance = Math.max(alcance, (dist + rMax) * abre + 8)
-    return { id: g.id, centro, ideas }
+  const ideas: { idea: Idea; p: Punto }[] = []
+  let j = 0
+  const lista = anillos(suyas.length, 42, 20)
+  lista.forEach((anillo, m) => {
+    for (let q = 0; q < anillo.n; q++, j++) {
+      const a = (q * 2 * Math.PI) / anillo.n + m * 0.7 + fase * (6 / anillo.r)
+      const r = anillo.r * abre
+      ideas.push({ idea: suyas[j], p: { x: base.x + Math.cos(a) * r, y: base.y + Math.sin(a) * r } })
+    }
   })
-  return { solo, corrillos: fuera, alcance }
+  return { ideas, alcance: Math.max(30, (lista.at(-1)?.r ?? 0) * abre + 8) }
 }
 
-/** Dónde está el subtema `sub` del tema `tema` en el lienzo, sin cámara: a lo que se ancla la cámara al acercarse a él. */
-export function anclaSubtema(galaxia: Galaxia, tema: string, sub: string, reloj: Reloj): Punto | null {
-  const i = galaxia.temas.findIndex((x) => x.id === tema)
-  if (i < 0) return null
-  const base = mecer(centrosTemas(galaxia.temas.length)[i], i, reloj.t)
-  const d = disponer(galaxia, tema, base, reloj)
-  const c = d.solo ? null : d.corrillos.find((x) => x.id === sub)
-  return c ? proyectar(c.centro, reloj.giro, escalaParaCaber(galaxia.temas.length)) : null
-}
-
-export function escena({ galaxia, reloj, foco, subfoco = null, camara, llegadas, resaltar }: Entrada): Escena {
+export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Entrada): Escena {
   const { t } = reloj
   const k = escalaParaCaber(galaxia.temas.length)
   const pantalla = (p: Punto): Punto => {
@@ -343,18 +270,10 @@ export function escena({ galaxia, reloj, foco, subfoco = null, camara, llegadas,
 
   const ideas: IdeaEnEscena[] = []
   const lineas: Linea[] = []
-  const subtemas: SubtemaEnEscena[] = []
   const radioTema = new Map<string, number>()
 
-  /** Dentro de lo que se mira: su tema y, si se mira un subtema, ese subtema. */
-  const mirada = (idea: Idea, temasValidos: string[]): boolean =>
-    dentro(temasValidos) && (!foco || !subfoco || idea.subtemas[foco] === subfoco)
-
-  /**
-   * Una idea en su órbita: la pone en escena, con su viaje si acaba de
-   * clasificarse. Se une a su subtema si lo tiene (`nodo`); si no, a sus temas.
-   */
-  const colocar = (idea: Idea, temasValidos: string[], orbita: Punto, nodo: Punto | null = null): void => {
+  /** Una idea en su órbita, unida a sus temas: la pone en escena, con su viaje si acaba de clasificarse. */
+  const colocar = (idea: Idea, temasValidos: string[], orbita: Punto): void => {
     const ll = llegadas[idea.id]
     const p = ll ? limitar((t - ll.t0) / VIAJE) : 1
     const e = ease(p)
@@ -362,35 +281,21 @@ export function escena({ galaxia, reloj, foco, subfoco = null, camara, llegadas,
     const y = ll ? ll.y + (orbita.y - ll.y) * e : orbita.y
     const gris = p < 0.55
     const color = gris ? '#5d5d66' : galaxia.temas[indice.get(temasValidos[0])!].color
-    const o = (mirada(idea, temasValidos) ? 1 : dentro(temasValidos) ? 0.3 : 0.12) * (brilla(idea.id) ? 1 : 0.15)
+    const o = (dentro(temasValidos) ? 1 : 0.12) * (brilla(idea.id) ? 1 : 0.15)
     ideas.push({ id: idea.id, x, y, color, r: gris ? 3.5 : 4.5, o, gris, hueco: null })
-    const op = p >= 1 ? (mirada(idea, temasValidos) && brilla(idea.id) ? 0.3 : 0.04) : 0
-    if (nodo) lineas.push({ x1: x, y1: y, x2: nodo.x, y2: nodo.y, color: galaxia.temas[indice.get(temasValidos[0])!].color, op })
-    else
-      for (const id of temasValidos) {
-        const c = enPantalla.get(id)!
-        lineas.push({ x1: x, y1: y, x2: c.x, y2: c.y, color: galaxia.temas[indice.get(id)!].color, op })
-      }
+    const op = p >= 1 ? (dentro(temasValidos) && brilla(idea.id) ? 0.3 : 0.04) : 0
+    for (const id of temasValidos) {
+      const c = enPantalla.get(id)!
+      lineas.push({ x1: x, y1: y, x2: c.x, y2: c.y, color: galaxia.temas[indice.get(id)!].color, op })
+    }
   }
 
-  // Las ideas de un solo tema: alrededor del tema o, si tienen subtema, de su subtema.
+  // Las ideas de un solo tema, alrededor del tema.
   const ordenadas = [...galaxia.ideas].sort(ordenPorFecha)
   const validosDe = (i: Idea): string[] => i.temas.filter((id) => indice.has(id))
   for (const tema of galaxia.temas) {
     const d = disponer(galaxia, tema.id, enPlano.get(tema.id)!, reloj)
-    const ct = enPantalla.get(tema.id)!
-    for (const c of d.corrillos) {
-      const sub = d.solo ? undefined : tema.subtemas.find((s) => s.id === c.id)
-      const nodo = sub ? pantalla(c.centro) : null
-      for (const { idea, p } of c.ideas) colocar(idea, [tema.id], pantalla(p), nodo)
-      if (sub && nodo) {
-        const aqui = foco === tema.id && (!subfoco || subfoco === sub.id)
-        const visible = !resaltar || c.ideas.some(({ idea }) => resaltar.has(idea.id))
-        const o = (aqui || !foco ? 1 : foco === tema.id ? 0.3 : 0.12) * (visible ? 1 : 0.3)
-        subtemas.push({ tema: tema.id, id: sub.id, nombre: sub.nombre, color: tema.color, x: nodo.x, y: nodo.y, o })
-        lineas.push({ x1: nodo.x, y1: nodo.y, x2: ct.x, y2: ct.y, color: tema.color, op: dentro([tema.id]) && visible ? (aqui || !subfoco ? 0.35 : 0.1) : 0.04 })
-      }
-    }
+    for (const { idea, p } of d.ideas) colocar(idea, [tema.id], pantalla(p))
     radioTema.set(tema.id, d.alcance * aPantalla)
   }
 
@@ -465,7 +370,6 @@ export function escena({ galaxia, reloj, foco, subfoco = null, camara, llegadas,
   const g = reloj.giro * GIRO
   return {
     temas,
-    subtemas,
     ideas,
     lineas,
     rayos,

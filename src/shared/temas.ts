@@ -1,7 +1,8 @@
 /**
  * Los temas: cómo se nombran por dentro y de qué color salen.
- * Los colores son apagados y de luz parecida, como en la maqueta; se reparten
- * por orden de creación y vuelven a empezar si hay más temas que colores.
+ * Los colores son apagados y de luz parecida, como en la maqueta. Ningún
+ * color se repite entre dos temas: cada tema nuevo coge el primero de la
+ * paleta que no use otro, y si se acaban se inventan más del mismo estilo.
  */
 export const PALETA = [
   '#8ea8ff', // azul
@@ -15,6 +16,30 @@ export const PALETA = [
   '#a9a3f5', // lavanda
   '#f0a487' // coral
 ]
+
+/** De matiz (0–360), saturación y luz (0–1) a «#rrggbb». */
+function hsl(h: number, s: number, l: number): string {
+  const f = (n: number): string => {
+    const k = (n + h / 30) % 12
+    const c = l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))
+    return Math.round(c * 255)
+      .toString(16)
+      .padStart(2, '0')
+  }
+  return `#${f(0)}${f(8)}${f(4)}`
+}
+
+/** Un color que no usa ningún tema de `usados`: el primero libre de la paleta o, si no queda, uno nuevo parecido. */
+export function colorLibre(usados: Iterable<string>): string {
+  const ya = new Set([...usados].map((c) => c.toLowerCase()))
+  const libre = PALETA.find((c) => !ya.has(c))
+  if (libre) return libre
+  // Matices repartidos por el ángulo de oro: cada uno cae lejos de los anteriores.
+  for (let n = 0; ; n++) {
+    const c = hsl((17 + n * 137.508) % 360, 0.72, 0.74)
+    if (!ya.has(c)) return c
+  }
+}
 
 /** Sin tildes, minúsculas y con guiones: «Apps propias» → «apps-propias». */
 export function aId(nombre: string): string {

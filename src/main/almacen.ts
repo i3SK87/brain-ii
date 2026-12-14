@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, w
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { MAX_TEXTO, type Asignacion, type Galaxia, type Idea, type Subtema, type Tema } from '@shared/tipos'
-import { PALETA, aId, mismoNombre, nombreLimpio } from '@shared/temas'
+import { aId, colorLibre, mismoNombre, nombreLimpio } from '@shared/temas'
 
 
 function escribir(ruta: string, contenido: string): void {
@@ -112,6 +112,18 @@ export class Almacen {
         console.error('[almacén] temas.json roto; se empieza sin temas', e)
       }
     }
+    // Ningún color repetido entre dos temas: el que llegó después cambia al primero libre.
+    const vistos = new Set<string>()
+    let repetidos = false
+    for (const t of this.temas) {
+      const c = typeof t.color === 'string' ? t.color.toLowerCase() : ''
+      if (!c || vistos.has(c)) {
+        t.color = colorLibre([...vistos, ...this.temas.map((x) => x.color)])
+        repetidos = true
+      }
+      vistos.add(t.color.toLowerCase())
+    }
+    if (repetidos) this.guardarTemas()
     // Una idea que apunte a un tema que ya no existe vuelve a estar sin clasificar;
     // un subtema que no existe se olvida.
     const validos = new Map(this.temas.map((t) => [t.id, new Set(t.subtemas.map((s) => s.id))]))
@@ -199,7 +211,7 @@ export class Almacen {
     let id = aId(limpio)
     const usados = new Set(this.temas.map((t) => t.id))
     for (let n = 2; usados.has(id); n++) id = `${aId(limpio)}-${n}`
-    const tema: Tema = { id, nombre: limpio, color: PALETA[this.temas.length % PALETA.length], subtemas: [] }
+    const tema: Tema = { id, nombre: limpio, color: colorLibre(this.temas.map((t) => t.color)), subtemas: [] }
     this.temas.push(tema)
     return tema
   }

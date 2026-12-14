@@ -10,9 +10,7 @@ import {
   VIAJE,
   ZOOM_MAX,
   ZOOM_MIN,
-  ZOOM_SUBTEMA,
   ZOOM_TEMA,
-  anclaSubtema,
   anclaTema,
   crearPolvo,
   escena,
@@ -56,13 +54,13 @@ const Polvo = memo(function Polvo(): React.JSX.Element {
 const MINIMO_MS = 31
 /** Lo rápido que la cámara alcanza su sitio (más, más rápido). */
 const CAMARA_RAPIDEZ = 6
-/** Lo que tarda la cámara en entrar en un tema o subtema, o en salir, en segundos. */
+/** Lo que tarda la cámara en entrar en un tema o en salir, en segundos. */
 const VIAJE_CAMARA = 1.3
 /** Arranca y frena despacio. */
 const suaveCamara = (p: number): number => (1 - Math.cos(Math.PI * p)) / 2
 /** Lo que tarda un tema en abrirse o cerrarse del todo al pasar el ratón, en segundos (con arranque y frenada suaves). */
 const APERTURA_DURA = 1.4
-/** Lo cerca que tiene que estar el ratón de algo de un tema (su punto, un subtema o una idea) para abrirlo, en píxeles del lienzo. */
+/** Lo cerca que tiene que estar el ratón de algo de un tema (su punto o una idea) para abrirlo, en píxeles del lienzo. */
 const APERTURA_ENTRA = 22
 /** Ya abierto, lo que puede alejarse de lo más cercano del tema sin que se cierre. */
 const APERTURA_SIGUE = 36
@@ -134,8 +132,6 @@ export function App(): React.JSX.Element {
   const [clas, setClas] = useState<EstadoClasificar>({ fase: 'quieto' })
   const [sel, setSel] = useState<string | null>(null)
   const [foco, setFoco] = useState<string | null>(null)
-  /** Dentro del tema elegido, el subtema elegido: una capa más. */
-  const [subfoco, setSubfoco] = useState<string | null>(null)
   const [consulta, setConsulta] = useState('')
   const [arrastrando, setArrastrando] = useState(false)
   const [, setTic] = useState(0)
@@ -163,8 +159,8 @@ export function App(): React.JSX.Element {
   const fugaces = useRef<Fugaz[]>([])
   const lienzo = useRef<SVGSVGElement>(null)
   const buscador = useRef<HTMLInputElement>(null)
-  const estado = useRef({ galaxia, foco, subfoco })
-  estado.current = { galaxia, foco, subfoco }
+  const estado = useRef({ galaxia, foco })
+  estado.current = { galaxia, foco }
 
   const recibir = useCallback((g: Galaxia) => {
     const antes = anterior.current
@@ -189,10 +185,8 @@ export function App(): React.JSX.Element {
     anterior.current = g
     setGalaxia(g)
     setSel((s) => (s && g.ideas.some((i) => i.id === s) ? s : null))
-    const { foco: f, subfoco: s } = estado.current
-    const temaSigue = f ? g.temas.find((x) => x.id === f) : undefined
-    if (f && !temaSigue) setFoco(null)
-    if (s && !temaSigue?.subtemas.some((x) => x.id === s)) setSubfoco(null)
+    const f = estado.current.foco
+    if (f && !g.temas.some((x) => x.id === f)) setFoco(null)
   }, [])
 
   useEffect(() => {
@@ -211,15 +205,15 @@ export function App(): React.JSX.Element {
 
   /** El sitio exacto al que apunta la cámara ahora mismo. */
   const objetivo = useCallback((): Camara => {
-    const { galaxia: g, foco: f, subfoco: s } = estado.current
-    const ancla = (f && s && anclaSubtema(g, f, s, reloj.current)) || (f && anclaTema(g, f, reloj.current)) || { x: CX, y: CY }
+    const { galaxia: g, foco: f } = estado.current
+    const ancla = (f && anclaTema(g, f, reloj.current)) || { x: CX, y: CY }
     const v = vista.current
     return { z: v.z, x: ancla.x + v.ox, y: ancla.y + v.oy }
   }, [])
 
   /**
-   * El tema que tiene el ratón encima: el que tiene algo suyo (su punto, uno
-   * de sus subtemas o una de sus ideas) pegado al ratón.
+   * El tema que tiene el ratón encima: el que tiene algo suyo (su punto o una
+   * de sus ideas) pegado al ratón.
    *
    * Para abrirse cuenta dónde está cada cosa con el tema cerrado, que no se
    * mueve al abrirlo: si contase dónde está ahora, al abrirse se alejaría del
@@ -231,12 +225,11 @@ export function App(): React.JSX.Element {
     const p = puntero.current
     const ahora = ultimaEscena.current
     if (!p || !ahora || arrastre.current?.movido) return null
-    const { galaxia: g, foco: f, subfoco: sf } = estado.current
+    const { galaxia: g, foco: f } = estado.current
     const cerrada = escena({
       galaxia: g,
       reloj: { ...reloj.current, abiertos: {} },
       foco: f,
-      subfoco: sf,
       camara: camara.current,
       llegadas: {}
     })
@@ -249,7 +242,6 @@ export function App(): React.JSX.Element {
         if (d < (cerca.get(tema) ?? Infinity)) cerca.set(tema, d)
       }
       for (const t of e.temas) anotar(t.id, t.x, t.y)
-      for (const s of e.subtemas) anotar(s.tema, s.x, s.y)
       for (const n of e.ideas) if (n.hueco === null) for (const t of temasDe.get(n.id) ?? []) anotar(t, n.x, n.y)
       return cerca
     }
@@ -327,7 +319,7 @@ export function App(): React.JSX.Element {
   }
 
   const resaltar = useMemo(() => coincidencias(galaxia, consulta), [galaxia, consulta])
-  const esc = escena({ galaxia, reloj: reloj.current, foco, subfoco, camara: camara.current, llegadas: llegadas.current, resaltar })
+  const esc = escena({ galaxia, reloj: reloj.current, foco, camara: camara.current, llegadas: llegadas.current, resaltar })
   ultimaEscena.current = esc
   for (const i of esc.ideas) if (i.hueco !== null) enFila.current[i.id] = { x: i.x, y: i.y }
   for (const [id, ll] of Object.entries(llegadas.current)) if (reloj.current.t > ll.t0 + VIAJE + 1) delete llegadas.current[id]
@@ -336,7 +328,8 @@ export function App(): React.JSX.Element {
 
   /**
    * Borrar una idea: su estrella sale disparada hacia fuera de la galaxia, con
-   * estela, y se apaga. Sin animaciones, se borra sin más.
+   * estela, y se apaga. Sin animaciones, se borra sin más. La tarjeta pasa a
+   * la siguiente de su tema, si queda alguna.
    */
   const borrarIdea = async (id: string): Promise<void> => {
     const n = ultimaEscena.current?.ideas.find((i) => i.id === id)
@@ -350,23 +343,18 @@ export function App(): React.JSX.Element {
       const m = Math.hypot(dx, dy) || 1
       fugaces.current.push({ id, x: n.x, y: n.y, dx: dx / m, dy: dy / m, color: n.gris ? '#b8b8c0' : n.color, t0: reloj.current.t })
     }
-    setSel(null)
+    const i = hermanas.findIndex((x) => x.id === id)
+    setSel(i >= 0 && hermanas.length > 1 ? hermanas[(i + 1) % hermanas.length].id : null)
     await window.brain.ideas.borrar(id)
   }
 
-  /**
-   * Elegir un tema (y, dentro, un subtema): la cámara va hacia él y se acerca.
-   * Sin tema, vuelve a toda la galaxia.
-   */
+  /** Elegir un tema: la cámara va hacia él y se acerca. Sin tema, vuelve a toda la galaxia. */
   const enfocar = useCallback(
-    (id: string | null, sub: string | null = null) => {
-      const s = id ? sub : null
-      vista.current = { z: s ? ZOOM_SUBTEMA : id ? ZOOM_TEMA : 1, ox: 0, oy: 0 }
+    (id: string | null) => {
+      vista.current = { z: id ? ZOOM_TEMA : 1, ox: 0, oy: 0 }
       viajeCamara.current = { desde: { ...camara.current }, t0: performance.now() }
       estado.current.foco = id
-      estado.current.subfoco = s
       setFoco(id)
-      setSubfoco(s)
       repintar()
     },
     [repintar]
@@ -453,12 +441,8 @@ export function App(): React.JSX.Element {
   const hermanas = useMemo(() => {
     if (!ideaSel) return []
     const tema = temaDeNavegacion(ideaSel, foco)
-    // Dentro de un subtema, se pasa solo por las suyas.
-    const sub = tema && tema === foco && subfoco && ideaSel.subtemas[tema] === subfoco ? subfoco : null
-    return galaxia.ideas
-      .filter((i) => (tema ? i.temas.includes(tema) && (!sub || i.subtemas[tema] === sub) : i.temas.length === 0))
-      .sort(ordenPorFecha)
-  }, [galaxia, ideaSel, foco, subfoco])
+    return galaxia.ideas.filter((i) => (tema ? i.temas.includes(tema) : i.temas.length === 0)).sort(ordenPorFecha)
+  }, [galaxia, ideaSel, foco])
   const posicion = ideaSel ? hermanas.findIndex((i) => i.id === ideaSel.id) : -1
   const pasar = useCallback(
     (paso: number) => {
@@ -474,8 +458,7 @@ export function App(): React.JSX.Element {
       if (!idea) return
       setSel(id)
       const tema = temaDeNavegacion(idea, estado.current.foco)
-      // Se va adonde vive: su subtema si lo tiene.
-      if (tema) enfocar(tema, idea.temas.length === 1 ? (idea.subtemas[tema] ?? null) : null)
+      if (tema) enfocar(tema)
     },
     [enfocar]
   )
@@ -497,7 +480,6 @@ export function App(): React.JSX.Element {
       else if (e.key === 'ArrowLeft') pasar(-1)
       else if (e.key === 'Escape') {
         if (sel) setSel(null)
-        else if (estado.current.subfoco) enfocar(estado.current.foco)
         else if (estado.current.foco) enfocar(null)
       } else return
       e.preventDefault()
@@ -508,9 +490,6 @@ export function App(): React.JSX.Element {
 
   const pendientes = galaxia.ideas.filter((i) => i.temas.length === 0 || i.reclasificar).length
   const temaFoco = galaxia.temas.find((x) => x.id === foco)
-  const subFoco = temaFoco?.subtemas.find((s) => s.id === subfoco)
-  /** Los rótulos de los subtemas, al mirar su tema o pasar el ratón por él. */
-  const conRotulo = (tema: string): boolean => tema === foco || (progreso.current[tema] ?? 0) > 0.5
 
   return (
     <div className="galaxia">
@@ -562,9 +541,9 @@ export function App(): React.JSX.Element {
             className="pinchable"
             role="button"
             tabIndex={0}
-            aria-label={foco === x.id && !subfoco ? 'Volver a toda la galaxia' : `Acercar a ${x.nombre}`}
-            onClick={() => enfocar(foco === x.id && !subfoco ? null : x.id)}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && enfocar(foco === x.id && !subfoco ? null : x.id)}
+            aria-label={foco === x.id ? 'Volver a toda la galaxia' : `Acercar a ${x.nombre}`}
+            onClick={() => enfocar(foco === x.id ? null : x.id)}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && enfocar(foco === x.id ? null : x.id)}
             style={{ opacity: x.o, transition: 'opacity .6s ease' }}
           >
             <circle cx={x.x} cy={x.y} r={30} fill="#ffffff" fillOpacity={0} />
@@ -574,32 +553,6 @@ export function App(): React.JSX.Element {
             </text>
           </g>
         ))}
-
-        {esc.subtemas.map((s) => {
-          const dentroDeEl = foco === s.tema && subfoco === s.id
-          const tema = galaxia.temas.find((x) => x.id === s.tema)
-          const ir = (): void => enfocar(s.tema, dentroDeEl ? null : s.id)
-          return (
-            <g
-              key={`${s.tema}/${s.id}`}
-              className="pinchable"
-              role="button"
-              tabIndex={0}
-              aria-label={dentroDeEl ? `Volver a ${tema?.nombre ?? 'su tema'}` : `Acercar a ${tema?.nombre ?? ''} › ${s.nombre}`}
-              onClick={ir}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && ir()}
-              style={{ opacity: s.o, transition: 'opacity .6s ease' }}
-            >
-              <circle cx={s.x} cy={s.y} r={16} fill="#ffffff" fillOpacity={0} />
-              <circle cx={s.x} cy={s.y} r={2.5} fill={s.color} fillOpacity={0.6} />
-              {conRotulo(s.tema) && (
-                <text x={s.x} y={s.y - 12} fill={s.color} textAnchor="middle" className="rotulo-subtema">
-                  {s.nombre.toLocaleUpperCase('es-ES')}
-                </text>
-              )}
-            </g>
-          )
-        })}
 
         {esc.ideas.filter((n) => !despidiendose.has(n.id)).map((n, i) => (
           <g
@@ -652,14 +605,8 @@ export function App(): React.JSX.Element {
             <>
               <span className="barra-sep">/</span>
               <span>{temaFoco.nombre.toLocaleUpperCase('es-ES')}</span>
-              {subFoco && (
-                <>
-                  <span className="barra-sep">/</span>
-                  <span>{subFoco.nombre.toLocaleUpperCase('es-ES')}</span>
-                </>
-              )}
-              <button type="button" className="enlace" onClick={() => (subFoco ? enfocar(temaFoco.id) : enfocar(null))}>
-                {subFoco ? `← ${temaFoco.nombre}` : '← Toda la galaxia'}
+              <button type="button" className="enlace" onClick={() => enfocar(null)}>
+                ← Toda la galaxia
               </button>
             </>
           )}
