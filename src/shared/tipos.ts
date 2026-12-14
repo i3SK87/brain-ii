@@ -11,6 +11,8 @@ export interface Idea {
   subtemas: Record<string, string>
   /** Editada y pendiente de volver a clasificar: sigue en su sitio hasta que Claude Code la reubique. */
   reclasificar?: boolean
+  /** Su tema lo puso la persona con «#Tema#» al apuntarla: Claude Code solo le busca el subtema. */
+  soloSubtema?: boolean
 }
 
 /** Un grupo de ideas parecidas dentro de un tema. */

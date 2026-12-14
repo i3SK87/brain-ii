@@ -1,17 +1,43 @@
-import { useEffect, useRef, useState } from 'react'
-import { MAX_TEXTO } from '@shared/tipos'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { MAX_TEXTO, type Tema } from '@shared/tipos'
+import { leerEtiqueta } from '@shared/temas'
+import { normalizar } from '@shared/galaxia'
 import { Contador } from './piezas/Contador'
 
-/** El cuadro de apuntar: escribes, Ctrl+Enter (o el botón Guardar) guarda y se va; Esc (o Cerrar) se va sin guardar. */
+/** Las sugerencias que caben a la vez bajo la etiqueta. */
+const VISIBLES = 3
+
+interface Sugerencia {
+  tema: string
+  subtema: string
+  color: string
+}
+
+/** Para comparar «BRAIN II / Audio» con «brain ii/au»: sin tildes, mayúsculas ni espacios junto a la barra. */
+const comparable = (s: string): string => normalizar(s).replace(/\s*\/\s*/g, '/')
+
+/**
+ * El cuadro de apuntar: escribes, Ctrl+Enter (o el botón Guardar) guarda y se
+ * va; Esc (o Cerrar) se va sin guardar. Si la nota empieza por «#», salen las
+ * categorías que ya hay para elegir una: «#Tema#» o «#Tema/Subtema#».
+ */
 export function Captura(): React.JSX.Element {
   const [texto, setTexto] = useState('')
+  const [cursor, setCursor] = useState(0)
   const [pendientes, setPendientes] = useState(0)
+  const [temas, setTemas] = useState<Tema[]>([])
+  const [activa, setActiva] = useState(0)
+  /** Esc esconde la lista hasta que se vuelva a escribir. */
+  const [sinLista, setSinLista] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const campo = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
     const contar = (): void => {
-      window.brain.galaxia.obtener().then((g) => setPendientes(g.ideas.filter((i) => i.temas.length === 0 || i.reclasificar).length), () => undefined)
+      window.brain.galaxia.obtener().then((g) => {
+        setPendientes(g.ideas.filter((i) => i.temas.length === 0 || i.reclasificar || i.soloSubtema).length)
+        setTemas(g.temas)
+      }, () => undefined)
     }
     contar()
     const dejar1 = window.brain.galaxia.alCambiar(contar)
@@ -32,11 +58,56 @@ export function Captura(): React.JSX.Element {
     }
   }, [])
 
+  /** Lo escrito tras «#» hasta el cursor, si se está escribiendo la etiqueta; si no, `null`. */
+  const consulta = useMemo(() => {
+    const m = /^\s*#([^#\n]*)$/.exec(texto.slice(0, cursor))
+    return m ? m[1] : null
+  }, [texto, cursor])
+
+  const sugerencias = useMemo<Sugerencia[]>(() => {
+    if (consulta === null || sinLista) return []
+    const q = comparable(consulta)
+    const fuera: Sugerencia[] = []
+    for (const t of temas) {
+      if (comparable(t.nombre).includes(q)) fuera.push({ tema: t.nombre, subtema: '', color: t.color })
+      for (const s of t.subtemas) if (comparable(`${t.nombre}/${s.nombre}`).includes(q)) fuera.push({ tema: t.nombre, subtema: s.nombre, color: t.color })
+    }
+    return fuera
+  }, [consulta, sinLista, temas])
+  const elegida = Math.min(activa, Math.max(0, sugerencias.length - 1))
+  const desde = Math.max(0, Math.min(elegida - VISIBLES + 1, sugerencias.length - VISIBLES))
+
+  const cambiar = (valor: string, pos: number): void => {
+    setTexto(valor)
+    setCursor(pos)
+    setActiva(0)
+    setSinLista(false)
+  }
+
+  /** Pone la categoría elegida como etiqueta, cerrada, y deja el cursor detrás. */
+  const elegir = (s: Sugerencia): void => {
+    const etiqueta = `#${s.subtema ? `${s.tema}/${s.subtema}` : s.tema}# `
+    // Lo que quedaba de la etiqueta a medias (hasta su «#» de cierre, si ya lo tenía) se sustituye.
+    const linea = texto.indexOf('\n')
+    const finLinea = linea < 0 ? texto.length : linea
+    const cierre = texto.indexOf('#', cursor)
+    const fin = cierre >= 0 && cierre < finLinea ? cierre + 1 : cursor
+    const valor = etiqueta + texto.slice(fin).replace(/^[ \t]+/, '')
+    setTexto(valor)
+    setCursor(etiqueta.length)
+    setActiva(0)
+    requestAnimationFrame(() => campo.current?.setSelectionRange(etiqueta.length, etiqueta.length))
+  }
+
+  const etiqueta = leerEtiqueta(texto)
+  const largo = etiqueta ? etiqueta.resto.trim().length : texto.length
+
   const guardar = async (): Promise<void> => {
     if (!texto.trim()) return
     try {
       await window.brain.ideas.guardar(texto)
       setTexto('')
+      setCursor(0)
       setError(null)
       await window.brain.captura.cerrar()
     } catch (err) {
@@ -46,11 +117,30 @@ export function Captura(): React.JSX.Element {
 
   const cerrar = async (): Promise<void> => {
     setTexto('')
+    setCursor(0)
     setError(null)
     await window.brain.captura.cerrar()
   }
 
   const tecla = async (e: React.KeyboardEvent<HTMLTextAreaElement>): Promise<void> => {
+    if (sugerencias.length > 0) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        const n = sugerencias.length
+        setActiva((elegida + (e.key === 'ArrowDown' ? 1 : -1) + n) % n)
+        return
+      }
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.ctrlKey)) {
+        e.preventDefault()
+        elegir(sugerencias[elegida])
+        return
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setSinLista(true)
+        return
+      }
+    }
     if (e.key === 'Escape') {
       e.preventDefault()
       await cerrar()
@@ -73,16 +163,48 @@ export function Captura(): React.JSX.Element {
         autoFocus
         spellCheck
         lang="es"
-        maxLength={MAX_TEXTO}
+        // La etiqueta no cuenta para el límite.
+        maxLength={MAX_TEXTO + (etiqueta?.largo ?? 0)}
         placeholder="Añade un concepto o una idea..."
         value={texto}
-        onChange={(e) => setTexto(e.target.value)}
+        aria-autocomplete="list"
+        aria-controls="categorias"
+        aria-expanded={sugerencias.length > 0}
+        aria-activedescendant={sugerencias.length > 0 ? `categoria-${elegida}` : undefined}
+        onChange={(e) => cambiar(e.target.value, e.target.selectionStart)}
+        onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
         onKeyDown={(e) => void tecla(e)}
       />
+      {sugerencias.length > 0 && (
+        <ul id="categorias" className="categorias" role="listbox" aria-label="Categorías">
+          {sugerencias.slice(desde, desde + VISIBLES).map((s, k) => {
+            const i = desde + k
+            return (
+              <li
+                key={`${s.tema}/${s.subtema}`}
+                id={`categoria-${i}`}
+                role="option"
+                aria-selected={i === elegida}
+                className={i === elegida ? 'activa' : undefined}
+                onMouseEnter={() => setActiva(i)}
+                // Antes de que el cuadro de texto pierda el foco.
+                onMouseDown={(e) => {
+                  e.preventDefault()
+                  elegir(s)
+                }}
+              >
+                <i style={{ background: s.color }} />
+                {s.tema}
+                {s.subtema && <span className="sub">/ {s.subtema}</span>}
+              </li>
+            )
+          })}
+        </ul>
+      )}
       <div className="pie">
         {error ? <span className="error">{error}</span> : <span>{pendientes === 1 ? '1 sin clasificar' : `${pendientes} sin clasificar`}</span>}
         <div className="teclas">
-          <Contador largo={texto.length} />
+          <Contador largo={largo} />
           <button type="button" className="cerrar" title="Cerrar sin guardar (Esc)" onClick={() => void cerrar()}>
             Cerrar <kbd>Esc</kbd>
           </button>

@@ -488,7 +488,7 @@ export function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', tecla)
   }, [zoom, encuadrar, pasar, enfocar, sel])
 
-  const pendientes = galaxia.ideas.filter((i) => i.temas.length === 0 || i.reclasificar).length
+  const pendientes = galaxia.ideas.filter((i) => i.temas.length === 0 || i.reclasificar || i.soloSubtema).length
   const temaFoco = galaxia.temas.find((x) => x.id === foco)
 
   return (

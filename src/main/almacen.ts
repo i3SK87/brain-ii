@@ -5,6 +5,7 @@
  *   fecha: 2026-12-13T19:12:45.123Z
  *   temas: juegos/zombis, cafe
  *   reclasificar: sí        (solo si espera a volver a clasificarse)
+ *   solo-subtema: sí        (solo si su tema se puso a mano y falta el subtema)
  *   ---
  *   El texto de la idea, tal cual.
  *
@@ -17,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, w
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { MAX_TEXTO, type Asignacion, type Galaxia, type Idea, type Subtema, type Tema } from '@shared/tipos'
-import { aId, colorLibre, mismoNombre, nombreLimpio } from '@shared/temas'
+import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@shared/temas'
 
 
 function escribir(ruta: string, contenido: string): void {
@@ -28,7 +29,7 @@ function escribir(ruta: string, contenido: string): void {
 
 export function aArchivo(idea: Idea): string {
   const temas = idea.temas.map((t) => (idea.subtemas[t] ? `${t}/${idea.subtemas[t]}` : t))
-  const marca = idea.reclasificar ? 'reclasificar: sí\n' : ''
+  const marca = (idea.reclasificar ? 'reclasificar: sí\n' : '') + (idea.soloSubtema ? 'solo-subtema: sí\n' : '')
   return `---\nfecha: ${idea.fecha}\ntemas: ${temas.join(', ')}\n${marca}---\n${idea.texto}\n`
 }
 
@@ -39,6 +40,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
   if (!m) return { id, texto: texto.trim(), fecha: fechaSiFalta, temas: [], subtemas: {} }
   let fecha = fechaSiFalta
   let reclasificar = false
+  let soloSubtema = false
   const temas: string[] = []
   const subtemas: Record<string, string> = {}
   for (const linea of m[1].split('\n')) {
@@ -48,6 +50,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
     const valor = linea.slice(i + 1).trim()
     if (clave === 'fecha' && !Number.isNaN(Date.parse(valor))) fecha = valor
     if (clave === 'reclasificar') reclasificar = valor === 'sí'
+    if (clave === 'solo-subtema') soloSubtema = valor === 'sí'
     if (clave === 'temas')
       for (const trozo of valor.split(',')) {
         const [tema, sub] = trozo.split('/').map((s) => s.trim())
@@ -58,6 +61,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
   }
   const idea: Idea = { id, texto: m[2].replace(/\n$/, ''), fecha, temas, subtemas }
   if (reclasificar) idea.reclasificar = true
+  if (soloSubtema && temas.length > 0) idea.soloSubtema = true
   return idea
 }
 
@@ -139,11 +143,24 @@ export class Almacen {
   }
 
   sinClasificar(): Idea[] {
-    return [...this.ideas.values()].filter((i) => i.temas.length === 0 || i.reclasificar)
+    return [...this.ideas.values()].filter((i) => i.temas.length === 0 || i.reclasificar || i.soloSubtema)
   }
 
+  /**
+   * Apunta una idea. Si empieza por «#Tema#» o «#Tema/Subtema#», va directa a
+   * ese tema (se crea si no existe) y la etiqueta no se guarda en el texto; sin
+   * subtema, Claude Code le buscará uno al clasificar.
+   */
   guardar(texto: string, ahora = new Date()): Idea {
-    const idea: Idea = { id: nuevoId(ahora), texto: limpiarTexto(texto), fecha: ahora.toISOString(), temas: [], subtemas: {} }
+    const etiqueta = leerEtiqueta(texto)
+    const idea: Idea = { id: nuevoId(ahora), texto: limpiarTexto(etiqueta ? etiqueta.resto : texto), fecha: ahora.toISOString(), temas: [], subtemas: {} }
+    if (etiqueta) {
+      const tema = this.temaPorNombre(etiqueta.tema)
+      idea.temas = [tema.id]
+      if (etiqueta.subtema && !mismoNombre(etiqueta.subtema, tema.nombre)) idea.subtemas[tema.id] = this.subtemaPorNombre(tema, etiqueta.subtema).id
+      else idea.soloSubtema = true
+      this.guardarTemas()
+    }
     this.escribirIdea(idea)
     return idea
   }
@@ -182,7 +199,18 @@ export class Almacen {
     let hechas = 0
     for (const a of asignaciones) {
       const idea = this.ideas.get(a.id)
-      if (!idea || (idea.temas.length > 0 && !idea.reclasificar)) continue
+      if (!idea || (idea.temas.length > 0 && !idea.reclasificar && !idea.soloSubtema)) continue
+      // Con el tema puesto a mano, solo se coge el subtema: el tema no se toca.
+      const fijo = !idea.reclasificar && idea.soloSubtema ? this.temas.find((t) => t.id === idea.temas[0]) : undefined
+      if (fijo) {
+        const dicho = a.temas.find((t) => mismoNombre(t.tema, fijo.nombre)) ?? a.temas[0]
+        const nueva: Idea = { ...idea, temas: [fijo.id], subtemas: {} }
+        if (dicho?.subtema.trim() && !mismoNombre(dicho.subtema, fijo.nombre)) nueva.subtemas[fijo.id] = this.subtemaPorNombre(fijo, dicho.subtema).id
+        delete nueva.soloSubtema
+        this.escribirIdea(nueva)
+        hechas++
+        continue
+      }
       const ids: string[] = []
       const subs: Record<string, string> = {}
       for (const { tema: nombre, subtema } of a.temas.slice(0, 2)) {
@@ -195,6 +223,7 @@ export class Almacen {
       if (ids.length === 0) continue
       const nueva: Idea = { ...idea, temas: ids, subtemas: subs }
       delete nueva.reclasificar
+      delete nueva.soloSubtema
       this.escribirIdea(nueva)
       hechas++
     }

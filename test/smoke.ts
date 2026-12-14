@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { Almacen, aArchivo, deArchivo } from '../src/main/almacen'
 import { buscarClaude, clasificar, construirPrompt, interpretar, type Lanzador } from '../src/main/clasificar'
 import { ALTO, ANCHO, CAMARA_NORMAL, ZOOM_TEMA, anclaTema, escena, type Reloj } from '../src/shared/galaxia'
-import { PALETA, aId, colorLibre, nombreLimpio } from '../src/shared/temas'
+import { PALETA, aId, colorLibre, leerEtiqueta, nombreLimpio } from '../src/shared/temas'
 import { aAcelerador, aTexto } from '../src/shared/atajos'
 import type { Galaxia, Idea } from '../src/shared/tipos'
 
@@ -128,6 +128,39 @@ async function main(): Promise<void> {
     igual(almacen.galaxia().temas.some((t) => t.nombre === 'Destino'), true)
     almacen.borrar(d.id)
   })
+  await prueba('«#Tema/Subtema#» al principio la manda directa, sin la etiqueta en el texto', () => {
+    const n = almacen.guardar('#BRAIN II/Audio# Añadir notas a través de audio')
+    igual(n.texto, 'Añadir notas a través de audio')
+    const tema = almacen.galaxia().temas.find((t) => t.id === n.temas[0])!
+    igual([tema.nombre, tema.subtemas.find((s) => s.id === n.subtemas[tema.id])?.nombre], ['BRAIN II', 'Audio'])
+    igual(n.soloSubtema, undefined)
+    igual(almacen.sinClasificar().some((i) => i.id === n.id), false, 'no espera a Claude Code:')
+    const otra = almacen.guardar('#brain ii# Otra para el mismo tema')
+    igual(otra.temas, [tema.id], 'reutiliza el tema aunque cambien mayúsculas:')
+    almacen.borrar(n.id)
+    almacen.borrar(otra.id)
+  })
+  await prueba('«#Tema#» sin subtema: va a su tema y Claude Code solo le pone el subtema', () => {
+    const n = almacen.guardar('#Música# Aprender acordes de jazz')
+    igual(n.soloSubtema, true)
+    igual(deArchivo(n.id, aArchivo(n), '').soloSubtema, true, 'la marca sobrevive al archivo:')
+    cierto(almacen.sinClasificar().some((i) => i.id === n.id), 'Claude Code no la ve')
+    const g = almacen.galaxia()
+    cierto(construirPrompt(g.temas, [n]).includes('"tema":"Música"'), 'el prompt no lleva su tema')
+    // Aunque Claude Code diga otro tema, se queda en el suyo.
+    igual(almacen.aplicar([{ id: n.id, temas: [{ tema: 'Otra cosa', subtema: 'Jazz' }] }]), 1)
+    const ya = almacen.galaxia().ideas.find((i) => i.id === n.id)!
+    const musica = almacen.galaxia().temas.find((t) => t.nombre === 'Música')!
+    igual(ya.temas, [musica.id])
+    igual(musica.subtemas.find((s) => s.id === ya.subtemas[musica.id])?.nombre, 'Jazz')
+    igual(ya.soloSubtema, undefined)
+    igual(almacen.galaxia().temas.some((t) => t.nombre === 'Otra cosa'), false, 'no crea el tema que dijo:')
+    almacen.borrar(n.id)
+  })
+  await prueba('una etiqueta sin texto detrás no se guarda ni crea el tema', async () => {
+    await lanza(() => almacen.guardar('#Vacía# '), /vacía/)
+    igual(almacen.galaxia().temas.some((t) => t.nombre === 'Vacía'), false)
+  })
   await prueba('dos temas no comparten color: ni al crearse ni si ya venían repetidos', () => {
     const cuantos = almacen.galaxia().temas.length
     const nuevas = Array.from({ length: 13 }, (_, k) => almacen.guardar(`Idea de color ${k}`))
@@ -158,6 +191,13 @@ async function main(): Promise<void> {
     igual(aId('Café'), 'cafe')
     igual(aId('¿¿??'), 'tema')
     igual(nombreLimpio('  café   de  especialidad '), 'Café de especialidad')
+  })
+  await prueba('leer la etiqueta del principio', () => {
+    igual(leerEtiqueta('#BRAIN II# Añadir audio'), { tema: 'BRAIN II', subtema: '', resto: 'Añadir audio', largo: 11 })
+    igual(leerEtiqueta('#Hogar / Reformas#Pintar')?.subtema, 'Reformas')
+    igual(leerEtiqueta('Aprender C# y F#'), null, 'en medio no cuenta:')
+    igual(leerEtiqueta('#sin cerrar'), null)
+    igual(leerEtiqueta('## nada'), null)
   })
   await prueba('colores libres: primero la paleta, luego otros nuevos que no se repiten', () => {
     igual(colorLibre([]), PALETA[0])

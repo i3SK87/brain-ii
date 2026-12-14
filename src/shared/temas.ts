@@ -41,6 +41,26 @@ export function colorLibre(usados: Iterable<string>): string {
   }
 }
 
+/** La categoría escrita a mano al principio de una nota: «#BRAIN II/Audio# El texto». */
+export interface Etiqueta {
+  tema: string
+  /** Vacío si no lleva. */
+  subtema: string
+  /** La nota sin la etiqueta. */
+  resto: string
+  /** Lo que ocupa la etiqueta (con el espacio de detrás). */
+  largo: number
+}
+
+/** Lee la etiqueta «#Tema#» o «#Tema/Subtema#» del principio de la nota; `null` si no empieza por una. */
+export function leerEtiqueta(texto: string): Etiqueta | null {
+  const m = /^\s*#([^#\n]*)#[ \t]*/.exec(texto)
+  if (!m) return null
+  const [tema, ...sub] = m[1].split('/')
+  if (!tema.trim()) return null
+  return { tema: tema.trim(), subtema: sub.join('/').trim(), resto: texto.slice(m[0].length), largo: m[0].length }
+}
+
 /** Sin tildes, minúsculas y con guiones: «Apps propias» → «apps-propias». */
 export function aId(nombre: string): string {
   const base = nombre
