@@ -65,17 +65,27 @@ export function ramas(origen: Punto, n: number, sol: Punto, largo = LARGO_RAMA):
   })
 }
 
-/** Lo que se aparta una síntesis de las notas que tiene cerca, para no taparlas. */
-export const HUECO_SINTESIS = 36
+/** Algo que ocupa sitio en pantalla: su centro y medio ancho y medio alto (10 si no se dice). */
+export type Caja = Punto & { rx?: number; ry?: number }
+
+/** Lo que ocupa el hexágono de una síntesis (medio lado) y a qué distancia va su rótulo, por debajo. */
+const MEDIO_HEXAGONO = 14
+const BAJA_ROTULO = 26
+
+function solape(a: Required<Caja>, b: Caja): number {
+  const dx = a.rx + (b.rx ?? 10) - Math.abs(a.x - b.x)
+  const dy = a.ry + (b.ry ?? 10) - Math.abs(a.y - b.y)
+  return dx > 0 && dy > 0 ? dx * dy : 0
+}
 
 /**
  * El sitio de una síntesis: en medio de sus notas, pero sin pisar la calavera
- * ni las notas que le caigan encima (`otras`). Todo es continuo, así que al
- * girar la galaxia se desliza sin saltos.
+ * y sin que el hexágono ni su rótulo (de `anchoRotulo`) tapen lo que haya
+ * (`otras`: notas, nombres de temas). Si en medio no cabe, el sitio libre más
+ * cercano, buscado en anillos alrededor.
  */
-export function sitioSintesis(puntos: Punto[], sol: Punto, otras: Punto[] = [], lejos = LEJOS_DEL_SOL): Punto | null {
+export function sitioSintesis(puntos: Punto[], sol: Punto, otras: Caja[] = [], anchoRotulo = 0, lejos = LEJOS_DEL_SOL): Punto | null {
   if (puntos.length === 0) return null
-  let c = { x: puntos.reduce((s, p) => s + p.x, 0) / puntos.length, y: puntos.reduce((s, p) => s + p.y, 0) / puntos.length }
   const fuera = (p: Punto): Punto => {
     const dx = p.x - sol.x
     const dy = p.y - sol.y
@@ -86,30 +96,54 @@ export function sitioSintesis(puntos: Punto[], sol: Punto, otras: Punto[] = [], 
     const uy = d > 1 ? dy / d : -0.6
     return { x: sol.x + ux * lejos, y: sol.y + uy * lejos }
   }
-  c = fuera(c)
-  // Unas pasadas de empujoncitos suaves lejos de las notas cercanas.
-  for (let vuelta = 0; vuelta < 4; vuelta++) {
-    let ex = 0
-    let ey = 0
-    for (const o of otras) {
-      const dx = c.x - o.x
-      const dy = c.y - o.y
-      const d = Math.hypot(dx, dy)
-      if (d >= HUECO_SINTESIS) continue
-      const k = (HUECO_SINTESIS - d) / HUECO_SINTESIS
-      // Encima justo: hacia fuera de la calavera.
-      const ux = d > 0.5 ? dx / d : (c.x - sol.x) / (Math.hypot(c.x - sol.x, c.y - sol.y) || 1)
-      const uy = d > 0.5 ? dy / d : (c.y - sol.y) / (Math.hypot(c.x - sol.x, c.y - sol.y) || 1)
-      ex += ux * k * HUECO_SINTESIS * 0.6
-      ey += uy * k * HUECO_SINTESIS * 0.6
-    }
-    if (ex === 0 && ey === 0) break
-    c = fuera({ x: c.x + ex, y: c.y + ey })
+  const base = fuera({ x: puntos.reduce((s, p) => s + p.x, 0) / puntos.length, y: puntos.reduce((s, p) => s + p.y, 0) / puntos.length })
+  const choca = (c: Punto): number => {
+    const hexagono = { x: c.x, y: c.y, rx: MEDIO_HEXAGONO, ry: MEDIO_HEXAGONO }
+    const rotulo = { x: c.x, y: c.y + BAJA_ROTULO, rx: anchoRotulo / 2, ry: 7 }
+    return otras.reduce((s, o) => s + solape(hexagono, o) + (anchoRotulo > 0 ? solape(rotulo, o) : 0), 0)
   }
-  return c
+  if (choca(base) === 0) return base
+  let mejor = base
+  let nota = Infinity
+  for (let r = 0; r <= 150; r += 15)
+    for (let k = 0; k < (r === 0 ? 1 : 16); k++) {
+      const a = (k / 16) * Math.PI * 2
+      const c = fuera({ x: base.x + Math.cos(a) * r, y: base.y + Math.sin(a) * r })
+      const solapa = choca(c)
+      // Lo libre gana siempre; entre lo libre (o entre lo que choca), lo más cercano.
+      const n = (solapa > 0 ? 1e6 + solapa * 10 : 0) + Math.hypot(c.x - base.x, c.y - base.y)
+      if (n < nota) {
+        nota = n
+        mejor = c
+      }
+    }
+  return mejor
 }
 
 /** Las notas que se proponen al empezar a unir desde una: ella y las de sus hilos. */
+/**
+ * Los grupos de notas unidas entre sí por hilos (directa o indirectamente),
+ * de al menos dos. Cada grupo, en el orden de las notas en la galaxia.
+ */
+export function grupos(g: Galaxia): string[][] {
+  const existe = new Set(g.ideas.map((i) => i.id))
+  const padre = new Map<string, string>()
+  const raiz = (x: string): string => {
+    let r = x
+    while (padre.get(r) !== r) r = padre.get(r)!
+    padre.set(x, r)
+    return r
+  }
+  for (const h of g.hilos ?? []) {
+    if (!existe.has(h.a) || !existe.has(h.b)) continue
+    for (const x of [h.a, h.b]) if (!padre.has(x)) padre.set(x, x)
+    padre.set(raiz(h.a), raiz(h.b))
+  }
+  const porRaiz = new Map<string, string[]>()
+  for (const i of g.ideas) if (padre.has(i.id)) porRaiz.set(raiz(i.id), [...(porRaiz.get(raiz(i.id)) ?? []), i.id])
+  return [...porRaiz.values()].filter((x) => x.length >= 2)
+}
+
 export function vecinas(g: Galaxia, id: string): string[] {
   return [id, ...hilosDe(g, id).map((h) => h.otra)]
 }

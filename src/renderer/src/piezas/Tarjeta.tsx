@@ -449,9 +449,11 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
           </>
         ) : red.ramas ? (
           <>
-            <button type="button" className="enlace" disabled={red.ramas.cargando || aceptando} onClick={red.alOtras}>
-              Otras ideas
-            </button>
+            {red.usarClaude && (
+              <button type="button" className="enlace" disabled={red.ramas.cargando || aceptando} onClick={red.alOtras}>
+                Otras ideas
+              </button>
+            )}
             <button
               type="button"
               className="enlace"
@@ -464,8 +466,8 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
             >
               Aceptar todas
             </button>
-            <button type="button" className="enlace" onClick={red.alCerrarRamas}>
-              Cerrar
+            <button type="button" className="enlace" disabled={red.ramas.cargando || aceptando} onClick={red.alCerrarRamas}>
+              Descartarlas
             </button>
           </>
         ) : (

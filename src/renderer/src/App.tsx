@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { EstadoClasificar, Galaxia, Idea, Propuesta } from '@shared/tipos'
-import { acortar, curva, hilosDe, ramas as abanico, sitioSintesis, vecinas } from '@shared/red'
+import { acortar, curva, hilosDe, ramas as abanico, sitioSintesis, vecinas, type Caja } from '@shared/red'
 import { PanelSintesis } from './piezas/PanelSintesis'
 import {
   ALTO,
@@ -109,7 +109,7 @@ const ORO = '#f0c674'
 const HEXAGONO = [0, 60, 120, 180, 240, 300].map((g) => `${(9 * Math.sin((g * Math.PI) / 180)).toFixed(2)},${(-9 * Math.cos((g * Math.PI) / 180)).toFixed(2)}`).join(' ')
 
 function textoEstado(clas: EstadoClasificar): string {
-  if (clas.fase === 'clasificando') return 'Clasificando…'
+  if (clas.fase === 'clasificando') return clas.que ?? 'Clasificando…'
   if (clas.fase === 'error') return clas.mensaje
   return clas.aviso ?? ''
 }
@@ -154,8 +154,12 @@ export function App(): React.JSX.Element {
   const cruda = useRef<Galaxia | null>(null)
   const cerrarAjustes = useCallback(() => setAjustes(false), [])
   const [sel, setSel] = useState<string | null>(null)
-  /** Lo que propone Claude al expandir una nota: brota de ella en la galaxia y se acepta en la tarjeta. */
-  const [ramas, setRamas] = useState<{ origen: string; propuestas: Propuesta[]; cargando: boolean; error: string | null; vistas: string[] } | null>(null)
+  /**
+   * Expandir a mano una nota: mientras Claude piensa, y lo ya propuesto (para
+   * que «Otras ideas» no repita). Lo propuesto se guarda en la nota y llega con
+   * la galaxia: brota de ella y se acepta o se descarta en la tarjeta.
+   */
+  const [ramas, setRamas] = useState<{ origen: string; cargando: boolean; error: string | null; vistas: string[] } | null>(null)
   /** Eligiendo notas para unirlas: al pulsar una nota, entra o sale. */
   const [uniendo, setUniendo] = useState<{ ids: string[]; cargando: boolean; error: string | null } | null>(null)
   /** La síntesis abierta en su panel. */
@@ -190,8 +194,6 @@ export function App(): React.JSX.Element {
   const buscador = useRef<HTMLInputElement>(null)
   const estado = useRef({ galaxia, foco })
   estado.current = { galaxia, foco }
-  const estadoRamas = useRef(ramas)
-  estadoRamas.current = ramas
 
   const recibir = useCallback((g: Galaxia) => {
     const antes = anterior.current
@@ -261,7 +263,7 @@ export function App(): React.JSX.Element {
     }
   }, [recibir])
 
-  // Las propuestas son de una nota: al abrir otra, se van.
+  // Expandir a mano es cosa de una nota: al abrir otra, se olvida (lo propuesto queda guardado en ella).
   useEffect(() => {
     setRamas((r) => (r && r.origen !== sel ? null : r))
   }, [sel])
@@ -273,28 +275,21 @@ export function App(): React.JSX.Element {
 
   /** Pide a Claude ideas que salgan de una nota; `vistas`, lo ya propuesto (para no repetir). */
   const expandir = useCallback(async (origen: string, vistas: string[]) => {
-    setRamas({ origen, propuestas: [], cargando: true, error: null, vistas })
+    setRamas({ origen, cargando: true, error: null, vistas })
     try {
       const propuestas = await window.brain.red.expandir(origen, vistas)
-      setRamas((r) => (r && r.origen === origen ? { ...r, propuestas, cargando: false, vistas: [...vistas, ...propuestas.map((p) => p.texto)] } : r))
+      setRamas((r) => (r && r.origen === origen ? { ...r, cargando: false, vistas: [...vistas, ...propuestas.map((p) => p.texto)] } : r))
     } catch (e) {
       setRamas((r) => (r && r.origen === origen ? { ...r, cargando: false, error: e instanceof Error ? e.message : String(e) } : r))
     }
   }, [])
 
-  /** Una propuesta pasa a ser nota (unida a la suya) y sale de la lista; sin ninguna, se cierra. */
-  const aceptar = useCallback(async (p: Propuesta) => {
-    const r = estadoRamas.current
-    if (!r) return
+  /** Una propuesta pasa a ser nota (unida a la suya) y sale de la lista. */
+  const aceptar = useCallback(async (origen: string, p: Propuesta) => {
     try {
-      await window.brain.red.aceptar(r.origen, p.texto, p.motivo)
-      setRamas((x) => {
-        if (!x || x.origen !== r.origen) return x
-        const quedan = x.propuestas.filter((q) => q.texto !== p.texto)
-        return quedan.length > 0 ? { ...x, propuestas: quedan } : null
-      })
+      await window.brain.red.aceptar(origen, p.texto, p.motivo)
     } catch (e) {
-      setRamas((x) => (x ? { ...x, error: e instanceof Error ? e.message : String(e) } : x))
+      setRamas({ origen, cargando: false, error: e instanceof Error ? e.message : String(e), vistas: [] })
     }
   }, [])
 
@@ -464,24 +459,40 @@ export function App(): React.JSX.Element {
     const op = activo ? 0.75 : sel ? 0.1 : 0.24 * Math.min(a.o, b.o)
     return [{ clave: `${h.a}|${h.b}`, d, medio, activo, op, motivo: h.motivo }]
   })
+  // Lo que no debe tapar una síntesis: las notas y los nombres de los temas
+  // (16 px por encima de su centro; 8 px por letra, más o menos).
+  const estorbos: Caja[] = [...esc.ideas, ...esc.temas.map((t) => ({ x: t.x, y: t.y - 16, rx: t.nombre.length * 4.1 + 6, ry: 8 }))]
   const sintesisPintadas = (galaxia.sintesis ?? []).flatMap((s) => {
     const notas = s.de.map((id) => enEscena.get(id)).filter((n) => !!n)
-    const sitio = sitioSintesis(notas, esc.sol, esc.ideas) ?? { x: esc.sol.x - 140, y: esc.sol.y - 100 }
+    const sitio = sitioSintesis(notas, esc.sol, estorbos, acortar(s.titulo, 26).length * 7.2 + 8) ?? { x: esc.sol.x - 140, y: esc.sol.y - 100 }
     // Sus líneas, curvas como los hilos: por fuera de la calavera.
     const curvas = notas.map((n) => curva(sitio, n!, 0.08, esc.sol).d)
     const o = foco ? (notas.some((n) => n!.o > 0.5) ? 1 : 0.25) : 1
     return [{ id: s.id, titulo: s.titulo, ...sitio, curvas, abierta: abierta === s.id, o }]
   })
-  const origenRamas = ramas ? enEscena.get(ramas.origen) : undefined
+  // Lo que propone Claude brota de su nota: con la nota abierta, con sus textos;
+  // si no, solo unos puntitos tenues que dicen «aquí hay ideas esperando».
+  const propuestasSel = sel ? (galaxia.propuestas?.[sel] ?? []) : []
+  const pensandoSel = !!ramas && ramas.origen === sel && ramas.cargando
+  const origenRamas = sel && (propuestasSel.length > 0 || pensandoSel) ? enEscena.get(sel) : undefined
   const ramasPintadas =
-    ramas && origenRamas && modo === 'galaxia'
+    origenRamas && modo === 'galaxia' && !uniendo
       ? {
           origen: origenRamas as Punto,
           color: origenRamas.gris ? '#b8b8c0' : origenRamas.color,
-          cargando: ramas.cargando,
-          puntos: abanico(origenRamas, ramas.propuestas.length, esc.sol).map((p, k) => ({ ...p, texto: ramas.propuestas[k].texto }))
+          cargando: pensandoSel,
+          puntos: pensandoSel ? [] : abanico(origenRamas, propuestasSel.length, esc.sol).map((p, k) => ({ ...p, texto: propuestasSel[k].texto }))
         }
       : null
+  const brotes =
+    modo === 'galaxia' && !uniendo
+      ? Object.entries(galaxia.propuestas ?? {}).flatMap(([id, lista]) => {
+          const n = id === sel ? undefined : enEscena.get(id)
+          if (!n || lista.length === 0) return []
+          const color = n.gris ? '#b8b8c0' : n.color
+          return abanico(n, lista.length, esc.sol, 16).map((p, k) => ({ clave: `${id}-${k}`, x: p.x, y: p.y, color, o: n.o }))
+        })
+      : []
 
   /**
    * Borrar una idea: su estrella sale disparada hacia fuera de la galaxia, con
@@ -644,7 +655,6 @@ export function App(): React.JSX.Element {
       else if (e.key === 'ArrowLeft') pasar(-1)
       else if (e.key === 'Escape') {
         if (ajustes) setAjustes(false)
-        else if (ramas) setRamas(null)
         else if (uniendo) setUniendo(null)
         else if (abierta) setAbierta(null)
         else if (sel) setSel(null)
@@ -773,6 +783,10 @@ export function App(): React.JSX.Element {
           esc.ideas
             .filter((n) => uniendo.ids.includes(n.id))
             .map((n) => <circle key={`u-${n.id}`} cx={n.x} cy={n.y} r={10} fill="none" stroke={ORO} strokeWidth={1.5} aria-hidden="true" />)}
+        {/* Ideas esperando en otras notas: puntitos tenues alrededor. */}
+        {brotes.map((b) => (
+          <circle key={b.clave} cx={b.x} cy={b.y} r={1.8} fill={b.color} style={{ opacity: 0.55 * Math.min(1, b.o) }} aria-hidden="true" />
+        ))}
         {/* Las ideas que propone Claude: brotan de su nota, tenues, hasta que se aceptan. */}
         {ramasPintadas && (
           <g aria-hidden="true">
@@ -1025,20 +1039,23 @@ export function App(): React.JSX.Element {
                 })
               : [],
             usarClaude,
-            ramas: ramas && ideaSel && ramas.origen === ideaSel.id ? ramas : null,
+            ramas:
+              ideaSel && (propuestasSel.length > 0 || (ramas && ramas.origen === ideaSel.id))
+                ? { propuestas: pensandoSel ? [] : propuestasSel, cargando: pensandoSel, error: ramas && ramas.origen === ideaSel.id ? ramas.error : null }
+                : null,
             alExpandir: () => ideaSel && void expandir(ideaSel.id, []),
-            alOtras: () => ramas && void expandir(ramas.origen, ramas.vistas),
-            alAceptar: aceptar,
-            alDescartar: (p) =>
-              setRamas((r) => {
-                if (!r) return r
-                const quedan = r.propuestas.filter((q) => q.texto !== p.texto)
-                return quedan.length > 0 || r.cargando ? { ...r, propuestas: quedan } : null
-              }),
-            alAceptarTodas: async () => {
-              for (const p of [...(ramas?.propuestas ?? [])]) await aceptar(p)
+            alOtras: () => ideaSel && void expandir(ideaSel.id, [...(ramas && ramas.origen === ideaSel.id ? ramas.vistas : []), ...propuestasSel.map((p) => p.texto)]),
+            alAceptar: async (p) => {
+              if (ideaSel) await aceptar(ideaSel.id, p)
             },
-            alCerrarRamas: () => setRamas(null),
+            alDescartar: (p) => ideaSel && void window.brain.red.descartar(ideaSel.id, p.texto),
+            alAceptarTodas: async () => {
+              if (ideaSel) for (const p of [...propuestasSel]) await aceptar(ideaSel.id, p)
+            },
+            alCerrarRamas: () => {
+              if (ideaSel) void window.brain.red.descartar(ideaSel.id, null)
+              setRamas(null)
+            },
             alUnir: () => {
               if (!ideaSel) return
               setRamas(null)

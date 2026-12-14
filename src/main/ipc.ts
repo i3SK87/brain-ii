@@ -10,10 +10,26 @@ import { alternarVoz, atajoVoz, cerrarAviso, elegirAvisoVoz, estadoVoz, falloVoz
 import { esAntes, type Antes } from '@shared/recordatorios'
 import type { AlmacenAjustes } from './ajustes'
 import type { AtajoGlobal } from './atajo'
-import type { EstadoClasificar } from '@shared/tipos'
-import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, expandir, unir } from './red'
+import type { EstadoClasificar, Galaxia, Idea } from '@shared/tipos'
+import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, expandir, expandirSiDa, unir } from './red'
 import { ordenPorFecha } from '@shared/galaxia'
-import { hilosDe } from '@shared/red'
+import { grupos, hilosDe } from '@shared/red'
+
+/** Notas que expande Claude sola, como mucho, en cada tanda. */
+const MAX_EXPANDIR_SOLAS = 3
+/** Un grupo de notas unidas por hilos se une solo a partir de estas notas… */
+const MIN_GRUPO = 3
+/** …y hasta estas: más allá ya no es una cosa sino media galaxia. */
+const MAX_GRUPO = 10
+
+/** Lo que tiene apuntado cerca una nota: lo unido por hilos y lo de su mismo tema (lo más nuevo). */
+function cercaDe(g: Galaxia, idea: Idea): Idea[] {
+  const unidas = new Set(hilosDe(g, idea.id).map((h) => h.otra))
+  return g.ideas
+    .filter((i) => i.id !== idea.id && i.texto.trim() && (unidas.has(i.id) || i.temas.some((t) => idea.temas.includes(t))))
+    .sort((a, b) => ordenPorFecha(b, a))
+    .slice(0, 40)
+}
 import { esEnlaceWeb } from '@shared/vista'
 
 /** Cada respuesta va en un sobre: así los errores llegan con su mensaje y no como «Error invoking remote method». */
@@ -99,6 +115,112 @@ export function registrarIpc(
     return n
   }
 
+  /**
+   * Las recién guardadas que dan para más se expanden solas: lo que propone
+   * Claude espera en la nota a que se acepte o se descarte. No se expanden las
+   * que ya son ideas de Claude aceptadas, ni las hechas. Devuelve cuántas.
+   */
+  const expandirSolas = async (ids: string[]): Promise<number> => {
+    const g = almacen.galaxia()
+    const candidatas = g.ideas
+      .filter((i) => ids.includes(i.id) && i.texto.trim() && !i.hecha && !almacen.esRama(i.id) && !g.propuestas?.[i.id]?.length)
+      .slice(0, MAX_EXPANDIR_SOLAS)
+    let n = 0
+    for (const idea of candidatas) {
+      const lista = await expandirSiDa(comoNota(idea, g), cercaDe(g, idea).map((i) => comoNota(i, g)), carpetaClaude).catch((e: unknown) => {
+        console.error('[expandir sola]', e)
+        return []
+      })
+      if (lista.length === 0) continue
+      almacen.ponerPropuestas(idea.id, lista)
+      n++
+      cambio()
+    }
+    return n
+  }
+
+  /**
+   * Los grupos de notas unidas por hilos (de 3 a 10) se unen
+   * solos en una síntesis, y la síntesis se rehace cuando el grupo crece. No se
+   * toca lo que tiene una síntesis hecha a mano, ni una automática retocada a
+   * mano, ni un grupo cuya síntesis automática se borró (hasta que crezca).
+   * Devuelve los avisos.
+   */
+  const unirSolas = async (): Promise<string[]> => {
+    const avisos: string[] = []
+    for (const grupo of grupos(almacen.galaxia())) {
+      if (grupo.length < MIN_GRUPO || grupo.length > MAX_GRUPO) continue
+      const g = almacen.galaxia()
+      const tocan = (g.sintesis ?? []).filter((s) => s.de.some((id) => grupo.includes(id)))
+      if (tocan.some((s) => !s.auto)) continue
+      const auto = tocan[0]
+      if (auto && (auto.editada || grupo.every((id) => auto.de.includes(id)))) continue
+      if (!auto && almacen.grupoDescartado(grupo)) continue
+      const notas = grupo.map((id) => g.ideas.find((i) => i.id === id)!).filter((i) => i.texto.trim())
+      if (notas.length < MIN_GRUPO) continue
+      try {
+        const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude)
+        if (auto) {
+          almacen.rehacerSintesis(auto.id, hecho.titulo, hecho.texto, notas.map((i) => i.id))
+          avisos.push(`«${hecho.titulo}» se ha rehecho con ${notas.length} notas.`)
+        } else {
+          almacen.crearSintesis(hecho.titulo, hecho.texto, notas.map((i) => i.id), new Date(), true)
+          avisos.push(`Unión nueva: «${hecho.titulo}».`)
+        }
+        cambio()
+      } catch (e) {
+        console.error('[unir solas]', e)
+      }
+    }
+    return avisos
+  }
+
+  /** La red, tras clasificar unas notas: hilos, expandir y unir, todo solo. Devuelve los avisos. */
+  const crecer = async (ids: string[]): Promise<string[]> => {
+    const avisos: string[] = []
+    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Tejiendo la red…' })
+    const hilos = await tejer(ids).catch((e: unknown) => {
+      console.error('[hilos]', e)
+      return 0
+    })
+    if (hilos > 0) avisos.push(hilos === 1 ? 'Un hilo nuevo en la red.' : `${hilos} hilos nuevos en la red.`)
+    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Pensando ideas…' })
+    const expandidas = await expandirSolas(ids)
+    if (expandidas > 0) avisos.push(expandidas === 1 ? 'Claude propone ideas para una nota.' : `Claude propone ideas para ${expandidas} notas.`)
+    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Uniendo notas…' })
+    avisos.push(...(await unirSolas()))
+    return avisos
+  }
+
+  /**
+   * La primera vez (o al pasar a la versión con red automática), las notas que
+   * ya había se tejen entre sí y se unen sus grupos. No se expanden: solo las
+   * nuevas. Si falla, se reintenta en el próximo arranque.
+   */
+  let redInicialFallida = false
+  const tejerInicial = async (): Promise<void> => {
+    const g = almacen.galaxia()
+    const ids = g.ideas
+      .filter((i) => i.texto.trim() && i.temas.length > 0)
+      .sort((a, b) => ordenPorFecha(b, a))
+      .slice(0, MAX_CONTEXTO_HILOS)
+      .map((i) => i.id)
+    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Tejiendo la red con tus notas…' })
+    try {
+      const hilos = ids.length >= 2 ? await tejer(ids) : 0
+      poner({ fase: 'clasificando', cuantas: ids.length, que: 'Uniendo notas…' })
+      const avisos = await unirSolas()
+      almacen.marcarRedTejida()
+      if (hilos > 0) avisos.unshift(hilos === 1 ? 'Un hilo nuevo entre tus notas.' : `${hilos} hilos nuevos entre tus notas.`)
+      poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join(' ') } : { fase: 'quieto' })
+    } catch (e) {
+      redInicialFallida = true
+      poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) })
+      return
+    }
+    empezar()
+  }
+
   const conClaude = (): void => {
     if (!ajustes.get().usarClaude) throw new Error('Claude está apagado en los ajustes.')
   }
@@ -106,6 +228,10 @@ export function registrarIpc(
   /** Clasifica las pendientes, si hay, se usa Claude y no se está clasificando ya. */
   const empezar = (): boolean => {
     if (estado.fase === 'clasificando' || !ajustes.get().usarClaude) return false
+    if (!almacen.redTejida && !redInicialFallida) {
+      void tejerInicial()
+      return true
+    }
     const pendientes = almacen.porClasificar()
     if (pendientes.length === 0) return false
     poner({ fase: 'clasificando', cuantas: pendientes.length })
@@ -123,11 +249,7 @@ export function registrarIpc(
           return 0
         })
         if (repetidas > 0) avisos.push(repetidas === 1 ? 'Una nota nueva se parece a otra que ya tenías.' : `${repetidas} notas nuevas se parecen a otras que ya tenías.`)
-        const hilos = await tejer(pendientes.map((p) => p.id)).catch((e: unknown) => {
-          console.error('[hilos]', e)
-          return 0
-        })
-        if (hilos > 0) avisos.push(hilos === 1 ? 'Un hilo nuevo en la red.' : `${hilos} hilos nuevos en la red.`)
+        avisos.push(...(await crecer(pendientes.map((p) => p.id))))
         poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join(' ') } : { fase: 'quieto' })
         if (otraVez) {
           otraVez = false
@@ -203,20 +325,22 @@ export function registrarIpc(
     almacen.quitarHilo(String(a), String(b))
     cambio()
   })
-  /** Ideas nuevas que salen de una nota: aún no se guardan. */
+  /** Ideas nuevas que salen de una nota: esperan en ella (sustituyen a las de antes) hasta aceptarlas o descartarlas. */
   manejar('red:expandir', async (id: string, ya: string[]) => {
     conClaude()
     const g = almacen.galaxia()
     const idea = g.ideas.find((i) => i.id === String(id))
     if (!idea?.texto.trim()) throw new Error('Esa nota no tiene texto que expandir.')
-    // Lo que tiene apuntado cerca: lo unido por hilos y lo de su mismo tema (lo más nuevo).
-    const unidas = new Set(hilosDe(g, idea.id).map((h) => h.otra))
-    const cerca = g.ideas
-      .filter((i) => i.id !== idea.id && i.texto.trim() && (unidas.has(i.id) || i.temas.some((t) => idea.temas.includes(t))))
-      .sort((a, b) => ordenPorFecha(b, a))
-      .slice(0, 40)
     const previas = Array.isArray(ya) ? ya.map(String).slice(0, 30) : []
-    return expandir(comoNota(idea, g), cerca.map((i) => comoNota(i, g)), previas, carpetaClaude)
+    const lista = await expandir(comoNota(idea, g), cercaDe(g, idea).map((i) => comoNota(i, g)), previas, carpetaClaude)
+    almacen.ponerPropuestas(idea.id, lista)
+    cambio()
+    return lista
+  })
+  /** Descarta una idea propuesta o, sin texto, todas las de la nota. */
+  manejar('red:descartar', (id: string, texto: string | null) => {
+    almacen.quitarPropuesta(String(id), texto === null ? null : String(texto))
+    cambio()
   })
   /** Una idea propuesta pasa a ser nota, unida a la suya; luego se clasifica como cualquier otra. */
   manejar('red:aceptar', (origen: string, texto: string, motivo: string) => {
@@ -244,7 +368,7 @@ export function registrarIpc(
     const notas = almacen.notasDe(s.id).filter((i) => i.texto.trim())
     if (notas.length < 2) throw new Error('Le quedan menos de dos notas: no hay nada que unir.')
     const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { titulo: s.titulo, texto: s.texto })
-    const nueva = almacen.cambiarSintesis(s.id, hecho.titulo, hecho.texto)
+    const nueva = almacen.rehacerSintesis(s.id, hecho.titulo, hecho.texto)
     cambio()
     return nueva
   })

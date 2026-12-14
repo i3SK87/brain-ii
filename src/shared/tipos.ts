@@ -70,6 +70,10 @@ export interface Sintesis {
   fecha: string
   /** Las notas de las que sale. */
   de: string[]
+  /** La creó Claude sola, al juntarse un grupo de notas por hilos: se rehace cuando el grupo crece. */
+  auto?: boolean
+  /** Retocada a mano: ya no se rehace sola (para no pisar lo escrito). */
+  editada?: boolean
 }
 
 /** Una idea que propone Claude al expandir una nota: aún no es una nota. */
@@ -85,12 +89,14 @@ export interface Galaxia {
   /** La red, por encima de la galaxia (pueden faltar en datos viejos). */
   hilos?: Hilo[]
   sintesis?: Sintesis[]
+  /** Lo que Claude propone para cada nota (por id), esperando a que se acepte o descarte. */
+  propuestas?: Record<string, Propuesta[]>
 }
 
 export type EstadoClasificar =
   /** `aviso`: los temas que Claude Code acaba de juntar o renombrar, para contarlo. */
   | { fase: 'quieto'; aviso?: string }
-  | { fase: 'clasificando'; cuantas: number }
+  | { fase: 'clasificando'; cuantas: number; que?: string }
   | { fase: 'error'; mensaje: string }
 
 export interface EstadoActualizacion {

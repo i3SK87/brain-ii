@@ -96,7 +96,8 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alCerrar }
           <svg width="11" height="12" viewBox="-6 -6.5 12 13" aria-hidden="true">
             <polygon points="0,-6 5.2,-3 5.2,3 0,6 -5.2,3 -5.2,-3" fill="currentColor" />
           </svg>
-          Unido de {sintesis.de.length} {sintesis.de.length === 1 ? 'nota' : 'notas'}
+          {sintesis.auto ? 'Unido solo' : 'Unido'} de {sintesis.de.length} {sintesis.de.length === 1 ? 'nota' : 'notas'}
+          {sintesis.auto && (sintesis.editada ? ' · retocado a mano, ya no se rehace' : ' · se rehace al crecer')}
         </span>
         <button type="button" className="enlace cerrar-panel" aria-label="Cerrar (Esc)" title="Cerrar (Esc)" onClick={alCerrar}>
           ×

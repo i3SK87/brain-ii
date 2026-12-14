@@ -21,8 +21,8 @@ import { buscarAviso, textoAviso } from '../src/shared/avisos'
 import { leerRecordatorio, opcionesAviso, textoAntes } from '../src/shared/recordatorios'
 import { interpretarParecidas, promptParecidas } from '../src/main/clasificar'
 import { fijadasPrimero } from '../src/shared/galaxia'
-import { bloques, curva, hilosDe, ramas, sitioSintesis, trozos, vecinas } from '../src/shared/red'
-import { buscarHilos, expandir, interpretarExpandir, interpretarHilos, interpretarUnir, promptExpandir, promptHilos, promptUnir, unir } from '../src/main/red'
+import { bloques, curva, grupos, hilosDe, ramas, sitioSintesis, trozos, vecinas } from '../src/shared/red'
+import { buscarHilos, expandir, expandirSiDa, interpretarExpandir, interpretarHilos, interpretarUnir, promptExpandir, promptHilos, promptUnir, unir } from '../src/main/red'
 import { sintesisAArchivo, sintesisDeArchivo } from '../src/main/almacen'
 
 let fallos = 0
@@ -862,6 +862,75 @@ async function red(): Promise<void> {
     igual(await unir([...nuevas, ...guardadas], join(carpeta, 'claude'), undefined, falso, 'claude.exe'), { titulo: 'Reforma de la casa', texto: '**Orden.** Cocina.' })
     await lanza(() => unir(nuevas, join(carpeta, 'claude'), undefined, falso, 'claude.exe'), /al menos dos/)
     await lanza(() => interpretarUnir(JSON.stringify({ is_error: false, structured_output: { titulo: '', texto: 'x' } })), /no ha devuelto/)
+  })
+  await prueba('las propuestas esperan en su nota, sobreviven al reinicio y se van al aceptar, descartar o borrar', () => {
+    const r2 = join(carpeta, 'red-propuestas')
+    const a = new Almacen(r2)
+    const n = a.guardar('Montar un huerto en la terraza')
+    const otra2 = a.guardar('Comprar tierra')
+    a.ponerPropuestas(n.id, [{ texto: 'Mirar cuántas horas de sol da', motivo: 'pregunta' }, { texto: 'Empezar por tomates', motivo: 'siguiente paso' }, { texto: 'Riego por goteo', motivo: 'idea nueva' }])
+    igual(new Almacen(r2).galaxia().propuestas![n.id].length, 3)
+    a.aceptarPropuesta(n.id, 'Empezar por tomates', 'siguiente paso')
+    a.quitarPropuesta(n.id, 'Riego por goteo')
+    igual(new Almacen(r2).galaxia().propuestas![n.id].map((p) => p.texto), ['Mirar cuántas horas de sol da'])
+    a.quitarPropuesta(n.id, null)
+    igual(new Almacen(r2).galaxia().propuestas![n.id], undefined)
+    a.ponerPropuestas(otra2.id, [{ texto: 'Sustrato universal', motivo: 'variante' }])
+    a.borrar(otra2.id)
+    igual(new Almacen(r2).galaxia().propuestas, {})
+    writeFileSync(join(r2, 'propuestas.json'), '{roto')
+    igual(new Almacen(r2).galaxia().propuestas, {})
+  })
+  await prueba('una nota aceptada de Claude es rama: no se vuelve a expandir sola', () => {
+    const r3 = join(carpeta, 'red-rama')
+    const a = new Almacen(r3)
+    const n = a.guardar('Aprender a hacer pan')
+    const hija = a.aceptarPropuesta(n.id, 'Comprar masa madre', 'siguiente paso')
+    igual([a.esRama(hija.id), a.esRama(n.id)], [true, false])
+  })
+  await prueba('la red se teje una vez: la marca sobrevive al reinicio', () => {
+    const r4 = join(carpeta, 'red-tejida')
+    const a = new Almacen(r4)
+    igual(a.redTejida, false)
+    a.marcarRedTejida()
+    igual(new Almacen(r4).redTejida, true)
+  })
+  await prueba('una síntesis automática: retocada no se rehace, rehecha vuelve a rehacerse; borrada, su grupo no vuelve hasta crecer', () => {
+    const r5 = join(carpeta, 'red-auto')
+    const a = new Almacen(r5)
+    const [x, y, z, w] = ['Uno', 'Dos', 'Tres', 'Cuatro'].map((t) => a.guardar(t))
+    const s = a.crearSintesis('Auto', 'Texto', [x.id, y.id, z.id], new Date(), true)
+    igual(new Almacen(r5).galaxia().sintesis![0].auto, true)
+    igual(a.cambiarSintesis(s.id, 'Mía', 'A mano').editada, true)
+    igual(new Almacen(r5).galaxia().sintesis![0].editada, true)
+    const rehecha = a.rehacerSintesis(s.id, 'Otra', 'Nueva', [x.id, y.id, z.id, w.id])
+    igual([rehecha.editada, rehecha.de.length, rehecha.auto], [undefined, 4, true])
+    igual(a.cambiarSintesis(a.crearSintesis('Manual', 't', [x.id, y.id]).id, 'M', 't').editada, undefined)
+    a.borrarSintesis(s.id)
+    const b = new Almacen(r5)
+    igual([b.grupoDescartado([x.id, y.id, z.id]), b.grupoDescartado([x.id, y.id, z.id, w.id]), b.grupoDescartado([x.id, y.id, a.guardar('Cinco').id])], [true, true, false])
+  })
+  await prueba('los grupos: notas unidas por hilos, directa o indirectamente', () => {
+    const ideas = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, texto: id, fecha: '2026-12-01T00:00:00.000Z', temas: [], subtemas: {} }))
+    const g: Galaxia = { ideas, temas: [], hilos: [{ a: 'a', b: 'b', motivo: 'x' }, { a: 'c', b: 'b', motivo: 'x' }, { a: 'd', b: 'e', motivo: 'x' }, { a: 'f', b: 'fantasma', motivo: 'x' }] }
+    igual(grupos(g), [['a', 'b', 'c'], ['d', 'e']])
+    igual(grupos({ ideas, temas: [] }), [])
+  })
+  await prueba('expandir sola: puede no proponer nada, y el prompt explica cuándo', async () => {
+    const vacio = JSON.stringify({ structured_output: { ideas: [] } })
+    let args: string[] = []
+    let entrada = ''
+    const lista = await expandirSiDa({ id: 'n', texto: 'Comprar pan' }, [], join(carpeta, 'claude-red'), async (_e, a, prompt) => {
+      args = a
+      entrada = prompt
+      return vacio
+    }, 'claude.exe')
+    igual(lista, [])
+    cierto(args.includes('sonnet'), 'expandir sola usa Sonnet')
+    cierto(JSON.parse(args[args.indexOf('--json-schema') + 1]).properties.ideas.minItems === 0, 'el esquema deja la lista vacía')
+    cierto(/recado simple/.test(entrada) && /lista vacía/.test(entrada), 'el prompt explica cuándo no expandir')
+    lanza(() => interpretarExpandir(vacio), /nada nuevo/)
+    cierto(!/recado simple/.test(promptExpandir({ id: 'n', texto: 'x' }, [], [])), 'a mano, siempre propone')
   })
 }
 
