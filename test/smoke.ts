@@ -16,6 +16,8 @@ import { aAcelerador, aTexto } from '../src/shared/atajos'
 import { aWav, haySonido, limpiarTranscripcion, recortarNota } from '../src/shared/voz'
 import { interpretarNota, promptAcortar, promptResumen, resumir } from '../src/main/resumir'
 import type { Galaxia, Idea } from '../src/shared/tipos'
+import { esEnlaceWeb, sinHechas, trozosConEnlaces } from '../src/shared/vista'
+import { GUARDADAS, comprobarCarpeta, hacerCopia, tocaCopia } from '../src/main/copia'
 
 let fallos = 0
 let pruebas = 0
@@ -390,6 +392,72 @@ async function main(): Promise<void> {
       cierto(!readdirSync(join(otra, 'ideas')).includes(`${soloAudio.id}.webm`), 'el audio sigue ahí')
     })
     await prueba('una grabación vacía no se guarda', () => lanza(() => al.guardarVoz('', new Uint8Array(), 0), /vacía/))
+  }
+
+  console.log('Ocultar las hechas, enlaces y copia de seguridad')
+  {
+    const g: Galaxia = {
+      temas: [
+        { id: 'casa', nombre: 'Casa', color: '#fff', subtemas: [{ id: 'luz', nombre: 'Luz' }, { id: 'agua', nombre: 'Agua' }] },
+        { id: 'viaje', nombre: 'Viaje', color: '#fff', subtemas: [] }
+      ],
+      ideas: [
+        { id: 'a', texto: 'Bombilla', fecha: '2026-12-01T10:00:00.000Z', temas: ['casa'], subtemas: { casa: 'luz' } },
+        { id: 'b', texto: 'Grifo', fecha: '2026-12-01T10:00:00.000Z', temas: ['casa'], subtemas: { casa: 'agua' }, hecha: true },
+        { id: 'c', texto: 'Billetes', fecha: '2026-12-01T10:00:00.000Z', temas: ['viaje'], subtemas: {}, hecha: true }
+      ]
+    }
+    await prueba('ocultar las hechas quita también los temas y subtemas que se quedan vacíos', () => {
+      const v = sinHechas(g)
+      igual(v.ideas.map((i) => i.id), ['a'])
+      igual(v.temas.map((t) => [t.id, t.subtemas.map((s) => s.id)]), [['casa', ['luz']]])
+    })
+    await prueba('los enlaces se separan del texto, sin el punto de la frase', () => {
+      igual(trozosConEnlaces('Mira https://ejemplo.com/a?b=1. Y www.otro.es, vale'), [
+        { enlace: false, texto: 'Mira ' },
+        { enlace: true, texto: 'https://ejemplo.com/a?b=1', url: 'https://ejemplo.com/a?b=1' },
+        { enlace: false, texto: '. Y ' },
+        { enlace: true, texto: 'www.otro.es', url: 'https://www.otro.es' },
+        { enlace: false, texto: ', vale' }
+      ])
+      igual(trozosConEnlaces('(ver https://es.wikipedia.org/wiki/Café_(bebida))')[1], { enlace: true, texto: 'https://es.wikipedia.org/wiki/Café_(bebida)', url: 'https://es.wikipedia.org/wiki/Café_(bebida)' })
+      igual(trozosConEnlaces('sin enlaces'), [{ enlace: false, texto: 'sin enlaces' }])
+    })
+    await prueba('solo se abren enlaces web', () => {
+      cierto(esEnlaceWeb('https://ejemplo.com'), 'https')
+      cierto(!esEnlaceWeb('file:///C:/Windows/system32/calc.exe'), 'file')
+      cierto(!esEnlaceWeb('javascript:alert(1)'), 'javascript')
+    })
+    const datos = mkdtempSync(join(tmpdir(), 'brain-datos-'))
+    const destino = mkdtempSync(join(tmpdir(), 'brain-copia-'))
+    const al = new Almacen(datos)
+    al.guardar('Una nota para la copia')
+    al.guardarVoz('', new Uint8Array([1, 2, 3]), 3)
+    await prueba('la copia lleva las notas y sus audios, en la carpeta del día', () => {
+      const dia = hacerCopia(datos, destino, new Date(2026, 11, 14, 12))
+      igual(dia, join(destino, 'BRAIN II', '2026-12-14'))
+      const nombres = readdirSync(join(dia, 'ideas'))
+      igual([nombres.filter((n) => n.endsWith('.md')).length, nombres.filter((n) => n.endsWith('.webm')).length], [2, 1])
+    })
+    await prueba(`se guardan las ${GUARDADAS} últimas y la del mismo día se cambia`, () => {
+      for (let d = 1; d <= 10; d++) hacerCopia(datos, destino, new Date(2026, 11, d, 12))
+      hacerCopia(datos, destino, new Date(2026, 11, 10, 18))
+      const dias = readdirSync(join(destino, 'BRAIN II')).sort()
+      igual(dias.length, GUARDADAS)
+      igual(dias.at(-1), '2026-12-14')
+      cierto(!dias.some((n) => n.endsWith('.tmp')), 'quedó una a medias')
+    })
+    await prueba('no se copia dentro de las propias notas ni a una carpeta que no está', () => {
+      lanza(() => comprobarCarpeta(join(datos, 'ideas'), datos), /propias notas/)
+      lanza(() => comprobarCarpeta(join(destino, 'no-existe'), datos), /No encuentro/)
+    })
+    await prueba('toca copia si la última no es de hoy', () => {
+      cierto(tocaCopia(null), 'sin ninguna')
+      cierto(tocaCopia(new Date(2026, 11, 13, 23).toISOString(), new Date(2026, 11, 14, 0, 30)), 'la de ayer')
+      cierto(!tocaCopia(new Date(2026, 11, 14, 0, 10).toISOString(), new Date(2026, 11, 14, 23)), 'la de hoy')
+    })
+    rmSync(datos, { recursive: true, force: true })
+    rmSync(destino, { recursive: true, force: true })
   }
 
   console.log('Claude Code')

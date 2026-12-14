@@ -1,4 +1,4 @@
-import { BrowserWindow, ipcMain, shell } from 'electron'
+import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -9,7 +9,9 @@ import { atajoNota, esconderCaptura, mostrarCaptura } from './captura'
 import { alternarVoz, atajoVoz, cerrarAviso, estadoVoz, falloVoz, recibirAudio } from './voz'
 import type { AlmacenAjustes } from './ajustes'
 import type { AtajoGlobal } from './atajo'
-import type { EstadoClasificar } from '@shared/tipos'
+import type { EstadoClasificar, EstadoCopia } from '@shared/tipos'
+import { esEnlaceWeb } from '@shared/vista'
+import { comprobarCarpeta, hacerCopia, tocaCopia } from './copia'
 
 /** Cada respuesta va en un sobre: así los errores llegan con su mensaje y no como «Error invoking remote method». */
 function manejar(canal: string, fn: (...args: never[]) => unknown): void {
@@ -31,7 +33,36 @@ function avisarTodas(canal: string, dato?: unknown): void {
 /** Lo que hay que llamar tras guardar una nota por otro camino (la de voz): la clasifica. */
 export type TrasGuardar = () => void
 
-export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaClaude: string, alCambiarAtajo: () => void): TrasGuardar {
+export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, datos: string, carpetaClaude: string, alCambiarAtajo: () => void): TrasGuardar {
+  // La copia de seguridad: una al día, al arrancar y luego mirando cada hora.
+  let errorCopia: string | null = null
+  let copiando = false
+  const estadoCopia = (): EstadoCopia => {
+    const a = ajustes.get()
+    return { carpeta: a.carpetaCopia, ultima: a.ultimaCopia, error: errorCopia, copiando }
+  }
+  const copiar = (): void => {
+    const carpeta = ajustes.get().carpetaCopia
+    if (!carpeta || copiando) return
+    copiando = true
+    avisarTodas('copia:estado', estadoCopia())
+    try {
+      hacerCopia(datos, carpeta)
+      errorCopia = null
+      ajustes.poner({ ultimaCopia: new Date().toISOString() })
+    } catch (e) {
+      errorCopia = e instanceof Error ? e.message : String(e)
+      console.error('[copia]', e)
+    }
+    copiando = false
+    avisarTodas('copia:estado', estadoCopia())
+  }
+  const siToca = (): void => {
+    if (ajustes.get().carpetaCopia && tocaCopia(ajustes.get().ultimaCopia)) copiar()
+  }
+  setTimeout(siToca, 60_000)
+  setInterval(siToca, 60 * 60_000)
+
   let estado: EstadoClasificar = { fase: 'quieto' }
   /** Llegó otra nota mientras se clasificaba: al acabar, otra vuelta. */
   let otraVez = false
@@ -110,6 +141,47 @@ export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaC
   manejar('ideas:audio', (id: string) => almacen.leerAudio(String(id)))
   manejar('notas:abrirCarpeta', async () => {
     const error = await shell.openPath(almacen.carpetaIdeas)
+    if (error) throw new Error(error)
+  })
+
+  manejar('enlace:abrir', async (url: string) => {
+    if (!esEnlaceWeb(String(url))) throw new Error('Solo se abren enlaces web.')
+    await shell.openExternal(String(url))
+  })
+
+  manejar('ajustes:ocultarHechas', () => ajustes.get().ocultarHechas)
+  manejar('ajustes:ponerOcultarHechas', (si: boolean) => {
+    ajustes.poner({ ocultarHechas: !!si })
+    avisarTodas('ajustes:ocultarHechas', !!si)
+    return !!si
+  })
+
+  manejar('copia:estado', () => estadoCopia())
+  manejar('copia:elegir', async () => {
+    const ventana = BrowserWindow.getFocusedWindow()
+    const opciones: Electron.OpenDialogOptions = { title: 'Carpeta para la copia de seguridad', properties: ['openDirectory', 'createDirectory'] }
+    const r = ventana ? await dialog.showOpenDialog(ventana, opciones) : await dialog.showOpenDialog(opciones)
+    if (r.canceled || !r.filePaths[0]) return estadoCopia()
+    comprobarCarpeta(r.filePaths[0], datos)
+    ajustes.poner({ carpetaCopia: r.filePaths[0], ultimaCopia: null })
+    errorCopia = null
+    copiar()
+    return estadoCopia()
+  })
+  manejar('copia:ahora', () => {
+    copiar()
+    return estadoCopia()
+  })
+  manejar('copia:quitar', () => {
+    ajustes.poner({ carpetaCopia: null, ultimaCopia: null })
+    errorCopia = null
+    avisarTodas('copia:estado', estadoCopia())
+    return estadoCopia()
+  })
+  manejar('copia:abrir', async () => {
+    const c = ajustes.get().carpetaCopia
+    if (!c) return
+    const error = await shell.openPath(join(c, 'BRAIN II'))
     if (error) throw new Error(error)
   })
 

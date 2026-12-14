@@ -26,6 +26,7 @@ import {
 } from '@shared/galaxia'
 import { Actualizacion } from './piezas/Actualizacion'
 import { Ajustes } from './piezas/Ajustes'
+import { sinHechas } from '@shared/vista'
 import { Atajo } from './piezas/Atajo'
 import { Buscador } from './piezas/Buscador'
 import { Logo } from './piezas/Logo'
@@ -140,6 +141,10 @@ export function App(): React.JSX.Element {
   /** Con Claude (clasifica, junta temas, resume la voz) o sin él (nada sale del equipo). */
   const [usarClaude, setUsarClaude] = useState(true)
   const [ajustes, setAjustes] = useState(false)
+  /** Las hechas, fuera de la galaxia. La galaxia tal cual llega se guarda para volver a enseñarlas. */
+  const [ocultarHechas, setOcultarHechas] = useState(false)
+  const ocultar = useRef(false)
+  const cruda = useRef<Galaxia | null>(null)
   const cerrarAjustes = useCallback(() => setAjustes(false), [])
   const [sel, setSel] = useState<string | null>(null)
   const [foco, setFoco] = useState<string | null>(null)
@@ -203,19 +208,37 @@ export function App(): React.JSX.Element {
   }, [])
 
   useEffect(() => {
-    const traer = (): void => {
-      window.brain.galaxia.obtener().then(recibir, (e) => console.error(e))
+    const pintar = (): void => {
+      const g = cruda.current
+      if (g) recibir(ocultar.current ? sinHechas(g) : g)
     }
-    traer()
+    const traer = (): void => {
+      window.brain.galaxia.obtener().then((g) => {
+        cruda.current = g
+        pintar()
+      }, (e) => console.error(e))
+    }
+    const alOcultar = (si: boolean): void => {
+      ocultar.current = si
+      setOcultarHechas(si)
+      pintar()
+    }
+    window.brain.ajustes.ocultarHechas().then((si) => {
+      ocultar.current = si
+      setOcultarHechas(si)
+      traer()
+    }, traer)
     window.brain.clasificar.estado().then(setClas, () => undefined)
     window.brain.ajustes.usarClaude().then(setUsarClaude, () => undefined)
     const dejar1 = window.brain.galaxia.alCambiar(traer)
     const dejar2 = window.brain.clasificar.alCambiar(setClas)
     const dejar3 = window.brain.ajustes.alCambiarUsarClaude(setUsarClaude)
+    const dejar4 = window.brain.ajustes.alCambiarOcultarHechas(alOcultar)
     return () => {
       dejar1()
       dejar2()
       dejar3()
+      dejar4()
     }
   }, [recibir])
 
@@ -697,7 +720,7 @@ export function App(): React.JSX.Element {
         </div>
       </header>
 
-      {ajustes && <Ajustes usarClaude={usarClaude} alCerrar={cerrarAjustes} />}
+      {ajustes && <Ajustes usarClaude={usarClaude} ocultarHechas={ocultarHechas} alCerrar={cerrarAjustes} />}
 
       {usarClaude && (
         <div className="clasificar">

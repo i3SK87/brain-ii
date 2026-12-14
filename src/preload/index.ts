@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { EstadoActualizacion, EstadoClasificar, Galaxia, Idea } from '@shared/tipos'
+import type { EstadoActualizacion, EstadoClasificar, EstadoCopia, Galaxia, Idea } from '@shared/tipos'
 import type { EstadoVoz } from '@shared/voz'
 
 type CualAtajo = 'nota' | 'voz'
@@ -78,8 +78,21 @@ const api = {
   ajustes: {
     usarClaude: () => llamar<boolean>('ajustes:usarClaude'),
     ponerUsarClaude: (si: boolean) => llamar<boolean>('ajustes:ponerUsarClaude', si),
-    alCambiarUsarClaude: (fn: (si: boolean) => void) => escuchar('ajustes:usarClaude', fn)
+    alCambiarUsarClaude: (fn: (si: boolean) => void) => escuchar('ajustes:usarClaude', fn),
+    ocultarHechas: () => llamar<boolean>('ajustes:ocultarHechas'),
+    ponerOcultarHechas: (si: boolean) => llamar<boolean>('ajustes:ponerOcultarHechas', si),
+    alCambiarOcultarHechas: (fn: (si: boolean) => void) => escuchar('ajustes:ocultarHechas', fn)
   },
+  copia: {
+    estado: () => llamar<EstadoCopia>('copia:estado'),
+    elegir: () => llamar<EstadoCopia>('copia:elegir'),
+    ahora: () => llamar<EstadoCopia>('copia:ahora'),
+    quitar: () => llamar<EstadoCopia>('copia:quitar'),
+    abrir: () => llamar<void>('copia:abrir'),
+    alCambiar: (fn: (e: EstadoCopia) => void) => escuchar('copia:estado', fn)
+  },
+  /** Abre un enlace web en el navegador. */
+  abrirEnlace: (url: string) => llamar<void>('enlace:abrir', url),
   claude: {
     estado: () => llamar<{ encontrado: boolean; sesion: boolean }>('claude:estado')
   },

@@ -24,6 +24,11 @@ interface Props {
   alElegirIdea: (id: string) => void
 }
 
+function minutos(segundos: number): string {
+  const s = Math.max(0, Math.round(segundos))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
 /** Un trozo del texto alrededor de lo encontrado, para que se vea por qué ha salido. */
 function recorte(texto: string, q: string): string {
   const plano = texto.replace(/\s+/g, ' ')
@@ -52,8 +57,16 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
           fuera.push({ clave: `s:${t.id}/${s.id}`, tipo: 'tema', tema: t.id, idea: null, texto: `${t.nombre} › ${s.nombre}`, detalle: `${cuantas(t.id, s.id)}`, color: t.color })
     }
     const colores = new Map(galaxia.temas.map((t) => [t.id, t.color]))
+    // Las notas de voz salen también por su categoría (las de solo audio no tienen texto en el que buscar).
+    const porCategoria = (i: Galaxia['ideas'][number]): boolean =>
+      !!i.audio &&
+      i.temas.some((id) => {
+        const t = galaxia.temas.find((x) => x.id === id)
+        const s = t?.subtemas.find((x) => x.id === i.subtemas[id])
+        return !!t && (normalizar(t.nombre).includes(q) || (!!s && normalizar(s.nombre).includes(q)))
+      })
     const ideas = galaxia.ideas
-      .filter((i) => normalizar(i.texto).includes(q))
+      .filter((i) => normalizar(i.texto).includes(q) || porCategoria(i))
       .sort((a, b) => (a.fecha < b.fecha ? 1 : -1))
       .slice(0, MAX_IDEAS)
     for (const i of ideas)
@@ -62,8 +75,8 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
         tipo: 'idea',
         tema: i.temas[0] ?? null,
         idea: i.id,
-        texto: recorte(i.texto, q),
-        detalle: '',
+        texto: i.texto ? recorte(i.texto, q) : 'Nota de voz',
+        detalle: i.audio ? minutos(i.duracion ?? 0) : '',
         color: colores.get(i.temas[0]) ?? '#5d5d66'
       })
     return fuera

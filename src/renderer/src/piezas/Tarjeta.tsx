@@ -3,6 +3,7 @@ import { MAX_TEXTO, type Idea, type Tema } from '@shared/tipos'
 import { Contador } from './Contador'
 import { ElegirCategoria } from './ElegirCategoria'
 import { Reproductor } from './Reproductor'
+import { trozosConEnlaces } from '@shared/vista'
 
 function fechaCorta(iso: string): string {
   const d = new Date(iso)
@@ -226,7 +227,25 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
           />
         </>
       ) : idea.texto ? (
-        <span className="texto">{idea.texto}</span>
+        <span className="texto">
+          {trozosConEnlaces(idea.texto).map((t, i) =>
+            t.enlace ? (
+              <a
+                key={i}
+                href={t.url}
+                title={t.url}
+                onClick={(e) => {
+                  e.preventDefault()
+                  void window.brain.abrirEnlace(t.url).catch(() => undefined)
+                }}
+              >
+                {t.texto}
+              </a>
+            ) : (
+              t.texto
+            )
+          )}
+        </span>
       ) : (
         <span className="texto vacio">Nota de voz</span>
       )}
