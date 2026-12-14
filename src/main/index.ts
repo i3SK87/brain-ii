@@ -7,6 +7,7 @@ import { iniciarActualizaciones } from './actualizaciones'
 import { atajoNota, cerrarCaptura, crearCaptura, fijarPrincipal, mostrarCaptura } from './captura'
 import { atajoVoz, cerrarVoz, crearVoz } from './voz'
 import { AlmacenAjustes } from './ajustes'
+import { iniciarAvisos } from './avisos'
 import { menuDeTexto, prepararCorrector } from './ortografia'
 import { aTexto } from '@shared/atajos'
 
@@ -15,6 +16,8 @@ const NOMBRE = 'BRAIN II'
 const rutaIcono = join(__dirname, '../../resources/icon.ico')
 
 let ventana: BrowserWindow | null = null
+/** La nota que abrir cuando la galaxia acabe de cargar (de un aviso pulsado con ella cerrada). */
+let porAbrir: string | null = null
 let bandeja: Tray | null = null
 /** Solo se cierra de verdad al salir desde la bandeja, al actualizar o al apagar Windows. */
 let saliendo = false
@@ -71,6 +74,13 @@ function crearVentana(): void {
   cargar(ventana, 'index')
 }
 
+/** Saca la galaxia con una nota abierta (al pulsar su aviso). */
+function abrirNota(id: string): void {
+  if (ventana && !ventana.webContents.isLoading()) ventana.webContents.send('ideas:abrir', id)
+  else porAbrir = id
+  mostrar()
+}
+
 /** Saca la galaxia: la crea si aún no existe (arrancó en la bandeja). */
 function mostrar(): void {
   if (!ventana) return crearVentana()
@@ -119,7 +129,11 @@ if (!app.requestSingleInstanceLock()) {
     const ajustes = new AlmacenAjustes(datos)
     // Una carpeta vacía para que Claude Code no cargue instrucciones de ningún proyecto.
     const carpetaClaude = join(datos, 'claude')
-    const trasGuardar = registrarIpc(almacen, ajustes, carpetaClaude, menuBandeja)
+    const trasGuardar = registrarIpc(almacen, ajustes, carpetaClaude, menuBandeja, () => {
+      const id = porAbrir
+      porAbrir = null
+      return id
+    })
     // El micrófono, solo audio y solo para las páginas propias (todas son locales).
     session.defaultSession.setPermissionRequestHandler((_wc, permiso, responder, detalles) => {
       const tipos = 'mediaTypes' in detalles ? (detalles.mediaTypes ?? []) : []
@@ -147,6 +161,7 @@ if (!app.requestSingleInstanceLock()) {
     // Escondida, la galaxia no se crea hasta que se abre: no gasta en la bandeja.
     if (!arrancaEscondida) crearVentana()
     iniciarActualizaciones((e) => ventana?.webContents.send('actualizacion:cambio', e))
+    iniciarAvisos(almacen, rutaIcono, abrirNota)
   })
 
   app.on('window-all-closed', () => {

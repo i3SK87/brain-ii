@@ -16,7 +16,7 @@ import {
   crearPolvo,
   escena,
   normalizar,
-  ordenPorFecha,
+  fijadasPrimero,
   giroPolvo,
   type Camara,
   type Escena,
@@ -26,6 +26,7 @@ import {
 } from '@shared/galaxia'
 import { Actualizacion } from './piezas/Actualizacion'
 import { Ajustes } from './piezas/Ajustes'
+import { Lista } from './piezas/Lista'
 import { sinHechas } from '@shared/vista'
 import { Atajo } from './piezas/Atajo'
 import { Buscador } from './piezas/Buscador'
@@ -141,6 +142,8 @@ export function App(): React.JSX.Element {
   /** Con Claude (clasifica, junta temas, resume la voz) o sin él (nada sale del equipo). */
   const [usarClaude, setUsarClaude] = useState(true)
   const [ajustes, setAjustes] = useState(false)
+  /** La galaxia o la lista de todas las notas por fecha. */
+  const [modo, setModo] = useState<'galaxia' | 'lista'>('galaxia')
   /** Las hechas, fuera de la galaxia. La galaxia tal cual llega se guarda para volver a enseñarlas. */
   const [ocultarHechas, setOcultarHechas] = useState(false)
   const ocultar = useRef(false)
@@ -234,11 +237,15 @@ export function App(): React.JSX.Element {
     const dejar2 = window.brain.clasificar.alCambiar(setClas)
     const dejar3 = window.brain.ajustes.alCambiarUsarClaude(setUsarClaude)
     const dejar4 = window.brain.ajustes.alCambiarOcultarHechas(alOcultar)
+    // Al pulsar el aviso de una nota: se abre en la tarjeta.
+    const dejar5 = window.brain.ideas.alAbrir((id) => setSel(id))
+    window.brain.ideas.porAbrir().then((id) => id && setSel(id), () => undefined)
     return () => {
       dejar1()
       dejar2()
       dejar3()
       dejar4()
+      dejar5()
     }
   }, [recibir])
 
@@ -487,9 +494,12 @@ export function App(): React.JSX.Element {
   const hermanas = useMemo(() => {
     if (!ideaSel) return []
     const tema = temaDeNavegacion(ideaSel, foco)
-    return galaxia.ideas.filter((i) => (tema ? i.temas.includes(tema) : i.temas.length === 0)).sort(ordenPorFecha)
+    return galaxia.ideas.filter((i) => (tema ? i.temas.includes(tema) : i.temas.length === 0)).sort(fijadasPrimero)
   }, [galaxia, ideaSel, foco])
   const posicion = ideaSel ? hermanas.findIndex((i) => i.id === ideaSel.id) : -1
+  // La nota a la que se parece (si aún existe), con su primer tema.
+  const otra = ideaSel?.parecida ? galaxia.ideas.find((i) => i.id === ideaSel.parecida) : undefined
+  const parecida = otra ? { id: otra.id, tema: galaxia.temas.find((t) => t.id === otra.temas[0])?.nombre ?? null } : null
   const pasar = useCallback(
     (paso: number) => {
       if (posicion < 0 || hermanas.length < 2) return
@@ -527,13 +537,14 @@ export function App(): React.JSX.Element {
       else if (e.key === 'Escape') {
         if (ajustes) setAjustes(false)
         else if (sel) setSel(null)
+        else if (modo === 'lista') setModo('galaxia')
         else if (estado.current.foco) enfocar(null)
       } else return
       e.preventDefault()
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [zoom, encuadrar, pasar, enfocar, sel, ajustes])
+  }, [zoom, encuadrar, pasar, enfocar, sel, ajustes, modo])
 
   // Las que puede clasificar Claude: una de voz sin resumen no cuenta.
   const pendientes = galaxia.ideas.filter((i) => (i.temas.length === 0 || i.reclasificar || i.soloSubtema) && i.texto.trim() !== '').length
@@ -614,10 +625,11 @@ export function App(): React.JSX.Element {
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setSel(n.id)}
             style={{ opacity: n.o, transition: 'opacity .6s ease' }}
           >
-            <circle r={14} fill={n.color} style={{ fillOpacity: n.hecha ? 0 : 0.1, transition: 'fill 1s ease' }} />
+            <circle r={n.fijada ? 17 : 14} fill={n.color} style={{ fillOpacity: n.hecha ? 0 : n.fijada ? 0.26 : 0.1, transition: 'fill 1s ease' }} />
+            {n.fijada && !n.hecha && <circle r={7} fill={n.color} fillOpacity={0.35} />}
             <circle
               className="punto"
-              r={n.r}
+              r={n.fijada ? n.r + 1.5 : n.r}
               fill={n.color}
               style={{ animation: n.hecha ? undefined : `tw 4.5s ease-in-out ${((i * 0.7) % 4.5).toFixed(1)}s infinite`, transition: 'fill 1s ease' }}
             />
@@ -691,6 +703,32 @@ export function App(): React.JSX.Element {
         </div>
         <div className="acciones">
           <Actualizacion />
+          <button
+            type="button"
+            className={modo === 'lista' ? 'rueda abierta' : 'rueda'}
+            title={modo === 'lista' ? 'Ver la galaxia' : 'Ver la lista'}
+            aria-label={modo === 'lista' ? 'Ver la galaxia' : 'Ver todas las notas en una lista'}
+            aria-pressed={modo === 'lista'}
+            onClick={() => setModo((v) => (v === 'lista' ? 'galaxia' : 'lista'))}
+          >
+            {modo === 'lista' ? (
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <circle cx="8" cy="8" r="1.6" fill="currentColor" />
+                <circle cx="3.2" cy="4" r="1.1" fill="currentColor" />
+                <circle cx="12.6" cy="3.6" r="1.1" fill="currentColor" />
+                <circle cx="12" cy="12.4" r="1.1" fill="currentColor" />
+                <circle cx="3.6" cy="12" r="1.1" fill="currentColor" />
+                <path d="M8 8 3.2 4M8 8l4.6-4.4M8 8l4 4.4M8 8l-4.4 4" stroke="currentColor" strokeWidth=".9" strokeOpacity=".6" />
+              </svg>
+            ) : (
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M5.5 3.5h8M5.5 8h8M5.5 12.5h8" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" />
+                <circle cx="2.6" cy="3.5" r="1" fill="currentColor" />
+                <circle cx="2.6" cy="8" r="1" fill="currentColor" />
+                <circle cx="2.6" cy="12.5" r="1" fill="currentColor" />
+              </svg>
+            )}
+          </button>
           <button type="button" className={ajustes ? 'rueda abierta' : 'rueda'} title="Ajustes" aria-label="Ajustes" aria-expanded={ajustes} onClick={() => setAjustes((a) => !a)}>
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
               <circle cx="8" cy="8" r="2.4" fill="none" stroke="currentColor" strokeWidth="1.15" />
@@ -749,7 +787,9 @@ export function App(): React.JSX.Element {
         </div>
       )}
 
-      <div className="zoom" role="group" aria-label="Zoom">
+      {modo === 'lista' && <Lista galaxia={galaxia} consulta={consulta} sel={sel} alElegir={setSel} />}
+
+      <div className="zoom" role="group" aria-label="Zoom" hidden={modo === 'lista'}>
         <button type="button" title="Acercar (+)" aria-label="Acercar" onClick={() => zoom(PASO_ZOOM)}>
           +
         </button>
@@ -773,6 +813,8 @@ export function App(): React.JSX.Element {
         total={hermanas.length}
         alPasar={pasar}
         alBorrar={borrarIdea}
+        parecida={parecida}
+        alVer={setSel}
       />
     </div>
   )

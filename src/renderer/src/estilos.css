@@ -236,3 +236,40 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 /* Los enlaces de una nota. */
 .tarjeta .texto a { color: #9ab8ff; text-decoration: underline; text-decoration-color: rgba(154, 184, 255, .4); text-underline-offset: 2px; cursor: pointer; }
 .tarjeta .texto a:hover { text-decoration-color: currentColor; }
+
+/* Fijadas: la estrella de la tarjeta. */
+.tarjeta .flecha.fijada { color: #f0c674; }
+
+/* Avisos y notas parecidas: una línea en la tarjeta y en el cuadro de apuntar. */
+.cuadro .pie .aviso-nota { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; color: #f0c674; white-space: nowrap; }
+.tarjeta .linea-nota { display: flex; align-items: center; gap: 7px; font: 400 11.5px var(--mono); color: #f0c674; }
+.tarjeta .linea-nota.pasada { color: var(--apagado); }
+.tarjeta .linea-nota.parecida { color: var(--claro); }
+.tarjeta .linea-nota .igual { width: 11px; text-align: center; font-size: 13px; }
+.tarjeta .linea-nota .enlace { padding: 2px 4px; font-size: 11px; }
+.tarjeta .linea-nota span:not(.igual) { flex: 0 1 auto; }
+.tarjeta .linea-nota .enlace:first-of-type { margin-left: auto; }
+
+/* La lista: todas las notas por fecha, a la izquierda de la tarjeta. */
+.lista { position: absolute; inset: 64px 0 0 0; z-index: 1; background: var(--fondo); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #2f2f36 transparent; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 120px), transparent calc(100% - 76px)); mask-image: linear-gradient(to bottom, #000 calc(100% - 120px), transparent calc(100% - 76px)); }
+/* A la izquierda de la tarjeta, centrada en lo que queda. */
+.lista-dentro { max-width: 640px; margin-left: max(24px, calc((100vw - 368px - 640px) / 2)); padding: 4px 0 130px; }
+.clasificar, .atajo, .tarjeta, .zoom { z-index: 2; }
+.lista h2 { margin: 18px 0 6px 10px; font: 400 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--apagado); }
+.lista section:first-child h2 { margin-top: 6px; }
+.lista ul { list-style: none; margin: 0; padding: 0; }
+.lista li button { width: 100%; display: flex; align-items: flex-start; gap: 12px; padding: 9px 10px; background: none; border: 1px solid transparent; border-radius: 9px; text-align: left; cursor: pointer; color: var(--texto); font: inherit; }
+.lista li button:hover { background: #111114; }
+.lista li button.elegida { background: var(--panel); border-color: var(--borde); }
+.lista li button:focus-visible { outline: 1px solid var(--claro); outline-offset: -1px; }
+.lista li button.hecha .texto { color: var(--apagado); }
+.lista .punto { flex: none; width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; }
+.lista .cuerpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.lista .texto { font: 400 13px/1.45 var(--mono); overflow-wrap: anywhere; }
+.lista .texto.vacio { color: var(--apagado); }
+.lista .meta { font: 400 10.5px var(--mono); color: var(--apagado); }
+.lista .marcas { flex: none; display: flex; align-items: center; gap: 8px; margin-top: 3px; color: var(--claro); }
+.lista .marcas .estrella { color: #f0c674; display: inline-flex; }
+.lista .marcas .check { color: #6fd08c; }
+.lista .nada { margin: 40px 0; text-align: center; font: 400 12px var(--mono); color: var(--apagado); }
+.zoom[hidden] { display: none; }

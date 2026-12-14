@@ -96,6 +96,8 @@ export interface IdeaEnEscena extends Punto {
   hecha: boolean
   /** Nota de voz: lleva su icono de onda al lado. */
   voz: boolean
+  /** Fijada: brilla más. */
+  fijada: boolean
   /** Si está en la fila de abajo, su sitio en ella. */
   hueco: number | null
 }
@@ -177,6 +179,11 @@ export function escalaParaCaber(n: number): number {
   }
   const fuera = r + RADIO_CUMULO
   return Math.min(1, 300 / (PY * fuera), 600 / (PX * fuera))
+}
+
+/** Para pasar de una a otra en la tarjeta y en la lista: las fijadas primero, y luego por fecha. */
+export function fijadasPrimero(a: Idea, b: Idea): number {
+  return (b.fijada ? 1 : 0) - (a.fijada ? 1 : 0) || ordenPorFecha(a, b)
 }
 
 export function ordenPorFecha(a: Idea, b: Idea): number {
@@ -290,7 +297,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
     const color = gris ? '#5d5d66' : galaxia.temas[indice.get(temasValidos[0])!].color
     const hecha = !!idea.hecha
     const o = (dentro(temasValidos) ? 1 : 0.12) * (brilla(idea.id) ? 1 : 0.15) * (hecha ? APAGADA : 1)
-    ideas.push({ id: idea.id, x, y, color, r: gris ? 3.5 : 4.5, o, gris, hecha, voz: !!idea.audio, hueco: null })
+    ideas.push({ id: idea.id, x, y, color, r: gris ? 3.5 : 4.5, o, gris, hecha, voz: !!idea.audio, fijada: !!idea.fijada, hueco: null })
     const op = (p >= 1 ? (dentro(temasValidos) && brilla(idea.id) ? 0.3 : 0.04) : 0) * (hecha ? APAGADA : 1)
     for (const id of temasValidos) {
       const c = enPantalla.get(id)!
@@ -333,13 +340,13 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
   pendientes.forEach((idea, h) => {
     const p = huecoFila(h, pendientes.length, t)
     const o = (foco ? 0.35 : 1) * (brilla(idea.id) ? 1 : 0.15) * (idea.hecha ? APAGADA : 1)
-    ideas.push({ id: idea.id, ...p, color: '#5d5d66', r: 3.5, o, gris: true, hecha: !!idea.hecha, voz: !!idea.audio, hueco: h })
+    ideas.push({ id: idea.id, ...p, color: '#5d5d66', r: 3.5, o, gris: true, hecha: !!idea.hecha, voz: !!idea.audio, fijada: !!idea.fijada, hueco: h })
   })
   // Una idea con temas que ya no existen se trata como pendiente; aquí no llega nunca, pero por si acaso.
   for (const idea of ordenadas) {
     if (validosDe(idea).length === 0 && idea.temas.length > 0) {
       const p = huecoFila(pendientes.length, pendientes.length + 1, t)
-      ideas.push({ id: idea.id, ...p, color: '#5d5d66', r: 3.5, o: 1, gris: true, hecha: !!idea.hecha, voz: !!idea.audio, hueco: pendientes.length })
+      ideas.push({ id: idea.id, ...p, color: '#5d5d66', r: 3.5, o: 1, gris: true, hecha: !!idea.hecha, voz: !!idea.audio, fijada: !!idea.fijada, hueco: pendientes.length })
     }
   }
 

@@ -9,6 +9,10 @@
  *   hecha: sí               (solo si está hecha)
  *   audio: <id>.webm        (solo las notas de voz: su audio, al lado)
  *   duracion: 42            (lo que dura ese audio, en segundos)
+ *   fijada: sí              (solo si está fijada)
+ *   aviso: 2026-12-18T…     (cuándo avisa, si el texto lo dice)
+ *   avisada: sí             (ya ha avisado)
+ *   parecida: <id>          (otra nota que dice casi lo mismo)
  *   ---
  *   El texto de la idea, tal cual.
  *
@@ -22,6 +26,7 @@ import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { MAX_TEXTO, type Asignacion, type Cambio, type Galaxia, type Idea, type Subtema, type Tema } from '@shared/tipos'
 import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@shared/temas'
+import { buscarAviso } from '@shared/avisos'
 
 
 function escribir(ruta: string, contenido: string | Uint8Array): void {
@@ -37,7 +42,10 @@ export function aArchivo(idea: Idea): string {
     (idea.reclasificar ? 'reclasificar: sí\n' : '') +
     (idea.soloSubtema ? 'solo-subtema: sí\n' : '') +
     (idea.hecha ? 'hecha: sí\n' : '') +
-    (idea.audio ? `audio: ${idea.audio}\nduracion: ${Math.round(idea.duracion ?? 0)}\n` : '')
+    (idea.audio ? `audio: ${idea.audio}\nduracion: ${Math.round(idea.duracion ?? 0)}\n` : '') +
+    (idea.fijada ? 'fijada: sí\n' : '') +
+    (idea.aviso ? `aviso: ${idea.aviso}\n` + (idea.avisada ? 'avisada: sí\n' : '') : '') +
+    (idea.parecida ? `parecida: ${idea.parecida}\n` : '')
   return `---\nfecha: ${idea.fecha}\ntemas: ${temas.join(', ')}\n${marca}---\n${idea.texto}\n`
 }
 
@@ -52,6 +60,10 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
   let hecha = false
   let audio = ''
   let duracion = 0
+  let fijada = false
+  let aviso = ''
+  let avisada = false
+  let parecida = ''
   const temas: string[] = []
   const subtemas: Record<string, string> = {}
   for (const linea of m[1].split('\n')) {
@@ -65,6 +77,10 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
     if (clave === 'hecha') hecha = valor === 'sí'
     if (clave === 'audio' && /^[\w.-]+\.webm$/.test(valor)) audio = valor
     if (clave === 'duracion' && Number.isFinite(Number(valor))) duracion = Number(valor)
+    if (clave === 'fijada') fijada = valor === 'sí'
+    if (clave === 'aviso' && !Number.isNaN(Date.parse(valor))) aviso = valor
+    if (clave === 'avisada') avisada = valor === 'sí'
+    if (clave === 'parecida' && /^[\w-]+$/.test(valor)) parecida = valor
     if (clave === 'temas')
       for (const trozo of valor.split(',')) {
         const [tema, sub] = trozo.split('/').map((s) => s.trim())
@@ -81,6 +97,12 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
     idea.audio = audio
     idea.duracion = duracion
   }
+  if (fijada) idea.fijada = true
+  if (aviso) {
+    idea.aviso = aviso
+    if (avisada) idea.avisada = true
+  }
+  if (parecida && parecida !== id) idea.parecida = parecida
   return idea
 }
 
@@ -88,6 +110,14 @@ function nuevoId(fecha: Date): string {
   const d = (n: number): string => String(n).padStart(2, '0')
   const sello = `${fecha.getFullYear()}${d(fecha.getMonth() + 1)}${d(fecha.getDate())}-${d(fecha.getHours())}${d(fecha.getMinutes())}${d(fecha.getSeconds())}`
   return `${sello}-${randomBytes(2).toString('hex')}`
+}
+
+/** El aviso que dice el texto, si dice alguno. */
+function ponerAviso(idea: Idea, ahora: Date): void {
+  const cuando = buscarAviso(idea.texto, ahora)
+  delete idea.avisada
+  if (cuando) idea.aviso = cuando.toISOString()
+  else delete idea.aviso
 }
 
 function limpiarTexto(texto: string): string {
@@ -186,6 +216,7 @@ export class Almacen {
     if (audio.length === 0) throw new Error('La grabación está vacía.')
     const id = nuevoId(ahora)
     const idea: Idea = { id, texto: texto.trim() ? limpiarTexto(texto) : '', fecha: ahora.toISOString(), temas: [], subtemas: {}, audio: `${id}.webm`, duracion: Math.max(0, Math.round(duracion)) }
+    ponerAviso(idea, ahora)
     escribir(join(this.carpeta, idea.audio!), audio)
     this.escribirIdea(idea)
     return idea
@@ -206,6 +237,7 @@ export class Almacen {
   guardar(texto: string, ahora = new Date()): Idea {
     const etiqueta = leerEtiqueta(texto)
     const idea: Idea = { id: nuevoId(ahora), texto: limpiarTexto(etiqueta ? etiqueta.resto : texto), fecha: ahora.toISOString(), temas: [], subtemas: {} }
+    ponerAviso(idea, ahora)
     if (etiqueta) {
       const tema = this.temaPorNombre(etiqueta.tema)
       tema.aMano = true
@@ -218,11 +250,56 @@ export class Almacen {
     return idea
   }
 
-  /** Cambia el texto. Sus temas se quedan como estaban. */
-  editar(id: string, texto: string): Idea {
+  /** Cambia el texto. Sus temas se quedan como estaban; el aviso se lee otra vez. */
+  editar(id: string, texto: string, ahora = new Date()): Idea {
     const idea = this.ideas.get(id)
     if (!idea) throw new Error('Esa idea ya no existe.')
-    const nueva = { ...idea, texto: limpiarTexto(texto) }
+    const nueva: Idea = { ...idea, texto: limpiarTexto(texto) }
+    if (nueva.texto !== idea.texto) ponerAviso(nueva, ahora)
+    this.escribirIdea(nueva)
+    return nueva
+  }
+
+  /** Fijarla o soltarla. */
+  fijar(id: string, fijada: boolean): Idea {
+    return this.cambiarIdea(id, (n) => {
+      if (fijada) n.fijada = true
+      else delete n.fijada
+    })
+  }
+
+  /** Quitarle el aviso (vuelve a leerse si se edita el texto). */
+  quitarAviso(id: string): Idea {
+    return this.cambiarIdea(id, (n) => {
+      delete n.aviso
+      delete n.avisada
+    })
+  }
+
+  /** Las que tienen que avisar ya: con aviso pasado, sin avisar y sin hacer. */
+  porAvisar(ahora = new Date()): Idea[] {
+    return [...this.ideas.values()].filter((i) => i.aviso && !i.avisada && !i.hecha && Date.parse(i.aviso) <= ahora.getTime())
+  }
+
+  marcarAvisada(id: string): Idea {
+    return this.cambiarIdea(id, (n) => {
+      n.avisada = true
+    })
+  }
+
+  /** Apuntar (o quitar, con null) la nota a la que se parece. */
+  marcarParecida(id: string, otra: string | null): Idea {
+    return this.cambiarIdea(id, (n) => {
+      if (otra && otra !== id && this.ideas.has(otra)) n.parecida = otra
+      else delete n.parecida
+    })
+  }
+
+  private cambiarIdea(id: string, fn: (n: Idea) => void): Idea {
+    const idea = this.ideas.get(id)
+    if (!idea) throw new Error('Esa idea ya no existe.')
+    const nueva: Idea = { ...idea }
+    fn(nueva)
     this.escribirIdea(nueva)
     return nueva
   }
@@ -282,6 +359,8 @@ export class Almacen {
     rmSync(join(this.carpeta, `${id}.md`), { force: true })
     if (idea.audio) rmSync(join(this.carpeta, idea.audio), { force: true })
     this.ideas.delete(id)
+    // Las que decían parecerse a esta ya no tienen a cuál.
+    for (const otra of [...this.ideas.values()]) if (otra.parecida === id) this.marcarParecida(otra.id, null)
     this.quitarTemasVacios()
   }
 

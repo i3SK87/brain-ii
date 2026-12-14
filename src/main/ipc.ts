@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Almacen } from './almacen'
-import { buscarClaude, clasificar } from './clasificar'
+import { MAX_POR_TEMA, buscarClaude, buscarParecidas, clasificar } from './clasificar'
 import { descargarActualizacion, estadoActualizacion, instalarActualizacion } from './actualizaciones'
 import { atajoNota, esconderCaptura, mostrarCaptura } from './captura'
 import { alternarVoz, atajoVoz, cerrarAviso, estadoVoz, falloVoz, recibirAudio } from './voz'
@@ -32,7 +32,14 @@ function avisarTodas(canal: string, dato?: unknown): void {
 /** Lo que hay que llamar tras guardar una nota por otro camino (la de voz): la clasifica. */
 export type TrasGuardar = () => void
 
-export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaClaude: string, alCambiarAtajo: () => void): TrasGuardar {
+export function registrarIpc(
+  almacen: Almacen,
+  ajustes: AlmacenAjustes,
+  carpetaClaude: string,
+  alCambiarAtajo: () => void,
+  /** La nota de un aviso pulsado con la galaxia cerrada, si la hay (y se olvida). */
+  porAbrir: () => string | null
+): TrasGuardar {
 
   let estado: EstadoClasificar = { fase: 'quieto' }
   /** Llegó otra nota mientras se clasificaba: al acabar, otra vuelta. */
@@ -43,6 +50,28 @@ export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaC
   }
   const cambio = (): void => avisarTodas('galaxia:cambio')
 
+  /**
+   * Tras clasificar: mira si alguna de las recién clasificadas repite una nota
+   * que ya estaba, enseñándole a Claude solo las de sus mismos temas. Devuelve
+   * cuántas se repiten.
+   */
+  const repasarParecidas = async (ids: string[]): Promise<number> => {
+    const g = almacen.galaxia()
+    const nuevas = g.ideas.filter((i) => ids.includes(i.id) && i.texto.trim() && i.temas.length > 0)
+    const temas = new Set(nuevas.flatMap((i) => i.temas))
+    const existentes = [...temas].flatMap((t) =>
+      g.ideas
+        .filter((i) => i.temas.includes(t) && !ids.includes(i.id) && i.texto.trim())
+        .sort((a, b) => (a.fecha < b.fecha ? 1 : -1))
+        .slice(0, MAX_POR_TEMA)
+    )
+    const unicas = [...new Map(existentes.map((i) => [i.id, i])).values()]
+    const parejas = await buscarParecidas(nuevas, unicas, carpetaClaude)
+    for (const p of parejas) almacen.marcarParecida(p.id, p.parecida)
+    if (parejas.length > 0) cambio()
+    return parejas.length
+  }
+
   /** Clasifica las pendientes, si hay, se usa Claude y no se está clasificando ya. */
   const empezar = (): boolean => {
     if (estado.fase === 'clasificando' || !ajustes.get().usarClaude) return false
@@ -51,13 +80,19 @@ export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaC
     poner({ fase: 'clasificando', cuantas: pendientes.length })
     // No se espera: el progreso llega por `clasificar:cambio` y `galaxia:cambio`.
     void clasificar(almacen.galaxia().temas, pendientes, carpetaClaude)
-      .then(({ asignaciones, cambios }) => {
+      .then(async ({ asignaciones, cambios }) => {
         // Primero se juntan y renombran los temas: las asignaciones pueden usar ya el nombre nuevo.
         const juntados = almacen.juntar(cambios)
         const hechas = almacen.aplicar(asignaciones)
         cambio()
         if (hechas === 0) return poner({ fase: 'error', mensaje: 'Claude Code no ha clasificado ninguna idea.' })
-        poner(juntados.length > 0 ? { fase: 'quieto', aviso: `Temas: ${juntados.join('; ')}.` } : { fase: 'quieto' })
+        const avisos = juntados.length > 0 ? [`Temas: ${juntados.join('; ')}.`] : []
+        const repetidas = await repasarParecidas(pendientes.map((p) => p.id)).catch((e: unknown) => {
+          console.error('[parecidas]', e)
+          return 0
+        })
+        if (repetidas > 0) avisos.push(repetidas === 1 ? 'Una nota nueva se parece a otra que ya tenías.' : `${repetidas} notas nuevas se parecen a otras que ya tenías.`)
+        poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join(' ') } : { fase: 'quieto' })
         if (otraVez) {
           otraVez = false
           empezar()
@@ -110,6 +145,22 @@ export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaC
   })
 
   manejar('ideas:audio', (id: string) => almacen.leerAudio(String(id)))
+  manejar('ideas:fijar', (id: string, si: boolean) => {
+    const idea = almacen.fijar(String(id), !!si)
+    cambio()
+    return idea
+  })
+  manejar('ideas:quitarAviso', (id: string) => {
+    const idea = almacen.quitarAviso(String(id))
+    cambio()
+    return idea
+  })
+  manejar('ideas:quitarParecida', (id: string) => {
+    const idea = almacen.marcarParecida(String(id), null)
+    cambio()
+    return idea
+  })
+  manejar('ideas:porAbrir', () => porAbrir())
   manejar('notas:abrirCarpeta', async () => {
     const error = await shell.openPath(almacen.carpetaIdeas)
     if (error) throw new Error(error)

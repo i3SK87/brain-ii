@@ -19,6 +19,14 @@ export interface Idea {
   audio?: string
   /** Lo que dura su audio, en segundos. */
   duracion?: number
+  /** Fijada: brilla más en la galaxia y sale la primera de su tema. */
+  fijada?: boolean
+  /** Cuándo avisa (ISO), si su texto dice cuándo. */
+  aviso?: string
+  /** Ya ha avisado. */
+  avisada?: boolean
+  /** Otra nota que dice casi lo mismo, según Claude al clasificar. */
+  parecida?: string
 }
 
 /** Un grupo de ideas parecidas dentro de un tema. */

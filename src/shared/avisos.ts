@@ -1,0 +1,157 @@
+/**
+ * Los avisos de las notas: si el texto dice cuándo («mañana», «el viernes a
+ * las 10», «el 20 de diciembre», «dentro de 2 horas»), la nota avisa ese día.
+ * Todo se lee aquí, en el propio equipo. Sin hora, avisa a las 9:00; sin día
+ * pero con hora, hoy (o mañana, si esa hora ya ha pasado). Lo que ya ha
+ * pasado no avisa.
+ */
+
+/** La hora de los avisos que dicen el día pero no la hora. */
+export const HORA_POR_DEFECTO = 9
+
+const DIAS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado']
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const NUMEROS: Record<string, number> = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12 }
+
+function plano(texto: string): string {
+  return (
+    ' ' +
+    texto
+      .toLocaleLowerCase('es-ES')
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-z0-9:/ ]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim() +
+    ' '
+  )
+}
+
+function diaDe(d: Date, mas = 0): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + mas)
+}
+
+function numero(n: string): number {
+  return NUMEROS[n] ?? Number(n)
+}
+
+/** La hora que dice el texto, si dice alguna: [horas, minutos]. */
+function leerHora(t: string): [number, number] | null {
+  if (/ (?:a )?mediodia /.test(t)) return [13, 0]
+  const m =
+    / a (?:las|la) (\d{1,2}|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)(?::(\d{2})| y (media|cuarto)| menos (cuarto))?(?: ?h)?(?: (?:de la|por la) (manana|tarde|noche)| (am|pm))? /.exec(t) ??
+    / (\d{1,2}):(\d{2})()()(?: ?h)?(?: (?:de la|por la) (manana|tarde|noche)| (am|pm))? /.exec(t)
+  if (!m) return null
+  let h = numero(m[1])
+  let min = m[2] ? Number(m[2]) : m[3] === 'media' ? 30 : m[3] === 'cuarto' ? 15 : 0
+  if (m[4]) {
+    h -= 1
+    min = 45
+  }
+  const parte = m[5] ?? (m[6] === 'pm' ? 'tarde' : m[6] === 'am' ? 'manana' : undefined)
+  if ((parte === 'tarde' || parte === 'noche') && h < 12) h += 12
+  // «A las 5», sin más: casi siempre de la tarde.
+  else if (!parte && !m[2] && h >= 1 && h <= 7) h += 12
+  if (h > 23 || min > 59) return null
+  return [h, min]
+}
+
+/** Cuándo avisa una nota, según su texto; null si no dice cuándo (o si ya ha pasado). */
+export function buscarAviso(texto: string, ahora = new Date()): Date | null {
+  const t = plano(texto)
+  // Lo que habla del pasado no es un aviso.
+  if (/ ayer | (?:la semana|el mes|el ano) pasad[oa] /.test(t)) return null
+
+  // «Dentro de 2 horas», «en media hora», «en 3 días».
+  const r = / (?:dentro de|en) (\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|media) (minutos?|horas?|dias?|semanas?) /.exec(t)
+  if (r) {
+    const n = r[1] === 'media' ? 0.5 : numero(r[1])
+    const unidad = r[2].replace(/s$/, '')
+    if (unidad === 'minuto' || unidad === 'hora') return new Date(ahora.getTime() + n * (unidad === 'hora' ? 3_600_000 : 60_000))
+    const dia = diaDe(ahora, Math.round(n * (unidad === 'semana' ? 7 : 1)))
+    const hora = leerHora(t) ?? [HORA_POR_DEFECTO, 0]
+    dia.setHours(hora[0], hora[1])
+    return dia
+  }
+
+  let dia: Date | null = null
+  let siPasa: 'semana' | 'año' | null = null
+  let parte: number | null = null
+  let soloHoy = false
+  if (/ pasado manana /.test(t)) dia = diaDe(ahora, 2)
+  else if (/ manana /.test(t.replace(/ (?:la|esta) manana /g, ' '))) dia = diaDe(ahora, 1)
+  else if (/ (?:esta tarde|esta noche) /.test(t)) dia = diaDe(ahora)
+  else if (/ hoy /.test(t)) {
+    dia = diaDe(ahora)
+    soloHoy = true
+  }
+  if (/ (?:por la|esta) tarde /.test(t)) parte = 17
+  else if (/ (?:por la|esta) noche /.test(t)) parte = 21
+  else if (/ (?:por la|esta) manana /.test(t)) parte = 9
+
+  if (!dia) {
+    const s = new RegExp(` (?:el|este|esta|para el|el proximo|el que viene|proximo) (${DIAS.join('|')})(?! pasado)( que viene)? `).exec(t)
+    if (s) {
+      const hasta = (DIAS.indexOf(s[1]) - ahora.getDay() + 7) % 7
+      dia = diaDe(ahora, hasta)
+      siPasa = 'semana'
+    }
+  }
+  if (!dia) {
+    const f = new RegExp(` (\\d{1,2}) de (${MESES.join('|')})(?: de (\\d{4}))? `).exec(t)
+    const b = / (\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))? /.exec(t)
+    const n = / el(?: dia)? (\d{1,2}) (?=a la|por la|$| )/.exec(t)
+    if (f) {
+      const año = f[3] ? Number(f[3]) : ahora.getFullYear()
+      dia = new Date(año, MESES.indexOf(f[2]), Number(f[1]))
+      if (dia.getDate() !== Number(f[1])) return null
+      if (!f[3]) siPasa = 'año'
+    } else if (b) {
+      const año = b[3] ? (b[3].length === 2 ? 2000 + Number(b[3]) : Number(b[3])) : ahora.getFullYear()
+      dia = new Date(año, Number(b[2]) - 1, Number(b[1]))
+      if (dia.getDate() !== Number(b[1]) || dia.getMonth() !== Number(b[2]) - 1) return null
+      if (!b[3]) siPasa = 'año'
+    } else if (n && !/ el(?: dia)? \d{1,2} (?:de |euros?|eur |kg|km|minutos?|horas?|dias?|%)/.test(t)) {
+      const d = Number(n[1])
+      if (d >= 1 && d <= 31) {
+        dia = new Date(ahora.getFullYear(), ahora.getMonth(), d)
+        if (dia.getDate() !== d) return null
+        // Si ese día de este mes ya ha pasado, es el del mes que viene.
+        if (dia < diaDe(ahora)) dia = new Date(ahora.getFullYear(), ahora.getMonth() + 1, d)
+      }
+    }
+  }
+
+  const hora = leerHora(t) ?? (parte !== null ? ([parte, 0] as [number, number]) : null)
+  if (!dia && !hora) return null
+  // «Hoy», sin hora, no es un aviso: es contar algo.
+  if (soloHoy && !hora) return null
+  const cuando = dia ? new Date(dia) : diaDe(ahora)
+  cuando.setHours(hora ? hora[0] : HORA_POR_DEFECTO, hora ? hora[1] : 0, 0, 0)
+  if (cuando <= ahora) {
+    if (!dia) cuando.setDate(cuando.getDate() + 1)
+    else if (siPasa === 'semana') cuando.setDate(cuando.getDate() + 7)
+    else if (siPasa === 'año') cuando.setFullYear(cuando.getFullYear() + 1)
+    else return null
+  }
+  return cuando
+}
+
+/** Corto, para el cuadro de apuntar: «hoy, 18:00», «mañana, 9:00» o «vie 18 dic, 9:00». */
+export function textoAvisoCorto(cuando: Date | string, ahora = new Date()): string {
+  return textoAviso(cuando, ahora).replace(/^el /, '').replace(' a las ', ', ')
+}
+
+/** «hoy a las 18:00», «mañana a las 9:00» o «el vie 18 dic a las 9:00». */
+export function textoAviso(cuando: Date | string, ahora = new Date()): string {
+  const d = typeof cuando === 'string' ? new Date(cuando) : cuando
+  const hora = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`
+  const dias = Math.round((diaDe(d).getTime() - diaDe(ahora).getTime()) / 86_400_000)
+  if (dias === 0) return `hoy a las ${hora}`
+  if (dias === 1) return `mañana a las ${hora}`
+  if (dias === -1) return `ayer a las ${hora}`
+  const semana = d.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '')
+  const mes = d.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '')
+  const año = d.getFullYear() === ahora.getFullYear() ? '' : ` ${d.getFullYear()}`
+  return `el ${semana} ${d.getDate()} ${mes}${año} a las ${hora}`
+}

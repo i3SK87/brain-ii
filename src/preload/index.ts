@@ -42,6 +42,13 @@ const api = {
     marcarHecha: (id: string, hecha: boolean) => llamar<Idea>('ideas:hecha', id, hecha),
     /** El audio de una nota de voz (webm). */
     audio: (id: string) => llamar<Uint8Array>('ideas:audio', id),
+    fijar: (id: string, si: boolean) => llamar<Idea>('ideas:fijar', id, si),
+    quitarAviso: (id: string) => llamar<Idea>('ideas:quitarAviso', id),
+    quitarParecida: (id: string) => llamar<Idea>('ideas:quitarParecida', id),
+    /** La nota de un aviso pulsado antes de que cargara la galaxia. */
+    porAbrir: () => llamar<string | null>('ideas:porAbrir'),
+    /** Al pulsar el aviso de una nota con la galaxia ya abierta. */
+    alAbrir: (fn: (id: string) => void) => escuchar('ideas:abrir', fn),
     /** Cambiar a mano el tema `viejo` (null si estaba sin clasificar) por otro, por nombre. */
     cambiarCategoria: (id: string, viejo: string | null, tema: string, subtema: string) => llamar<Idea>('ideas:categoria', id, viejo, tema, subtema),
     borrar: (id: string) => llamar<boolean>('ideas:borrar', id)

@@ -4,6 +4,8 @@ import { leerEtiqueta } from '@shared/temas'
 import { aTexto } from '@shared/atajos'
 import { normalizar } from '@shared/galaxia'
 import { Contador } from './piezas/Contador'
+import { Campana } from './piezas/Iconos'
+import { buscarAviso, textoAvisoCorto } from '@shared/avisos'
 
 /** Las sugerencias que caben a la vez bajo la etiqueta. */
 const VISIBLES = 3
@@ -116,6 +118,7 @@ export function Captura(): React.JSX.Element {
 
   const etiqueta = leerEtiqueta(texto)
   const largo = etiqueta ? etiqueta.resto.trim().length : texto.length
+  const aviso = buscarAviso(texto)
 
   const guardar = async (): Promise<void> => {
     if (!texto.trim()) return
@@ -217,7 +220,16 @@ export function Captura(): React.JSX.Element {
         </ul>
       )}
       <div className="pie">
-        {error ? <span className="error">{error}</span> : <span>{pendientes === 1 ? '1 sin clasificar' : `${pendientes} sin clasificar`}</span>}
+        {error ? (
+          <span className="error">{error}</span>
+        ) : aviso ? (
+          <span className="aviso-nota" title="Te avisará ese día">
+            <Campana />
+            {textoAvisoCorto(aviso)}
+          </span>
+        ) : (
+          <span>{pendientes === 1 ? '1 sin clasificar' : `${pendientes} sin clasificar`}</span>
+        )}
         <div className="teclas">
           <Contador largo={largo} />
           <button type="button" className="voz" title={`Nota de voz${atajoVoz ? ` (${atajoVoz})` : ''}`} aria-label="Grabar una nota de voz" onClick={() => void grabar()}>
