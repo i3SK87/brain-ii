@@ -45,6 +45,8 @@ const APERTURA = 1.1
 const MEDIO_MINIMO = 220
 
 export const ZOOM_TEMA = 2.4
+/** El zoom al entrar en un tema (15/12, él: «quiero que haya más zoom»; antes, ZOOM_TEMA). */
+export const ZOOM_ENTRAR = 4
 export const ZOOM_MIN = 0.5
 export const ZOOM_MAX = 6
 

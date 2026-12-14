@@ -11,6 +11,7 @@ import {
   CY,
   RELOJ_CERO,
   VIAJE,
+  ZOOM_ENTRAR,
   ZOOM_MAX,
   ZOOM_MIN,
   ZOOM_TEMA,
@@ -561,7 +562,7 @@ export function App(): React.JSX.Element {
   /** Elegir un tema: la cámara va hacia él y se acerca. Sin tema, vuelve a toda la galaxia. */
   const enfocar = useCallback(
     (id: string | null) => {
-      vista.current = { z: id ? ZOOM_TEMA : 1, ox: 0, oy: 0 }
+      vista.current = { z: id ? ZOOM_ENTRAR : 1, ox: 0, oy: 0 }
       viajeCamara.current = { desde: { ...camara.current }, t0: performance.now() }
       estado.current.foco = id
       setFoco(id)
