@@ -13,6 +13,8 @@ import { buscarClaude, clasificar, construirPrompt, interpretar, type Lanzador }
 import { ALTO, ANCHO, CAMARA_NORMAL, ZOOM_TEMA, anclaTema, escena, type Reloj } from '../src/shared/galaxia'
 import { PALETA, aId, colorLibre, leerEtiqueta, nombreLimpio } from '../src/shared/temas'
 import { aAcelerador, aTexto } from '../src/shared/atajos'
+import { aWav, haySonido, limpiarTranscripcion, recortarNota } from '../src/shared/voz'
+import { interpretarNota, promptResumen, resumir } from '../src/main/resumir'
 import type { Galaxia, Idea } from '../src/shared/tipos'
 
 let fallos = 0
@@ -209,6 +211,46 @@ async function main(): Promise<void> {
       cierto(!usados.includes(c), `repetido: ${c}`)
       usados.push(c)
     }
+  })
+
+  console.log('Voz')
+  await prueba('el WAV sale con su cabecera y sus muestras', () => {
+    const wav = aWav([new Int16Array([1, -2]), new Int16Array([300])])
+    const v = new DataView(wav.buffer)
+    igual(String.fromCharCode(...wav.slice(0, 4)), 'RIFF')
+    igual([v.getUint32(24, true), v.getUint16(22, true), v.getUint16(34, true), v.getUint32(40, true)], [16000, 1, 16, 6])
+    igual([v.getInt16(44, true), v.getInt16(46, true), v.getInt16(48, true)], [1, -2, 300])
+    igual(wav.length, 50)
+  })
+  await prueba('el silencio no cuenta como sonido; una voz, sí', () => {
+    const silencio = new Int16Array(16000).map(() => Math.round((Math.random() - 0.5) * 60))
+    igual(haySonido([silencio]), false)
+    const voz = new Int16Array(3200).map((_, i) => Math.round(Math.sin(i / 8) * 4000))
+    igual(haySonido([silencio, voz]), true)
+  })
+  await prueba('la transcripción, en una línea y sin anotaciones', () => {
+    igual(limpiarTranscripcion(' [Música]\n Hola, esto es\r\n una idea.  \n\n'), 'Hola, esto es una idea.')
+    igual(limpiarTranscripcion('[BLANK_AUDIO]\n'), '')
+  })
+  await prueba('si Claude se pasa de 140, se corta por una palabra', () => {
+    igual(recortarNota('  «Idea corta»  '), 'Idea corta')
+    const larga = 'palabra '.repeat(30)
+    const r = recortarNota(larga)
+    cierto(r.length <= 140 && r.endsWith('…') && !r.includes('  '), `mal cortada: ${r}`)
+  })
+  await prueba('resumir: la transcripción por la entrada y la nota de vuelta', async () => {
+    let entrada = ''
+    let opciones: string[] = []
+    const falso: Lanzador = async (_exe, args, e) => {
+      opciones = args
+      entrada = e
+      return JSON.stringify({ is_error: false, structured_output: { nota: 'Añadir notas de voz a BRAIN II con su propio atajo' } })
+    }
+    const nota = await resumir('vale pues eso, notas de voz', carpeta, falso, 'claude.exe')
+    igual(nota, 'Añadir notas de voz a BRAIN II con su propio atajo')
+    cierto(entrada === promptResumen('vale pues eso, notas de voz') && entrada.includes('140'), 'el prompt no va por la entrada')
+    cierto(opciones.includes('--json-schema') && opciones.includes('haiku'), 'faltan opciones')
+    await lanza(() => interpretarNota(JSON.stringify({ is_error: false, structured_output: { nota: '  ' } })), /no ha devuelto/)
   })
 
   console.log('Atajos')

@@ -26,7 +26,8 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/renderer/index.html'),
-          captura: resolve(__dirname, 'src/renderer/captura.html')
+          captura: resolve(__dirname, 'src/renderer/captura.html'),
+          grabacion: resolve(__dirname, 'src/renderer/grabacion.html')
         }
       }
     },

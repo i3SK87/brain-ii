@@ -77,7 +77,8 @@ export function construirPrompt(temas: Tema[], ideas: Idea[]): string {
 }
 
 /** Lo que escupe `claude -p --output-format json`, ya convertido en asignaciones o en un error legible. */
-export function interpretar(salida: string): Asignacion[] {
+/** La respuesta JSON de `claude -p`: lo que haya en `structured_output`, o el error convertido en uno legible. */
+export function leerSalida(salida: string, queHacia = 'clasificar las ideas'): Record<string, unknown> | undefined {
   let json: Record<string, unknown>
   try {
     // Por si algo escribe delante, se coge el último objeto JSON de la salida.
@@ -86,8 +87,12 @@ export function interpretar(salida: string): Asignacion[] {
   } catch {
     throw new Error('Claude Code ha contestado algo que no se entiende.')
   }
-  if (json.is_error) throw new Error(errorLegible(String(json.result ?? json.subtype ?? '')))
-  const so = json.structured_output as { asignaciones?: unknown } | undefined
+  if (json.is_error) throw new Error(errorLegible(String(json.result ?? json.subtype ?? ''), queHacia))
+  return json.structured_output as Record<string, unknown> | undefined
+}
+
+export function interpretar(salida: string): Asignacion[] {
+  const so = leerSalida(salida) as { asignaciones?: unknown } | undefined
   const lista = so?.asignaciones
   if (!Array.isArray(lista)) throw new Error('Claude Code no ha devuelto los temas.')
   return lista
@@ -101,11 +106,11 @@ export function interpretar(salida: string): Asignacion[] {
     }))
 }
 
-export function errorLegible(texto: string): string {
+export function errorLegible(texto: string, queHacia = 'clasificar las ideas'): string {
   if (/limit|usage/i.test(texto) && /reach|exceed|hit/i.test(texto)) return 'Has llegado al límite de uso de Claude. Prueba cuando se reinicie.'
   if (/login|log in|auth|credential|api key/i.test(texto)) return 'Claude Code no tiene la sesión iniciada. Abre «claude» en la terminal y entra.'
   if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|network|connection/i.test(texto)) return 'Sin conexión con Claude.'
-  return 'Claude Code no ha podido clasificar las ideas.'
+  return `Claude Code no ha podido ${queHacia}.`
 }
 
 /**
@@ -163,7 +168,7 @@ export const lanzarClaude: Lanzador = (exe, args, entrada, cwd) =>
     hijo.on('close', (codigo) => {
       clearTimeout(reloj)
       if (out.trim()) return resolve(out)
-      reject(new Error(errorLegible(err || `código ${codigo}`)))
+      reject(new Error(errorLegible(err || `código ${codigo}`, 'contestar')))
     })
     hijo.stdin.end(entrada, 'utf8')
   })

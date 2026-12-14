@@ -1,10 +1,11 @@
-import { app, BrowserWindow, Menu, Tray, shell } from 'electron'
+import { app, BrowserWindow, Menu, Tray, session, shell } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { Almacen } from './almacen'
 import { registrarIpc } from './ipc'
 import { iniciarActualizaciones } from './actualizaciones'
-import { cerrarCaptura, crearCaptura, estadoAtajo, fijarPrincipal, mostrarCaptura, registrarAtajo } from './captura'
+import { atajoNota, cerrarCaptura, crearCaptura, fijarPrincipal, mostrarCaptura } from './captura'
+import { atajoVoz, cerrarVoz, crearVoz } from './voz'
 import { AlmacenAjustes } from './ajustes'
 import { menuDeTexto, prepararCorrector } from './ortografia'
 import { aTexto } from '@shared/atajos'
@@ -22,8 +23,8 @@ let saliendo = false
 const EN_BANDEJA = '--bandeja'
 const arrancaEscondida = process.argv.includes(EN_BANDEJA)
 
-/** Carga una de las dos páginas: la galaxia (`index`) o el cuadro de apuntar (`captura`). */
-function cargar(v: BrowserWindow, pagina: 'index' | 'captura'): void {
+/** Carga una de las páginas: la galaxia (`index`), el cuadro de apuntar (`captura`) o la ventanita de grabar (`grabacion`). */
+function cargar(v: BrowserWindow, pagina: 'index' | 'captura' | 'grabacion'): void {
   if (!app.isPackaged && process.env['ELECTRON_RENDERER_URL']) {
     void v.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/${pagina}.html`)
   } else {
@@ -81,7 +82,7 @@ function mostrar(): void {
 /** El menú de la bandeja, con el atajo de ahora. Se rehace al cambiarlo. */
 function menuBandeja(): void {
   if (!bandeja) return
-  const { acelerador, activo } = estadoAtajo()
+  const { acelerador, activo } = atajoNota.estado()
   bandeja.setToolTip(activo ? `${NOMBRE} · ${aTexto(acelerador)} para apuntar` : NOMBRE)
   bandeja.setContextMenu(
     Menu.buildFromTemplate([
@@ -117,13 +118,29 @@ if (!app.requestSingleInstanceLock()) {
     const almacen = new Almacen(datos)
     const ajustes = new AlmacenAjustes(datos)
     // Una carpeta vacía para que Claude Code no cargue instrucciones de ningún proyecto.
-    registrarIpc(almacen, ajustes, join(datos, 'claude'), menuBandeja)
+    const carpetaClaude = join(datos, 'claude')
+    registrarIpc(almacen, ajustes, carpetaClaude, menuBandeja)
+    // El micrófono, solo audio y solo para las páginas propias (todas son locales).
+    session.defaultSession.setPermissionRequestHandler((_wc, permiso, responder, detalles) => {
+      const tipos = 'mediaTypes' in detalles ? (detalles.mediaTypes ?? []) : []
+      responder(permiso === 'media' && tipos.length > 0 && tipos.every((t) => t === 'audio'))
+    })
 
     if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, args: [EN_BANDEJA] })
     prepararCorrector()
     crearCaptura(cargar)
+    crearVoz(cargar, {
+      raiz: datos,
+      carpetaClaude,
+      guardar: (texto) => {
+        almacen.guardar(texto)
+        for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('galaxia:cambio')
+      }
+    })
     fijarPrincipal(() => ventana)
-    if (!registrarAtajo(ajustes.get().atajo)) console.error(`[atajo] ${ajustes.get().atajo} lo tiene otro programa`)
+    const { atajo, atajoVoz: deVoz } = ajustes.get()
+    if (!atajoNota.poner(atajo)) console.error(`[atajo] ${atajo} lo tiene otro programa`)
+    if (!atajoVoz.poner(deVoz)) console.error(`[atajo] ${deVoz} lo tiene otro programa`)
     crearBandeja()
     // Escondida, la galaxia no se crea hasta que se abre: no gasta en la bandeja.
     if (!arrancaEscondida) crearVentana()
@@ -138,7 +155,10 @@ if (!app.requestSingleInstanceLock()) {
     saliendo = true
   })
 
-  app.on('will-quit', () => cerrarCaptura())
+  app.on('will-quit', () => {
+    cerrarVoz()
+    cerrarCaptura()
+  })
 }
 
 // Por si algo intentara abrir una ventana nueva.

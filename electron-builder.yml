@@ -10,6 +10,11 @@ files:
   # El icono lo necesitan la ventana y la bandeja en tiempo de ejecución.
   - resources/icon.ico
   - resources/icon.png
+# Whisper, para pasar a texto las notas de voz (lo baja «npm run whisper»).
+extraResources:
+  - from: vendor/whisper
+    to: whisper
+    filter: ['*.exe', '*.dll']
 win:
   # No hay certificado: no se comprueba firma, sí el sha512 contra el «latest.yml».
   verifyUpdateCodeSignature: false

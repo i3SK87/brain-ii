@@ -1,5 +1,12 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { EstadoActualizacion, EstadoClasificar, Galaxia, Idea } from '@shared/tipos'
+import type { EstadoVoz } from '@shared/voz'
+
+type CualAtajo = 'nota' | 'voz'
+interface EstadoAtajo {
+  acelerador: string
+  activo: boolean
+}
 
 interface Sobre<T> {
   ok: boolean
@@ -45,10 +52,23 @@ const api = {
     alMostrar: (fn: () => void) => escuchar('captura:mostrar', fn)
   },
   atajo: {
-    estado: () => llamar<{ acelerador: string; activo: boolean }>('atajo:estado'),
-    pausar: (pausa: boolean) => llamar<void>('atajo:pausar', pausa),
-    cambiar: (acelerador: string) => llamar<{ acelerador: string; activo: boolean }>('atajo:cambiar', acelerador),
-    alCambiar: (fn: (e: { acelerador: string; activo: boolean }) => void) => escuchar('atajo:cambio', fn)
+    estado: (cual: CualAtajo) => llamar<EstadoAtajo>('atajo:estado', cual),
+    pausar: (cual: CualAtajo, pausa: boolean) => llamar<void>('atajo:pausar', cual, pausa),
+    cambiar: (cual: CualAtajo, acelerador: string) => llamar<EstadoAtajo>('atajo:cambiar', cual, acelerador),
+    alCambiar: (fn: (e: EstadoAtajo & { cual: CualAtajo }) => void) => escuchar('atajo:cambio', fn)
+  },
+  voz: {
+    estado: () => llamar<EstadoVoz>('voz:estado'),
+    /** Empezar a grabar, o parar si ya se graba. */
+    alternar: () => llamar<void>('voz:alternar'),
+    /** Lo grabado, en WAV. */
+    enviar: (wav: Uint8Array) => llamar<boolean>('voz:audio', wav),
+    fallo: (mensaje: string) => llamar<void>('voz:fallo', mensaje),
+    cerrar: () => llamar<void>('voz:cerrar'),
+    alEstado: (fn: (e: EstadoVoz) => void) => escuchar('voz:estado', fn),
+    alDescarga: (fn: (porcentaje: number | null) => void) => escuchar('voz:descarga', fn),
+    alGrabar: (fn: () => void) => escuchar('voz:grabar', fn),
+    alParar: (fn: () => void) => escuchar('voz:parar', fn)
   },
   actualizacion: {
     estado: () => llamar<EstadoActualizacion>('actualizacion:estado'),

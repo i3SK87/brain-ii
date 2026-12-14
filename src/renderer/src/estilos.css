@@ -56,7 +56,8 @@ body { margin: 0; background: var(--fondo); color: var(--texto); font-family: va
 .enlace.peligro { color: var(--aviso); }
 .boton:focus-visible, .enlace:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
 
-.atajo { position: absolute; left: 24px; bottom: 22px; display: flex; align-items: center; gap: 10px; font: 400 12px var(--mono); color: var(--apagado); }
+.atajos { position: absolute; left: 24px; bottom: 22px; display: flex; align-items: center; gap: 22px; }
+.atajo { display: flex; align-items: center; gap: 10px; font: 400 12px var(--mono); color: var(--apagado); }
 .atajo .grabar { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
 .atajo .grabar:hover kbd { border-color: #4a4a52; color: var(--texto); }
 .atajo .grabar:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; border-radius: 5px; }
@@ -147,3 +148,23 @@ body.captura { background: transparent; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 .clasificar .estado:empty { display: none; }
+
+/* La ventanita de la nota de voz, arriba en el centro. */
+body.grabacion { background: transparent; display: flex; justify-content: center; align-items: flex-start; padding-top: 8px; }
+.pildora { display: flex; align-items: center; gap: 10px; max-width: 444px; min-height: 44px; padding: 0 8px 0 16px; background: var(--panel); border: 1px solid #2a2a30; border-radius: 22px; box-shadow: 0 4px 10px rgba(0, 0, 0, .5); font: 400 12px var(--mono); color: var(--claro); }
+/* La nota guardada y los errores, en hasta tres líneas. */
+.pildora.hecha, .pildora.error { padding-top: 9px; padding-bottom: 9px; border-radius: 16px; }
+.pildora.hecha .que, .pildora.error .que { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; line-height: 1.5; }
+.pildora.grabando .que { flex: none; }
+.pildora .descarga { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--apagado); white-space: nowrap; }
+.pildora:not(:has(button)) { padding-right: 18px; }
+.pildora .que { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pildora .tiempo { color: var(--texto); font-variant-numeric: tabular-nums; }
+.pildora .rojo { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #f0716b; animation: tw 1.4s ease-in-out infinite; }
+.pildora .hecho { flex: none; color: #7fd1b9; }
+.pildora .carga { flex: none; }
+.pildora .aviso { color: var(--aviso); }
+.pildora .parar { flex: none; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; background: transparent; color: var(--texto); border: 1px solid var(--borde); border-radius: 14px; font: 600 11px var(--mono); cursor: pointer; }
+.pildora .parar:not(:has(kbd)) { padding-right: 12px; }
+.pildora .parar:hover { border-color: #4a4a52; }
+.pildora .parar kbd { padding: 2px 6px; border-radius: 9px; }

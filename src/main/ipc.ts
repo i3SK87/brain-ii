@@ -2,8 +2,10 @@ import { BrowserWindow, ipcMain } from 'electron'
 import type { Almacen } from './almacen'
 import { clasificar } from './clasificar'
 import { descargarActualizacion, estadoActualizacion, instalarActualizacion } from './actualizaciones'
-import { cambiarAtajo, esconderCaptura, estadoAtajo, mostrarCaptura, pausarAtajo } from './captura'
+import { atajoNota, esconderCaptura, mostrarCaptura } from './captura'
+import { alternarVoz, atajoVoz, cerrarAviso, estadoVoz, falloVoz, recibirAudio } from './voz'
 import type { AlmacenAjustes } from './ajustes'
+import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar } from '@shared/tipos'
 
 /** Cada respuesta va en un sobre: así los errores llegan con su mensaje y no como «Error invoking remote method». */
@@ -74,15 +76,32 @@ export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaC
   manejar('captura:cerrar', () => esconderCaptura())
   manejar('captura:abrir', () => mostrarCaptura())
 
-  manejar('atajo:estado', () => estadoAtajo())
-  manejar('atajo:pausar', (pausa: boolean) => pausarAtajo(!!pausa))
-  manejar('atajo:cambiar', (acelerador: string) => {
-    if (!cambiarAtajo(String(acelerador))) throw new Error('Ese atajo no se puede usar: lo tiene otro programa o Windows')
-    ajustes.poner({ atajo: String(acelerador) })
+  // Los dos atajos: «nota» (apuntar) y «voz» (grabar).
+  const atajos: Record<'nota' | 'voz', AtajoGlobal> = { nota: atajoNota, voz: atajoVoz }
+  const cual = (c: unknown): 'nota' | 'voz' => (c === 'voz' ? 'voz' : 'nota')
+  manejar('atajo:estado', (c: string) => atajos[cual(c)].estado())
+  manejar('atajo:pausar', (c: string, pausa: boolean) => atajos[cual(c)].pausar(!!pausa))
+  manejar('atajo:cambiar', (c: string, acelerador: string) => {
+    const este = cual(c)
+    const otro = este === 'nota' ? 'voz' : 'nota'
+    const nuevo = String(acelerador)
+    if (atajos[otro].estado().acelerador === nuevo) throw new Error(`Ese atajo ya es el de ${otro === 'voz' ? 'la nota de voz' : 'apuntar una nota'}`)
+    if (!atajos[este].cambiar(nuevo)) throw new Error('Ese atajo no se puede usar: lo tiene otro programa o Windows')
+    ajustes.poner(este === 'nota' ? { atajo: nuevo } : { atajoVoz: nuevo })
     alCambiarAtajo()
-    avisarTodas('atajo:cambio', estadoAtajo())
-    return estadoAtajo()
+    avisarTodas('atajo:cambio', { cual: este, ...atajos[este].estado() })
+    return atajos[este].estado()
   })
+
+  manejar('voz:estado', () => estadoVoz())
+  manejar('voz:alternar', () => alternarVoz())
+  manejar('voz:audio', (audio: ArrayBuffer | Uint8Array) => {
+    // No se espera: lo que va pasando llega por `voz:estado`.
+    void recibirAudio(audio instanceof Uint8Array ? audio : new Uint8Array(audio))
+    return true
+  })
+  manejar('voz:fallo', (mensaje: string) => falloVoz(String(mensaje)))
+  manejar('voz:cerrar', () => cerrarAviso())
 
   manejar('actualizacion:estado', () => estadoActualizacion())
   manejar('actualizacion:descargar', () => descargarActualizacion())

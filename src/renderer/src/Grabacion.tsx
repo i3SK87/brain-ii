@@ -1,0 +1,167 @@
+import { useEffect, useRef, useState } from 'react'
+import { MUESTREO, aWav, haySonido, type EstadoVoz } from '@shared/voz'
+import { aTexto } from '@shared/atajos'
+
+interface EnCurso {
+  pista: MediaStream
+  grabadora: MediaRecorder
+  trozos: Blob[]
+  /** Se cumple cuando la grabadora ha soltado lo último. */
+  acabado: Promise<void>
+}
+
+/** De lo grabado (webm con opus) a muestras de 16 kHz, mono, 16 bits, que es lo que quiere Whisper. */
+async function aMuestras(audio: Blob): Promise<Int16Array> {
+  const ctx = new OfflineAudioContext(1, 1, MUESTREO)
+  const sonido = await ctx.decodeAudioData(await audio.arrayBuffer())
+  const canal = sonido.getChannelData(0)
+  const fuera = new Int16Array(canal.length)
+  for (let i = 0; i < canal.length; i++) {
+    const s = Math.max(-1, Math.min(1, canal[i]))
+    fuera[i] = s < 0 ? s * 0x8000 : s * 0x7fff
+  }
+  return fuera
+}
+
+function minutos(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+function errorDeMicro(e: unknown): string {
+  const nombre = e instanceof DOMException ? e.name : ''
+  if (nombre === 'NotAllowedError') return 'Windows no deja usar el micrófono: mira Configuración › Privacidad › Micrófono.'
+  if (nombre === 'NotFoundError') return 'No encuentro ningún micrófono.'
+  if (nombre === 'NotReadableError') return 'El micrófono lo está usando otro programa.'
+  return `No se ha podido grabar: ${e instanceof Error ? e.message : String(e)}`
+}
+
+/** La ventanita de arriba: graba, cuenta el tiempo y dice por dónde va la nota. */
+export function Grabacion(): React.JSX.Element | null {
+  const [estado, setEstado] = useState<EstadoVoz>({ fase: 'quieta' })
+  const [descarga, setDescarga] = useState<number | null>(null)
+  const [atajo, setAtajo] = useState('')
+  const [ahora, setAhora] = useState(Date.now())
+  const grabacion = useRef<EnCurso | null>(null)
+  /** Si se pide parar mientras aún se está abriendo el micrófono. */
+  const pararAlEmpezar = useRef(false)
+
+  useEffect(() => {
+    const parar = async (): Promise<void> => {
+      const g = grabacion.current
+      if (!g) {
+        pararAlEmpezar.current = true
+        return
+      }
+      grabacion.current = null
+      g.grabadora.stop()
+      await g.acabado
+      for (const p of g.pista.getTracks()) p.stop()
+      try {
+        const muestras = await aMuestras(new Blob(g.trozos, { type: g.grabadora.mimeType }))
+        if (!haySonido([muestras])) return void window.brain.voz.fallo('No se ha oído nada. ¿Está bien el micrófono?')
+        await window.brain.voz.enviar(aWav([muestras]))
+      } catch (e) {
+        void window.brain.voz.fallo(`No se ha podido leer la grabación: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+
+    const empezar = async (): Promise<void> => {
+      if (grabacion.current) return
+      pararAlEmpezar.current = false
+      try {
+        const pista = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+        const grabadora = new MediaRecorder(pista, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 64000 })
+        const trozos: Blob[] = []
+        const acabado = new Promise<void>((ok) => grabadora.addEventListener('stop', () => ok(), { once: true }))
+        grabadora.addEventListener('dataavailable', (e) => e.data.size > 0 && trozos.push(e.data))
+        // Por trozos de un segundo, para no tener una grabación larga entera en un solo búfer.
+        grabadora.start(1000)
+        grabacion.current = { pista, grabadora, trozos, acabado }
+        if (pararAlEmpezar.current) await parar()
+      } catch (e) {
+        void window.brain.voz.fallo(errorDeMicro(e))
+      }
+    }
+
+    window.brain.voz.estado().then(setEstado, () => undefined)
+    window.brain.atajo.estado('voz').then((a) => setAtajo(a.activo ? aTexto(a.acelerador) : ''), () => undefined)
+    const dejar = [
+      window.brain.voz.alEstado(setEstado),
+      window.brain.voz.alDescarga(setDescarga),
+      window.brain.voz.alGrabar(() => void empezar()),
+      window.brain.voz.alParar(() => void parar()),
+      window.brain.atajo.alCambiar((a) => a.cual === 'voz' && setAtajo(a.activo ? aTexto(a.acelerador) : ''))
+    ]
+    return () => dejar.forEach((f) => f())
+  }, [])
+
+  // El contador de tiempo, mientras se graba.
+  useEffect(() => {
+    if (estado.fase !== 'grabando') return
+    const reloj = setInterval(() => setAhora(Date.now()), 250)
+    return () => clearInterval(reloj)
+  }, [estado.fase])
+
+  if (estado.fase === 'quieta') return null
+  const carga = (
+    <svg className="carga" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+      <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeOpacity=".25" strokeWidth="1.6" fill="none" />
+      <path d="M7 1.5a5.5 5.5 0 0 1 5.5 5.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+    </svg>
+  )
+
+  return (
+    <div className={`pildora ${estado.fase}`} role="status">
+      {estado.fase === 'grabando' && (
+        <>
+          <span className="rojo" aria-hidden="true" />
+          <span className="que">Grabando</span>
+          <span className="tiempo">{minutos(ahora - estado.desde)}</span>
+          {descarga !== null && <span className="descarga" title="El modelo de voz se baja solo la primera vez">· modelo {descarga} %</span>}
+          <button type="button" className="parar" onClick={() => void window.brain.voz.alternar()}>
+            Parar {atajo && <kbd>{atajo}</kbd>}
+          </button>
+        </>
+      )}
+      {estado.fase === 'esperando' && (
+        <>
+          {carga}
+          <span className="que">{descarga !== null ? `Bajando el modelo de voz, solo esta vez: ${descarga} %` : 'Bajando el modelo de voz…'}</span>
+        </>
+      )}
+      {estado.fase === 'transcribiendo' && (
+        <>
+          {carga}
+          <span className="que">Pasando a texto…</span>
+        </>
+      )}
+      {estado.fase === 'resumiendo' && (
+        <>
+          {carga}
+          <span className="que">Claude lo está resumiendo…</span>
+        </>
+      )}
+      {estado.fase === 'hecha' && (
+        <>
+          <svg className="hecho" width="14" height="14" viewBox="0 0 13 13" aria-hidden="true">
+            <path d="M2.5 6.8 5.2 9.4 10.5 3.8" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span className="que" title={estado.nota}>
+            {estado.nota}
+          </span>
+        </>
+      )}
+      {estado.fase === 'error' && (
+        <>
+          <span className="que aviso" title={estado.mensaje}>
+            {estado.mensaje}
+          </span>
+          <button type="button" className="parar" onClick={() => void window.brain.voz.cerrar()}>
+            Cerrar
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
