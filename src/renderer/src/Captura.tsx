@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MAX_TEXTO, type Tema } from '@shared/tipos'
 import { leerEtiqueta } from '@shared/temas'
+import { aTexto } from '@shared/atajos'
 import { normalizar } from '@shared/galaxia'
 import { Contador } from './piezas/Contador'
 
@@ -30,7 +31,21 @@ export function Captura(): React.JSX.Element {
   /** Esc esconde la lista hasta que se vuelva a escribir. */
   const [sinLista, setSinLista] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** El atajo de la nota de voz, para enseñarlo junto al micrófono. */
+  const [atajoVoz, setAtajoVoz] = useState('')
   const campo = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    const poner = (a: { acelerador: string; activo: boolean }): void => setAtajoVoz(a.activo ? aTexto(a.acelerador) : '')
+    window.brain.atajo.estado('voz').then(poner, () => undefined)
+    return window.brain.atajo.alCambiar((a) => a.cual === 'voz' && poner(a))
+  }, [])
+
+  /** Grabar una nota de voz en vez de escribirla: el cuadro se esconde y lo escrito se queda para la próxima. */
+  const grabar = async (): Promise<void> => {
+    await window.brain.captura.cerrar()
+    await window.brain.voz.alternar()
+  }
 
   useEffect(() => {
     const contar = (): void => {
@@ -205,6 +220,13 @@ export function Captura(): React.JSX.Element {
         {error ? <span className="error">{error}</span> : <span>{pendientes === 1 ? '1 sin clasificar' : `${pendientes} sin clasificar`}</span>}
         <div className="teclas">
           <Contador largo={largo} />
+          <button type="button" className="voz" title={`Nota de voz${atajoVoz ? ` (${atajoVoz})` : ''}`} aria-label="Grabar una nota de voz" onClick={() => void grabar()}>
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+              <rect x="4.6" y="1" width="4.8" height="8" rx="2.4" stroke="currentColor" strokeWidth="1.2" fill="none" />
+              <path d="M2.6 6.6a4.4 4.4 0 0 0 8.8 0M7 11v2" stroke="currentColor" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+            </svg>
+            {atajoVoz && <kbd>{atajoVoz}</kbd>}
+          </button>
           <button type="button" className="cerrar" title="Cerrar sin guardar (Esc)" onClick={() => void cerrar()}>
             Cerrar <kbd>Esc</kbd>
           </button>

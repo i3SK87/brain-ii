@@ -669,10 +669,7 @@ export function App(): React.JSX.Element {
         </button>
       </div>
 
-      <div className="atajos">
-        <Atajo cual="nota" nombre="Nueva nota" para="Apuntar una nota" alPulsar={() => void window.brain.captura.abrir()} />
-        <Atajo cual="voz" nombre="Nota de voz" para="Grabar una nota de voz" alPulsar={() => void window.brain.voz.alternar()} />
-      </div>
+      <Atajo cual="nota" nombre="Nueva nota" para="Apuntar una nota" alPulsar={() => void window.brain.captura.abrir()} />
 
       <Tarjeta
         idea={ideaSel}

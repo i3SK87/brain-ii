@@ -14,7 +14,7 @@ import { ALTO, ANCHO, CAMARA_NORMAL, ZOOM_TEMA, anclaTema, escena, type Reloj } 
 import { PALETA, aId, colorLibre, leerEtiqueta, nombreLimpio } from '../src/shared/temas'
 import { aAcelerador, aTexto } from '../src/shared/atajos'
 import { aWav, haySonido, limpiarTranscripcion, recortarNota } from '../src/shared/voz'
-import { interpretarNota, promptResumen, resumir } from '../src/main/resumir'
+import { interpretarNota, promptAcortar, promptResumen, resumir } from '../src/main/resumir'
 import type { Galaxia, Idea } from '../src/shared/tipos'
 
 let fallos = 0
@@ -251,6 +251,20 @@ async function main(): Promise<void> {
     cierto(entrada === promptResumen('vale pues eso, notas de voz') && entrada.includes('140'), 'el prompt no va por la entrada')
     cierto(opciones.includes('--json-schema') && opciones.includes('haiku'), 'faltan opciones')
     await lanza(() => interpretarNota(JSON.stringify({ is_error: false, structured_output: { nota: '  ' } })), /no ha devuelto/)
+  })
+  await prueba('si la nota pasa de 140, Claude la acorta; cortar es lo último', async () => {
+    const larga = 'Una idea muy larga que no cabe '.repeat(6).trim()
+    const entradas: string[] = []
+    const respuestas = [larga, 'Una idea larga, ya resumida']
+    const falso: Lanzador = async (_exe, _args, e) => {
+      entradas.push(e)
+      return JSON.stringify({ is_error: false, structured_output: { nota: respuestas[entradas.length - 1] } })
+    }
+    igual(await resumir('lo que sea', carpeta, falso, 'claude.exe'), 'Una idea larga, ya resumida')
+    igual(entradas[1], promptAcortar(larga), 'no le pide acortarla:')
+    const terca: Lanzador = async () => JSON.stringify({ is_error: false, structured_output: { nota: larga } })
+    const r = await resumir('lo que sea', carpeta, terca, 'claude.exe')
+    cierto(r.length <= 140, `se pasa: ${r.length}`)
   })
 
   console.log('Atajos')
