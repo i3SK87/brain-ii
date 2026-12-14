@@ -376,11 +376,13 @@ async function main(): Promise<void> {
     })
     await prueba('la frase del dentista es el jueves a las 19:30', () => igual(textoAviso(buscarAviso(leerRecordatorio(frase)!, ahora)!, ahora), 'el jue 17 dic a las 19:30'))
     await prueba('solo se ofrece lo que aún puede avisar', () => {
-      igual(opcionesAviso(new Date(2026, 11, 17, 19, 30), ahora).map((o) => o.clave), ['dia', 'en-punto', 'hora'])
-      igual(opcionesAviso(new Date(2026, 11, 14, 12, 30), ahora).map((o) => o.clave), ['en-punto'])
+      igual(opcionesAviso(new Date(2026, 11, 17, 19, 30), ahora).map((o) => o.clave), ['dia', 'hora', 'ambos'])
+      igual(opcionesAviso(new Date(2026, 11, 15, 9, 0), ahora).map((o) => o.clave), ['hora'])
+      igual(opcionesAviso(new Date(2026, 11, 14, 12, 30), ahora).map((o) => o.clave), [])
     })
     const otra = join(carpeta, 'recordatorios')
     const al = new Almacen(otra)
+    const jueves = new Date(2026, 11, 17, 19, 30)
     await prueba('escrito: va a Recordatorios, a mano, con el aviso elegido', () => {
       const r = al.guardar(frase, ahora, 'dia')
       const g = new Almacen(otra).galaxia()
@@ -388,13 +390,24 @@ async function main(): Promise<void> {
       const tema = g.temas.find((t) => t.id === idea.temas[0])!
       igual([tema.nombre, tema.aMano, idea.soloSubtema], ['Recordatorios', true, true])
       igual(idea.texto, 'Tengo cita con el dentista el jueves a las siete y media de la tarde')
-      igual([idea.evento, idea.aviso], [new Date(2026, 11, 17, 19, 30).toISOString(), new Date(2026, 11, 16, 19, 30).toISOString()])
+      igual([idea.evento, idea.aviso, idea.avisoLuego], [jueves.toISOString(), new Date(2026, 11, 16, 19, 30).toISOString(), undefined])
       igual(textoAntes(idea.evento!, idea.aviso!), '1 día antes')
     })
-    await prueba('de voz: a la hora y luego se cambia a una hora antes', () => {
-      const v = al.guardarVoz('Cita con el dentista el jueves a las 19:30', new Uint8Array([1]), 5, ahora, { evento: new Date(2026, 11, 17, 19, 30) })
-      igual(v.aviso, new Date(2026, 11, 17, 19, 30).toISOString())
-      igual(al.elegirAviso(v.id, 'hora').aviso, new Date(2026, 11, 17, 18, 30).toISOString())
+    await prueba('sin elegir no avisa, y los dos avisan uno detrás de otro', () => {
+      const r = al.guardar(frase, ahora)
+      igual([r.evento, r.aviso], [jueves.toISOString(), undefined])
+      const d = al.elegirAviso(r.id, 'ambos', ahora)
+      igual([d.aviso, d.avisoLuego], [new Date(2026, 11, 16, 19, 30).toISOString(), new Date(2026, 11, 17, 18, 30).toISOString()])
+      const leida = new Almacen(otra).galaxia().ideas.find((i) => i.id === r.id)!
+      igual(leida.avisoLuego, d.avisoLuego, 'tras reabrir:')
+      const tras = al.marcarAvisada(r.id)
+      igual([tras.aviso, tras.avisoLuego, tras.avisada], [new Date(2026, 11, 17, 18, 30).toISOString(), undefined, undefined])
+      igual(al.marcarAvisada(r.id).avisada, true)
+    })
+    await prueba('de voz: sin aviso hasta elegir, y luego una hora antes', () => {
+      const v = al.guardarVoz('Cita con el dentista el jueves a las 19:30', ahora, { evento: jueves })
+      igual(v.aviso, undefined)
+      igual(al.elegirAviso(v.id, 'hora', ahora).aviso, new Date(2026, 11, 17, 18, 30).toISOString())
     })
     await prueba('al editar la fecha se mantiene lo elegido', () => {
       const r = al.guardar('Recordatorio: llamar a Carolina el viernes a las 10', ahora, 'hora')
@@ -424,37 +437,18 @@ async function main(): Promise<void> {
     await prueba('sin haber hablado no para (ni con un golpe suelto)', () => igual(cuandoPara([[nada, 4000], [voz, 100], [nada, 6000]]), null))
   }
 
-  console.log('Notas de voz con su audio')
+  console.log('Notas de voz, sin audio')
   {
     const otra = join(carpeta, 'voz')
     const al = new Almacen(otra)
-    const audio = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3])
-    const conResumen = al.guardarVoz('Que la galaxia gire más despacio', audio, 41.6)
-    const soloAudio = al.guardarVoz('', audio, 65)
-    await prueba('el audio se guarda al lado de la nota y se lee al reabrir', () => {
-      cierto(readdirSync(join(otra, 'ideas')).includes(`${soloAudio.id}.webm`), 'falta el webm')
-      const g = new Almacen(otra).galaxia()
-      const a = g.ideas.find((i) => i.id === conResumen.id)!
-      const b = g.ideas.find((i) => i.id === soloAudio.id)!
-      igual([a.texto, a.audio, a.duracion], ['Que la galaxia gire más despacio', `${conResumen.id}.webm`, 42])
-      igual([b.texto, b.audio, b.duracion], ['', `${soloAudio.id}.webm`, 65], 'la de solo audio:')
-      igual([...al.leerAudio(soloAudio.id)], [...audio])
+    await prueba('se guarda lo transcrito y ningún audio', () => {
+      const v = al.guardarVoz('Que la galaxia gire más despacio')
+      igual(readdirSync(join(otra, 'ideas')).filter((f) => !f.endsWith('.md')), [])
+      const leida = new Almacen(otra).galaxia().ideas.find((i) => i.id === v.id)!
+      igual([leida.texto, leida.audio, leida.duracion], ['Que la galaxia gire más despacio', undefined, undefined])
+      cierto(al.porClasificar().some((i) => i.id === v.id), 'debería clasificarse')
     })
-    await prueba('la de solo audio no se manda a Claude, pero cuenta como sin clasificar', () => {
-      cierto(al.sinClasificar().some((i) => i.id === soloAudio.id), 'debería estar sin clasificar')
-      cierto(!al.porClasificar().some((i) => i.id === soloAudio.id), 'no tiene texto que mandar')
-      cierto(al.porClasificar().some((i) => i.id === conResumen.id), 'la del resumen sí')
-    })
-    await prueba('se le pone categoría a mano y la galaxia la marca como de voz', () => {
-      al.cambiarCategoria(soloAudio.id, null, 'Ideas', 'Sueltas')
-      const e = escena({ galaxia: al.galaxia(), reloj: { t: 0, giro: 0, fases: {}, abiertos: {} } as Reloj, foco: null, camara: CAMARA_NORMAL, llegadas: {} })
-      cierto(e.ideas.find((n) => n.id === soloAudio.id)?.voz === true, 'sin la marca de voz')
-    })
-    await prueba('borrar una nota de voz borra también su audio', () => {
-      al.borrar(soloAudio.id)
-      cierto(!readdirSync(join(otra, 'ideas')).includes(`${soloAudio.id}.webm`), 'el audio sigue ahí')
-    })
-    await prueba('una grabación vacía no se guarda', () => lanza(() => al.guardarVoz('', new Uint8Array(), 0), /vacía/))
+    await prueba('sin nada dicho no se guarda', () => lanza(() => al.guardarVoz('  '), /vacía/))
   }
 
   console.log('Ocultar las hechas y enlaces')

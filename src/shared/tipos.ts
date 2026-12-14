@@ -27,6 +27,8 @@ export interface Idea {
   avisada?: boolean
   /** Si es un recordatorio: cuándo es lo que recuerda (ISO). El aviso puede ser antes. */
   evento?: string
+  /** El segundo aviso de un recordatorio (con «Los dos»): pasa a ser el aviso cuando salta el primero. */
+  avisoLuego?: string
   /** Otra nota que dice casi lo mismo, según Claude al clasificar. */
   parecida?: string
 }

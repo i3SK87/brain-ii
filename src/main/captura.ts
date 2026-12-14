@@ -26,7 +26,7 @@ const CAJA = { izq: 24, arriba: 20, ancho: 653, alto: 183 }
  */
 const LIENZO = { ancho: 1280, alto: 800, pieCalavera: 482 }
 /** Lo que ocupa abajo la zona de Clasificar (botón, su texto y margen), en píxeles: el cuadro no la tapa. */
-const ZONA_CLASIFICAR = 120
+const ZONA_CLASIFICAR = 60
 const HUECO = 12
 
 let ventana: BrowserWindow | null = null
@@ -107,8 +107,15 @@ export function mostrarCaptura(): void {
   const sitio = { x: Math.round(x), y: Math.round(y), width: ANCHO, height: ALTO }
   ventana.setBounds(sitio)
   ventana.show()
-  // Y otra vez ya enseñada, por si Windows no ha hecho caso a la de antes.
+  // Y otra vez ya enseñada, por si Windows no ha hecho caso a la de antes; y un
+  // poco después, por si la ha movido al enseñarla (salía arriba a la izquierda).
   ventana.setBounds(sitio)
+  for (const ms of [0, 50, 150]) {
+    setTimeout(() => {
+      const b = ventana?.getBounds()
+      if (b && ventana?.isVisible() && (b.x !== sitio.x || b.y !== sitio.y)) ventana.setBounds(sitio)
+    }, ms)
+  }
   ventana.focus()
   ventana.webContents.send('captura:mostrar')
 }

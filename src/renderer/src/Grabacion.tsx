@@ -197,11 +197,11 @@ export function Grabacion(): React.JSX.Element | null {
           <span className="cuando">Es {textoAviso(estado.evento)}. ¿Cuándo te aviso?</span>
           <span className="opciones">
             {opcionesAviso(estado.evento).map((o) => (
-              <button key={o.clave} type="button" className={o.clave === 'en-punto' ? 'opcion elegida' : 'opcion'} onClick={() => void window.brain.voz.avisar(o.clave)}>
+              <button key={o.clave} type="button" className="opcion" onClick={() => void window.brain.voz.avisar(o.clave)}>
                 {o.texto}
               </button>
             ))}
-            <button type="button" className="cerrar-aviso" aria-label="Dejarlo a la hora" title="Dejarlo a la hora" onClick={() => void window.brain.voz.cerrar()}>
+            <button type="button" className="cerrar-aviso" aria-label="Sin aviso" title="Sin aviso" onClick={() => void window.brain.voz.cerrar()}>
               ×
             </button>
           </span>

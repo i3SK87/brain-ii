@@ -4,9 +4,8 @@ import { Contador } from './Contador'
 import { ElegirCategoria } from './ElegirCategoria'
 import { Reproductor } from './Reproductor'
 import { trozosConEnlaces } from '@shared/vista'
-import { textoAviso } from '@shared/avisos'
-import { textoAntes } from '@shared/recordatorios'
-import { Campana, Estrella } from './Iconos'
+import { textoAvisoCorto } from '@shared/avisos'
+import { Campana, Chincheta } from './Iconos'
 
 function fechaCorta(iso: string): string {
   const d = new Date(iso)
@@ -205,7 +204,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
               title={idea.fijada ? 'Soltar' : 'Fijar'}
               onClick={() => void hacer(() => window.brain.ideas.fijar(idea.id, !idea.fijada))}
             >
-              <Estrella llena={!!idea.fijada} />
+              <Chincheta llena={!!idea.fijada} />
             </button>
             {idea.texto && (
               <button
@@ -282,8 +281,8 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
         <div className={idea.avisada ? 'linea-nota pasada' : 'linea-nota'}>
           <Campana />
           <span>
-            {idea.avisada ? `Avisó ${textoAviso(idea.aviso)}` : `Te avisará ${textoAviso(idea.aviso)}`}
-            {idea.evento && textoAntes(idea.evento, idea.aviso) ? ` (${textoAntes(idea.evento, idea.aviso)})` : ''}
+            {idea.avisada ? `Avisó ${textoAvisoCorto(idea.aviso)}` : textoAvisoCorto(idea.aviso)}
+            {idea.avisoLuego && !idea.avisada ? ` y ${textoAvisoCorto(idea.avisoLuego)}` : ''}
           </span>
           <button type="button" className="enlace" onClick={() => void hacer(() => window.brain.ideas.quitarAviso(idea.id))}>
             Quitar

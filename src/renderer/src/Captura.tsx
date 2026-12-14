@@ -6,7 +6,7 @@ import { normalizar } from '@shared/galaxia'
 import { Contador } from './piezas/Contador'
 import { Campana } from './piezas/Iconos'
 import { buscarAviso, textoAvisoCorto } from '@shared/avisos'
-import { ANTES_POR_DEFECTO, leerRecordatorio, opcionesAviso, type Antes } from '@shared/recordatorios'
+import { leerRecordatorio, opcionesAviso, type Antes } from '@shared/recordatorios'
 
 /** Las sugerencias que caben a la vez bajo la etiqueta. */
 const VISIBLES = 3
@@ -27,8 +27,8 @@ const comparable = (s: string): string => normalizar(s).replace(/\s*\/\s*/g, '/'
  */
 export function Captura(): React.JSX.Element {
   const [texto, setTexto] = useState('')
-  /** Si es un recordatorio: cuándo avisa. */
-  const [antes, setAntes] = useState<Antes>(ANTES_POR_DEFECTO)
+  /** Si es un recordatorio: cuándo avisa (sin elegir, no avisa). */
+  const [antes, setAntes] = useState<Antes | null>(null)
   const [cursor, setCursor] = useState(0)
   const [pendientes, setPendientes] = useState(0)
   const [temas, setTemas] = useState<Tema[]>([])
@@ -125,15 +125,15 @@ export function Captura(): React.JSX.Element {
   const recordatorio = leerRecordatorio(texto)
   const evento = recordatorio !== null ? buscarAviso(recordatorio) : null
   const opciones = evento ? opcionesAviso(evento) : []
-  const elegido = opciones.some((o) => o.clave === antes) ? antes : (opciones.find((o) => o.clave === 'en-punto')?.clave ?? opciones[0]?.clave)
+  const elegido = opciones.some((o) => o.clave === antes) ? antes : null
   const aviso = recordatorio === null ? buscarAviso(texto) : null
 
   const guardar = async (): Promise<void> => {
     if (!texto.trim()) return
     try {
-      await window.brain.ideas.guardar(texto, elegido)
+      await window.brain.ideas.guardar(texto, elegido ?? 'ninguno')
       setTexto('')
-      setAntes(ANTES_POR_DEFECTO)
+      setAntes(null)
       setCursor(0)
       setError(null)
       await window.brain.captura.cerrar()
@@ -232,7 +232,13 @@ export function Captura(): React.JSX.Element {
       {recordatorio !== null && (
         <div className="recordatorio" role="group" aria-label="Recordatorio">
           <Campana />
-          <span className="que">{evento ? `Recordatorio · ${textoAvisoCorto(evento)}` : 'Recordatorio, sin fecha: irá a Recordatorios sin aviso'}</span>
+          <span className="que">
+            {!evento
+              ? 'Recordatorio, sin fecha: irá a Recordatorios sin aviso'
+              : opciones.length === 0
+                ? `Recordatorio · ${textoAvisoCorto(evento)}: es en menos de una hora, sin aviso`
+                : `Recordatorio · ${textoAvisoCorto(evento)}${elegido ? '' : ' · ¿avisar?'}`}
+          </span>
           {opciones.length > 0 && (
             <span className="opciones">
               {opciones.map((o) => (
@@ -243,7 +249,8 @@ export function Captura(): React.JSX.Element {
                   className={o.clave === elegido ? 'opcion elegida' : 'opcion'}
                   // Sin quitar el foco al cuadro de texto.
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => setAntes(o.clave)}
+                  // Pulsar la elegida la quita: sin elegir, no avisa.
+                  onClick={() => setAntes(o.clave === elegido ? null : o.clave)}
                 >
                   {o.texto}
                 </button>

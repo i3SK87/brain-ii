@@ -146,8 +146,8 @@ if (!app.requestSingleInstanceLock()) {
     crearVoz(cargar, {
       raiz: datos,
       carpetaClaude,
-      guardar: (texto, audio, duracion, recordatorio) => {
-        const idea = almacen.guardarVoz(texto, audio, duracion, new Date(), recordatorio)
+      guardar: (texto, recordatorio) => {
+        const idea = almacen.guardarVoz(texto, new Date(), recordatorio)
         for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('galaxia:cambio')
         trasGuardar()
         return idea
@@ -168,6 +168,8 @@ if (!app.requestSingleInstanceLock()) {
     if (!arrancaEscondida) crearVentana()
     iniciarActualizaciones((e) => ventana?.webContents.send('actualizacion:cambio', e))
     iniciarAvisos(almacen, rutaIcono, abrirNota)
+    // Sin botón de Clasificar: lo que se quedara sin clasificar (un fallo, sin conexión) se reintenta al arrancar.
+    trasGuardar()
   })
 
   app.on('window-all-closed', () => {

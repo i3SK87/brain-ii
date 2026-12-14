@@ -7,7 +7,7 @@ import { MAX_POR_TEMA, buscarClaude, buscarParecidas, clasificar } from './clasi
 import { descargarActualizacion, estadoActualizacion, instalarActualizacion } from './actualizaciones'
 import { atajoNota, esconderCaptura, mostrarCaptura } from './captura'
 import { alternarVoz, atajoVoz, cerrarAviso, elegirAvisoVoz, estadoVoz, falloVoz, recibirAudio } from './voz'
-import type { Antes } from '@shared/recordatorios'
+import { esAntes, type Antes } from '@shared/recordatorios'
 import type { AlmacenAjustes } from './ajustes'
 import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar } from '@shared/tipos'
@@ -103,7 +103,7 @@ export function registrarIpc(
     return true
   }
 
-  /** Cada nota se clasifica nada más guardarla; el botón «Clasificar» queda para reintentar. */
+  /** Cada nota se clasifica nada más guardarla (y lo pendiente, al arrancar). */
   const trasGuardar: TrasGuardar = () => {
     if (!ajustes.get().usarClaude) return
     if (estado.fase === 'clasificando') otraVez = true
@@ -113,7 +113,7 @@ export function registrarIpc(
   manejar('galaxia:obtener', () => almacen.galaxia())
 
   manejar('ideas:guardar', (texto: string, antes?: Antes) => {
-    const idea = almacen.guardar(String(texto), new Date(), antes === 'dia' || antes === 'hora' ? antes : 'en-punto')
+    const idea = almacen.guardar(String(texto), new Date(), esAntes(antes) ? antes : 'ninguno')
     cambio()
     trasGuardar()
     return idea
@@ -226,7 +226,7 @@ export function registrarIpc(
   })
   manejar('voz:fallo', (mensaje: string) => falloVoz(String(mensaje)))
   manejar('voz:cerrar', () => cerrarAviso())
-  manejar('voz:avisar', (antes: Antes) => elegirAvisoVoz(antes))
+  manejar('voz:avisar', (antes: Antes) => elegirAvisoVoz(esAntes(antes) ? antes : 'ninguno'))
 
   manejar('actualizacion:estado', () => estadoActualizacion())
   manejar('actualizacion:descargar', () => descargarActualizacion())

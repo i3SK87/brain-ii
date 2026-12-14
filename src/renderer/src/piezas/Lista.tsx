@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { Galaxia, Idea } from '@shared/tipos'
 import { normalizar, ordenPorFecha } from '@shared/galaxia'
-import { Campana, Estrella } from './Iconos'
+import { Campana, Chincheta } from './Iconos'
 
 function enFrase(nombre: string): string {
   const t = nombre.toLocaleLowerCase('es-ES')
@@ -102,7 +102,7 @@ export function Lista({ galaxia, consulta, sel, alElegir }: Props): React.JSX.El
                         )}
                         {i.fijada && (
                           <span className="estrella" aria-label="Fijada">
-                            <Estrella llena tam={12} />
+                            <Chincheta llena tam={12} />
                           </span>
                         )}
                         {i.hecha && (

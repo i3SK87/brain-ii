@@ -13,6 +13,7 @@
  *   aviso: 2026-12-18T…     (cuándo avisa, si el texto lo dice)
  *   avisada: sí             (ya ha avisado)
  *   evento: 2026-12-17T…    (los recordatorios: cuándo es lo que recuerdan)
+ *   aviso-luego: 2026-…     (su segundo aviso, si se eligieron los dos)
  *   parecida: <id>          (otra nota que dice casi lo mismo)
  *   ---
  *   El texto de la idea, tal cual.
@@ -28,7 +29,7 @@ import { randomBytes } from 'node:crypto'
 import { MAX_TEXTO, type Asignacion, type Cambio, type Galaxia, type Idea, type Subtema, type Tema } from '@shared/tipos'
 import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@shared/temas'
 import { buscarAviso } from '@shared/avisos'
-import { ANTES_POR_DEFECTO, TEMA_RECORDATORIOS, avisoPara, leerRecordatorio, type Antes } from '@shared/recordatorios'
+import { ANTES_POR_DEFECTO, TEMA_RECORDATORIOS, avisosPara, leerRecordatorio, type Antes } from '@shared/recordatorios'
 
 
 function escribir(ruta: string, contenido: string | Uint8Array): void {
@@ -48,6 +49,7 @@ export function aArchivo(idea: Idea): string {
     (idea.fijada ? 'fijada: sí\n' : '') +
     (idea.aviso ? `aviso: ${idea.aviso}\n` + (idea.avisada ? 'avisada: sí\n' : '') : '') +
     (idea.evento ? `evento: ${idea.evento}\n` : '') +
+    (idea.avisoLuego ? `aviso-luego: ${idea.avisoLuego}\n` : '') +
     (idea.parecida ? `parecida: ${idea.parecida}\n` : '')
   return `---\nfecha: ${idea.fecha}\ntemas: ${temas.join(', ')}\n${marca}---\n${idea.texto}\n`
 }
@@ -68,6 +70,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
   let avisada = false
   let parecida = ''
   let evento = ''
+  let avisoLuego = ''
   const temas: string[] = []
   const subtemas: Record<string, string> = {}
   for (const linea of m[1].split('\n')) {
@@ -85,6 +88,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
     if (clave === 'aviso' && !Number.isNaN(Date.parse(valor))) aviso = valor
     if (clave === 'avisada') avisada = valor === 'sí'
     if (clave === 'evento' && !Number.isNaN(Date.parse(valor))) evento = valor
+    if (clave === 'aviso-luego' && !Number.isNaN(Date.parse(valor))) avisoLuego = valor
     if (clave === 'parecida' && /^[\w-]+$/.test(valor)) parecida = valor
     if (clave === 'temas')
       for (const trozo of valor.split(',')) {
@@ -109,6 +113,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
   }
   if (parecida && parecida !== id) idea.parecida = parecida
   if (evento) idea.evento = evento
+  if (avisoLuego && idea.aviso) idea.avisoLuego = avisoLuego
   return idea
 }
 
@@ -121,9 +126,17 @@ function nuevoId(fecha: Date): string {
 /** El aviso que dice el texto, si dice alguno. */
 function ponerAviso(idea: Idea, ahora: Date): void {
   const cuando = buscarAviso(idea.texto, ahora)
+  ponerAvisos(idea, cuando ? [cuando] : [])
+}
+
+/** Sus avisos, del primero al último (como mucho dos); sin ninguno, no avisa. */
+function ponerAvisos(idea: Idea, avisos: Date[]): void {
+  const orden = [...avisos].sort((a, b) => a.getTime() - b.getTime())
   delete idea.avisada
-  if (cuando) idea.aviso = cuando.toISOString()
+  delete idea.avisoLuego
+  if (orden[0]) idea.aviso = orden[0].toISOString()
   else delete idea.aviso
+  if (orden[1]) idea.avisoLuego = orden[1].toISOString()
 }
 
 function limpiarTexto(texto: string): string {
@@ -218,13 +231,10 @@ export class Almacen {
    * texto, el resumen de Claude, o nada si no lo hay (sin Claude, o si ha
    * fallado). Se guarda sin clasificar.
    */
-  guardarVoz(texto: string, audio: Uint8Array, duracion: number, ahora = new Date(), recordatorio?: { evento: Date | null }): Idea {
-    if (audio.length === 0) throw new Error('La grabación está vacía.')
-    const id = nuevoId(ahora)
-    const idea: Idea = { id, texto: texto.trim() ? limpiarTexto(texto) : '', fecha: ahora.toISOString(), temas: [], subtemas: {}, audio: `${id}.webm`, duracion: Math.max(0, Math.round(duracion)) }
+  guardarVoz(texto: string, ahora = new Date(), recordatorio?: { evento: Date | null }): Idea {
+    const idea: Idea = { id: nuevoId(ahora), texto: limpiarTexto(texto), fecha: ahora.toISOString(), temas: [], subtemas: {} }
     ponerAviso(idea, ahora)
-    if (recordatorio) this.hacerRecordatorio(idea, recordatorio.evento, ANTES_POR_DEFECTO)
-    escribir(join(this.carpeta, idea.audio!), audio)
+    if (recordatorio) this.hacerRecordatorio(idea, recordatorio.evento, ANTES_POR_DEFECTO, ahora)
     this.escribirIdea(idea)
     return idea
   }
@@ -246,7 +256,7 @@ export class Almacen {
     const recordatorio = leerRecordatorio(texto)
     if (recordatorio !== null) {
       const idea: Idea = { id: nuevoId(ahora), texto: limpiarTexto(recordatorio), fecha: ahora.toISOString(), temas: [], subtemas: {} }
-      this.hacerRecordatorio(idea, buscarAviso(idea.texto, ahora), antes)
+      this.hacerRecordatorio(idea, buscarAviso(idea.texto, ahora), antes, ahora)
       this.escribirIdea(idea)
       return idea
     }
@@ -271,15 +281,14 @@ export class Almacen {
     if (!idea) throw new Error('Esa idea ya no existe.')
     const nueva: Idea = { ...idea, texto: limpiarTexto(texto) }
     if (nueva.texto !== idea.texto) {
-      // Un recordatorio guarda lo que se eligió: si era un día antes, sigue siéndolo de la fecha nueva.
-      const adelanto = idea.evento && idea.aviso ? Date.parse(idea.evento) - Date.parse(idea.aviso) : 0
-      ponerAviso(nueva, ahora)
       if (idea.evento) {
-        if (nueva.aviso) {
-          nueva.evento = nueva.aviso
-          nueva.aviso = new Date(Date.parse(nueva.aviso) - adelanto).toISOString()
-        } else delete nueva.evento
-      }
+        // Un recordatorio guarda lo que se eligió: si era un día antes, sigue siéndolo de la fecha nueva.
+        const adelantos = [idea.aviso, idea.avisoLuego].filter((a): a is string => !!a && !idea.avisada).map((a) => Date.parse(idea.evento!) - Date.parse(a))
+        const evento = buscarAviso(nueva.texto, ahora)
+        if (evento) nueva.evento = evento.toISOString()
+        else delete nueva.evento
+        ponerAvisos(nueva, evento ? adelantos.map((m) => new Date(evento.getTime() - m)).filter((d) => d > ahora) : [])
+      } else ponerAviso(nueva, ahora)
     }
     this.escribirIdea(nueva)
     return nueva
@@ -289,29 +298,23 @@ export class Almacen {
    * La hace recordatorio: al tema Recordatorios (puesto a mano, así Claude
    * solo le busca subtema) y, si se sabe cuándo es, con su aviso.
    */
-  private hacerRecordatorio(idea: Idea, evento: Date | null, antes: Antes): void {
+  private hacerRecordatorio(idea: Idea, evento: Date | null, antes: Antes, ahora: Date): void {
     const tema = this.temaPorNombre(TEMA_RECORDATORIOS)
     tema.aMano = true
     idea.temas = [tema.id]
     idea.subtemas = {}
     idea.soloSubtema = true
-    delete idea.avisada
-    if (evento) {
-      idea.evento = evento.toISOString()
-      idea.aviso = avisoPara(evento, antes).toISOString()
-    } else {
-      delete idea.evento
-      delete idea.aviso
-    }
+    if (evento) idea.evento = evento.toISOString()
+    else delete idea.evento
+    ponerAvisos(idea, evento ? avisosPara(evento, antes, ahora) : [])
     this.guardarTemas()
   }
 
-  /** Cuándo avisa un recordatorio: un día antes, a la hora o una hora antes de su evento. */
-  elegirAviso(id: string, antes: Antes): Idea {
+  /** Cuándo avisa un recordatorio: un día antes, una hora antes, los dos o ninguno. */
+  elegirAviso(id: string, antes: Antes, ahora = new Date()): Idea {
     return this.cambiarIdea(id, (n) => {
       if (!n.evento) throw new Error('Ese recordatorio no dice cuándo es.')
-      n.aviso = avisoPara(n.evento, antes).toISOString()
-      delete n.avisada
+      ponerAvisos(n, avisosPara(n.evento, antes, ahora))
     })
   }
 
@@ -325,10 +328,7 @@ export class Almacen {
 
   /** Quitarle el aviso (vuelve a leerse si se edita el texto). */
   quitarAviso(id: string): Idea {
-    return this.cambiarIdea(id, (n) => {
-      delete n.aviso
-      delete n.avisada
-    })
+    return this.cambiarIdea(id, (n) => ponerAvisos(n, []))
   }
 
   /** Las que tienen que avisar ya: con aviso pasado, sin avisar y sin hacer. */
@@ -336,9 +336,11 @@ export class Almacen {
     return [...this.ideas.values()].filter((i) => i.aviso && !i.avisada && !i.hecha && Date.parse(i.aviso) <= ahora.getTime())
   }
 
+  /** Ya ha avisado: si le queda el segundo aviso, ahora toca ese. */
   marcarAvisada(id: string): Idea {
     return this.cambiarIdea(id, (n) => {
-      n.avisada = true
+      if (n.avisoLuego) ponerAvisos(n, [new Date(n.avisoLuego)])
+      else n.avisada = true
     })
   }
 

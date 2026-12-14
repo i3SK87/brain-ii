@@ -93,7 +93,7 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar }: Props): React.J
               <i style={{ background: '#5d5d66' }} />
               Sin conexión: ninguna nota sale del ordenador
             </div>
-            <div className="nota">Las categorías se ponen a mano, con #Tema# o desde el chip. Las notas de voz se guardan solo como audio.</div>
+            <div className="nota">Las categorías se ponen a mano, con #Tema# o desde el chip. Las notas de voz se pasan a texto en el PC, sin resumir.</div>
           </>
         )}
       </section>

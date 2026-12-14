@@ -6,16 +6,25 @@
 
 export const TEMA_RECORDATORIOS = 'Recordatorios'
 
-export type Antes = 'dia' | 'hora' | 'en-punto'
+/** Cuándo avisa un recordatorio: un día antes, una hora antes, los dos o ninguno. */
+export type Antes = 'dia' | 'hora' | 'ambos' | 'ninguno'
 
-export const ANTES: Array<{ clave: Antes; texto: string; ms: number }> = [
-  { clave: 'dia', texto: '1 día antes', ms: 86_400_000 },
-  { clave: 'en-punto', texto: 'A la hora', ms: 0 },
-  { clave: 'hora', texto: '1 hora antes', ms: 3_600_000 }
+const DIA = 86_400_000
+const HORA = 3_600_000
+
+/** Las opciones de la pregunta, en orden. */
+export const ANTES: Array<{ clave: Exclude<Antes, 'ninguno'>; texto: string; ms: number[] }> = [
+  { clave: 'dia', texto: '1 día antes', ms: [DIA] },
+  { clave: 'hora', texto: '1 hora antes', ms: [HORA] },
+  { clave: 'ambos', texto: 'Los dos', ms: [DIA, HORA] }
 ]
 
-/** Si no se elige nada: a la hora. */
-export const ANTES_POR_DEFECTO: Antes = 'en-punto'
+/** Si no se elige nada (se cierra la pregunta o no se toca): sin aviso. */
+export const ANTES_POR_DEFECTO: Antes = 'ninguno'
+
+export function esAntes(v: unknown): v is Antes {
+  return v === 'dia' || v === 'hora' || v === 'ambos' || v === 'ninguno'
+}
 
 /**
  * Si el texto empieza por «Recordatorio» (con lo que le siga: punto, coma,
@@ -28,19 +37,20 @@ export function leerRecordatorio(texto: string): string | null {
   return resto.charAt(0).toLocaleUpperCase('es-ES') + resto.slice(1)
 }
 
-/** Cuándo avisa, según cuándo es y lo elegido. */
-export function avisoPara(evento: Date | string, antes: Antes): Date {
-  const e = typeof evento === 'string' ? new Date(evento) : evento
-  return new Date(e.getTime() - (ANTES.find((a) => a.clave === antes)?.ms ?? 0))
+/** Los avisos de lo elegido, del primero al último (solo los que aún no han pasado). */
+export function avisosPara(evento: Date | string, antes: Antes, ahora = new Date()): Date[] {
+  const e = typeof evento === 'string' ? Date.parse(evento) : evento.getTime()
+  const ms = ANTES.find((a) => a.clave === antes)?.ms ?? []
+  return ms.map((m) => new Date(e - m)).filter((d) => d.getTime() > ahora.getTime())
 }
 
-/** Las opciones que aún pueden avisar (una hora antes de algo que es dentro de media hora, no). */
+/** Las opciones que aún pueden avisar: «Los dos» solo si caben los dos. */
 export function opcionesAviso(evento: Date | string, ahora = new Date()): Array<{ clave: Antes; texto: string }> {
-  return ANTES.filter((a) => avisoPara(evento, a.clave).getTime() > ahora.getTime()).map(({ clave, texto }) => ({ clave, texto }))
+  return ANTES.filter((a) => avisosPara(evento, a.clave, ahora).length === a.ms.length).map(({ clave, texto }) => ({ clave, texto }))
 }
 
-/** «1 día antes», «1 hora antes» o nada (a la hora), comparando el aviso con el evento. */
+/** «1 día antes», «1 hora antes» o nada, comparando un aviso con su evento. */
 export function textoAntes(evento: string, aviso: string): string {
   const ms = Date.parse(evento) - Date.parse(aviso)
-  return ANTES.find((a) => a.ms === ms && a.ms > 0)?.texto ?? ''
+  return ms === DIA ? '1 día antes' : ms === HORA ? '1 hora antes' : ''
 }

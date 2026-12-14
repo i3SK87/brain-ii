@@ -101,13 +101,11 @@ interface Fugaz {
 const acercarse = (a: number, b: number, k: number): number => a + (b - a) * k
 const limitarZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z))
 
-function textoEstado(clas: EstadoClasificar, pendientes: number, total: number): string {
-  // Mientras clasifica, basta con el icono de carga del botón.
-  if (clas.fase === 'clasificando') return ''
+/** Lo que se dice abajo: solo mientras clasifica, si falla o si hay algo que contar. */
+function textoEstado(clas: EstadoClasificar): string {
+  if (clas.fase === 'clasificando') return 'Clasificando…'
   if (clas.fase === 'error') return clas.mensaje
-  if (clas.aviso) return clas.aviso
-  if (pendientes > 0) return `${pendientes} sin clasificar`
-  return total > 0 ? 'Todo clasificado' : ''
+  return clas.aviso ?? ''
 }
 
 /** Lo que se busca: las ideas cuyo texto, tema o subtema lo contiene. */
@@ -546,8 +544,6 @@ export function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', tecla)
   }, [zoom, encuadrar, pasar, enfocar, sel, ajustes, modo])
 
-  // Las que puede clasificar Claude: una de voz sin resumen no cuenta.
-  const pendientes = galaxia.ideas.filter((i) => (i.temas.length === 0 || i.reclasificar || i.soloSubtema) && i.texto.trim() !== '').length
   const temaFoco = galaxia.temas.find((x) => x.id === foco)
 
   return (
@@ -731,14 +727,8 @@ export function App(): React.JSX.Element {
           </button>
           <button type="button" className={ajustes ? 'rueda abierta' : 'rueda'} title="Ajustes" aria-label="Ajustes" aria-expanded={ajustes} onClick={() => setAjustes((a) => !a)}>
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <circle cx="8" cy="8" r="2.4" fill="none" stroke="currentColor" strokeWidth="1.15" />
-              <path
-                d="M6.9 1.2h2.2l.35 1.75c.5.17.96.44 1.36.78l1.7-.57 1.1 1.9-1.34 1.18c.1.5.1 1.02 0 1.52l1.34 1.18-1.1 1.9-1.7-.57c-.4.34-.86.6-1.36.78L9.1 14.8H6.9l-.35-1.75a4.3 4.3 0 0 1-1.36-.78l-1.7.57-1.1-1.9 1.34-1.18a4.3 4.3 0 0 1 0-1.52L2.39 7.06l1.1-1.9 1.7.57c.4-.34.86-.6 1.36-.78Z"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.15"
-                strokeLinejoin="round"
-              />
+              <path d="M6.72 2.86L6.87 0.89L9.13 0.89L9.28 2.86A5.3 5.3 0 0 1 10.73 3.46L10.73 3.46L12.23 2.18L13.82 3.77L12.54 5.27A5.3 5.3 0 0 1 13.14 6.72L13.14 6.72L15.11 6.87L15.11 9.13L13.14 9.28A5.3 5.3 0 0 1 12.54 10.73L12.54 10.73L13.82 12.23L12.23 13.82L10.73 12.54A5.3 5.3 0 0 1 9.28 13.14L9.28 13.14L9.13 15.11L6.87 15.11L6.72 13.14A5.3 5.3 0 0 1 5.27 12.54L5.27 12.54L3.77 13.82L2.18 12.23L3.46 10.73A5.3 5.3 0 0 1 2.86 9.28L2.86 9.28L0.89 9.13L0.89 6.87L2.86 6.72A5.3 5.3 0 0 1 3.46 5.27L3.46 5.27L2.18 3.77L3.77 2.18L5.27 3.46A5.3 5.3 0 0 1 6.72 2.86Z" fill="none" stroke="currentColor" strokeWidth="1.15" strokeLinejoin="round" />
+              <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.15" />
             </svg>
           </button>
           <Buscador
@@ -763,27 +753,8 @@ export function App(): React.JSX.Element {
       {usarClaude && (
         <div className="clasificar">
           <span className={clas.fase === 'error' ? 'estado error' : 'estado'} role="status">
-            {textoEstado(clas, pendientes, galaxia.ideas.length)}
+            {textoEstado(clas)}
           </span>
-          <button
-            type="button"
-            className="boton"
-            disabled={pendientes === 0 || clas.fase === 'clasificando'}
-            aria-busy={clas.fase === 'clasificando'}
-            onClick={() => void window.brain.clasificar.empezar().catch((e) => setClas({ fase: 'error', mensaje: String(e?.message ?? e) }))}
-          >
-            {clas.fase === 'clasificando' ? (
-              <>
-                <svg className="carga" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-                  <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeOpacity=".25" strokeWidth="1.6" fill="none" />
-                  <path d="M7 1.5a5.5 5.5 0 0 1 5.5 5.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
-                </svg>
-                Clasificar
-              </>
-            ) : (
-              'Clasificar'
-            )}
-          </button>
         </div>
       )}
 
