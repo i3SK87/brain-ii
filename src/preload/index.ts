@@ -36,7 +36,8 @@ const api = {
     alCambiar: (fn: () => void) => escuchar('galaxia:cambio', fn)
   },
   ideas: {
-    guardar: (texto: string) => llamar<Idea>('ideas:guardar', texto),
+    /** Si es un recordatorio, `antes` dice cuándo avisa ('dia', 'en-punto' u 'hora'). */
+    guardar: (texto: string, antes?: string) => llamar<Idea>('ideas:guardar', texto, antes),
     editar: (id: string, texto: string) => llamar<Idea>('ideas:editar', id, texto),
     reclasificar: (id: string) => llamar<Idea>('ideas:reclasificar', id),
     marcarHecha: (id: string, hecha: boolean) => llamar<Idea>('ideas:hecha', id, hecha),
@@ -77,6 +78,8 @@ const api = {
     enviar: (audio: Uint8Array, wav: Uint8Array, duracion: number) => llamar<boolean>('voz:audio', audio, wav, duracion),
     fallo: (mensaje: string) => llamar<void>('voz:fallo', mensaje),
     cerrar: () => llamar<void>('voz:cerrar'),
+    /** Cuándo avisa el recordatorio recién grabado. */
+    avisar: (antes: string) => llamar<void>('voz:avisar', antes),
     alEstado: (fn: (e: EstadoVoz) => void) => escuchar('voz:estado', fn),
     alDescarga: (fn: (porcentaje: number | null) => void) => escuchar('voz:descarga', fn),
     alGrabar: (fn: () => void) => escuchar('voz:grabar', fn),

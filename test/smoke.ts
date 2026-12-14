@@ -18,6 +18,7 @@ import { interpretarNota, promptAcortar, promptResumen, resumir } from '../src/m
 import type { Galaxia, Idea } from '../src/shared/tipos'
 import { esEnlaceWeb, sinHechas, trozosConEnlaces } from '../src/shared/vista'
 import { buscarAviso, textoAviso } from '../src/shared/avisos'
+import { leerRecordatorio, opcionesAviso, textoAntes } from '../src/shared/recordatorios'
 import { interpretarParecidas, promptParecidas } from '../src/main/clasificar'
 import { fijadasPrimero } from '../src/shared/galaxia'
 
@@ -360,6 +361,49 @@ async function main(): Promise<void> {
       const g = al.galaxia()
       cierto(!g.temas.some((t) => t.nombre === 'Alquiler'), 'ha vuelto a crear el tema juntado')
       igual(g.ideas.find((n) => n.id === v.id)!.temas, [g.temas.find((t) => t.nombre === 'Obras')!.id])
+    })
+  }
+
+  console.log('Recordatorios')
+  {
+    // Lunes 14 de diciembre de 2026, a mediodía.
+    const ahora = new Date(2026, 11, 14, 12, 0)
+    const frase = 'Recordatorio. Tengo cita con el dentista el jueves a las siete y media de la tarde'
+    await prueba('«Recordatorio» al principio, y se queda con lo de detrás', () => {
+      igual(leerRecordatorio(frase), 'Tengo cita con el dentista el jueves a las siete y media de la tarde')
+      igual(leerRecordatorio('recordatorio: pagar la luz'), 'Pagar la luz')
+      igual(leerRecordatorio('Un recordatorio de algo'), null)
+    })
+    await prueba('la frase del dentista es el jueves a las 19:30', () => igual(textoAviso(buscarAviso(leerRecordatorio(frase)!, ahora)!, ahora), 'el jue 17 dic a las 19:30'))
+    await prueba('solo se ofrece lo que aún puede avisar', () => {
+      igual(opcionesAviso(new Date(2026, 11, 17, 19, 30), ahora).map((o) => o.clave), ['dia', 'en-punto', 'hora'])
+      igual(opcionesAviso(new Date(2026, 11, 14, 12, 30), ahora).map((o) => o.clave), ['en-punto'])
+    })
+    const otra = join(carpeta, 'recordatorios')
+    const al = new Almacen(otra)
+    await prueba('escrito: va a Recordatorios, a mano, con el aviso elegido', () => {
+      const r = al.guardar(frase, ahora, 'dia')
+      const g = new Almacen(otra).galaxia()
+      const idea = g.ideas.find((i) => i.id === r.id)!
+      const tema = g.temas.find((t) => t.id === idea.temas[0])!
+      igual([tema.nombre, tema.aMano, idea.soloSubtema], ['Recordatorios', true, true])
+      igual(idea.texto, 'Tengo cita con el dentista el jueves a las siete y media de la tarde')
+      igual([idea.evento, idea.aviso], [new Date(2026, 11, 17, 19, 30).toISOString(), new Date(2026, 11, 16, 19, 30).toISOString()])
+      igual(textoAntes(idea.evento!, idea.aviso!), '1 día antes')
+    })
+    await prueba('de voz: a la hora y luego se cambia a una hora antes', () => {
+      const v = al.guardarVoz('Cita con el dentista el jueves a las 19:30', new Uint8Array([1]), 5, ahora, { evento: new Date(2026, 11, 17, 19, 30) })
+      igual(v.aviso, new Date(2026, 11, 17, 19, 30).toISOString())
+      igual(al.elegirAviso(v.id, 'hora').aviso, new Date(2026, 11, 17, 18, 30).toISOString())
+    })
+    await prueba('al editar la fecha se mantiene lo elegido', () => {
+      const r = al.guardar('Recordatorio: llamar a Carolina el viernes a las 10', ahora, 'hora')
+      const e = al.editar(r.id, 'Llamar a Carolina el sábado a las 10', ahora)
+      igual([e.evento, e.aviso], [new Date(2026, 11, 19, 10).toISOString(), new Date(2026, 11, 19, 9).toISOString()])
+    })
+    await prueba('sin fecha: a Recordatorios, sin aviso', () => {
+      const r = al.guardar('Recordatorio: comprar sellos', ahora)
+      igual([r.aviso, r.evento, r.texto], [undefined, undefined, 'Comprar sellos'])
     })
   }
 

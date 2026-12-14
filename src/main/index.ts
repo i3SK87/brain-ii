@@ -146,10 +146,16 @@ if (!app.requestSingleInstanceLock()) {
     crearVoz(cargar, {
       raiz: datos,
       carpetaClaude,
-      guardar: (texto, audio, duracion) => {
-        almacen.guardarVoz(texto, audio, duracion)
+      guardar: (texto, audio, duracion, recordatorio) => {
+        const idea = almacen.guardarVoz(texto, audio, duracion, new Date(), recordatorio)
         for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('galaxia:cambio')
         trasGuardar()
+        return idea
+      },
+      elegirAviso: (id, antes) => {
+        const idea = almacen.elegirAviso(id, antes)
+        for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('galaxia:cambio')
+        return idea
       },
       usarClaude: () => ajustes.get().usarClaude
     })

@@ -6,7 +6,8 @@ import type { Almacen } from './almacen'
 import { MAX_POR_TEMA, buscarClaude, buscarParecidas, clasificar } from './clasificar'
 import { descargarActualizacion, estadoActualizacion, instalarActualizacion } from './actualizaciones'
 import { atajoNota, esconderCaptura, mostrarCaptura } from './captura'
-import { alternarVoz, atajoVoz, cerrarAviso, estadoVoz, falloVoz, recibirAudio } from './voz'
+import { alternarVoz, atajoVoz, cerrarAviso, elegirAvisoVoz, estadoVoz, falloVoz, recibirAudio } from './voz'
+import type { Antes } from '@shared/recordatorios'
 import type { AlmacenAjustes } from './ajustes'
 import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar } from '@shared/tipos'
@@ -111,8 +112,8 @@ export function registrarIpc(
 
   manejar('galaxia:obtener', () => almacen.galaxia())
 
-  manejar('ideas:guardar', (texto: string) => {
-    const idea = almacen.guardar(String(texto))
+  manejar('ideas:guardar', (texto: string, antes?: Antes) => {
+    const idea = almacen.guardar(String(texto), new Date(), antes === 'dia' || antes === 'hora' ? antes : 'en-punto')
     cambio()
     trasGuardar()
     return idea
@@ -225,6 +226,7 @@ export function registrarIpc(
   })
   manejar('voz:fallo', (mensaje: string) => falloVoz(String(mensaje)))
   manejar('voz:cerrar', () => cerrarAviso())
+  manejar('voz:avisar', (antes: Antes) => elegirAvisoVoz(antes))
 
   manejar('actualizacion:estado', () => estadoActualizacion())
   manejar('actualizacion:descargar', () => descargarActualizacion())

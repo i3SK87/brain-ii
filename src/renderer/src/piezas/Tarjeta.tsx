@@ -5,6 +5,7 @@ import { ElegirCategoria } from './ElegirCategoria'
 import { Reproductor } from './Reproductor'
 import { trozosConEnlaces } from '@shared/vista'
 import { textoAviso } from '@shared/avisos'
+import { textoAntes } from '@shared/recordatorios'
 import { Campana, Estrella } from './Iconos'
 
 function fechaCorta(iso: string): string {
@@ -280,7 +281,10 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
       {idea.aviso && !editando && (
         <div className={idea.avisada ? 'linea-nota pasada' : 'linea-nota'}>
           <Campana />
-          <span>{idea.avisada ? `Avisó ${textoAviso(idea.aviso)}` : `Te avisará ${textoAviso(idea.aviso)}`}</span>
+          <span>
+            {idea.avisada ? `Avisó ${textoAviso(idea.aviso)}` : `Te avisará ${textoAviso(idea.aviso)}`}
+            {idea.evento && textoAntes(idea.evento, idea.aviso) ? ` (${textoAntes(idea.evento, idea.aviso)})` : ''}
+          </span>
           <button type="button" className="enlace" onClick={() => void hacer(() => window.brain.ideas.quitarAviso(idea.id))}>
             Quitar
           </button>

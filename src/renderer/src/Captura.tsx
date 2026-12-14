@@ -6,6 +6,7 @@ import { normalizar } from '@shared/galaxia'
 import { Contador } from './piezas/Contador'
 import { Campana } from './piezas/Iconos'
 import { buscarAviso, textoAvisoCorto } from '@shared/avisos'
+import { ANTES_POR_DEFECTO, leerRecordatorio, opcionesAviso, type Antes } from '@shared/recordatorios'
 
 /** Las sugerencias que caben a la vez bajo la etiqueta. */
 const VISIBLES = 3
@@ -26,6 +27,8 @@ const comparable = (s: string): string => normalizar(s).replace(/\s*\/\s*/g, '/'
  */
 export function Captura(): React.JSX.Element {
   const [texto, setTexto] = useState('')
+  /** Si es un recordatorio: cuándo avisa. */
+  const [antes, setAntes] = useState<Antes>(ANTES_POR_DEFECTO)
   const [cursor, setCursor] = useState(0)
   const [pendientes, setPendientes] = useState(0)
   const [temas, setTemas] = useState<Tema[]>([])
@@ -118,13 +121,19 @@ export function Captura(): React.JSX.Element {
 
   const etiqueta = leerEtiqueta(texto)
   const largo = etiqueta ? etiqueta.resto.trim().length : texto.length
-  const aviso = buscarAviso(texto)
+  // «Recordatorio …»: va a Recordatorios y se elige cuándo avisa.
+  const recordatorio = leerRecordatorio(texto)
+  const evento = recordatorio !== null ? buscarAviso(recordatorio) : null
+  const opciones = evento ? opcionesAviso(evento) : []
+  const elegido = opciones.some((o) => o.clave === antes) ? antes : (opciones.find((o) => o.clave === 'en-punto')?.clave ?? opciones[0]?.clave)
+  const aviso = recordatorio === null ? buscarAviso(texto) : null
 
   const guardar = async (): Promise<void> => {
     if (!texto.trim()) return
     try {
-      await window.brain.ideas.guardar(texto)
+      await window.brain.ideas.guardar(texto, elegido)
       setTexto('')
+      setAntes(ANTES_POR_DEFECTO)
       setCursor(0)
       setError(null)
       await window.brain.captura.cerrar()
@@ -178,6 +187,7 @@ export function Captura(): React.JSX.Element {
       <textarea
         id="idea"
         ref={campo}
+        className={recordatorio !== null ? 'con-recordatorio' : undefined}
         autoFocus
         spellCheck
         lang="es"
@@ -218,6 +228,29 @@ export function Captura(): React.JSX.Element {
             )
           })}
         </ul>
+      )}
+      {recordatorio !== null && (
+        <div className="recordatorio" role="group" aria-label="Recordatorio">
+          <Campana />
+          <span className="que">{evento ? `Recordatorio · ${textoAvisoCorto(evento)}` : 'Recordatorio, sin fecha: irá a Recordatorios sin aviso'}</span>
+          {opciones.length > 0 && (
+            <span className="opciones">
+              {opciones.map((o) => (
+                <button
+                  key={o.clave}
+                  type="button"
+                  aria-pressed={o.clave === elegido}
+                  className={o.clave === elegido ? 'opcion elegida' : 'opcion'}
+                  // Sin quitar el foco al cuadro de texto.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setAntes(o.clave)}
+                >
+                  {o.texto}
+                </button>
+              ))}
+            </span>
+          )}
+        </div>
       )}
       <div className="pie">
         {error ? (
