@@ -1,6 +1,9 @@
-import { BrowserWindow, ipcMain } from 'electron'
+import { BrowserWindow, ipcMain, shell } from 'electron'
+import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import type { Almacen } from './almacen'
-import { clasificar } from './clasificar'
+import { buscarClaude, clasificar } from './clasificar'
 import { descargarActualizacion, estadoActualizacion, instalarActualizacion } from './actualizaciones'
 import { atajoNota, esconderCaptura, mostrarCaptura } from './captura'
 import { alternarVoz, atajoVoz, cerrarAviso, estadoVoz, falloVoz, recibirAudio } from './voz'
@@ -38,10 +41,10 @@ export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaC
   }
   const cambio = (): void => avisarTodas('galaxia:cambio')
 
-  /** Clasifica las pendientes, si hay y no se está clasificando ya. */
+  /** Clasifica las pendientes, si hay, se usa Claude y no se está clasificando ya. */
   const empezar = (): boolean => {
-    if (estado.fase === 'clasificando') return false
-    const pendientes = almacen.sinClasificar()
+    if (estado.fase === 'clasificando' || !ajustes.get().usarClaude) return false
+    const pendientes = almacen.porClasificar()
     if (pendientes.length === 0) return false
     poner({ fase: 'clasificando', cuantas: pendientes.length })
     // No se espera: el progreso llega por `clasificar:cambio` y `galaxia:cambio`.
@@ -64,6 +67,7 @@ export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaC
 
   /** Cada nota se clasifica nada más guardarla; el botón «Clasificar» queda para reintentar. */
   const trasGuardar: TrasGuardar = () => {
+    if (!ajustes.get().usarClaude) return
     if (estado.fase === 'clasificando') otraVez = true
     else empezar()
   }
@@ -103,6 +107,26 @@ export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaC
     return true
   })
 
+  manejar('ideas:audio', (id: string) => almacen.leerAudio(String(id)))
+  manejar('notas:abrirCarpeta', async () => {
+    const error = await shell.openPath(almacen.carpetaIdeas)
+    if (error) throw new Error(error)
+  })
+
+  manejar('ajustes:usarClaude', () => ajustes.get().usarClaude)
+  manejar('ajustes:ponerUsarClaude', (si: boolean) => {
+    ajustes.poner({ usarClaude: !!si })
+    avisarTodas('ajustes:usarClaude', !!si)
+    if (si) empezar()
+    else if (estado.fase === 'error') poner({ fase: 'quieto' })
+    return !!si
+  })
+  /** Si está Claude Code y tiene sesión: su archivo de credenciales, sin gastar nada en preguntarle. */
+  manejar('claude:estado', () => ({
+    encontrado: buscarClaude() !== null,
+    sesion: existsSync(join(homedir(), '.claude', '.credentials.json'))
+  }))
+
   manejar('clasificar:estado', () => estado)
   manejar('clasificar:empezar', () => empezar())
 
@@ -128,9 +152,10 @@ export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaC
 
   manejar('voz:estado', () => estadoVoz())
   manejar('voz:alternar', () => alternarVoz())
-  manejar('voz:audio', (audio: ArrayBuffer | Uint8Array) => {
+  manejar('voz:audio', (audio: ArrayBuffer | Uint8Array, wav: ArrayBuffer | Uint8Array, duracion: number) => {
+    const bytes = (b: ArrayBuffer | Uint8Array): Uint8Array => (b instanceof Uint8Array ? b : new Uint8Array(b))
     // No se espera: lo que va pasando llega por `voz:estado`.
-    void recibirAudio(audio instanceof Uint8Array ? audio : new Uint8Array(audio))
+    void recibirAudio(bytes(audio), bytes(wav), Number(duracion) || 0)
     return true
   })
   manejar('voz:fallo', (mensaje: string) => falloVoz(String(mensaje)))

@@ -132,11 +132,12 @@ if (!app.requestSingleInstanceLock()) {
     crearVoz(cargar, {
       raiz: datos,
       carpetaClaude,
-      guardar: (texto) => {
-        almacen.guardar(texto)
+      guardar: (texto, audio, duracion) => {
+        almacen.guardarVoz(texto, audio, duracion)
         for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('galaxia:cambio')
         trasGuardar()
-      }
+      },
+      usarClaude: () => ajustes.get().usarClaude
     })
     fijarPrincipal(() => ventana)
     const { atajo, atajoVoz: deVoz } = ajustes.get()

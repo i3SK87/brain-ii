@@ -7,6 +7,8 @@
  *   reclasificar: sí        (solo si espera a volver a clasificarse)
  *   solo-subtema: sí        (solo si su tema se puso a mano y falta el subtema)
  *   hecha: sí               (solo si está hecha)
+ *   audio: <id>.webm        (solo las notas de voz: su audio, al lado)
+ *   duracion: 42            (lo que dura ese audio, en segundos)
  *   ---
  *   El texto de la idea, tal cual.
  *
@@ -22,15 +24,20 @@ import { MAX_TEXTO, type Asignacion, type Cambio, type Galaxia, type Idea, type 
 import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@shared/temas'
 
 
-function escribir(ruta: string, contenido: string): void {
+function escribir(ruta: string, contenido: string | Uint8Array): void {
   const tmp = `${ruta}.${randomBytes(3).toString('hex')}.tmp`
-  writeFileSync(tmp, contenido, 'utf8')
+  if (typeof contenido === 'string') writeFileSync(tmp, contenido, 'utf8')
+  else writeFileSync(tmp, contenido)
   renameSync(tmp, ruta)
 }
 
 export function aArchivo(idea: Idea): string {
   const temas = idea.temas.map((t) => (idea.subtemas[t] ? `${t}/${idea.subtemas[t]}` : t))
-  const marca = (idea.reclasificar ? 'reclasificar: sí\n' : '') + (idea.soloSubtema ? 'solo-subtema: sí\n' : '') + (idea.hecha ? 'hecha: sí\n' : '')
+  const marca =
+    (idea.reclasificar ? 'reclasificar: sí\n' : '') +
+    (idea.soloSubtema ? 'solo-subtema: sí\n' : '') +
+    (idea.hecha ? 'hecha: sí\n' : '') +
+    (idea.audio ? `audio: ${idea.audio}\nduracion: ${Math.round(idea.duracion ?? 0)}\n` : '')
   return `---\nfecha: ${idea.fecha}\ntemas: ${temas.join(', ')}\n${marca}---\n${idea.texto}\n`
 }
 
@@ -43,6 +50,8 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
   let reclasificar = false
   let soloSubtema = false
   let hecha = false
+  let audio = ''
+  let duracion = 0
   const temas: string[] = []
   const subtemas: Record<string, string> = {}
   for (const linea of m[1].split('\n')) {
@@ -54,6 +63,8 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
     if (clave === 'reclasificar') reclasificar = valor === 'sí'
     if (clave === 'solo-subtema') soloSubtema = valor === 'sí'
     if (clave === 'hecha') hecha = valor === 'sí'
+    if (clave === 'audio' && /^[\w.-]+\.webm$/.test(valor)) audio = valor
+    if (clave === 'duracion' && Number.isFinite(Number(valor))) duracion = Number(valor)
     if (clave === 'temas')
       for (const trozo of valor.split(',')) {
         const [tema, sub] = trozo.split('/').map((s) => s.trim())
@@ -66,6 +77,10 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
   if (reclasificar) idea.reclasificar = true
   if (soloSubtema && temas.length > 0) idea.soloSubtema = true
   if (hecha) idea.hecha = true
+  if (audio) {
+    idea.audio = audio
+    idea.duracion = duracion
+  }
   return idea
 }
 
@@ -105,7 +120,7 @@ export class Almacen {
       try {
         const contenido = readFileSync(join(this.carpeta, nombre), 'utf8')
         const idea = deArchivo(id, contenido, new Date(0).toISOString())
-        if (idea.texto) this.ideas.set(id, idea)
+        if (idea.texto || idea.audio) this.ideas.set(id, idea)
       } catch (e) {
         console.error('[almacén] no se ha podido leer', nombre, e)
       }
@@ -150,6 +165,37 @@ export class Almacen {
 
   sinClasificar(): Idea[] {
     return [...this.ideas.values()].filter((i) => i.temas.length === 0 || i.reclasificar || i.soloSubtema)
+  }
+
+  /** Las que puede clasificar Claude Code: las sin clasificar que tienen texto (una de voz sin resumen, no). */
+  porClasificar(): Idea[] {
+    return this.sinClasificar().filter((i) => i.texto.trim() !== '')
+  }
+
+  /** Dónde están las notas, para abrir la carpeta. */
+  get carpetaIdeas(): string {
+    return this.carpeta
+  }
+
+  /**
+   * Una nota de voz: su audio (webm) junto al archivo de la nota y, como
+   * texto, el resumen de Claude, o nada si no lo hay (sin Claude, o si ha
+   * fallado). Se guarda sin clasificar.
+   */
+  guardarVoz(texto: string, audio: Uint8Array, duracion: number, ahora = new Date()): Idea {
+    if (audio.length === 0) throw new Error('La grabación está vacía.')
+    const id = nuevoId(ahora)
+    const idea: Idea = { id, texto: texto.trim() ? limpiarTexto(texto) : '', fecha: ahora.toISOString(), temas: [], subtemas: {}, audio: `${id}.webm`, duracion: Math.max(0, Math.round(duracion)) }
+    escribir(join(this.carpeta, idea.audio!), audio)
+    this.escribirIdea(idea)
+    return idea
+  }
+
+  /** El audio de una nota de voz. */
+  leerAudio(id: string): Uint8Array {
+    const idea = this.ideas.get(id)
+    if (!idea?.audio) throw new Error('Esa nota no tiene audio.')
+    return new Uint8Array(readFileSync(join(this.carpeta, idea.audio)))
   }
 
   /**
@@ -231,8 +277,10 @@ export class Almacen {
   }
 
   borrar(id: string): void {
-    if (!this.ideas.has(id)) return
+    const idea = this.ideas.get(id)
+    if (!idea) return
     rmSync(join(this.carpeta, `${id}.md`), { force: true })
+    if (idea.audio) rmSync(join(this.carpeta, idea.audio), { force: true })
     this.ideas.delete(id)
     this.quitarTemasVacios()
   }

@@ -15,6 +15,10 @@ export interface Idea {
   soloSubtema?: boolean
   /** Marcada como hecha: se apaga en la galaxia, pero se queda. */
   hecha?: boolean
+  /** Nota de voz: el archivo de su audio, junto al de la nota. Su texto es el resumen de Claude, o vacío. */
+  audio?: string
+  /** Lo que dura su audio, en segundos. */
+  duracion?: number
 }
 
 /** Un grupo de ideas parecidas dentro de un tema. */

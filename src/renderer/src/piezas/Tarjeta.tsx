@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { MAX_TEXTO, type Idea, type Tema } from '@shared/tipos'
 import { Contador } from './Contador'
 import { ElegirCategoria } from './ElegirCategoria'
+import { Reproductor } from './Reproductor'
 
 function fechaCorta(iso: string): string {
   const d = new Date(iso)
@@ -147,6 +148,14 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
       <div className="cabeza">
         <span className="fecha">
           {fechaCorta(idea.fecha)}
+          {idea.audio && (
+            <span className="voz">
+              <svg width="12" height="11" viewBox="0 0 12 11" aria-hidden="true">
+                <path d="M1 5.5h0M3.5 3v5M6 1v9M8.5 3.5v4M11 5v1" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+              </svg>
+              Voz
+            </span>
+          )}
           {idea.hecha && (
             <span className="hecha">
               <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true">
@@ -169,7 +178,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
             </button>
           </div>
         )}
-        {!editando && (
+        {!editando && idea.texto && (
           <div className="pasar copiar">
             <button
               type="button"
@@ -216,9 +225,12 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
             }}
           />
         </>
-      ) : (
+      ) : idea.texto ? (
         <span className="texto">{idea.texto}</span>
+      ) : (
+        <span className="texto vacio">Nota de voz</span>
       )}
+      {idea.audio && !editando && <Reproductor key={idea.id} id={idea.id} duracion={idea.duracion ?? 0} />}
       {cambiando !== null ? (
         <ElegirCategoria temas={temas} alElegir={(t, s) => void cambiarCategoria(t, s)} alCerrar={() => setCambiando(null)} />
       ) : (
@@ -280,16 +292,18 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
             <button type="button" className="enlace" onClick={() => void marcarHecha()}>
               {idea.hecha ? 'Sin hacer' : 'Hecha'}
             </button>
-            <button
-              type="button"
-              className="enlace"
-              onClick={() => {
-                setBorrador(idea.texto)
-                setEditando(true)
-              }}
-            >
-              Editar
-            </button>
+            {idea.texto && (
+              <button
+                type="button"
+                className="enlace"
+                onClick={() => {
+                  setBorrador(idea.texto)
+                  setEditando(true)
+                }}
+              >
+                Editar
+              </button>
+            )}
           </>
         )}
       </div>

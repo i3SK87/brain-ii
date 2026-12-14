@@ -40,6 +40,8 @@ const api = {
     editar: (id: string, texto: string) => llamar<Idea>('ideas:editar', id, texto),
     reclasificar: (id: string) => llamar<Idea>('ideas:reclasificar', id),
     marcarHecha: (id: string, hecha: boolean) => llamar<Idea>('ideas:hecha', id, hecha),
+    /** El audio de una nota de voz (webm). */
+    audio: (id: string) => llamar<Uint8Array>('ideas:audio', id),
     /** Cambiar a mano el tema `viejo` (null si estaba sin clasificar) por otro, por nombre. */
     cambiarCategoria: (id: string, viejo: string | null, tema: string, subtema: string) => llamar<Idea>('ideas:categoria', id, viejo, tema, subtema),
     borrar: (id: string) => llamar<boolean>('ideas:borrar', id)
@@ -64,14 +66,25 @@ const api = {
     estado: () => llamar<EstadoVoz>('voz:estado'),
     /** Empezar a grabar, o parar si ya se graba. */
     alternar: () => llamar<void>('voz:alternar'),
-    /** Lo grabado, en WAV. */
-    enviar: (wav: Uint8Array) => llamar<boolean>('voz:audio', wav),
+    /** Lo grabado: el audio tal cual (webm), en WAV para Whisper, y lo que dura en segundos. */
+    enviar: (audio: Uint8Array, wav: Uint8Array, duracion: number) => llamar<boolean>('voz:audio', audio, wav, duracion),
     fallo: (mensaje: string) => llamar<void>('voz:fallo', mensaje),
     cerrar: () => llamar<void>('voz:cerrar'),
     alEstado: (fn: (e: EstadoVoz) => void) => escuchar('voz:estado', fn),
     alDescarga: (fn: (porcentaje: number | null) => void) => escuchar('voz:descarga', fn),
     alGrabar: (fn: () => void) => escuchar('voz:grabar', fn),
     alParar: (fn: () => void) => escuchar('voz:parar', fn)
+  },
+  ajustes: {
+    usarClaude: () => llamar<boolean>('ajustes:usarClaude'),
+    ponerUsarClaude: (si: boolean) => llamar<boolean>('ajustes:ponerUsarClaude', si),
+    alCambiarUsarClaude: (fn: (si: boolean) => void) => escuchar('ajustes:usarClaude', fn)
+  },
+  claude: {
+    estado: () => llamar<{ encontrado: boolean; sesion: boolean }>('claude:estado')
+  },
+  notas: {
+    abrirCarpeta: () => llamar<void>('notas:abrirCarpeta')
   },
   actualizacion: {
     estado: () => llamar<EstadoActualizacion>('actualizacion:estado'),

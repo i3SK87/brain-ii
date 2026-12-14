@@ -1,9 +1,12 @@
 /**
- * Las notas de voz. Con su atajo empieza a grabar y sale una ventanita arriba
- * con el tiempo y un botón de parar; con el atajo otra vez (o el botón) para.
- * Entonces Whisper lo pasa a texto en el propio equipo, Claude Code lo resume
- * en una nota de 140 caracteres y la nota se guarda sin clasificar, como una
- * escrita. La grabación y la transcripción no se guardan.
+ * Las notas de voz. Con su atajo empieza a grabar y sale una ventanita en el
+ * centro de la pantalla con el tiempo y un botón de parar; con el atajo otra
+ * vez (o el botón) para. El audio se guarda siempre, junto a la nota.
+ *
+ * Con Claude, además, Whisper lo pasa a texto en el propio equipo y Claude
+ * Code lo resume en 140 caracteres: ese resumen es el texto de la nota. Sin
+ * Claude (o si algo falla por el camino), la nota se queda solo con el audio.
+ * La transcripción no se guarda.
  *
  * Whisper va en el instalador (`resources/whisper`); su modelo, unos 550 MB,
  * se baja la primera vez que se graba, mientras se habla.
@@ -43,7 +46,15 @@ let estado: EstadoVoz = { fase: 'quieta' }
 let descarga: Promise<string> | null = null
 let ocultar: ReturnType<typeof setTimeout> | null = null
 let whisper: ReturnType<typeof spawn> | null = null
-let opciones: { raiz: string; carpetaClaude: string; guardar: (texto: string) => void } | null = null
+/** Dónde está el centro de la ventanita: se queda ahí aunque cambie de alto. */
+let centro: { x: number; y: number } | null = null
+let opciones: {
+  raiz: string
+  carpetaClaude: string
+  /** Guarda la nota de voz: el resumen (o nada), el audio y lo que dura. */
+  guardar: (texto: string, audio: Uint8Array, duracion: number) => void
+  usarClaude: () => boolean
+} | null = null
 
 /** El atajo de grabar: empieza, o para si ya se está grabando. */
 export const atajoVoz = new AtajoGlobal(() => alternarVoz())
@@ -61,9 +72,9 @@ function poner(e: EstadoVoz): void {
   if (ocultar) clearTimeout(ocultar)
   ocultar = null
   enviar('voz:estado', e)
-  if (ventana && !ventana.isDestroyed()) {
-    const [x, y] = ventana.getPosition()
-    ventana.setBounds({ x, y, width: ANCHO, height: e.fase === 'hecha' || e.fase === 'error' ? ALTO_LARGO : ALTO })
+  if (ventana && !ventana.isDestroyed() && centro) {
+    const alto = e.fase === 'hecha' || e.fase === 'error' ? ALTO_LARGO : ALTO
+    ventana.setBounds({ x: Math.round(centro.x - ANCHO / 2), y: Math.round(centro.y - alto / 2), width: ANCHO, height: alto })
   }
   if (e.fase === 'quieta') ventana?.hide()
   else if (e.fase === 'hecha' || e.fase === 'error') {
@@ -117,11 +128,12 @@ export function crearVoz(cargar: (v: BrowserWindow, pagina: 'grabacion') => void
   cargar(ventana, 'grabacion')
 }
 
-/** Arriba en el centro de la pantalla del ratón, sin quitar el foco a lo que se esté usando. */
+/** En el centro de la pantalla del ratón, sin quitar el foco a lo que se esté usando. */
 function mostrarVentana(): void {
   if (!ventana) return
   const p = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
-  const sitio = { x: Math.round(p.x + p.width / 2 - ANCHO / 2), y: p.y + 8, width: ANCHO, height: ALTO }
+  centro = { x: p.x + p.width / 2, y: p.y + p.height / 2 }
+  const sitio = { x: Math.round(centro.x - ANCHO / 2), y: Math.round(centro.y - ALTO / 2), width: ANCHO, height: ALTO }
   ventana.setBounds(sitio)
   ventana.showInactive()
   ventana.setBounds(sitio)
@@ -135,8 +147,8 @@ export function alternarVoz(): void {
   mostrarVentana()
   poner({ fase: 'grabando', desde: Date.now() })
   enviar('voz:grabar')
-  // El modelo, si falta, se empieza a bajar ya, mientras se habla.
-  prepararModelo().catch(() => undefined)
+  // El modelo, si falta, se empieza a bajar ya, mientras se habla (sin Claude no hace falta).
+  if (opciones?.usarClaude()) prepararModelo().catch(() => undefined)
 }
 
 /** La ventanita no ha podido grabar (sin micrófono, sin permiso, silencio…). */
@@ -221,10 +233,29 @@ export function transcribir(wav: Uint8Array, modelo: string, exe = join(carpetaW
   })
 }
 
-/** Lo grabado, de la ventanita: a texto, a nota, y guardada. */
-export async function recibirAudio(wav: Uint8Array): Promise<void> {
+function minutos(segundos: number): string {
+  const s = Math.max(0, Math.round(segundos))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+/**
+ * Lo grabado, de la ventanita: el audio tal cual (webm) para guardarlo, el WAV
+ * para Whisper y lo que dura. Con Claude, a texto y a resumen; si algo de eso
+ * falla, la nota se guarda igual, solo con el audio, y se dice por qué.
+ */
+export async function recibirAudio(audio: Uint8Array, wav: Uint8Array, duracion: number): Promise<void> {
   if (!opciones || estado.fase !== 'grabando') return
-  const { carpetaClaude, guardar } = opciones
+  const { carpetaClaude, guardar, usarClaude } = opciones
+  const soloAudio = (): void => guardar('', audio, duracion)
+  if (!usarClaude()) {
+    try {
+      soloAudio()
+      poner({ fase: 'hecha', nota: `Nota de voz guardada (${minutos(duracion)}).` })
+    } catch (e) {
+      poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) })
+    }
+    return
+  }
   try {
     poner({ fase: descarga ? 'esperando' : 'transcribiendo' })
     const modelo = await prepararModelo()
@@ -233,10 +264,16 @@ export async function recibirAudio(wav: Uint8Array): Promise<void> {
     if (!texto) throw new Error('No se ha oído nada.')
     poner({ fase: 'resumiendo' })
     const nota = await resumir(texto, carpetaClaude)
-    guardar(nota)
+    guardar(nota, audio, duracion)
     poner({ fase: 'hecha', nota })
   } catch (e) {
-    poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) })
+    const motivo = e instanceof Error ? e.message : String(e)
+    try {
+      soloAudio()
+      poner({ fase: 'error', mensaje: `Guardada solo con el audio. ${motivo}` })
+    } catch (e2) {
+      poner({ fase: 'error', mensaje: e2 instanceof Error ? e2.message : String(e2) })
+    }
   }
 }
 

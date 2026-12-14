@@ -36,7 +36,7 @@ function errorDeMicro(e: unknown): string {
   return `No se ha podido grabar: ${e instanceof Error ? e.message : String(e)}`
 }
 
-/** La ventanita de arriba: graba, cuenta el tiempo y dice por dónde va la nota. */
+/** La ventanita del centro de la pantalla: graba, cuenta el tiempo y dice por dónde va la nota. */
 export function Grabacion(): React.JSX.Element | null {
   const [estado, setEstado] = useState<EstadoVoz>({ fase: 'quieta' })
   const [descarga, setDescarga] = useState<number | null>(null)
@@ -58,9 +58,10 @@ export function Grabacion(): React.JSX.Element | null {
       await g.acabado
       for (const p of g.pista.getTracks()) p.stop()
       try {
-        const muestras = await aMuestras(new Blob(g.trozos, { type: g.grabadora.mimeType }))
+        const audio = new Blob(g.trozos, { type: g.grabadora.mimeType })
+        const muestras = await aMuestras(audio)
         if (!haySonido([muestras])) return void window.brain.voz.fallo('No se ha oído nada. ¿Está bien el micrófono?')
-        await window.brain.voz.enviar(aWav([muestras]))
+        await window.brain.voz.enviar(new Uint8Array(await audio.arrayBuffer()), aWav([muestras]), muestras.length / MUESTREO)
       } catch (e) {
         void window.brain.voz.fallo(`No se ha podido leer la grabación: ${e instanceof Error ? e.message : String(e)}`)
       }

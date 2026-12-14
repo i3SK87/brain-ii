@@ -25,6 +25,7 @@ import {
   type Reloj
 } from '@shared/galaxia'
 import { Actualizacion } from './piezas/Actualizacion'
+import { Ajustes } from './piezas/Ajustes'
 import { Atajo } from './piezas/Atajo'
 import { Buscador } from './piezas/Buscador'
 import { Logo } from './piezas/Logo'
@@ -136,6 +137,10 @@ function temaDeNavegacion(idea: Idea, foco: string | null): string | null {
 export function App(): React.JSX.Element {
   const [galaxia, setGalaxia] = useState<Galaxia>({ ideas: [], temas: [] })
   const [clas, setClas] = useState<EstadoClasificar>({ fase: 'quieto' })
+  /** Con Claude (clasifica, junta temas, resume la voz) o sin él (nada sale del equipo). */
+  const [usarClaude, setUsarClaude] = useState(true)
+  const [ajustes, setAjustes] = useState(false)
+  const cerrarAjustes = useCallback(() => setAjustes(false), [])
   const [sel, setSel] = useState<string | null>(null)
   const [foco, setFoco] = useState<string | null>(null)
   const [consulta, setConsulta] = useState('')
@@ -203,11 +208,14 @@ export function App(): React.JSX.Element {
     }
     traer()
     window.brain.clasificar.estado().then(setClas, () => undefined)
+    window.brain.ajustes.usarClaude().then(setUsarClaude, () => undefined)
     const dejar1 = window.brain.galaxia.alCambiar(traer)
     const dejar2 = window.brain.clasificar.alCambiar(setClas)
+    const dejar3 = window.brain.ajustes.alCambiarUsarClaude(setUsarClaude)
     return () => {
       dejar1()
       dejar2()
+      dejar3()
     }
   }, [recibir])
 
@@ -494,16 +502,18 @@ export function App(): React.JSX.Element {
       else if (e.key === 'ArrowRight') pasar(1)
       else if (e.key === 'ArrowLeft') pasar(-1)
       else if (e.key === 'Escape') {
-        if (sel) setSel(null)
+        if (ajustes) setAjustes(false)
+        else if (sel) setSel(null)
         else if (estado.current.foco) enfocar(null)
       } else return
       e.preventDefault()
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [zoom, encuadrar, pasar, enfocar, sel])
+  }, [zoom, encuadrar, pasar, enfocar, sel, ajustes])
 
-  const pendientes = galaxia.ideas.filter((i) => i.temas.length === 0 || i.reclasificar || i.soloSubtema).length
+  // Las que puede clasificar Claude: una de voz sin resumen no cuenta.
+  const pendientes = galaxia.ideas.filter((i) => (i.temas.length === 0 || i.reclasificar || i.soloSubtema) && i.texto.trim() !== '').length
   const temaFoco = galaxia.temas.find((x) => x.id === foco)
 
   return (
@@ -575,7 +585,7 @@ export function App(): React.JSX.Element {
             className="pinchable"
             role="button"
             tabIndex={0}
-            aria-label={galaxia.ideas.find((x) => x.id === n.id)?.texto ?? 'Idea'}
+            aria-label={galaxia.ideas.find((x) => x.id === n.id)?.texto || 'Nota de voz'}
             transform={`translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`}
             onClick={() => setSel(n.id)}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setSel(n.id)}
@@ -591,6 +601,20 @@ export function App(): React.JSX.Element {
             {sel === n.id && <circle r={9} fill="none" stroke="#e6e6ea" strokeWidth={1.2} />}
           </g>
         ))}
+        {/* El icono de las notas de voz: a la derecha del punto, o a la izquierda si ya lleva el check. */}
+        {esc.ideas
+          .filter((n) => n.voz && !despidiendose.has(n.id))
+          .map((n) => (
+            <g
+              key={n.id}
+              aria-hidden="true"
+              transform={`translate(${(n.x + (n.hecha ? -10 : 10)).toFixed(1)} ${(n.y - 10).toFixed(1)})`}
+              style={{ opacity: Math.min(1, n.o / (n.hecha ? APAGADA : 1)) }}
+            >
+              <circle r={7.5} fill="#0b0b0d" fillOpacity={0.85} />
+              <path d="M-5 0h0M-2.5 -2.5v5M0 -4.5v9M2.5 -2v4M5 -0.5v1" stroke={n.gris ? '#b8b8c0' : n.color} strokeWidth={1.4} strokeLinecap="round" />
+            </g>
+          ))}
         {/* El check de las hechas, aparte: el punto está apagado, el check no. */}
         {esc.ideas
           .filter((n) => n.hecha && !despidiendose.has(n.id))
@@ -644,6 +668,18 @@ export function App(): React.JSX.Element {
         </div>
         <div className="acciones">
           <Actualizacion />
+          <button type="button" className={ajustes ? 'rueda abierta' : 'rueda'} title="Ajustes" aria-label="Ajustes" aria-expanded={ajustes} onClick={() => setAjustes((a) => !a)}>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="2.4" fill="none" stroke="currentColor" strokeWidth="1.15" />
+              <path
+                d="M6.9 1.2h2.2l.35 1.75c.5.17.96.44 1.36.78l1.7-.57 1.1 1.9-1.34 1.18c.1.5.1 1.02 0 1.52l1.34 1.18-1.1 1.9-1.7-.57c-.4.34-.86.6-1.36.78L9.1 14.8H6.9l-.35-1.75a4.3 4.3 0 0 1-1.36-.78l-1.7.57-1.1-1.9 1.34-1.18a4.3 4.3 0 0 1 0-1.52L2.39 7.06l1.1-1.9 1.7.57c.4-.34.86-.6 1.36-.78Z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.15"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
           <Buscador
             ref={buscador}
             galaxia={galaxia}
@@ -661,30 +697,34 @@ export function App(): React.JSX.Element {
         </div>
       </header>
 
-      <div className="clasificar">
-        <span className={clas.fase === 'error' ? 'estado error' : 'estado'} role="status">
-          {textoEstado(clas, pendientes, galaxia.ideas.length)}
-        </span>
-        <button
-          type="button"
-          className="boton"
-          disabled={pendientes === 0 || clas.fase === 'clasificando'}
-          aria-busy={clas.fase === 'clasificando'}
-          onClick={() => void window.brain.clasificar.empezar().catch((e) => setClas({ fase: 'error', mensaje: String(e?.message ?? e) }))}
-        >
-          {clas.fase === 'clasificando' ? (
-            <>
-              <svg className="carga" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-                <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeOpacity=".25" strokeWidth="1.6" fill="none" />
-                <path d="M7 1.5a5.5 5.5 0 0 1 5.5 5.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
-              </svg>
-              Clasificar
-            </>
-          ) : (
-            'Clasificar'
-          )}
-        </button>
-      </div>
+      {ajustes && <Ajustes usarClaude={usarClaude} alCerrar={cerrarAjustes} />}
+
+      {usarClaude && (
+        <div className="clasificar">
+          <span className={clas.fase === 'error' ? 'estado error' : 'estado'} role="status">
+            {textoEstado(clas, pendientes, galaxia.ideas.length)}
+          </span>
+          <button
+            type="button"
+            className="boton"
+            disabled={pendientes === 0 || clas.fase === 'clasificando'}
+            aria-busy={clas.fase === 'clasificando'}
+            onClick={() => void window.brain.clasificar.empezar().catch((e) => setClas({ fase: 'error', mensaje: String(e?.message ?? e) }))}
+          >
+            {clas.fase === 'clasificando' ? (
+              <>
+                <svg className="carga" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                  <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeOpacity=".25" strokeWidth="1.6" fill="none" />
+                  <path d="M7 1.5a5.5 5.5 0 0 1 5.5 5.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+                </svg>
+                Clasificar
+              </>
+            ) : (
+              'Clasificar'
+            )}
+          </button>
+        </div>
+      )}
 
       <div className="zoom" role="group" aria-label="Zoom">
         <button type="button" title="Acercar (+)" aria-label="Acercar" onClick={() => zoom(PASO_ZOOM)}>

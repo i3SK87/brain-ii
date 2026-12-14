@@ -17,8 +17,18 @@ interface Props {
   alPulsar: () => void
 }
 
-/** Un botón de abajo a la izquierda y su atajo al lado. Pulsando el atajo se graba uno nuevo. */
-export function Atajo({ cual, nombre, para, alPulsar }: Props): React.JSX.Element {
+/**
+ * Un atajo y cómo cambiarlo: mientras `grabando`, la siguiente combinación que
+ * se pulse pasa a ser el atajo (Esc cancela). Lo usan el botón de abajo a la
+ * izquierda y el panel de ajustes.
+ */
+export function usarAtajo(cual: 'nota' | 'voz'): {
+  estado: EstadoAtajo | null
+  texto: string
+  grabando: boolean
+  aviso: string | null
+  alternar: () => void
+} {
   const [estado, setEstado] = useState<EstadoAtajo | null>(null)
   const [grabando, setGrabando] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -66,7 +76,16 @@ export function Atajo({ cual, nombre, para, alPulsar }: Props): React.JSX.Elemen
     }
   }, [grabando, cual])
 
-  const texto = estado ? aTexto(estado.acelerador) : '…'
+  const alternar = (): void => {
+    setAviso(null)
+    setGrabando((g) => !g)
+  }
+  return { estado, texto: estado ? aTexto(estado.acelerador) : '…', grabando, aviso, alternar }
+}
+
+/** Un botón de abajo a la izquierda y su atajo al lado. Pulsando el atajo se graba uno nuevo. */
+export function Atajo({ cual, nombre, para, alPulsar }: Props): React.JSX.Element {
+  const { estado, texto, grabando, aviso, alternar } = usarAtajo(cual)
   return (
     <div className="atajo">
       <button type="button" className="boton secundario" title={`${para} (${texto})`} onClick={alPulsar}>
@@ -77,10 +96,7 @@ export function Atajo({ cual, nombre, para, alPulsar }: Props): React.JSX.Elemen
         className={grabando ? 'grabar grabando' : 'grabar'}
         title="Cambiar el atajo"
         aria-label={grabando ? 'Pulsa el atajo nuevo; Esc cancela' : `Atajo para ${para.toLocaleLowerCase('es-ES')}: ${texto}. Pulsa para cambiarlo`}
-        onClick={() => {
-          setAviso(null)
-          setGrabando((g) => !g)
-        }}
+        onClick={alternar}
       >
         <kbd>{grabando ? 'Pulsa el atajo nuevo…' : texto}</kbd>
       </button>

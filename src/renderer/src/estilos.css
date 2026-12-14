@@ -187,3 +187,46 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .pildora .parar:not(:has(kbd)) { padding-right: 12px; }
 .pildora .parar:hover { border-color: #4a4a52; }
 .pildora .parar kbd { padding: 2px 6px; border-radius: 9px; }
+
+/* Ajustes: la rueda de arriba y su panel. */
+.rueda { flex: none; width: 36px; height: 36px; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; color: var(--claro); cursor: pointer; padding: 0; }
+.rueda:hover, .rueda.abierta { border-color: #4a4a52; color: var(--texto); }
+.rueda:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
+.ajustes { position: absolute; right: 24px; top: 60px; z-index: 5; width: 330px; padding: 16px 18px 14px; background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; box-shadow: 0 14px 30px rgba(0, 0, 0, .55); display: flex; flex-direction: column; gap: 14px; font: 400 12px var(--mono); color: var(--claro); }
+.ajustes h2 { margin: 0; font: 600 12px var(--mono); letter-spacing: .06em; color: var(--texto); display: flex; justify-content: space-between; align-items: center; }
+.ajustes .cerrar-ajustes { width: 22px; height: 22px; margin: -4px -6px -4px 0; background: none; border: 0; border-radius: 5px; color: var(--apagado); font: 400 15px var(--mono); cursor: pointer; padding: 0; }
+.ajustes .cerrar-ajustes:hover { background: #1c1c21; color: var(--texto); }
+.ajustes h3 { margin: 0 0 8px; font: 400 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--apagado); }
+.ajustes section { border-top: 1px solid #1f1f24; padding-top: 12px; }
+.ajustes .fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; }
+.ajustes .fila b { font-weight: 400; color: var(--texto); }
+.ajustes .nota { margin-top: 6px; font-size: 11px; line-height: 1.5; color: var(--apagado); }
+.ajustes .nota.aviso { color: var(--aviso); }
+.ajustes .estado-claude { display: flex; align-items: center; gap: 7px; margin-top: 6px; font-size: 11px; }
+.ajustes .estado-claude i { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.ajustes .interruptor { position: relative; flex: none; width: 28px; height: 16px; padding: 0; border-radius: 8px; background: #24242a; border: 1px solid var(--borde-fuerte); cursor: pointer; transition: background .2s ease; }
+.ajustes .interruptor::after { content: ''; position: absolute; left: 2px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--apagado); transition: transform .2s ease, background .2s ease; }
+.ajustes .interruptor.si { background: #3a3a42; }
+.ajustes .interruptor.si::after { transform: translateX(12px); background: var(--texto); }
+.ajustes .interruptor:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
+.ajustes .atajo-fila { display: flex; align-items: center; gap: 4px; }
+.ajustes .grabar { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+.ajustes kbd { padding: 2px 6px; }
+.ajustes kbd.grabando { border-color: var(--claro); color: var(--texto); }
+.ajustes .cambiar { background: none; border: 0; padding: 0 2px; cursor: pointer; font: 400 11px var(--mono); color: var(--apagado); }
+.ajustes .cambiar:hover, .ajustes .grabar:hover kbd { color: var(--texto); }
+.ajustes .boton-sec { flex: none; white-space: nowrap; height: 28px; padding: 0 10px; background: none; border: 1px solid var(--borde); border-radius: 7px; color: var(--texto); font: 400 11px var(--mono); cursor: pointer; }
+.ajustes .boton-sec:hover { border-color: #4a4a52; }
+
+/* Notas de voz: su reproductor en la tarjeta. */
+.tarjeta .texto.vacio { color: var(--apagado); }
+.tarjeta .fecha .voz { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; color: var(--claro); vertical-align: -1px; }
+.audio { display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 7px; background: #0f0f12; border: 1px solid var(--borde-fuerte); border-radius: 9px; }
+.audio .play { flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: var(--texto); color: var(--fondo); display: grid; place-items: center; cursor: pointer; }
+.audio .play:hover { background: #fff; }
+.audio .play:disabled { opacity: .5; cursor: default; }
+.audio .play:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
+.audio .onda { flex: 1; display: flex; align-items: center; gap: 2px; height: 22px; cursor: pointer; }
+.audio .onda i { flex: 1; border-radius: 1px; background: #4a4a52; }
+.audio .onda i.oida { background: var(--claro); }
+.audio .dura { flex: none; font: 400 11px var(--mono); color: var(--apagado); font-variant-numeric: tabular-nums; }
