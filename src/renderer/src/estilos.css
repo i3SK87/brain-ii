@@ -343,3 +343,36 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .titulo-editar:focus, .sintesis .texto-editar:focus { outline: none; border-color: #4a4a52; }
 .sintesis .error { font: 400 11px var(--mono); color: var(--aviso); }
 .sintesis .pie { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin: 0 -8px -6px 0; }
+
+/* Ventana estrecha (una zona lateral de FancyZones): márgenes de 12, el
+   buscador se queda en una lupa hasta que se usa, la tarjeta ocupa el ancho
+   encima del botón de nota, y fuera el atajo y el estado de abajo (los
+   errores, no). */
+@media (max-width: 760px) {
+  .barra { padding: 0 12px; gap: 8px; }
+  .marca { flex: 1 1 auto; min-width: 0; }
+  .marca .tema-foco { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .marca.con-tema .nombre-app, .marca.con-tema .barra-sep { display: none; }
+  .marca .largo { display: none; }
+  .acciones { gap: 8px; }
+
+  .buscador { min-width: 36px; width: 36px; padding: 0; justify-content: center; cursor: pointer; }
+  .buscador input { position: absolute; inset: 0; max-width: none; width: 100%; opacity: 0; cursor: pointer; }
+  .buscador .tecla { display: none; }
+  .buscador:focus-within, .buscador:has(input:not(:placeholder-shown)) { position: absolute; left: 12px; right: 12px; top: 14px; width: auto; z-index: 6; justify-content: flex-start; padding: 0 10px 0 12px; cursor: auto; }
+  .buscador:focus-within input, .buscador:has(input:not(:placeholder-shown)) input { position: static; flex: 1; opacity: 1; cursor: text; }
+  .resultados { left: -1px; width: auto; }
+
+  .atajo { left: 12px; bottom: 14px; }
+  .atajo > :not(.boton) { display: none; }
+  .clasificar { left: 12px; right: 12px; bottom: 60px; transform: none; }
+  .clasificar .estado { display: none; }
+  .clasificar .estado.error { display: block; width: auto; max-width: none; }
+  .zoom { right: 12px; }
+
+  .tarjeta { left: 12px; right: 12px; bottom: 60px; width: auto; max-height: calc(100vh - 136px); }
+  .tarjeta.vacia { left: auto; bottom: 14px; }
+  .ajustes { right: 12px; width: min(330px, calc(100vw - 24px)); }
+  .sintesis { right: 12px; bottom: 60px; max-width: calc(100vw - 24px); }
+  .lista-dentro { margin: 0 16px; }
+}

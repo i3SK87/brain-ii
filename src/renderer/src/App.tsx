@@ -103,6 +103,24 @@ interface Fugaz {
 const acercarse = (a: number, b: number, k: number): number => a + (b - a) * k
 const limitarZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z))
 
+/**
+ * Lo que cambia con el tamaño de la ventana, para que quepa en una zona
+ * estrecha. El lienzo de 1280 × 800 encoge entero para caber a lo ancho, así
+ * que en una ventana estrecha:
+ * - `lupa`: los puntos y los nombres crecen dentro del lienzo, para verse en
+ *   pantalla como mucho a lo que se ven a 960 de ancho; con la ventana
+ *   normal, 1.
+ * - `base`: el zoom de partida. La galaxia mide unos 800 × 600 y le sobra
+ *   alto, así que se acerca hasta casi llenar el ancho; con la ventana más
+ *   ancha que alta, 1.
+ */
+function medidas(ancho: number, alto: number): { lupa: number; base: number } {
+  const s = Math.min(ancho / ANCHO, alto / ALTO)
+  const lupa = Math.min(2.2, Math.max(1, 0.75 / s))
+  const base = Math.max(1, Math.min(ANCHO / 920, ANCHO / ALTO / (ancho / alto)))
+  return { lupa, base }
+}
+
 /** Lo que se dice abajo: solo mientras clasifica, si falla o si hay algo que contar. */
 /** El color de la red que piensa Claude: las síntesis y las notas elegidas para unir. */
 const ORO = '#f0c674'
@@ -177,6 +195,10 @@ export function App(): React.JSX.Element {
   const rumbo = useRef<Record<string, number>>({})
   /** Adónde va la cámara: el zoom y lo que se ha movido respecto a su ancla (el tema elegido o el centro). */
   const vista = useRef({ z: 1, ox: 0, oy: 0 })
+  /** El tamaño de la ventana manda en la lupa y en el zoom de partida (`vista.z` va respecto a este). */
+  const [{ lupa, base }, setMedidas] = useState(() => medidas(window.innerWidth, window.innerHeight))
+  const zoomBase = useRef(base)
+  zoomBase.current = base
   const camara = useRef<Camara>(CAMARA_NORMAL)
   /** Si la cámara va de camino a un tema (o fuera de él): desde dónde y desde cuándo. */
   const viajeCamara = useRef<{ desde: Camara; t0: number } | null>(null)
@@ -309,7 +331,7 @@ export function App(): React.JSX.Element {
     const { galaxia: g, foco: f } = estado.current
     const ancla = (f && anclaTema(g, f, reloj.current)) || { x: CX, y: CY }
     const v = vista.current
-    return { z: v.z, x: ancla.x + v.ox, y: ancla.y + v.oy }
+    return { z: v.z * zoomBase.current, x: ancla.x + v.ox, y: ancla.y + v.oy }
   }, [])
 
   /**
@@ -384,7 +406,7 @@ export function App(): React.JSX.Element {
         const p = meta > antes ? Math.min(meta, antes + paso) : Math.max(meta, antes - paso)
         progreso.current[t.id] = p
         const a = suave(p)
-        r.abiertos[t.id] = a * separacion(camara.current.z)
+        r.abiertos[t.id] = a * separacion(camara.current.z / zoomBase.current)
         r.fases[t.id] = (r.fases[t.id] ?? r.t) + dt * (1 - (1 - LENTO) * a)
         maximo = Math.max(maximo, a)
       }
@@ -415,7 +437,7 @@ export function App(): React.JSX.Element {
     camara.current = objetivo()
     for (const t of galaxia.temas) {
       progreso.current[t.id] = encima.current === t.id ? 1 : 0
-      reloj.current.abiertos[t.id] = progreso.current[t.id] * separacion(camara.current.z)
+      reloj.current.abiertos[t.id] = progreso.current[t.id] * separacion(camara.current.z / zoomBase.current)
     }
   }
 
@@ -517,7 +539,7 @@ export function App(): React.JSX.Element {
       const wx = o.x + (p.x - CX) / o.z
       const wy = o.y + (p.y - CY) / o.z
       const ancla = { x: o.x - vista.current.ox, y: o.y - vista.current.oy }
-      vista.current = { z, ox: wx - (p.x - CX) / z - ancla.x, oy: wy - (p.y - CY) / z - ancla.y }
+      vista.current = { z: z / zoomBase.current, ox: wx - (p.x - CX) / z - ancla.x, oy: wy - (p.y - CY) / z - ancla.y }
       viajeCamara.current = null
       repintar()
     },
@@ -547,7 +569,7 @@ export function App(): React.JSX.Element {
         setArrastrando(true)
       }
       if (a.movido) {
-        const z = vista.current.z
+        const z = vista.current.z * zoomBase.current
         vista.current = { ...vista.current, ox: a.ox - dx / z, oy: a.oy - dy / z }
         viajeCamara.current = null
         if (quieto.current) repintar()
@@ -617,6 +639,19 @@ export function App(): React.JSX.Element {
     },
     [enfocar]
   )
+
+  // Al cambiar el tamaño de la ventana (FancyZones, maximizar…), la cámara va sola al zoom nuevo.
+  useEffect(() => {
+    const cambiar = (): void => {
+      setMedidas((m) => {
+        const n = medidas(window.innerWidth, window.innerHeight)
+        return n.lupa === m.lupa && n.base === m.base ? m : n
+      })
+      repintar()
+    }
+    window.addEventListener('resize', cambiar)
+    return () => window.removeEventListener('resize', cambiar)
+  }, [repintar])
 
   // Atajos de la galaxia; no cuando se escribe en un cuadro de texto.
   useEffect(() => {
@@ -726,11 +761,13 @@ export function App(): React.JSX.Element {
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && enfocar(foco === x.id ? null : x.id)}
             style={{ opacity: x.o, transition: 'opacity .6s ease' }}
           >
-            <circle cx={x.x} cy={x.y} r={30} fill="#ffffff" fillOpacity={0} />
-            <circle cx={x.x} cy={x.y} r={3} fill={x.color} fillOpacity={0.6} />
-            <text x={x.x} y={x.y - 16} fill={x.color} textAnchor="middle" className="rotulo-tema">
-              {x.nombre.toLocaleUpperCase('es-ES')}
-            </text>
+            <g transform={`translate(${x.x.toFixed(1)} ${x.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}>
+              <circle r={30} fill="#ffffff" fillOpacity={0} />
+              <circle r={3} fill={x.color} fillOpacity={0.6} />
+              <text y={-16} fill={x.color} textAnchor="middle" className="rotulo-tema">
+                {x.nombre.toLocaleUpperCase('es-ES')}
+              </text>
+            </g>
           </g>
         ))}
 
@@ -741,7 +778,7 @@ export function App(): React.JSX.Element {
             role="button"
             tabIndex={0}
             aria-label={galaxia.ideas.find((x) => x.id === n.id)?.texto || 'Nota de voz'}
-            transform={`translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`}
+            transform={`translate(${n.x.toFixed(1)} ${n.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
             onClick={() => pulsarNota(n.id)}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarNota(n.id)}
             style={{ opacity: n.o, transition: 'opacity .6s ease' }}
@@ -759,24 +796,21 @@ export function App(): React.JSX.Element {
         ))}
         {/* Ideas esperando en otras notas: puntitos tenues alrededor. */}
         {brotes.map((b) => (
-          <circle key={b.clave} cx={b.x} cy={b.y} r={1.8} fill={b.color} style={{ opacity: 0.55 * Math.min(1, b.o) }} aria-hidden="true" />
+          <circle key={b.clave} cx={b.x} cy={b.y} r={1.8 * lupa} fill={b.color} style={{ opacity: 0.55 * Math.min(1, b.o) }} aria-hidden="true" />
         ))}
         {/* Las ideas que propone Claude: brotan de su nota, tenues, hasta que se aceptan. */}
         {ramasPintadas && (
           <g aria-hidden="true">
-            {ramasPintadas.cargando && <circle className="pensando-anillo" cx={ramasPintadas.origen.x} cy={ramasPintadas.origen.y} r={16} fill="none" stroke={ramasPintadas.color} strokeWidth={1.2} />}
+            {ramasPintadas.cargando && <circle className="pensando-anillo" cx={ramasPintadas.origen.x} cy={ramasPintadas.origen.y} r={16 * lupa} fill="none" stroke={ramasPintadas.color} strokeWidth={1.2} />}
             {ramasPintadas.puntos.map((p, k) => (
               <g key={k} className="rama">
                 <line x1={ramasPintadas.origen.x} y1={ramasPintadas.origen.y} x2={p.x} y2={p.y} stroke={ramasPintadas.color} strokeOpacity={0.5} strokeDasharray="2 4" />
-                <circle cx={p.x} cy={p.y} r={5.5} fill="#0b0b0d" stroke={ramasPintadas.color} strokeOpacity={0.85} strokeDasharray="2 2" />
-                <text
-                  x={p.x + (p.x >= ramasPintadas.origen.x ? 11 : -11)}
-                  y={p.y + 4}
-                  textAnchor={p.x >= ramasPintadas.origen.x ? 'start' : 'end'}
-                  className="rotulo-rama"
-                >
-                  {acortar(p.texto)}
-                </text>
+                <g transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}>
+                  <circle r={5.5} fill="#0b0b0d" stroke={ramasPintadas.color} strokeOpacity={0.85} strokeDasharray="2 2" />
+                  <text x={p.x >= ramasPintadas.origen.x ? 11 : -11} y={4} textAnchor={p.x >= ramasPintadas.origen.x ? 'start' : 'end'} className="rotulo-rama">
+                    {acortar(p.texto)}
+                  </text>
+                </g>
               </g>
             ))}
           </g>
@@ -799,7 +833,7 @@ export function App(): React.JSX.Element {
                 setSel(null)
                 setAbierta(s.abierta ? null : s.id)
               }}
-              transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`}
+              transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
               style={{ opacity: s.o, transition: 'opacity .6s ease' }}
             >
               <circle r={22} fill={ORO} fillOpacity={s.abierta ? 0.18 : 0.1} />
@@ -814,7 +848,7 @@ export function App(): React.JSX.Element {
           hilosPintados
             .filter((h) => h.activo && h.motivo)
             .map((h) => (
-              <g key={`m-${h.clave}`} transform={`translate(${h.medio.x.toFixed(1)} ${h.medio.y.toFixed(1)})`} aria-hidden="true">
+              <g key={`m-${h.clave}`} transform={`translate(${h.medio.x.toFixed(1)} ${h.medio.y.toFixed(1)}) scale(${lupa.toFixed(3)})`} aria-hidden="true">
                 <rect x={-(acortar(h.motivo, 44).length * 6.35 + 18) / 2} y={-10} width={acortar(h.motivo, 44).length * 6.35 + 18} height={20} rx={10} className="pastilla-hilo" />
                 <text y={3.8} textAnchor="middle" className="motivo-hilo">
                   {acortar(h.motivo, 44)}
@@ -828,7 +862,7 @@ export function App(): React.JSX.Element {
             <g
               key={n.id}
               aria-hidden="true"
-              transform={`translate(${(n.x + (n.hecha ? -10 : 10)).toFixed(1)} ${(n.y - 10).toFixed(1)})`}
+              transform={`translate(${(n.x + (n.hecha ? -10 : 10) * lupa).toFixed(1)} ${(n.y - 10 * lupa).toFixed(1)}) scale(${lupa.toFixed(3)})`}
               style={{ opacity: Math.min(1, n.o / (n.hecha ? APAGADA : 1)) }}
             >
               <circle r={7.5} fill="#0b0b0d" fillOpacity={0.85} />
@@ -839,7 +873,7 @@ export function App(): React.JSX.Element {
         {esc.ideas
           .filter((n) => n.hecha && !despidiendose.has(n.id))
           .map((n) => (
-            <g key={n.id} aria-hidden="true" transform={`translate(${(n.x + 9).toFixed(1)} ${(n.y - 10).toFixed(1)})`} style={{ opacity: Math.min(1, n.o / APAGADA) }}>
+            <g key={n.id} aria-hidden="true" transform={`translate(${(n.x + 9 * lupa).toFixed(1)} ${(n.y - 10 * lupa).toFixed(1)}) scale(${lupa.toFixed(3)})`} style={{ opacity: Math.min(1, n.o / APAGADA) }}>
               <g className="check-hecha">
                 <circle r={7.5} fill="#0b0b0d" fillOpacity={0.85} />
                 <path d="M-3.6 0.1 -1.1 2.6 3.7 -2.5" stroke={VERDE_HECHA} strokeWidth={1.9} fill="none" strokeLinecap="round" strokeLinejoin="round" />
@@ -873,15 +907,15 @@ export function App(): React.JSX.Element {
       </svg>
 
       <header className="barra">
-        <div className="marca">
+        <div className={temaFoco ? 'marca con-tema' : 'marca'}>
           <Logo />
-          <span>BRAIN II</span>
+          <span className="nombre-app">BRAIN II</span>
           {temaFoco && (
             <>
               <span className="barra-sep">/</span>
-              <span>{temaFoco.nombre.toLocaleUpperCase('es-ES')}</span>
-              <button type="button" className="enlace" onClick={() => enfocar(null)}>
-                ← Toda la galaxia
+              <span className="tema-foco">{temaFoco.nombre.toLocaleUpperCase('es-ES')}</span>
+              <button type="button" className="enlace" title="Toda la galaxia" onClick={() => enfocar(null)}>
+                ←<span className="largo"> Toda la galaxia</span>
               </button>
             </>
           )}
