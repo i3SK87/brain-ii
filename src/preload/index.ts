@@ -47,11 +47,7 @@ const api = {
   clasificar: {
     estado: () => llamar<EstadoClasificar>('clasificar:estado'),
     empezar: () => llamar<boolean>('clasificar:empezar'),
-    alCambiar: (fn: (e: EstadoClasificar) => void) => escuchar('clasificar:cambio', fn),
-    /** Si clasifica sola cada nota al guardarla. */
-    solo: () => llamar<boolean>('clasificar:solo'),
-    ponerSolo: (solo: boolean) => llamar<boolean>('clasificar:ponerSolo', solo),
-    alCambiarSolo: (fn: (solo: boolean) => void) => escuchar('clasificar:solo', fn)
+    alCambiar: (fn: (e: EstadoClasificar) => void) => escuchar('clasificar:cambio', fn)
   },
   captura: {
     cerrar: () => llamar<void>('captura:cerrar'),

@@ -25,12 +25,12 @@ function avisarTodas(canal: string, dato?: unknown): void {
   for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send(canal, dato)
 }
 
-/** Lo que hay que llamar tras guardar una nota por otro camino (la de voz): clasifica si está en automático. */
+/** Lo que hay que llamar tras guardar una nota por otro camino (la de voz): la clasifica. */
 export type TrasGuardar = () => void
 
 export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaClaude: string, alCambiarAtajo: () => void): TrasGuardar {
   let estado: EstadoClasificar = { fase: 'quieto' }
-  /** Llegó otra nota mientras se clasificaba (en automático): al acabar, otra vuelta. */
+  /** Llegó otra nota mientras se clasificaba: al acabar, otra vuelta. */
   let otraVez = false
   const poner = (e: EstadoClasificar): void => {
     estado = e
@@ -55,15 +55,15 @@ export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaC
         poner(juntados.length > 0 ? { fase: 'quieto', aviso: `Temas: ${juntados.join('; ')}.` } : { fase: 'quieto' })
         if (otraVez) {
           otraVez = false
-          if (ajustes.get().clasificarSolo) empezar()
+          empezar()
         }
       })
       .catch((e: unknown) => poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))
     return true
   }
 
+  /** Cada nota se clasifica nada más guardarla; el botón «Clasificar» queda para reintentar. */
   const trasGuardar: TrasGuardar = () => {
-    if (!ajustes.get().clasificarSolo) return
     if (estado.fase === 'clasificando') otraVez = true
     else empezar()
   }
@@ -105,14 +105,6 @@ export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaC
 
   manejar('clasificar:estado', () => estado)
   manejar('clasificar:empezar', () => empezar())
-  manejar('clasificar:solo', () => ajustes.get().clasificarSolo)
-  manejar('clasificar:ponerSolo', (solo: boolean) => {
-    ajustes.poner({ clasificarSolo: !!solo })
-    avisarTodas('clasificar:solo', !!solo)
-    // Al encenderlo, las que esperaban se clasifican ya.
-    if (solo) empezar()
-    return !!solo
-  })
 
   manejar('captura:cerrar', () => esconderCaptura())
   manejar('captura:abrir', () => mostrarCaptura())

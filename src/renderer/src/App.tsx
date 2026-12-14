@@ -133,8 +133,6 @@ function temaDeNavegacion(idea: Idea, foco: string | null): string | null {
 export function App(): React.JSX.Element {
   const [galaxia, setGalaxia] = useState<Galaxia>({ ideas: [], temas: [] })
   const [clas, setClas] = useState<EstadoClasificar>({ fase: 'quieto' })
-  /** Clasificar cada nota nada más guardarla. */
-  const [solo, setSolo] = useState(false)
   const [sel, setSel] = useState<string | null>(null)
   const [foco, setFoco] = useState<string | null>(null)
   const [consulta, setConsulta] = useState('')
@@ -202,14 +200,11 @@ export function App(): React.JSX.Element {
     }
     traer()
     window.brain.clasificar.estado().then(setClas, () => undefined)
-    window.brain.clasificar.solo().then(setSolo, () => undefined)
     const dejar1 = window.brain.galaxia.alCambiar(traer)
     const dejar2 = window.brain.clasificar.alCambiar(setClas)
-    const dejar3 = window.brain.clasificar.alCambiarSolo(setSolo)
     return () => {
       dejar1()
       dejar2()
-      dejar3()
     }
   }, [recibir])
 
@@ -656,38 +651,25 @@ export function App(): React.JSX.Element {
         <span className={clas.fase === 'error' ? 'estado error' : 'estado'} role="status">
           {textoEstado(clas, pendientes, galaxia.ideas.length)}
         </span>
-        <div className="fila">
-          <button
-            type="button"
-            className="boton"
-            disabled={pendientes === 0 || clas.fase === 'clasificando'}
-            aria-busy={clas.fase === 'clasificando'}
-            onClick={() => void window.brain.clasificar.empezar().catch((e) => setClas({ fase: 'error', mensaje: String(e?.message ?? e) }))}
-          >
-            {clas.fase === 'clasificando' ? (
-              <>
-                <svg className="carga" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-                  <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeOpacity=".25" strokeWidth="1.6" fill="none" />
-                  <path d="M7 1.5a5.5 5.5 0 0 1 5.5 5.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
-                </svg>
-                Clasificar
-              </>
-            ) : (
-              'Clasificar'
-            )}
-          </button>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={solo}
-            className="solo"
-            title="Clasificar cada nota nada más guardarla"
-            onClick={() => void window.brain.clasificar.ponerSolo(!solo).then(setSolo, () => undefined)}
-          >
-            <span className="interruptor" aria-hidden="true" />
-            Automático
-          </button>
-        </div>
+        <button
+          type="button"
+          className="boton"
+          disabled={pendientes === 0 || clas.fase === 'clasificando'}
+          aria-busy={clas.fase === 'clasificando'}
+          onClick={() => void window.brain.clasificar.empezar().catch((e) => setClas({ fase: 'error', mensaje: String(e?.message ?? e) }))}
+        >
+          {clas.fase === 'clasificando' ? (
+            <>
+              <svg className="carga" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeOpacity=".25" strokeWidth="1.6" fill="none" />
+                <path d="M7 1.5a5.5 5.5 0 0 1 5.5 5.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+              </svg>
+              Clasificar
+            </>
+          ) : (
+            'Clasificar'
+          )}
+        </button>
       </div>
 
       <div className="zoom" role="group" aria-label="Zoom">
