@@ -147,7 +147,14 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
       <div className="cabeza">
         <span className="fecha">
           {fechaCorta(idea.fecha)}
-          {idea.hecha && <span className="hecha"> · hecha</span>}
+          {idea.hecha && (
+            <span className="hecha">
+              <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true">
+                <path d="M2 5.7 4.3 8 9 3.2" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              Hecha
+            </span>
+          )}
         </span>
         {total > 1 && !editando && (
           <div className="pasar">

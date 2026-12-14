@@ -3,6 +3,7 @@ import type { EstadoClasificar, Galaxia, Idea } from '@shared/tipos'
 import {
   ALTO,
   ANCHO,
+  APAGADA,
   CAMARA_NORMAL,
   CX,
   CY,
@@ -77,6 +78,8 @@ const LENTO = 0.1
 const PASO_ZOOM = 1.4
 /** Lo que tarda en irse el aviso de los temas juntados o renombrados, en ms. */
 const AVISO_DURA = 12000
+/** El verde del check de las ideas hechas. */
+const VERDE_HECHA = '#6fd08c'
 /** Lo que dura la estrella fugaz de una idea borrada. */
 const FUGAZ = 1.3
 
@@ -588,6 +591,17 @@ export function App(): React.JSX.Element {
             {sel === n.id && <circle r={9} fill="none" stroke="#e6e6ea" strokeWidth={1.2} />}
           </g>
         ))}
+        {/* El check de las hechas, aparte: el punto está apagado, el check no. */}
+        {esc.ideas
+          .filter((n) => n.hecha && !despidiendose.has(n.id))
+          .map((n) => (
+            <g key={n.id} aria-hidden="true" transform={`translate(${(n.x + 9).toFixed(1)} ${(n.y - 10).toFixed(1)})`} style={{ opacity: Math.min(1, n.o / APAGADA) }}>
+              <g className="check-hecha">
+                <circle r={7.5} fill="#0b0b0d" fillOpacity={0.85} />
+                <path d="M-3.6 0.1 -1.1 2.6 3.7 -2.5" stroke={VERDE_HECHA} strokeWidth={1.9} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              </g>
+            </g>
+          ))}
         {fugaces.current.map((f) => {
           const p = Math.min(1, (reloj.current.t - f.t0) / FUGAZ)
           // Arranca despacio y acelera; la estela crece y todo se apaga al final.
