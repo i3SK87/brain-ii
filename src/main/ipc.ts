@@ -11,6 +11,9 @@ import { esAntes, type Antes } from '@shared/recordatorios'
 import type { AlmacenAjustes } from './ajustes'
 import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar } from '@shared/tipos'
+import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, expandir, unir } from './red'
+import { ordenPorFecha } from '@shared/galaxia'
+import { hilosDe } from '@shared/red'
 import { esEnlaceWeb } from '@shared/vista'
 
 /** Cada respuesta va en un sobre: así los errores llegan con su mensaje y no como «Error invoking remote method». */
@@ -73,6 +76,33 @@ export function registrarIpc(
     return parejas.length
   }
 
+  /**
+   * Tras clasificar: con qué otras notas, de cualquier tema, tienen que ver
+   * las recién clasificadas. Se le enseñan a Claude las más recientes.
+   * Devuelve cuántos hilos nuevos hay.
+   */
+  const tejer = async (ids: string[]): Promise<number> => {
+    const g = almacen.galaxia()
+    const nuevas = g.ideas.filter((i) => ids.includes(i.id) && i.texto.trim() && i.temas.length > 0)
+    if (nuevas.length === 0) return 0
+    const guardadas = g.ideas
+      .filter((i) => !ids.includes(i.id) && i.texto.trim())
+      .sort((a, b) => ordenPorFecha(b, a))
+      .slice(0, MAX_CONTEXTO_HILOS)
+    const hilos = await buscarHilos(
+      nuevas.map((i) => comoNota(i, g)),
+      guardadas.map((i) => comoNota(i, g)),
+      carpetaClaude
+    )
+    const n = almacen.ponerHilos(hilos)
+    if (n > 0) cambio()
+    return n
+  }
+
+  const conClaude = (): void => {
+    if (!ajustes.get().usarClaude) throw new Error('Claude está apagado en los ajustes.')
+  }
+
   /** Clasifica las pendientes, si hay, se usa Claude y no se está clasificando ya. */
   const empezar = (): boolean => {
     if (estado.fase === 'clasificando' || !ajustes.get().usarClaude) return false
@@ -93,6 +123,11 @@ export function registrarIpc(
           return 0
         })
         if (repetidas > 0) avisos.push(repetidas === 1 ? 'Una nota nueva se parece a otra que ya tenías.' : `${repetidas} notas nuevas se parecen a otras que ya tenías.`)
+        const hilos = await tejer(pendientes.map((p) => p.id)).catch((e: unknown) => {
+          console.error('[hilos]', e)
+          return 0
+        })
+        if (hilos > 0) avisos.push(hilos === 1 ? 'Un hilo nuevo en la red.' : `${hilos} hilos nuevos en la red.`)
         poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join(' ') } : { fase: 'quieto' })
         if (otraVez) {
           otraVez = false
@@ -162,6 +197,66 @@ export function registrarIpc(
     return idea
   })
   manejar('ideas:porAbrir', () => porAbrir())
+
+  // La red de pensamientos.
+  manejar('red:quitarHilo', (a: string, b: string) => {
+    almacen.quitarHilo(String(a), String(b))
+    cambio()
+  })
+  /** Ideas nuevas que salen de una nota: aún no se guardan. */
+  manejar('red:expandir', async (id: string, ya: string[]) => {
+    conClaude()
+    const g = almacen.galaxia()
+    const idea = g.ideas.find((i) => i.id === String(id))
+    if (!idea?.texto.trim()) throw new Error('Esa nota no tiene texto que expandir.')
+    // Lo que tiene apuntado cerca: lo unido por hilos y lo de su mismo tema (lo más nuevo).
+    const unidas = new Set(hilosDe(g, idea.id).map((h) => h.otra))
+    const cerca = g.ideas
+      .filter((i) => i.id !== idea.id && i.texto.trim() && (unidas.has(i.id) || i.temas.some((t) => idea.temas.includes(t))))
+      .sort((a, b) => ordenPorFecha(b, a))
+      .slice(0, 40)
+    const previas = Array.isArray(ya) ? ya.map(String).slice(0, 30) : []
+    return expandir(comoNota(idea, g), cerca.map((i) => comoNota(i, g)), previas, carpetaClaude)
+  })
+  /** Una idea propuesta pasa a ser nota, unida a la suya; luego se clasifica como cualquier otra. */
+  manejar('red:aceptar', (origen: string, texto: string, motivo: string) => {
+    const idea = almacen.aceptarPropuesta(String(origen), String(texto), String(motivo ?? ''))
+    cambio()
+    trasGuardar()
+    return idea
+  })
+  manejar('red:unir', async (ids: string[]) => {
+    conClaude()
+    const g = almacen.galaxia()
+    const notas = (Array.isArray(ids) ? ids.map(String) : []).map((id) => g.ideas.find((i) => i.id === id)).filter((i) => !!i && i.texto.trim())
+    if (notas.length < 2) throw new Error('Elige al menos dos notas con texto.')
+    const hecho = await unir(notas.map((i) => comoNota(i!, g)), carpetaClaude)
+    const s = almacen.crearSintesis(hecho.titulo, hecho.texto, notas.map((i) => i!.id))
+    cambio()
+    return s
+  })
+  /** Otra versión de una síntesis, con otro enfoque. */
+  manejar('red:rehacer', async (id: string) => {
+    conClaude()
+    const g = almacen.galaxia()
+    const s = g.sintesis?.find((x) => x.id === String(id))
+    if (!s) throw new Error('Esa síntesis ya no existe.')
+    const notas = almacen.notasDe(s.id).filter((i) => i.texto.trim())
+    if (notas.length < 2) throw new Error('Le quedan menos de dos notas: no hay nada que unir.')
+    const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { titulo: s.titulo, texto: s.texto })
+    const nueva = almacen.cambiarSintesis(s.id, hecho.titulo, hecho.texto)
+    cambio()
+    return nueva
+  })
+  manejar('red:cambiarSintesis', (id: string, titulo: string, texto: string) => {
+    const s = almacen.cambiarSintesis(String(id), String(titulo), String(texto))
+    cambio()
+    return s
+  })
+  manejar('red:borrarSintesis', (id: string) => {
+    almacen.borrarSintesis(String(id))
+    cambio()
+  })
   manejar('notas:abrirCarpeta', async () => {
     const error = await shell.openPath(almacen.carpetaIdeas)
     if (error) throw new Error(error)

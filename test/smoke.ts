@@ -21,6 +21,9 @@ import { buscarAviso, textoAviso } from '../src/shared/avisos'
 import { leerRecordatorio, opcionesAviso, textoAntes } from '../src/shared/recordatorios'
 import { interpretarParecidas, promptParecidas } from '../src/main/clasificar'
 import { fijadasPrimero } from '../src/shared/galaxia'
+import { bloques, curva, hilosDe, ramas, sitioSintesis, trozos, vecinas } from '../src/shared/red'
+import { buscarHilos, expandir, interpretarExpandir, interpretarHilos, interpretarUnir, promptExpandir, promptHilos, promptUnir, unir } from '../src/main/red'
+import { sintesisAArchivo, sintesisDeArchivo } from '../src/main/almacen'
 
 let fallos = 0
 let pruebas = 0
@@ -700,6 +703,165 @@ async function main(): Promise<void> {
     const llegada = al(20)
     const sinViaje = escena({ galaxia: g, reloj: reloj(20), foco: null, camara: CAMARA_NORMAL, llegadas: {} }).ideas.find((i) => i.id === id)!
     cierto(!llegada.gris && Math.abs(llegada.x - sinViaje.x) < 0.01, 'no ha llegado')
+  })
+  await red()
+}
+
+
+async function red(): Promise<void> {
+  console.log('Red de pensamientos')
+  const otra = join(carpeta, 'red')
+  const al = new Almacen(otra)
+  const grifo = al.guardar('Cambiar el grifo del baño')
+  const alicatado = al.guardar('Quitar el alicatado de la cocina')
+  const pan = al.guardar('Comprar pan')
+  await prueba('los hilos se guardan sin repetir, en cualquier orden, y solo entre notas que existen', () => {
+    igual(al.ponerHilos([{ a: alicatado.id, b: grifo.id, motivo: '  el mismo   fontanero puede hacer las dos ' }]), 1)
+    igual(al.ponerHilos([{ a: grifo.id, b: alicatado.id, motivo: 'otra vez' }, { a: pan.id, b: pan.id, motivo: 'consigo' }, { a: pan.id, b: 'no-existe', motivo: 'x' }]), 0)
+    const g = new Almacen(otra).galaxia()
+    igual(g.hilos, [{ a: alicatado.id, b: grifo.id, motivo: 'el mismo fontanero puede hacer las dos' }])
+    igual(hilosDe(g, grifo.id).map((h) => [h.otra, h.motivo]), [[alicatado.id, 'el mismo fontanero puede hacer las dos']])
+    igual(vecinas(g, grifo.id), [grifo.id, alicatado.id])
+  })
+  await prueba('aceptar una idea propuesta la apunta sin clasificar y unida a la suya, como rama', () => {
+    const nueva = al.aceptarPropuesta(grifo.id, 'Pedir presupuesto al fontanero', 'siguiente paso')
+    igual(nueva.temas, [])
+    const h = new Almacen(otra).galaxia().hilos!.find((x) => x.b === nueva.id)!
+    igual([h.a, h.motivo, h.rama], [grifo.id, 'siguiente paso', true])
+    lanza(() => al.aceptarPropuesta('no-existe', 'Algo', 'x'), /ya no existe/)
+  })
+  await prueba('una síntesis se guarda, se lee, se cambia y pierde las notas que se borran', () => {
+    lanza(() => al.crearSintesis('Solo una', 'x', [pan.id]), /al menos dos/)
+    const s = al.crearSintesis('Reforma de la casa', '**Orden.** Primero la cocina.\n\n- Albañil\n- Fontanero', [alicatado.id, grifo.id, pan.id, 'fantasma'])
+    igual(s.de, [alicatado.id, grifo.id, pan.id])
+    const leida = new Almacen(otra).galaxia().sintesis!.find((x) => x.id === s.id)!
+    igual([leida.titulo, leida.texto, leida.de], [s.titulo, s.texto, s.de])
+    igual(al.cambiarSintesis(s.id, '  Reforma  ', 'Otro texto').titulo, 'Reforma')
+    al.borrar(pan.id)
+    const tras = new Almacen(otra).galaxia()
+    igual(tras.sintesis!.find((x) => x.id === s.id)!.de, [alicatado.id, grifo.id])
+    al.borrar(grifo.id)
+    igual(new Almacen(otra).galaxia().hilos, [], 'los hilos del grifo siguen:')
+    al.borrarSintesis(s.id)
+    igual(new Almacen(otra).galaxia().sintesis, [])
+  })
+  await prueba('el archivo de una síntesis va y vuelve igual', () => {
+    const s = { id: 'x', titulo: 'Título: con dos puntos', texto: 'Uno\n\n- dos', fecha: '2026-12-14T10:00:00.000Z', de: ['a-1', 'b-2'] }
+    igual(sintesisDeArchivo('x', sintesisAArchivo(s)), s)
+    igual(sintesisDeArchivo('x', 'sin cabecera'), null)
+  })
+  await prueba('un hilos.json roto no impide arrancar', () => {
+    writeFileSync(join(otra, 'hilos.json'), '{roto', 'utf8')
+    igual(new Almacen(otra).galaxia().hilos, [])
+  })
+
+  await prueba('la curva de un hilo pasa por sus dos notas y su rótulo cae cerca del medio', () => {
+    const c = curva({ x: 0, y: 0 }, { x: 100, y: 0 })
+    cierto(c.d.startsWith('M0.0 0.0 Q') && c.d.endsWith('100.0 0.0'), c.d)
+    igual([Math.round(c.medio.x), Math.round(c.medio.y)], [50, 9])
+  })
+  await prueba('un hilo que pasaría por la calavera se arquea por el otro lado, lejos de ella', () => {
+    const sol = { x: 640, y: 400 }
+    const arriba = curva({ x: 500, y: 350 }, { x: 780, y: 350 }, 0.18, sol)
+    cierto(arriba.medio.y < 350 - 60, `pasa cerca: ${arriba.medio.y}`)
+    const abajo = curva({ x: 780, y: 450 }, { x: 500, y: 450 }, 0.18, sol)
+    cierto(abajo.medio.y > 450 + 60, `pasa cerca: ${abajo.medio.y}`)
+    // Lejos de la calavera, la curva suave de siempre.
+    const lejos = curva({ x: 0, y: 0 }, { x: 100, y: 0 }, 0.18, sol)
+    igual(Math.round(Math.abs(lejos.medio.y)), 9)
+  })
+  await prueba('las ideas propuestas brotan hacia fuera de la calavera, a la misma distancia', () => {
+    const sol = { x: 640, y: 400 }
+    const ps = ramas({ x: 840, y: 400 }, 4, sol)
+    igual(ps.length, 4)
+    for (const p of ps) {
+      cierto(p.x > 840, 'brota hacia la calavera')
+      igual(Math.round(Math.hypot(p.x - 840, p.y - 400)), 95)
+    }
+    igual(ramas({ x: 0, y: 0 }, 0, sol), [])
+  })
+  await prueba('una síntesis va en medio de sus notas, pero nunca encima de la calavera', () => {
+    const sol = { x: 640, y: 400 }
+    igual(sitioSintesis([{ x: 100, y: 100 }, { x: 300, y: 100 }], sol), { x: 200, y: 100 })
+    const p = sitioSintesis([{ x: 540, y: 400 }, { x: 740, y: 400 }], sol)!
+    igual(Math.round(Math.hypot(p.x - sol.x, p.y - sol.y)), 170)
+    igual(sitioSintesis([], sol), null)
+    const libre = sitioSintesis([{ x: 100, y: 100 }, { x: 300, y: 100 }], sol, [{ x: 205, y: 100 }])!
+    cierto(Math.hypot(libre.x - 205, libre.y - 100) >= 20, `sigue encima de la nota: ${JSON.stringify(libre)}`)
+  })
+  await prueba('el Markdown sencillo de las síntesis: negritas, párrafos y listas', () => {
+    igual(trozos('**Orden.** Primero'), [{ texto: 'Orden.', negrita: true }, { texto: ' Primero', negrita: false }])
+    const b = bloques('**Orden.** Uno\ndos\n\n- a\n* b\n1. c\n## Título\nfin')
+    igual(b.map((x) => x.tipo), ['parrafo', 'lista', 'parrafo'])
+    igual(b[1].tipo === 'lista' ? b[1].elementos.length : 0, 3)
+    igual(b[2].tipo === 'parrafo' ? b[2].trozos[0] : null, { texto: 'Título', negrita: true })
+  })
+
+  const nuevas = [{ id: 'n1', texto: 'Quitar el alicatado de la cocina', tema: 'Obras' }]
+  const guardadas = [
+    { id: 'g1', texto: 'Cambiar el grifo del baño', tema: 'Reformas' },
+    { id: 'g2', texto: 'Comprar pan', tema: 'Compras' }
+  ]
+  await prueba('al buscar hilos se le enseñan las notas de todos los temas, y las reglas', () => {
+    const p = promptHilos(nuevas, guardadas)
+    cierto(p.includes('Comprar pan') && p.includes('Reformas'), 'faltan notas de otros temas')
+    cierto(p.includes('No basta con ser del mismo tema'), 'falta la regla del mismo tema')
+  })
+  await prueba('de los hilos de Claude solo quedan los de ids reales, sin repetir y como mucho tres por nota', () => {
+    const salida = JSON.stringify({
+      is_error: false,
+      structured_output: {
+        hilos: [
+          { id: 'n1', con: 'g1', motivo: ' el mismo fontanero ' },
+          { id: 'g1', con: 'n1', motivo: 'al revés' },
+          { id: 'n1', con: 'g1', motivo: 'repetido' },
+          { id: 'n1', con: 'n1', motivo: 'consigo' },
+          { id: 'n1', con: 'g9', motivo: 'inventado' },
+          { id: 'n1', con: 'g2', motivo: '' }
+        ]
+      }
+    })
+    igual(interpretarHilos(salida, nuevas, guardadas), [{ a: 'n1', b: 'g1', motivo: 'el mismo fontanero' }])
+  })
+  await prueba('buscar hilos va con Haiku y sin herramientas; sin nada que comparar, ni se llama', async () => {
+    let args: string[] = []
+    const falso: Lanzador = async (_e, a) => {
+      args = a
+      return JSON.stringify({ is_error: false, structured_output: { hilos: [] } })
+    }
+    igual(await buscarHilos(nuevas, guardadas, join(carpeta, 'claude'), falso, 'claude.exe'), [])
+    igual([args[args.indexOf('--model') + 1], args[args.indexOf('--tools') + 1]], ['haiku', ''])
+    let llamado = false
+    await buscarHilos(nuevas, [], join(carpeta, 'claude'), async () => ((llamado = true), ''), 'claude.exe')
+    igual(llamado, false)
+  })
+  await prueba('expandir va con Sonnet, no repite lo ya propuesto y deja las ideas en 140', async () => {
+    const p = promptExpandir({ id: 'a', texto: 'Regar el limonero', tema: 'Terraza' }, [{ id: 'b', texto: 'Macetas grandes' }], ['Riego por goteo'])
+    cierto(p.includes('Macetas grandes') && p.includes('Riego por goteo') && p.includes('Terraza'), 'falta contexto')
+    let modelo = ''
+    const larga = 'x'.repeat(200)
+    const falso: Lanzador = async (_e, a) => {
+      modelo = a[a.indexOf('--model') + 1]
+      return JSON.stringify({
+        is_error: false,
+        structured_output: { ideas: [{ texto: 'Riego por goteo', motivo: 'Variante' }, { texto: '«Abono en primavera»', motivo: '' }, { texto: larga, motivo: 'idea nueva' }, { texto: 'abono en primavera', motivo: 'x' }] }
+      })
+    }
+    const ideas = await expandir({ id: 'a', texto: 'Regar el limonero' }, [], ['Riego por goteo'], join(carpeta, 'claude'), falso, 'claude.exe')
+    igual(modelo, 'sonnet')
+    igual(ideas.map((i) => i.motivo), ['idea nueva', 'idea nueva'])
+    igual(ideas[0].texto, 'Abono en primavera')
+    cierto(ideas[1].texto.length <= 140, 'se pasa de 140')
+    await lanza(() => interpretarExpandir(JSON.stringify({ is_error: false, structured_output: { ideas: [{ texto: 'Riego por goteo', motivo: 'x' }] } }), ['riego por goteo']), /nada nuevo/)
+  })
+  await prueba('unir pide orden, preguntas y un siguiente paso, y sin inventar datos', async () => {
+    const p = promptUnir([{ id: 'a', texto: 'Quitar el alicatado', tema: 'Obras' }, { id: 'b', texto: 'Cambiar el grifo' }])
+    cierto(p.includes('**Por decidir.**') && p.includes('**Siguiente paso.**') && p.includes('No te inventes'), 'faltan reglas')
+    cierto(promptUnir(nuevas, { titulo: 'Antes', texto: 'v1' }).includes('otra distinta'), 'rehacer no pide otra versión')
+    const falso: Lanzador = async () => JSON.stringify({ is_error: false, structured_output: { titulo: ' «Reforma de la casa» ', texto: '**Orden.** Cocina.\r\n' } })
+    igual(await unir([...nuevas, ...guardadas], join(carpeta, 'claude'), undefined, falso, 'claude.exe'), { titulo: 'Reforma de la casa', texto: '**Orden.** Cocina.' })
+    await lanza(() => unir(nuevas, join(carpeta, 'claude'), undefined, falso, 'claude.exe'), /al menos dos/)
+    await lanza(() => interpretarUnir(JSON.stringify({ is_error: false, structured_output: { titulo: '', texto: 'x' } })), /no ha devuelto/)
   })
 }
 

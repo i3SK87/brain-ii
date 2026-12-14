@@ -17,10 +17,10 @@ import { createHash, randomBytes } from 'node:crypto'
 import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { limpiarTranscripcion, type EstadoVoz } from '@shared/voz'
+import { limpiarTranscripcion, recortarNota, type EstadoVoz } from '@shared/voz'
 import { buscarAviso, textoAviso } from '@shared/avisos'
 import { leerRecordatorio, opcionesAviso, type Antes } from '@shared/recordatorios'
-import { MAX_TEXTO, type Idea } from '@shared/tipos'
+import type { Idea } from '@shared/tipos'
 import { AtajoGlobal } from './atajo'
 import { resumir } from './resumir'
 
@@ -252,15 +252,6 @@ export function transcribir(wav: Uint8Array, modelo: string, exe = join(carpetaW
   })
 }
 
-/** Lo dicho, para guardarlo sin resumen: como mucho MAX_TEXTO, cortado por una palabra. */
-function recortar(texto: string): string {
-  const t = texto.trim()
-  if (t.length <= MAX_TEXTO) return t
-  const c = t.slice(0, MAX_TEXTO - 1)
-  const corte = c.lastIndexOf(' ')
-  return `${(corte > MAX_TEXTO / 2 ? c.slice(0, corte) : c).trimEnd()}…`
-}
-
 /**
  * Lo grabado, de la ventanita: el WAV para Whisper (el audio no se guarda).
  * Se pasa a texto en el PC y, con Claude, se resume; sin Claude, o si el
@@ -278,7 +269,7 @@ export async function recibirAudio(_audio: Uint8Array, wav: Uint8Array, _duracio
     // «Recordatorio, …»: se guarda lo de detrás y se pregunta cuándo avisar.
     const recordatorio = leerRecordatorio(texto)
     const dicho = recordatorio ?? texto
-    let nota = recortar(dicho)
+    let nota = recortarNota(dicho)
     if (usarClaude()) {
       poner({ fase: 'resumiendo' })
       nota = await resumir(dicho, carpetaClaude).catch((e: unknown) => {

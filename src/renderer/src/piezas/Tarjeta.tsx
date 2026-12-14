@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { MAX_TEXTO, type Idea, type Tema } from '@shared/tipos'
+import { MAX_TEXTO, type Idea, type Propuesta, type Tema } from '@shared/tipos'
 import { Contador } from './Contador'
 import { ElegirCategoria } from './ElegirCategoria'
 import { Reproductor } from './Reproductor'
@@ -37,10 +37,31 @@ interface Props {
   parecida: { id: string; tema: string | null } | null
   /** Abrir otra nota en la tarjeta. */
   alVer: (id: string) => void
+  /** La red: sus hilos y lo que propone Claude al expandirla. */
+  red: {
+    hilos: Array<{ otra: Idea; motivo: string; color: string }>
+    usarClaude: boolean
+    /** Lo propuesto al expandir esta nota, si se ha pedido. */
+    ramas: { propuestas: Propuesta[]; cargando: boolean; error: string | null } | null
+    alExpandir: () => void
+    alOtras: () => void
+    alAceptar: (p: Propuesta) => Promise<void>
+    alDescartar: (p: Propuesta) => void
+    alAceptarTodas: () => Promise<void>
+    alCerrarRamas: () => void
+    alUnir: () => void
+  }
 }
 
+/** Cuántos hilos se enseñan antes de «y N más». */
+const HILOS_VISIBLES = 4
+
 /** La tarjeta de abajo a la derecha: la idea elegida, con Editar y Borrar. */
-export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer }: Props): React.JSX.Element | null {
+export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, red }: Props): React.JSX.Element | null {
+  /** Enseñar todos los hilos, no solo los primeros. */
+  const [todos, setTodos] = useState(false)
+  /** Aceptando una propuesta: no se puede pulsar otra a la vez. */
+  const [aceptando, setAceptando] = useState(false)
   const [editando, setEditando] = useState(false)
   const [borrador, setBorrador] = useState('')
   const [confirmar, setConfirmar] = useState(false)
@@ -61,6 +82,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
     setCopiada(false)
     setCambiando(null)
     setError(null)
+    setTodos(false)
   }, [idea?.id])
 
   useEffect(() => {
@@ -303,6 +325,75 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
           </button>
         </div>
       )}
+      {red.hilos.length > 0 && !editando && (
+        <div className="hilos">
+          <h4>Unida a</h4>
+          {(todos ? red.hilos : red.hilos.slice(0, HILOS_VISIBLES)).map((h) => (
+            <div className="hilo" key={h.otra.id}>
+              <i style={{ background: h.color }} />
+              <button type="button" className="ir" title="Abrir esa nota" onClick={() => alVer(h.otra.id)}>
+                <span className="t">{h.otra.texto || 'Nota de voz'}</span>
+                {h.motivo && <span className="m">{h.motivo}</span>}
+              </button>
+              <button
+                type="button"
+                className="enlace quitar"
+                title="No tienen que ver: quitar el hilo"
+                aria-label="Quitar el hilo"
+                onClick={() => void hacer(() => window.brain.red.quitarHilo(idea.id, h.otra.id))}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          {!todos && red.hilos.length > HILOS_VISIBLES && (
+            <button type="button" className="enlace mas" onClick={() => setTodos(true)}>
+              y {red.hilos.length - HILOS_VISIBLES} más
+            </button>
+          )}
+        </div>
+      )}
+      {red.ramas && !editando && (
+        <div className="propone" aria-live="polite">
+          <h4>Claude propone</h4>
+          {red.ramas.cargando && (
+            <span className="pensando">
+              <svg className="carga" width="12" height="12" viewBox="0 0 14 14" aria-hidden="true">
+                <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeOpacity=".25" strokeWidth="1.6" fill="none" />
+                <path d="M7 1.5a5.5 5.5 0 0 1 5.5 5.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+              </svg>
+              Pensando ideas que salgan de esta…
+            </span>
+          )}
+          {red.ramas.error && <span className="error">{red.ramas.error}</span>}
+          {!red.ramas.cargando &&
+            red.ramas.propuestas.map((p) => (
+              <div className="fantasma" key={p.texto}>
+                <span className="t">
+                  {p.texto}
+                  <span className="m">{p.motivo}</span>
+                </span>
+                <button
+                  type="button"
+                  className="si"
+                  disabled={aceptando}
+                  title="Apuntarla como nota, unida a esta"
+                  aria-label={`Apuntar: ${p.texto}`}
+                  onClick={async () => {
+                    setAceptando(true)
+                    await red.alAceptar(p)
+                    setAceptando(false)
+                  }}
+                >
+                  ✓
+                </button>
+                <button type="button" className="no" disabled={aceptando} title="Descartarla" aria-label={`Descartar: ${p.texto}`} onClick={() => red.alDescartar(p)}>
+                  ×
+                </button>
+              </div>
+            ))}
+        </div>
+      )}
       {cambiando !== null ? (
         <ElegirCategoria temas={temas} alElegir={(t, s) => void cambiarCategoria(t, s)} alCerrar={() => setCambiando(null)} />
       ) : (
@@ -356,8 +447,39 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
               Guardar
             </button>
           </>
+        ) : red.ramas ? (
+          <>
+            <button type="button" className="enlace" disabled={red.ramas.cargando || aceptando} onClick={red.alOtras}>
+              Otras ideas
+            </button>
+            <button
+              type="button"
+              className="enlace"
+              disabled={red.ramas.cargando || aceptando || red.ramas.propuestas.length === 0}
+              onClick={async () => {
+                setAceptando(true)
+                await red.alAceptarTodas()
+                setAceptando(false)
+              }}
+            >
+              Aceptar todas
+            </button>
+            <button type="button" className="enlace" onClick={red.alCerrarRamas}>
+              Cerrar
+            </button>
+          </>
         ) : (
           <>
+            {red.usarClaude && idea.texto && (
+              <span className="red-acciones">
+                <button type="button" className="enlace red" title="Que Claude proponga ideas que salgan de esta" onClick={red.alExpandir}>
+                  Expandir
+                </button>
+                <button type="button" className="enlace red" title="Elegir notas y que Claude las una en algo mayor" onClick={red.alUnir}>
+                  Unir
+                </button>
+              </span>
+            )}
             <button type="button" className={confirmar ? 'enlace peligro' : 'enlace'} onClick={() => void borrar()}>
               {confirmar ? '¿Seguro? Pulsa otra vez' : 'Borrar'}
             </button>

@@ -49,9 +49,42 @@ export interface Tema {
   aMano?: boolean
 }
 
+/**
+ * Un hilo de la red: dos notas que tienen que ver, con el porqué. Lo pone
+ * Claude al clasificar (aunque sean de temas distintos) o nace al aceptar una
+ * idea de «Expandir» (`rama`: la nota `b` salió de la `a`).
+ */
+export interface Hilo {
+  a: string
+  b: string
+  motivo: string
+  rama?: boolean
+}
+
+/** Varias notas unidas por Claude en algo mayor: un plan, un proyecto o una idea desarrollada. */
+export interface Sintesis {
+  id: string
+  titulo: string
+  /** En Markdown sencillo: párrafos, listas con «-» y **negritas**. */
+  texto: string
+  fecha: string
+  /** Las notas de las que sale. */
+  de: string[]
+}
+
+/** Una idea que propone Claude al expandir una nota: aún no es una nota. */
+export interface Propuesta {
+  texto: string
+  /** Qué es respecto a la nota: «siguiente paso», «pregunta», «variante»… */
+  motivo: string
+}
+
 export interface Galaxia {
   ideas: Idea[]
   temas: Tema[]
+  /** La red, por encima de la galaxia (pueden faltar en datos viejos). */
+  hilos?: Hilo[]
+  sintesis?: Sintesis[]
 }
 
 export type EstadoClasificar =

@@ -85,7 +85,7 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar }: Props): React.J
               <i style={{ background: estadoClaude.color }} />
               {estadoClaude.texto}
             </div>
-            <div className="nota">Clasifica las notas al guardarlas, junta temas repetidos y resume las de voz. Lo que clasifica o resume se manda a Anthropic.</div>
+            <div className="nota">Clasifica las notas al guardarlas, junta temas repetidos, resume las de voz y teje la red: une notas que tienen que ver, expande ideas y junta varias en algo mayor. Lo que hace se manda a Anthropic; para la red, también tus notas más recientes de todos los temas.</div>
           </>
         ) : (
           <>

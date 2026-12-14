@@ -67,7 +67,7 @@ body { margin: 0; background: var(--fondo); color: var(--texto); font-family: va
 .contador.lleno { color: var(--aviso); }
 kbd { font: 400 inherit var(--mono); border: 1px solid var(--borde-fuerte); border-radius: 5px; padding: 2px 7px; color: var(--claro); }
 
-.tarjeta { position: absolute; right: 24px; bottom: 22px; width: 320px; padding: 16px 18px; background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; display: flex; flex-direction: column; gap: 10px; user-select: text; }
+.tarjeta { position: absolute; right: 24px; bottom: 22px; width: 344px; max-height: calc(100vh - 110px); overflow-y: auto; padding: 16px 18px; background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; display: flex; flex-direction: column; gap: 10px; user-select: text; }
 .tarjeta .fecha { font: 400 11px var(--mono); color: var(--apagado); }
 .tarjeta .texto { font: 400 14px/1.55 var(--mono); color: var(--texto); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
 .tarjeta.vacia { width: auto; }
@@ -291,3 +291,66 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .pildora .avisar .opciones { margin-top: 2px; }
 .pildora .cerrar-aviso { margin-left: auto; width: 24px; height: 24px; padding: 0; background: none; border: 0; border-radius: 12px; color: var(--apagado); font: 400 14px var(--mono); cursor: pointer; }
 .pildora .cerrar-aviso:hover { color: var(--texto); background: #1c1c21; }
+
+/* La red de pensamientos: hilos, ideas que brotan al expandir y síntesis. */
+.rotulo-rama { font: 400 11px var(--mono); fill: #c9c9d0; fill-opacity: .8; paint-order: stroke; stroke: #0b0b0d; stroke-width: 4px; stroke-linejoin: round; }
+.rama { animation: brotar .5s ease-out both; }
+@keyframes brotar { from { opacity: 0; } to { opacity: 1; } }
+.pensando-anillo { transform-box: fill-box; transform-origin: center; animation: latir 1.2s ease-in-out infinite; }
+@keyframes latir { 0%, 100% { opacity: .25; transform: scale(.85); } 50% { opacity: .9; transform: scale(1.15); } }
+.rotulo-sintesis { font: 600 10px var(--mono); letter-spacing: .12em; fill: #f0c674; paint-order: stroke; stroke: #0b0b0d; stroke-width: 4px; stroke-linejoin: round; }
+.motivo-hilo { font: 400 10.5px var(--mono); fill: var(--texto); pointer-events: none; }
+.pastilla-hilo { fill: #1b1b20; stroke: #2f2f36; stroke-width: 1; }
+
+.tarjeta h4, .sintesis h4 { margin: 2px 0 0; font: 600 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--apagado); }
+.tarjeta .hilos, .tarjeta .propone { display: flex; flex-direction: column; gap: 6px; }
+.tarjeta .hilo { display: flex; align-items: flex-start; gap: 8px; }
+.tarjeta .hilo i { flex: none; width: 6px; height: 6px; border-radius: 50%; margin-top: 6px; }
+.tarjeta .hilo .ir { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; text-align: left; background: none; border: 0; padding: 1px 4px; margin: -1px -4px; border-radius: 5px; cursor: pointer; }
+.tarjeta .hilo .ir:hover { background: #1c1c21; }
+.tarjeta .hilo .ir:focus-visible { outline: 1px solid var(--claro); }
+.tarjeta .hilo .t { font: 400 12px/1.45 var(--mono); color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tarjeta .hilo .m, .tarjeta .fantasma .m { font: 400 11px/1.4 var(--mono); color: var(--apagado); }
+.tarjeta .hilo .quitar { height: 20px; padding: 0 4px; font-size: 13px; }
+.tarjeta .hilos .mas { align-self: flex-start; height: 20px; padding: 0; font-size: 11px; }
+.tarjeta .pensando { display: flex; align-items: center; gap: 8px; font: 400 12px var(--mono); color: var(--claro); }
+.tarjeta .fantasma { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 10px; border: 1px dashed #3a3a42; border-radius: 8px; animation: brotar .4s ease-out both; }
+.tarjeta .fantasma .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font: 400 12px/1.45 var(--mono); color: #d6d6dc; }
+.tarjeta .fantasma button { flex: none; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; background: none; border: 1px solid var(--borde-fuerte); border-radius: 12px; color: var(--apagado); font: 400 12px var(--mono); cursor: pointer; }
+.tarjeta .fantasma button.si { color: #9be29b; border-color: #3d5a3d; }
+.tarjeta .fantasma button:hover:not(:disabled) { background: #1c1c21; color: var(--texto); }
+.tarjeta .fantasma button:disabled { opacity: .4; cursor: default; }
+.tarjeta .fantasma button:focus-visible { outline: 1px solid var(--claro); }
+.tarjeta .pie .red-acciones { display: flex; margin-right: auto; margin-left: -8px; }
+.enlace.red { color: #f0c674; }
+.enlace.red:hover { color: #ffe0a0; }
+.enlace:disabled { opacity: .4; cursor: default; }
+
+.unir-barra { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 48px); padding: 7px 8px 7px 16px; background: var(--panel); border: 1px solid var(--borde-fuerte); border-radius: 10px; font: 400 12px var(--mono); color: var(--claro); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+.unir-barra .pista { color: var(--apagado); }
+.unir-barra .error { color: var(--aviso); font-size: 11px; }
+.unir-barra .enlace { height: 30px; }
+.boton-unir { height: 30px; padding: 0 14px; background: #f0c674; color: var(--fondo); border: 0; border-radius: 7px; font: 600 12px var(--mono); cursor: pointer; white-space: nowrap; }
+.boton-unir:disabled { background: #2a2a30; color: var(--apagado); cursor: default; }
+.boton-unir[aria-busy='true'] { background: #f0c674; color: var(--fondo); opacity: .7; }
+.boton-unir:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
+
+.sintesis { position: absolute; right: 24px; top: 78px; bottom: 22px; z-index: 2; width: 420px; max-width: calc(100vw - 48px); padding: 18px 20px 14px; background: var(--panel); border: 1px solid var(--borde-fuerte); border-radius: 12px; display: flex; flex-direction: column; gap: 12px; user-select: text; overflow: hidden; }
+.sintesis .cabeza { display: flex; align-items: center; justify-content: space-between; }
+.sintesis .origen { display: inline-flex; align-items: center; gap: 7px; font: 400 11px var(--mono); color: #f0c674; }
+.sintesis .cerrar-panel { height: 24px; padding: 0 6px; font-size: 15px; margin-right: -8px; }
+.sintesis .titulo { margin: 0; font: 600 18px/1.35 var(--mono); color: var(--texto); }
+.sintesis .cuerpo { flex: 1; min-height: 0; overflow-y: auto; font: 400 12.5px/1.6 var(--mono); color: var(--claro); padding-right: 6px; transition: opacity .3s ease; }
+.sintesis .cuerpo.rehaciendo { opacity: .35; }
+.sintesis .cuerpo p { margin: 0 0 12px; }
+.sintesis .cuerpo ul { margin: -6px 0 12px; padding-left: 18px; }
+.sintesis .cuerpo li { margin: 3px 0; }
+.sintesis .cuerpo b { color: var(--texto); font-weight: 600; }
+.sintesis .de { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.sintesis .de .chip { max-width: 100%; }
+.sintesis .de .corta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 330px; }
+.sintesis .titulo-editar { height: 34px; padding: 0 10px; background: #0f0f12; border: 1px solid var(--borde-fuerte); border-radius: 7px; color: var(--texto); font: 600 15px var(--mono); }
+.sintesis .texto-editar { flex: 1; min-height: 0; resize: none; background: #0f0f12; border: 1px solid var(--borde-fuerte); border-radius: 8px; padding: 10px 12px; color: var(--texto); font: 400 12.5px/1.6 var(--mono); }
+.sintesis .titulo-editar:focus, .sintesis .texto-editar:focus { outline: none; border-color: #4a4a52; }
+.sintesis .error { font: 400 11px var(--mono); color: var(--aviso); }
+.sintesis .pie { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin: 0 -8px -6px 0; }

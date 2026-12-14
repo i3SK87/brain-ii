@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { EstadoActualizacion, EstadoClasificar, Galaxia, Idea } from '@shared/tipos'
+import type { EstadoActualizacion, EstadoClasificar, Galaxia, Idea, Propuesta, Sintesis } from '@shared/tipos'
 import type { EstadoVoz } from '@shared/voz'
 
 type CualAtajo = 'nota' | 'voz'
@@ -31,12 +31,22 @@ function escuchar<T>(canal: string, fn: (dato: T) => void): () => void {
 }
 
 const api = {
+  /** La red de pensamientos: hilos entre notas, expandir una nota y unir varias. */
+  red: {
+    quitarHilo: (a: string, b: string) => llamar<void>('red:quitarHilo', a, b),
+    expandir: (id: string, ya: string[]) => llamar<Propuesta[]>('red:expandir', id, ya),
+    aceptar: (origen: string, texto: string, motivo: string) => llamar<Idea>('red:aceptar', origen, texto, motivo),
+    unir: (ids: string[]) => llamar<Sintesis>('red:unir', ids),
+    rehacer: (id: string) => llamar<Sintesis>('red:rehacer', id),
+    cambiarSintesis: (id: string, titulo: string, texto: string) => llamar<Sintesis>('red:cambiarSintesis', id, titulo, texto),
+    borrarSintesis: (id: string) => llamar<void>('red:borrarSintesis', id)
+  },
   galaxia: {
     obtener: () => llamar<Galaxia>('galaxia:obtener'),
     alCambiar: (fn: () => void) => escuchar('galaxia:cambio', fn)
   },
   ideas: {
-    /** Si es un recordatorio, `antes` dice cuándo avisa ('dia', 'en-punto' u 'hora'). */
+    /** Si es un recordatorio, `antes` dice cuándo avisa ('dia', 'hora', 'ambos' o 'ninguno'). */
     guardar: (texto: string, antes?: string) => llamar<Idea>('ideas:guardar', texto, antes),
     editar: (id: string, texto: string) => llamar<Idea>('ideas:editar', id, texto),
     reclasificar: (id: string) => llamar<Idea>('ideas:reclasificar', id),

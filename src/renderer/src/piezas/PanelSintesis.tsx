@@ -1,0 +1,211 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Galaxia, Sintesis } from '@shared/tipos'
+import { bloques, type Trozo } from '@shared/red'
+
+interface Props {
+  sintesis: Sintesis
+  galaxia: Galaxia
+  usarClaude: boolean
+  /** Abrir una de sus notas en la tarjeta. */
+  alVer: (id: string) => void
+  alCerrar: () => void
+}
+
+function Linea({ trozos }: { trozos: Trozo[] }): React.JSX.Element {
+  return (
+    <>
+      {trozos.map((t, i) => (t.negrita ? <b key={i}>{t.texto}</b> : <span key={i}>{t.texto}</span>))}
+    </>
+  )
+}
+
+/** Varias notas unidas en algo mayor: se lee, se edita, se rehace con Claude o se borra. */
+export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alCerrar }: Props): React.JSX.Element {
+  const [editando, setEditando] = useState(false)
+  const [titulo, setTitulo] = useState('')
+  const [texto, setTexto] = useState('')
+  const [rehaciendo, setRehaciendo] = useState(false)
+  const [confirmar, setConfirmar] = useState(false)
+  const [copiada, setCopiada] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const campo = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    setEditando(false)
+    setConfirmar(false)
+    setError(null)
+  }, [sintesis.id])
+
+  useEffect(() => {
+    if (!confirmar) return
+    const reloj = setTimeout(() => setConfirmar(false), 3000)
+    return () => clearTimeout(reloj)
+  }, [confirmar])
+
+  useEffect(() => {
+    if (!copiada) return
+    const reloj = setTimeout(() => setCopiada(false), 1500)
+    return () => clearTimeout(reloj)
+  }, [copiada])
+
+  useEffect(() => {
+    if (editando) campo.current?.focus()
+  }, [editando])
+
+  const hacer = async (fn: () => Promise<unknown>): Promise<void> => {
+    try {
+      setError(null)
+      await fn()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  const rehacer = async (): Promise<void> => {
+    setRehaciendo(true)
+    await hacer(() => window.brain.red.rehacer(sintesis.id))
+    setRehaciendo(false)
+  }
+
+  const guardar = (): Promise<void> =>
+    hacer(async () => {
+      await window.brain.red.cambiarSintesis(sintesis.id, titulo, texto)
+      setEditando(false)
+    })
+
+  const borrar = async (): Promise<void> => {
+    if (!confirmar) return setConfirmar(true)
+    await hacer(async () => {
+      await window.brain.red.borrarSintesis(sintesis.id)
+      alCerrar()
+    })
+  }
+
+  const copiar = (): Promise<void> =>
+    hacer(async () => {
+      await navigator.clipboard.writeText(`# ${sintesis.titulo}\n\n${sintesis.texto}\n`)
+      setCopiada(true)
+    })
+
+  const notas = sintesis.de.map((id) => galaxia.ideas.find((i) => i.id === id)).filter((i) => !!i)
+
+  return (
+    <section className="sintesis" aria-label={`Síntesis: ${sintesis.titulo}`}>
+      <div className="cabeza">
+        <span className="origen">
+          <svg width="11" height="12" viewBox="-6 -6.5 12 13" aria-hidden="true">
+            <polygon points="0,-6 5.2,-3 5.2,3 0,6 -5.2,3 -5.2,-3" fill="currentColor" />
+          </svg>
+          Unido de {sintesis.de.length} {sintesis.de.length === 1 ? 'nota' : 'notas'}
+        </span>
+        <button type="button" className="enlace cerrar-panel" aria-label="Cerrar (Esc)" title="Cerrar (Esc)" onClick={alCerrar}>
+          ×
+        </button>
+      </div>
+      {editando ? (
+        <>
+          <label className="sr" htmlFor="titulo-sintesis">
+            Título
+          </label>
+          <input id="titulo-sintesis" ref={campo} className="titulo-editar" value={titulo} maxLength={60} onChange={(e) => setTitulo(e.target.value)} />
+          <label className="sr" htmlFor="texto-sintesis">
+            Texto
+          </label>
+          <textarea
+            id="texto-sintesis"
+            className="texto-editar"
+            spellCheck
+            lang="es"
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                e.stopPropagation()
+                setEditando(false)
+              } else if (e.key === 'Enter' && e.ctrlKey) {
+                e.preventDefault()
+                void guardar()
+              }
+            }}
+          />
+        </>
+      ) : (
+        <>
+          <h2 className="titulo">{sintesis.titulo}</h2>
+          <div className={rehaciendo ? 'cuerpo rehaciendo' : 'cuerpo'}>
+            {bloques(sintesis.texto).map((b, i) =>
+              b.tipo === 'parrafo' ? (
+                <p key={i}>
+                  <Linea trozos={b.trozos} />
+                </p>
+              ) : (
+                <ul key={i}>
+                  {b.elementos.map((el, j) => (
+                    <li key={j}>
+                      <Linea trozos={el} />
+                    </li>
+                  ))}
+                </ul>
+              )
+            )}
+          </div>
+          {notas.length > 0 && (
+            <>
+              <h4>Sale de</h4>
+              <div className="de">
+                {notas.map((n) => {
+                  const tema = galaxia.temas.find((t) => t.id === n!.temas[0])
+                  return (
+                    <button type="button" key={n!.id} className="chip" title={n!.texto} onClick={() => alVer(n!.id)}>
+                      <i style={{ background: tema?.color ?? '#5d5d66' }} />
+                      <span className="corta">{n!.texto}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </>
+          )}
+        </>
+      )}
+      {error && <span className="error">{error}</span>}
+      <div className="pie">
+        {editando ? (
+          <>
+            <button type="button" className="enlace" onClick={() => setEditando(false)}>
+              Cancelar
+            </button>
+            <button type="button" className="enlace" onClick={() => void guardar()}>
+              Guardar
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className={confirmar ? 'enlace peligro' : 'enlace'} onClick={() => void borrar()}>
+              {confirmar ? '¿Seguro? Pulsa otra vez' : 'Borrar'}
+            </button>
+            {usarClaude && (
+              <button type="button" className="enlace" disabled={rehaciendo} onClick={() => void rehacer()}>
+                {rehaciendo ? 'Rehaciendo…' : 'Rehacer'}
+              </button>
+            )}
+            <button type="button" className="enlace" onClick={() => void copiar()}>
+              {copiada ? 'Copiada' : 'Copiar'}
+            </button>
+            <button
+              type="button"
+              className="enlace"
+              onClick={() => {
+                setTitulo(sintesis.titulo)
+                setTexto(sintesis.texto)
+                setEditando(true)
+              }}
+            >
+              Editar
+            </button>
+          </>
+        )}
+      </div>
+    </section>
+  )
+}

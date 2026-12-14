@@ -1,5 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { EstadoClasificar, Galaxia, Idea } from '@shared/tipos'
+import type { EstadoClasificar, Galaxia, Idea, Propuesta } from '@shared/tipos'
+import { acortar, curva, hilosDe, ramas as abanico, sitioSintesis, vecinas } from '@shared/red'
+import { PanelSintesis } from './piezas/PanelSintesis'
 import {
   ALTO,
   ANCHO,
@@ -102,6 +104,10 @@ const acercarse = (a: number, b: number, k: number): number => a + (b - a) * k
 const limitarZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z))
 
 /** Lo que se dice abajo: solo mientras clasifica, si falla o si hay algo que contar. */
+/** El color de la red que piensa Claude: las síntesis y las notas elegidas para unir. */
+const ORO = '#f0c674'
+const HEXAGONO = [0, 60, 120, 180, 240, 300].map((g) => `${(9 * Math.sin((g * Math.PI) / 180)).toFixed(2)},${(-9 * Math.cos((g * Math.PI) / 180)).toFixed(2)}`).join(' ')
+
 function textoEstado(clas: EstadoClasificar): string {
   if (clas.fase === 'clasificando') return 'Clasificando…'
   if (clas.fase === 'error') return clas.mensaje
@@ -148,6 +154,12 @@ export function App(): React.JSX.Element {
   const cruda = useRef<Galaxia | null>(null)
   const cerrarAjustes = useCallback(() => setAjustes(false), [])
   const [sel, setSel] = useState<string | null>(null)
+  /** Lo que propone Claude al expandir una nota: brota de ella en la galaxia y se acepta en la tarjeta. */
+  const [ramas, setRamas] = useState<{ origen: string; propuestas: Propuesta[]; cargando: boolean; error: string | null; vistas: string[] } | null>(null)
+  /** Eligiendo notas para unirlas: al pulsar una nota, entra o sale. */
+  const [uniendo, setUniendo] = useState<{ ids: string[]; cargando: boolean; error: string | null } | null>(null)
+  /** La síntesis abierta en su panel. */
+  const [abierta, setAbierta] = useState<string | null>(null)
   const [foco, setFoco] = useState<string | null>(null)
   const [consulta, setConsulta] = useState('')
   const [arrastrando, setArrastrando] = useState(false)
@@ -178,6 +190,8 @@ export function App(): React.JSX.Element {
   const buscador = useRef<HTMLInputElement>(null)
   const estado = useRef({ galaxia, foco })
   estado.current = { galaxia, foco }
+  const estadoRamas = useRef(ramas)
+  estadoRamas.current = ramas
 
   const recibir = useCallback((g: Galaxia) => {
     const antes = anterior.current
@@ -246,6 +260,67 @@ export function App(): React.JSX.Element {
       dejar5()
     }
   }, [recibir])
+
+  // Las propuestas son de una nota: al abrir otra, se van.
+  useEffect(() => {
+    setRamas((r) => (r && r.origen !== sel ? null : r))
+  }, [sel])
+  // Una síntesis borrada (o una nota que ya no está en la unión) no se queda colgando.
+  useEffect(() => {
+    setAbierta((a) => (a && !galaxia.sintesis?.some((s) => s.id === a) ? null : a))
+    setUniendo((u) => (u ? { ...u, ids: u.ids.filter((id) => galaxia.ideas.some((i) => i.id === id)) } : u))
+  }, [galaxia])
+
+  /** Pide a Claude ideas que salgan de una nota; `vistas`, lo ya propuesto (para no repetir). */
+  const expandir = useCallback(async (origen: string, vistas: string[]) => {
+    setRamas({ origen, propuestas: [], cargando: true, error: null, vistas })
+    try {
+      const propuestas = await window.brain.red.expandir(origen, vistas)
+      setRamas((r) => (r && r.origen === origen ? { ...r, propuestas, cargando: false, vistas: [...vistas, ...propuestas.map((p) => p.texto)] } : r))
+    } catch (e) {
+      setRamas((r) => (r && r.origen === origen ? { ...r, cargando: false, error: e instanceof Error ? e.message : String(e) } : r))
+    }
+  }, [])
+
+  /** Una propuesta pasa a ser nota (unida a la suya) y sale de la lista; sin ninguna, se cierra. */
+  const aceptar = useCallback(async (p: Propuesta) => {
+    const r = estadoRamas.current
+    if (!r) return
+    try {
+      await window.brain.red.aceptar(r.origen, p.texto, p.motivo)
+      setRamas((x) => {
+        if (!x || x.origen !== r.origen) return x
+        const quedan = x.propuestas.filter((q) => q.texto !== p.texto)
+        return quedan.length > 0 ? { ...x, propuestas: quedan } : null
+      })
+    } catch (e) {
+      setRamas((x) => (x ? { ...x, error: e instanceof Error ? e.message : String(e) } : x))
+    }
+  }, [])
+
+  const unirElegidas = async (): Promise<void> => {
+    if (!uniendo || uniendo.ids.length < 2) return
+    setUniendo({ ...uniendo, cargando: true, error: null })
+    try {
+      const s = await window.brain.red.unir(uniendo.ids)
+      setUniendo(null)
+      setSel(null)
+      setAbierta(s.id)
+    } catch (e) {
+      setUniendo((u) => (u ? { ...u, cargando: false, error: e instanceof Error ? e.message : String(e) } : u))
+    }
+  }
+
+  /** Al pulsar una nota: se abre, o, si se están eligiendo notas para unir, entra o sale de la unión. */
+  const pulsarNota = (id: string): void => {
+    if (uniendo) {
+      // Con la forma de función: dos clics seguidos no se pisan.
+      setUniendo((u) => (!u || u.cargando ? u : { ...u, error: null, ids: u.ids.includes(id) ? u.ids.filter((x) => x !== id) : [...u.ids, id] }))
+      return
+    }
+    setAbierta(null)
+    setSel(id)
+  }
 
   // El aviso de los temas juntados o renombrados se va solo al rato.
   useEffect(() => {
@@ -377,6 +452,37 @@ export function App(): React.JSX.Element {
   fugaces.current = fugaces.current.filter((f) => reloj.current.t < f.t0 + FUGAZ)
   const despidiendose = new Set(fugaces.current.map((f) => f.id))
 
+  // La red, en la escena de ahora: dónde está cada nota y qué se pinta encima.
+  const enEscena = new Map(esc.ideas.filter((n) => !despidiendose.has(n.id)).map((n) => [n.id, n]))
+  const hilosPintados = (galaxia.hilos ?? []).flatMap((h) => {
+    const a = enEscena.get(h.a)
+    const b = enEscena.get(h.b)
+    if (!a || !b) return []
+    const activo = sel === h.a || sel === h.b
+    const { d, medio } = curva(a, b, 0.18, esc.sol)
+    // Se apagan con sus notas (al elegir un tema o al buscar), y brillan si su nota está abierta.
+    const op = activo ? 0.75 : sel ? 0.1 : 0.24 * Math.min(a.o, b.o)
+    return [{ clave: `${h.a}|${h.b}`, d, medio, activo, op, motivo: h.motivo }]
+  })
+  const sintesisPintadas = (galaxia.sintesis ?? []).flatMap((s) => {
+    const notas = s.de.map((id) => enEscena.get(id)).filter((n) => !!n)
+    const sitio = sitioSintesis(notas, esc.sol, esc.ideas) ?? { x: esc.sol.x - 140, y: esc.sol.y - 100 }
+    // Sus líneas, curvas como los hilos: por fuera de la calavera.
+    const curvas = notas.map((n) => curva(sitio, n!, 0.08, esc.sol).d)
+    const o = foco ? (notas.some((n) => n!.o > 0.5) ? 1 : 0.25) : 1
+    return [{ id: s.id, titulo: s.titulo, ...sitio, curvas, abierta: abierta === s.id, o }]
+  })
+  const origenRamas = ramas ? enEscena.get(ramas.origen) : undefined
+  const ramasPintadas =
+    ramas && origenRamas && modo === 'galaxia'
+      ? {
+          origen: origenRamas as Punto,
+          color: origenRamas.gris ? '#b8b8c0' : origenRamas.color,
+          cargando: ramas.cargando,
+          puntos: abanico(origenRamas, ramas.propuestas.length, esc.sol).map((p, k) => ({ ...p, texto: ramas.propuestas[k].texto }))
+        }
+      : null
+
   /**
    * Borrar una idea: su estrella sale disparada hacia fuera de la galaxia, con
    * estela, y se apaga. Sin animaciones, se borra sin más. La tarjeta pasa a
@@ -475,7 +581,11 @@ export function App(): React.JSX.Element {
 
   const alSoltar = (): void => {
     // Un clic en un hueco (sin arrastrar) cierra la nota abierta, salvo que se esté editando.
-    if (arrastre.current && !arrastre.current.movido && !document.querySelector('.tarjeta textarea')) setSel(null)
+    // Eligiendo notas para unir, un clic en un hueco no cierra nada.
+    if (arrastre.current && !arrastre.current.movido && !uniendo && !document.querySelector('.tarjeta textarea, .sintesis textarea')) {
+      setSel(null)
+      setAbierta(null)
+    }
     arrastre.current = null
     setArrastrando(false)
   }
@@ -534,6 +644,9 @@ export function App(): React.JSX.Element {
       else if (e.key === 'ArrowLeft') pasar(-1)
       else if (e.key === 'Escape') {
         if (ajustes) setAjustes(false)
+        else if (ramas) setRamas(null)
+        else if (uniendo) setUniendo(null)
+        else if (abierta) setAbierta(null)
         else if (sel) setSel(null)
         else if (modo === 'lista') setModo('galaxia')
         else if (estado.current.foco) enfocar(null)
@@ -542,9 +655,10 @@ export function App(): React.JSX.Element {
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [zoom, encuadrar, pasar, enfocar, sel, ajustes, modo])
+  }, [zoom, encuadrar, pasar, enfocar, sel, ajustes, modo, ramas, uniendo, abierta])
 
   const temaFoco = galaxia.temas.find((x) => x.id === foco)
+  const sintesisAbierta = abierta ? (galaxia.sintesis?.find((s) => s.id === abierta) ?? null) : null
 
   return (
     <div className="galaxia">
@@ -590,6 +704,28 @@ export function App(): React.JSX.Element {
           <line key={i} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={l.color} strokeWidth="1" style={{ strokeOpacity: l.op, transition: 'stroke-opacity .6s ease' }} />
         ))}
 
+        {/* La red: los hilos entre notas, curvos y punteados, por encima de las rectas de los temas. */}
+        {modo === 'galaxia' &&
+          hilosPintados.map((h) => (
+            <path
+              key={h.clave}
+              d={h.d}
+              fill="none"
+              stroke="#e6e6ea"
+              strokeWidth={h.activo ? 1.3 : 1}
+              strokeDasharray="3 4"
+              strokeLinecap="round"
+              style={{ strokeOpacity: h.op, transition: 'stroke-opacity .4s ease' }}
+              aria-hidden="true"
+            />
+          ))}
+        {modo === 'galaxia' &&
+          sintesisPintadas.map((s) =>
+            s.curvas.map((d, k) => (
+              <path key={`${s.id}-${k}`} d={d} fill="none" stroke={ORO} strokeWidth={1.1} style={{ strokeOpacity: s.abierta ? 0.55 : 0.22, transition: 'stroke-opacity .4s ease' }} aria-hidden="true" />
+            ))
+          )}
+
         {esc.temas.map((x) => (
           <g
             key={x.id}
@@ -617,8 +753,8 @@ export function App(): React.JSX.Element {
             tabIndex={0}
             aria-label={galaxia.ideas.find((x) => x.id === n.id)?.texto || 'Nota de voz'}
             transform={`translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`}
-            onClick={() => setSel(n.id)}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setSel(n.id)}
+            onClick={() => pulsarNota(n.id)}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarNota(n.id)}
             style={{ opacity: n.o, transition: 'opacity .6s ease' }}
           >
             <circle r={n.fijada ? 17 : 14} fill={n.color} style={{ fillOpacity: n.hecha ? 0 : n.fijada ? 0.26 : 0.1, transition: 'fill 1s ease' }} />
@@ -632,6 +768,71 @@ export function App(): React.JSX.Element {
             {sel === n.id && <circle r={9} fill="none" stroke="#e6e6ea" strokeWidth={1.2} />}
           </g>
         ))}
+        {/* Eligiendo notas para unir: las elegidas, con un anillo dorado. */}
+        {uniendo &&
+          esc.ideas
+            .filter((n) => uniendo.ids.includes(n.id))
+            .map((n) => <circle key={`u-${n.id}`} cx={n.x} cy={n.y} r={10} fill="none" stroke={ORO} strokeWidth={1.5} aria-hidden="true" />)}
+        {/* Las ideas que propone Claude: brotan de su nota, tenues, hasta que se aceptan. */}
+        {ramasPintadas && (
+          <g aria-hidden="true">
+            {ramasPintadas.cargando && <circle className="pensando-anillo" cx={ramasPintadas.origen.x} cy={ramasPintadas.origen.y} r={16} fill="none" stroke={ramasPintadas.color} strokeWidth={1.2} />}
+            {ramasPintadas.puntos.map((p, k) => (
+              <g key={k} className="rama">
+                <line x1={ramasPintadas.origen.x} y1={ramasPintadas.origen.y} x2={p.x} y2={p.y} stroke={ramasPintadas.color} strokeOpacity={0.5} strokeDasharray="2 4" />
+                <circle cx={p.x} cy={p.y} r={5.5} fill="#0b0b0d" stroke={ramasPintadas.color} strokeOpacity={0.85} strokeDasharray="2 2" />
+                <text
+                  x={p.x + (p.x >= ramasPintadas.origen.x ? 11 : -11)}
+                  y={p.y + 4}
+                  textAnchor={p.x >= ramasPintadas.origen.x ? 'start' : 'end'}
+                  className="rotulo-rama"
+                >
+                  {acortar(p.texto)}
+                </text>
+              </g>
+            ))}
+          </g>
+        )}
+        {/* Las síntesis: un hexágono dorado entre las notas de las que salen. */}
+        {modo === 'galaxia' &&
+          sintesisPintadas.map((s) => (
+            <g
+              key={s.id}
+              className="pinchable"
+              role="button"
+              tabIndex={0}
+              aria-label={`Síntesis: ${s.titulo}`}
+              onClick={() => {
+                setSel(null)
+                setAbierta(s.abierta ? null : s.id)
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return
+                setSel(null)
+                setAbierta(s.abierta ? null : s.id)
+              }}
+              transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`}
+              style={{ opacity: s.o, transition: 'opacity .6s ease' }}
+            >
+              <circle r={22} fill={ORO} fillOpacity={s.abierta ? 0.18 : 0.1} />
+              <polygon points={HEXAGONO} fill={ORO} transform={s.abierta ? 'scale(1.2)' : undefined} />
+              <text y={26} textAnchor="middle" className="rotulo-sintesis">
+                {acortar(s.titulo, 26).toLocaleUpperCase('es-ES')}
+              </text>
+            </g>
+          ))}
+        {/* El porqué de los hilos de la nota abierta, encima de todo. */}
+        {modo === 'galaxia' &&
+          hilosPintados
+            .filter((h) => h.activo && h.motivo)
+            .map((h) => (
+              <g key={`m-${h.clave}`} transform={`translate(${h.medio.x.toFixed(1)} ${h.medio.y.toFixed(1)})`} aria-hidden="true">
+                <rect x={-(acortar(h.motivo, 44).length * 6.35 + 18) / 2} y={-10} width={acortar(h.motivo, 44).length * 6.35 + 18} height={20} rx={10} className="pastilla-hilo" />
+                <text y={3.8} textAnchor="middle" className="motivo-hilo">
+                  {acortar(h.motivo, 44)}
+                </text>
+              </g>
+            ))}
         {/* El icono de las notas de voz: a la derecha del punto, o a la izquierda si ya lleva el check. */}
         {esc.ideas
           .filter((n) => n.voz && !despidiendose.has(n.id))
@@ -750,7 +951,23 @@ export function App(): React.JSX.Element {
 
       {ajustes && <Ajustes usarClaude={usarClaude} ocultarHechas={ocultarHechas} alCerrar={cerrarAjustes} />}
 
-      {usarClaude && (
+      {uniendo && (
+        <div className="unir-barra" role="group" aria-label="Unir notas">
+          <span className="cuenta-unir">
+            {uniendo.ids.length === 1 ? '1 nota elegida' : `${uniendo.ids.length} notas elegidas`}
+            <span className="pista"> · pulsa notas para añadirlas o quitarlas</span>
+          </span>
+          {uniendo.error && <span className="error">{uniendo.error}</span>}
+          <button type="button" className="enlace" disabled={uniendo.cargando} onClick={() => setUniendo(null)}>
+            Cancelar
+          </button>
+          <button type="button" className="boton-unir" disabled={uniendo.ids.length < 2 || uniendo.cargando} aria-busy={uniendo.cargando} onClick={() => void unirElegidas()}>
+            {uniendo.cargando ? 'Uniendo…' : 'Unir con Claude'}
+          </button>
+        </div>
+      )}
+
+      {usarClaude && !uniendo && (
         <div className="clasificar">
           <span className={clas.fase === 'error' ? 'estado error' : 'estado'} role="status">
             {textoEstado(clas)}
@@ -776,17 +993,61 @@ export function App(): React.JSX.Element {
 
       <Atajo cual="nota" nombre="Nueva nota" para="Apuntar una nota" alPulsar={() => void window.brain.captura.abrir()} />
 
-      <Tarjeta
-        idea={ideaSel}
-        temas={galaxia.temas}
-        hayIdeas={galaxia.ideas.length > 0}
-        posicion={posicion}
-        total={hermanas.length}
-        alPasar={pasar}
-        alBorrar={borrarIdea}
-        parecida={parecida}
-        alVer={setSel}
-      />
+      {sintesisAbierta && (
+        <PanelSintesis
+          sintesis={sintesisAbierta}
+          galaxia={galaxia}
+          usarClaude={usarClaude}
+          alVer={(id) => {
+            setAbierta(null)
+            setSel(id)
+          }}
+          alCerrar={() => setAbierta(null)}
+        />
+      )}
+
+      {!sintesisAbierta && !uniendo && (
+        <Tarjeta
+          idea={ideaSel}
+          temas={galaxia.temas}
+          hayIdeas={galaxia.ideas.length > 0}
+          posicion={posicion}
+          total={hermanas.length}
+          alPasar={pasar}
+          alBorrar={borrarIdea}
+          parecida={parecida}
+          alVer={setSel}
+          red={{
+            hilos: ideaSel
+              ? hilosDe(galaxia, ideaSel.id).map((h) => {
+                  const otra = galaxia.ideas.find((i) => i.id === h.otra)!
+                  return { otra, motivo: h.motivo, color: galaxia.temas.find((t) => t.id === otra.temas[0])?.color ?? '#5d5d66' }
+                })
+              : [],
+            usarClaude,
+            ramas: ramas && ideaSel && ramas.origen === ideaSel.id ? ramas : null,
+            alExpandir: () => ideaSel && void expandir(ideaSel.id, []),
+            alOtras: () => ramas && void expandir(ramas.origen, ramas.vistas),
+            alAceptar: aceptar,
+            alDescartar: (p) =>
+              setRamas((r) => {
+                if (!r) return r
+                const quedan = r.propuestas.filter((q) => q.texto !== p.texto)
+                return quedan.length > 0 || r.cargando ? { ...r, propuestas: quedan } : null
+              }),
+            alAceptarTodas: async () => {
+              for (const p of [...(ramas?.propuestas ?? [])]) await aceptar(p)
+            },
+            alCerrarRamas: () => setRamas(null),
+            alUnir: () => {
+              if (!ideaSel) return
+              setRamas(null)
+              setUniendo({ ids: vecinas(galaxia, ideaSel.id), cargando: false, error: null })
+              setSel(null)
+            }
+          }}
+        />
+      )}
     </div>
   )
 }

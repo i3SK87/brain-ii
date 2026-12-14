@@ -22,11 +22,16 @@
  * (nombre, color y subtemas) van aparte en `temas.json`, en orden de creación,
  * que es lo que decide su sitio en la galaxia. Todo se escribe a un temporal y
  * se renombra encima, para que un corte a medias no deje un archivo roto.
+ *
+ * La red va aparte: los hilos entre notas en `hilos.json`, y cada síntesis
+ * (varias notas unidas en algo mayor) en `uniones/<id>.md`, con su título y
+ * de qué notas sale en la cabecera.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
-import { MAX_TEXTO, type Asignacion, type Cambio, type Galaxia, type Idea, type Subtema, type Tema } from '@shared/tipos'
+import { MAX_TEXTO, type Asignacion, type Cambio, type Galaxia, type Hilo, type Idea, type Sintesis, type Subtema, type Tema } from '@shared/tipos'
+import { mismoHilo } from '@shared/red'
 import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@shared/temas'
 import { buscarAviso } from '@shared/avisos'
 import { ANTES_POR_DEFECTO, TEMA_RECORDATORIOS, avisosPara, leerRecordatorio, type Antes } from '@shared/recordatorios'
@@ -117,6 +122,39 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
   return idea
 }
 
+/** Lo más largo que puede ser el porqué de un hilo. */
+export const MAX_MOTIVO = 80
+export const MAX_TITULO = 60
+export const MAX_SINTESIS = 4000
+
+export function sintesisAArchivo(s: Sintesis): string {
+  return `---\nfecha: ${s.fecha}\ntitulo: ${s.titulo.replace(/\n/g, ' ')}\nde: ${s.de.join(', ')}\n---\n${s.texto}\n`
+}
+
+export function sintesisDeArchivo(id: string, contenido: string): Sintesis | null {
+  const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(contenido.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n'))
+  if (!m) return null
+  const s: Sintesis = { id, titulo: '', texto: m[2].replace(/\n$/, ''), fecha: new Date(0).toISOString(), de: [] }
+  for (const linea of m[1].split('\n')) {
+    const i = linea.indexOf(':')
+    if (i < 0) continue
+    const clave = linea.slice(0, i).trim()
+    const valor = linea.slice(i + 1).trim()
+    if (clave === 'fecha' && !Number.isNaN(Date.parse(valor))) s.fecha = valor
+    if (clave === 'titulo') s.titulo = valor
+    if (clave === 'de') s.de = valor.split(',').map((x) => x.trim()).filter((x) => /^[\w-]+$/.test(x))
+  }
+  return s.titulo || s.texto ? s : null
+}
+
+function limpiarSintesis(titulo: string, texto: string): { titulo: string; texto: string } {
+  const t = titulo.replace(/\s+/g, ' ').trim().slice(0, MAX_TITULO)
+  const x = texto.replace(/\r\n/g, '\n').trim().slice(0, MAX_SINTESIS)
+  if (!t) throw new Error('La síntesis necesita un título.')
+  if (!x) throw new Error('La síntesis está vacía.')
+  return { titulo: t, texto: x }
+}
+
 function nuevoId(fecha: Date): string {
   const d = (n: number): string => String(n).padStart(2, '0')
   const sello = `${fecha.getFullYear()}${d(fecha.getMonth() + 1)}${d(fecha.getDate())}-${d(fecha.getHours())}${d(fecha.getMinutes())}${d(fecha.getSeconds())}`
@@ -149,14 +187,20 @@ function limpiarTexto(texto: string): string {
 export class Almacen {
   private readonly carpeta: string
   private readonly rutaTemas: string
+  private readonly rutaHilos: string
+  private readonly carpetaUniones: string
   private ideas = new Map<string, Idea>()
   private temas: Tema[] = []
+  private hilos: Hilo[] = []
+  private sintesis = new Map<string, Sintesis>()
   /** Mientras se aplica una clasificación: los nombres de antes de juntar o renombrar, y adónde llevan. */
   private alias: { nombre: string; id: string }[] = []
 
   constructor(raiz: string) {
     this.carpeta = join(raiz, 'ideas')
     this.rutaTemas = join(raiz, 'temas.json')
+    this.rutaHilos = join(raiz, 'hilos.json')
+    this.carpetaUniones = join(raiz, 'uniones')
     mkdirSync(this.carpeta, { recursive: true })
     this.cargar()
   }
@@ -206,10 +250,115 @@ export class Almacen {
       for (const [tema, sub] of Object.entries(idea.subtemas))
         if (!idea.temas.includes(tema) || !validos.get(tema)!.has(sub)) delete idea.subtemas[tema]
     }
+    // La red: los hilos cuyas dos notas siguen ahí, y las síntesis.
+    this.hilos = []
+    if (existsSync(this.rutaHilos)) {
+      try {
+        const leidos = JSON.parse(readFileSync(this.rutaHilos, 'utf8')) as Hilo[]
+        if (Array.isArray(leidos))
+          for (const h of leidos)
+            if (h && this.ideas.has(h.a) && this.ideas.has(h.b) && h.a !== h.b && !this.hilos.some((x) => mismoHilo(x, h.a, h.b)))
+              this.hilos.push({ a: h.a, b: h.b, motivo: String(h.motivo ?? '').slice(0, MAX_MOTIVO), ...(h.rama ? { rama: true } : {}) })
+      } catch (e) {
+        console.error('[almacén] hilos.json roto; se empieza sin hilos', e)
+      }
+    }
+    this.sintesis.clear()
+    if (existsSync(this.carpetaUniones))
+      for (const nombre of readdirSync(this.carpetaUniones)) {
+        if (!nombre.endsWith('.md')) continue
+        try {
+          const s = sintesisDeArchivo(nombre.slice(0, -3), readFileSync(join(this.carpetaUniones, nombre), 'utf8'))
+          if (s) this.sintesis.set(s.id, s)
+        } catch (e) {
+          console.error('[almacén] no se ha podido leer', nombre, e)
+        }
+      }
   }
 
   galaxia(): Galaxia {
-    return structuredClone({ ideas: [...this.ideas.values()], temas: this.temas })
+    return structuredClone({ ideas: [...this.ideas.values()], temas: this.temas, hilos: this.hilos, sintesis: [...this.sintesis.values()] })
+  }
+
+  /** Una nota, si existe. */
+  idea(id: string): Idea | undefined {
+    const i = this.ideas.get(id)
+    return i ? structuredClone(i) : undefined
+  }
+
+  // ── La red ────────────────────────────────────────────────────────────────
+
+  /** Añade hilos (sin repetir, y solo entre notas que existen). Devuelve cuántos son nuevos. */
+  ponerHilos(nuevos: Hilo[]): number {
+    let n = 0
+    for (const h of nuevos) {
+      if (h.a === h.b || !this.ideas.has(h.a) || !this.ideas.has(h.b)) continue
+      const motivo = h.motivo.replace(/\s+/g, ' ').trim().slice(0, MAX_MOTIVO)
+      const ya = this.hilos.find((x) => mismoHilo(x, h.a, h.b))
+      if (ya) {
+        // Si ya estaban unidas, se queda el porqué de antes (una rama sigue siendo rama).
+        continue
+      }
+      this.hilos.push({ a: h.a, b: h.b, motivo, ...(h.rama ? { rama: true } : {}) })
+      n++
+    }
+    if (n > 0) this.guardarHilos()
+    return n
+  }
+
+  quitarHilo(a: string, b: string): void {
+    const antes = this.hilos.length
+    this.hilos = this.hilos.filter((h) => !mismoHilo(h, a, b))
+    if (this.hilos.length !== antes) this.guardarHilos()
+  }
+
+  /**
+   * Una idea propuesta al expandir una nota se acepta: pasa a ser una nota
+   * (sin clasificar, como cualquier otra) unida a la de la que sale.
+   */
+  aceptarPropuesta(origen: string, texto: string, motivo: string, ahora = new Date()): Idea {
+    if (!this.ideas.has(origen)) throw new Error('Esa nota ya no existe.')
+    const idea = this.guardar(texto, ahora)
+    this.ponerHilos([{ a: origen, b: idea.id, motivo, rama: true }])
+    return idea
+  }
+
+  crearSintesis(titulo: string, texto: string, de: string[], ahora = new Date()): Sintesis {
+    const suyas = [...new Set(de)].filter((id) => this.ideas.has(id))
+    if (suyas.length < 2) throw new Error('Para unir hacen falta al menos dos notas.')
+    const s: Sintesis = { id: nuevoId(ahora), ...limpiarSintesis(titulo, texto), fecha: ahora.toISOString(), de: suyas }
+    this.escribirSintesis(s)
+    return structuredClone(s)
+  }
+
+  cambiarSintesis(id: string, titulo: string, texto: string): Sintesis {
+    const s = this.sintesis.get(id)
+    if (!s) throw new Error('Esa síntesis ya no existe.')
+    const nueva = { ...s, ...limpiarSintesis(titulo, texto) }
+    this.escribirSintesis(nueva)
+    return structuredClone(nueva)
+  }
+
+  /** Las notas de una síntesis que aún existen. */
+  notasDe(id: string): Idea[] {
+    const s = this.sintesis.get(id)
+    if (!s) throw new Error('Esa síntesis ya no existe.')
+    return s.de.map((x) => this.ideas.get(x)).filter((i): i is Idea => !!i).map((i) => structuredClone(i))
+  }
+
+  borrarSintesis(id: string): void {
+    rmSync(join(this.carpetaUniones, `${id}.md`), { force: true })
+    this.sintesis.delete(id)
+  }
+
+  private escribirSintesis(s: Sintesis): void {
+    mkdirSync(this.carpetaUniones, { recursive: true })
+    escribir(join(this.carpetaUniones, `${s.id}.md`), sintesisAArchivo(s))
+    this.sintesis.set(s.id, s)
+  }
+
+  private guardarHilos(): void {
+    escribir(this.rutaHilos, JSON.stringify(this.hilos, null, 2) + '\n')
   }
 
   sinClasificar(): Idea[] {
@@ -418,6 +567,11 @@ export class Almacen {
     this.ideas.delete(id)
     // Las que decían parecerse a esta ya no tienen a cuál.
     for (const otra of [...this.ideas.values()]) if (otra.parecida === id) this.marcarParecida(otra.id, null)
+    // Sus hilos se van con ella; las síntesis se quedan (son otro texto), sin ella.
+    const hilos = this.hilos.length
+    this.hilos = this.hilos.filter((h) => h.a !== id && h.b !== id)
+    if (this.hilos.length !== hilos) this.guardarHilos()
+    for (const s of [...this.sintesis.values()]) if (s.de.includes(id)) this.escribirSintesis({ ...s, de: s.de.filter((x) => x !== id) })
     this.quitarTemasVacios()
   }
 
