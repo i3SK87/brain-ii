@@ -336,6 +336,13 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .cabeza { display: flex; align-items: center; justify-content: space-between; }
 .sintesis .origen { display: inline-flex; align-items: center; gap: 7px; font: 400 11px var(--mono); color: #f0c674; }
 .sintesis .cerrar-panel { height: 24px; padding: 0 6px; font-size: 15px; margin-right: -8px; }
+.sintesis .plegar-panel { height: 24px; padding: 0 6px; margin-left: auto; display: grid; place-items: center; }
+.sintesis .plegar-panel svg { transition: transform .25s ease; }
+/* Replegado: solo la cabecera y el título, y el panel encoge hasta ellos. */
+.sintesis.plegada { bottom: auto; }
+.sintesis.plegada > :not(.cabeza):not(.titulo) { display: none; }
+.sintesis.plegada .plegar-panel svg { transform: rotate(180deg); }
+.sintesis.plegada .titulo { cursor: pointer; }
 .sintesis .titulo { margin: 0; font: 600 18px/1.35 var(--mono); color: var(--texto); }
 .sintesis .cuerpo { flex: 1; min-height: 0; overflow-y: auto; font: 400 12.5px/1.6 var(--mono); color: var(--claro); padding-right: 6px; transition: opacity .3s ease; }
 .sintesis .cuerpo.rehaciendo { opacity: .35; }
@@ -343,7 +350,8 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .cuerpo ul { margin: -6px 0 12px; padding-left: 18px; }
 .sintesis .cuerpo li { margin: 3px 0; }
 .sintesis .cuerpo b { color: var(--texto); font-weight: 600; }
-.sintesis .de { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+/* «Sale de», en lista: una nota debajo de otra (14/12, pedido por él). */
+.sintesis .de { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .sintesis .de .chip { max-width: 100%; }
 .sintesis .de .corta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 330px; }
 .sintesis .titulo-editar { height: 34px; padding: 0 10px; background: #0f0f12; border: 1px solid var(--borde-fuerte); border-radius: 7px; color: var(--texto); font: 600 15px var(--mono); }
@@ -383,5 +391,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
   .tarjeta.vacia { left: auto; bottom: 14px; }
   .ajustes { right: 12px; width: min(330px, calc(100vw - 24px)); }
   .sintesis { right: 12px; bottom: 60px; max-width: calc(100vw - 24px); }
+  .sintesis.plegada { bottom: auto; }
   .lista-dentro { margin: 0 16px; }
 }

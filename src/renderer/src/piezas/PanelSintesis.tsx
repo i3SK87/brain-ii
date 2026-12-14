@@ -30,12 +30,15 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alEncender
   const [confirmar, setConfirmar] = useState(false)
   const [copiada, setCopiada] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** Replegado: solo la cabecera y el título (14/12, él: «poder replegar este menú, no solo cerrarlo»). */
+  const [plegada, setPlegada] = useState(false)
   const campo = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     setEditando(false)
     setConfirmar(false)
     setError(null)
+    setPlegada(false)
   }, [sintesis.id])
 
   useEffect(() => {
@@ -92,7 +95,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alEncender
   const notas = sintesis.de.map((id) => galaxia.ideas.find((i) => i.id === id)).filter((i) => !!i)
 
   return (
-    <section className="sintesis" aria-label={`Síntesis: ${sintesis.titulo}`}>
+    <section className={plegada ? 'sintesis plegada' : 'sintesis'} aria-label={`Síntesis: ${sintesis.titulo}`}>
       <div className="cabeza">
         <span className="origen">
           <svg width="11" height="12" viewBox="-6 -6.5 12 13" aria-hidden="true">
@@ -101,6 +104,20 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alEncender
           {sintesis.auto ? 'Unido solo' : 'Unido'} de {sintesis.de.length} {sintesis.de.length === 1 ? 'nota' : 'notas'}
           {sintesis.auto && (sintesis.editada ? ' · retocado a mano, ya no se rehace' : ' · se rehace al crecer')}
         </span>
+        {!editando && (
+          <button
+            type="button"
+            className="enlace plegar-panel"
+            aria-label={plegada ? 'Desplegar' : 'Replegar'}
+            aria-expanded={!plegada}
+            title={plegada ? 'Desplegar' : 'Replegar'}
+            onClick={() => setPlegada((p) => !p)}
+          >
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M2.5 7.5 6 4l3.5 3.5" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        )}
         <button type="button" className="enlace cerrar-panel" aria-label="Cerrar (Esc)" title="Cerrar (Esc)" onClick={alCerrar}>
           ×
         </button>
@@ -135,7 +152,9 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alEncender
         </>
       ) : (
         <>
-          <h2 className="titulo">{sintesis.titulo}</h2>
+          <h2 className="titulo" onClick={plegada ? () => setPlegada(false) : undefined}>
+            {sintesis.titulo}
+          </h2>
           <div className={rehaciendo ? 'cuerpo rehaciendo' : 'cuerpo'}>
             {bloques(sintesis.texto).map((b, i) =>
               b.tipo === 'parrafo' ? (
