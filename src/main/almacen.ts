@@ -127,6 +127,11 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
 /** Lo más largo que puede ser el porqué de un hilo. */
 export const MAX_MOTIVO = 80
 export const MAX_TITULO = 60
+/**
+ * Lo que mide como mucho un título corto, de una nota o de una síntesis (14/12, él: «no quiero
+ * ver frases largas como para tener que tirar de “…”»). Las notas más largas que esto llevan uno.
+ */
+export const MAX_TITULO_CORTO = 24
 export const MAX_SINTESIS = 4000
 
 export function sintesisAArchivo(s: Sintesis): string {
@@ -210,6 +215,9 @@ export class Almacen {
   private sintesis = new Map<string, Sintesis>()
   private propuestas = new Map<string, Propuesta[]>()
   private descartadas: string[][] = []
+  /** Títulos cortos de las notas largas, con el texto del que salieron: si la nota cambia, se rehacen. */
+  private titulos = new Map<string, { titulo: string; de: string }>()
+  private readonly rutaTitulos: string
   private readonly rutaPropuestas: string
   private readonly rutaDescartadas: string
   /** Mientras se aplica una clasificación: los nombres de antes de juntar o renombrar, y adónde llevan. */
@@ -222,6 +230,7 @@ export class Almacen {
     this.carpetaUniones = join(raiz, 'uniones')
     this.rutaPropuestas = join(raiz, 'propuestas.json')
     this.rutaDescartadas = join(raiz, 'uniones-descartadas.json')
+    this.rutaTitulos = join(raiz, 'titulos.json')
     mkdirSync(this.carpeta, { recursive: true })
     this.cargar()
   }
@@ -292,6 +301,9 @@ export class Almacen {
         if (buenas.length) this.propuestas.set(id, buenas)
       }
     this.descartadas = leerJson<string[][]>(this.rutaDescartadas, []).filter((g) => Array.isArray(g))
+    this.titulos.clear()
+    for (const [id, t] of Object.entries(leerJson<Record<string, { titulo?: unknown; de?: unknown }>>(this.rutaTitulos, {})))
+      if (this.ideas.has(id) && typeof t?.titulo === 'string' && t.titulo && typeof t.de === 'string') this.titulos.set(id, { titulo: t.titulo, de: t.de })
     this.sintesis.clear()
     if (existsSync(this.carpetaUniones))
       for (const nombre of readdirSync(this.carpetaUniones)) {
@@ -311,8 +323,39 @@ export class Almacen {
       temas: this.temas,
       hilos: this.hilos,
       sintesis: [...this.sintesis.values()],
-      propuestas: Object.fromEntries(this.propuestas)
+      propuestas: Object.fromEntries(this.propuestas),
+      titulos: Object.fromEntries([...this.titulos].filter(([id, t]) => this.ideas.get(id)?.texto === t.de).map(([id, t]) => [id, t.titulo]))
     })
+  }
+
+  /** Las notas largas sin título corto (o con uno de un texto que ya cambió). */
+  porTitular(): Idea[] {
+    return [...this.ideas.values()]
+      .filter((i) => i.texto.trim().length > MAX_TITULO_CORTO && this.titulos.get(i.id)?.de !== i.texto)
+      .map((i) => structuredClone(i))
+  }
+
+  ponerTitulos(lista: { id: string; titulo: string }[]): number {
+    let n = 0
+    for (const { id, titulo } of lista) {
+      const idea = this.ideas.get(id)
+      if (!idea || !titulo) continue
+      this.titulos.set(id, { titulo, de: idea.texto })
+      n++
+    }
+    if (n > 0) escribir(this.rutaTitulos, JSON.stringify(Object.fromEntries(this.titulos), null, 2) + '\n')
+    return n
+  }
+
+  /** Las síntesis cuyo título no cabe entero. */
+  sintesisPorTitular(): Sintesis[] {
+    return [...this.sintesis.values()].filter((s) => s.titulo.length > MAX_TITULO_CORTO).map((s) => structuredClone(s))
+  }
+
+  /** El título de una síntesis, acortado por Claude: no cuenta como retoque a mano. */
+  acortarTituloSintesis(id: string, titulo: string): void {
+    const s = this.sintesis.get(id)
+    if (s && titulo) this.escribirSintesis({ ...s, titulo })
   }
 
   /** Una nota, si existe. */

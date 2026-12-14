@@ -22,7 +22,7 @@ import { leerRecordatorio, opcionesAviso, textoAntes } from '../src/shared/recor
 import { interpretarParecidas, promptParecidas } from '../src/main/clasificar'
 import { fijadasPrimero } from '../src/shared/galaxia'
 import { bloques, curva, curvaFija, grupos, hilosDe, ramas, sitioJuntoATema, sitioSintesis, trozos, vecinas } from '../src/shared/red'
-import { buscarHilos, expandir, expandirSiDa, interpretarExpandir, interpretarHilos, interpretarUnir, promptExpandir, promptHilos, promptUnir, unir } from '../src/main/red'
+import { buscarHilos, expandir, expandirSiDa, interpretarExpandir, interpretarHilos, interpretarTitulos, interpretarUnir, promptExpandir, promptHilos, promptTitulos, promptUnir, titular, unir } from '../src/main/red'
 import { sintesisAArchivo, sintesisDeArchivo } from '../src/main/almacen'
 
 let fallos = 0
@@ -899,6 +899,48 @@ async function red(): Promise<void> {
     igual(await unir([...nuevas, ...guardadas], join(carpeta, 'claude'), undefined, falso, 'claude.exe'), { titulo: 'Reforma de la casa', texto: '**Orden.** Cocina.' })
     await lanza(() => unir(nuevas, join(carpeta, 'claude'), undefined, falso, 'claude.exe'), /al menos dos/)
     await lanza(() => interpretarUnir(JSON.stringify({ is_error: false, structured_output: { titulo: '', texto: 'x' } })), /no ha devuelto/)
+  })
+  await prueba('los títulos cortos caben enteros: sin «…» y cortados por palabra si Claude se pasa', async () => {
+    cierto(promptTitulos([{ id: 'a', texto: 'x' }]).includes('24 caracteres'), 'el prompt no dice el límite')
+    cierto(promptUnir(nuevas).includes('24 caracteres'), 'el título de una síntesis no pide caber')
+    const salida = (titulos: unknown): string => JSON.stringify({ is_error: false, structured_output: { titulos } })
+    const t = interpretarTitulos(
+      salida([
+        { id: 'a', titulo: ' «Tutoriales de GDScript.» ' },
+        { id: 'b', titulo: 'Configurar LazyVim como editor externo de Godot' },
+        { id: 'fantasma', titulo: 'No existe' },
+        { id: 'a', titulo: 'Repetido' }
+      ]),
+      [{ id: 'a' }, { id: 'b' }]
+    )
+    igual(t, [
+      { id: 'a', titulo: 'Tutoriales de GDScript' },
+      { id: 'b', titulo: 'Configurar LazyVim como' }
+    ])
+    for (const x of t) cierto(x.titulo.length <= 24, `se pasa: ${x.titulo}`)
+    const falso: Lanzador = async () => salida([{ id: 'a', titulo: 'Atajos de LazyVim' }])
+    igual(await titular([{ id: 'a', texto: 'Hacerme una chuleta propia con los atajos de LazyVim' }], join(carpeta, 'claude'), falso, 'claude.exe'), [{ id: 'a', titulo: 'Atajos de LazyVim' }])
+    igual(await titular([], join(carpeta, 'claude'), falso, 'claude.exe'), [])
+  })
+  await prueba('las notas largas guardan su título corto, que se rehace si cambia su texto', () => {
+    const r2 = join(carpeta, 'red-titulos')
+    const a = new Almacen(r2)
+    const larga = a.guardar('Hacerme una chuleta propia con los atajos de LazyVim', new Date())
+    const corta = a.guardar('Comprar pan', new Date())
+    igual(a.porTitular().map((i) => i.id), [larga.id])
+    a.ponerTitulos([{ id: larga.id, titulo: 'Atajos de LazyVim' }, { id: 'fantasma', titulo: 'x' }])
+    igual(a.porTitular(), [])
+    igual(new Almacen(r2).galaxia().titulos, { [larga.id]: 'Atajos de LazyVim' })
+    a.editar(larga.id, 'Hacerme una chuleta propia con los atajos de Vim y LazyVim')
+    igual(a.galaxia().titulos, {})
+    igual(a.porTitular().map((i) => i.id), [larga.id])
+    // Una síntesis con título largo se acorta sin contar como retocada a mano.
+    const s = a.crearSintesis('De LazyVim a tu primer juego en Godot', 'x', [larga.id, corta.id], new Date(), true)
+    igual(a.sintesisPorTitular().map((x) => x.id), [s.id])
+    a.acortarTituloSintesis(s.id, 'De LazyVim a Godot')
+    const despues = a.galaxia().sintesis!.find((x) => x.id === s.id)!
+    igual([despues.titulo, !!despues.editada, !!despues.auto], ['De LazyVim a Godot', false, true])
+    igual(a.sintesisPorTitular(), [])
   })
   await prueba('las propuestas esperan en su nota, sobreviven al reinicio y se van al aceptar, descartar o borrar', () => {
     const r2 = join(carpeta, 'red-propuestas')

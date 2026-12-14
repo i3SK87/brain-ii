@@ -89,6 +89,8 @@ export interface Galaxia {
   /** La red, por encima de la galaxia (pueden faltar en datos viejos). */
   hilos?: Hilo[]
   sintesis?: Sintesis[]
+  /** El título corto de cada nota larga (por id), resumido por Claude: cabe entero, sin «…». */
+  titulos?: Record<string, string>
   /** Lo que Claude propone para cada nota (por id), esperando a que se acepte o descarte. */
   propuestas?: Record<string, Propuesta[]>
 }

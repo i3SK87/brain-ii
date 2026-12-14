@@ -8,6 +8,8 @@ interface Props {
   usarClaude: boolean
   /** Abrir una de sus notas en la tarjeta. */
   alVer: (id: string) => void
+  /** Con el ratón (o el foco) en una de sus notas: su nodo brilla más en la galaxia; null al salir. */
+  alEncender?: (id: string | null) => void
   alCerrar: () => void
 }
 
@@ -20,7 +22,7 @@ function Linea({ trozos }: { trozos: Trozo[] }): React.JSX.Element {
 }
 
 /** Varias notas unidas en algo mayor: se lee, se edita, se rehace con Claude o se borra. */
-export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alCerrar }: Props): React.JSX.Element {
+export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alEncender, alCerrar }: Props): React.JSX.Element {
   const [editando, setEditando] = useState(false)
   const [titulo, setTitulo] = useState('')
   const [texto, setTexto] = useState('')
@@ -158,9 +160,9 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alCerrar }
                 {notas.map((n) => {
                   const tema = galaxia.temas.find((t) => t.id === n!.temas[0])
                   return (
-                    <button type="button" key={n!.id} className="chip" title={n!.texto} onClick={() => alVer(n!.id)}>
+                    <button type="button" key={n!.id} className="chip" title={n!.texto} onClick={() => alVer(n!.id)} onMouseEnter={() => alEncender?.(n!.id)} onMouseLeave={() => alEncender?.(null)} onFocus={() => alEncender?.(n!.id)} onBlur={() => alEncender?.(null)}>
                       <i style={{ background: tema?.color ?? '#5d5d66' }} />
-                      <span className="corta">{n!.texto}</span>
+                      <span className="corta">{galaxia.titulos?.[n!.id] ?? n!.texto}</span>
                     </button>
                   )
                 })}

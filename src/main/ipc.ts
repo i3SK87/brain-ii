@@ -11,12 +11,14 @@ import { esAntes, type Antes } from '@shared/recordatorios'
 import type { AlmacenAjustes } from './ajustes'
 import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar, Galaxia, Idea } from '@shared/tipos'
-import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, expandir, expandirSiDa, unir } from './red'
+import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, expandir, expandirSiDa, titular, unir } from './red'
 import { ordenPorFecha } from '@shared/galaxia'
 import { grupos, hilosDe } from '@shared/red'
 
 /** Notas que expande Claude sola, como mucho, en cada tanda. */
 const MAX_EXPANDIR_SOLAS = 3
+/** Textos por llamada al resumir títulos (las notas de antes se ponen al día en varias vueltas). */
+const MAX_TITULAR = 60
 /** Un grupo de notas unidas por hilos se une solo a partir de estas notas… */
 const MIN_GRUPO = 3
 /** …y hasta estas: más allá ya no es una cosa sino media galaxia. */
@@ -175,6 +177,23 @@ export function registrarIpc(
     return avisos
   }
 
+  /**
+   * Los títulos cortos: de las notas largas sin él (o cuyo texto cambió) y de las
+   * síntesis cuyo título no cabe. Una sola llamada, como mucho MAX_TITULAR textos.
+   */
+  const hayQueTitular = (): boolean => almacen.porTitular().length > 0 || almacen.sintesisPorTitular().length > 0
+  const titularSolas = async (): Promise<void> => {
+    const textos = [
+      ...almacen.sintesisPorTitular().map((x) => ({ id: `s:${x.id}`, texto: x.titulo })),
+      ...almacen.porTitular().map((i) => ({ id: i.id, texto: i.texto }))
+    ].slice(0, MAX_TITULAR)
+    if (textos.length === 0) return
+    const lista = await titular(textos, carpetaClaude)
+    almacen.ponerTitulos(lista.filter((x) => !x.id.startsWith('s:')))
+    for (const x of lista) if (x.id.startsWith('s:')) almacen.acortarTituloSintesis(x.id.slice(2), x.titulo)
+    cambio()
+  }
+
   /** La red, tras clasificar unas notas: hilos, expandir y unir, todo solo. Devuelve los avisos. */
   const crecer = async (ids: string[]): Promise<string[]> => {
     const avisos: string[] = []
@@ -189,6 +208,8 @@ export function registrarIpc(
     if (expandidas > 0) avisos.push(expandidas === 1 ? 'Claude propone ideas para una nota.' : `Claude propone ideas para ${expandidas} notas.`)
     poner({ fase: 'clasificando', cuantas: ids.length, que: 'Uniendo notas…' })
     avisos.push(...(await unirSolas()))
+    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Resumiendo títulos…' })
+    await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
     return avisos
   }
 
@@ -198,6 +219,8 @@ export function registrarIpc(
    * nuevas. Si falla, se reintenta en el próximo arranque.
    */
   let redInicialFallida = false
+  /** Si resumir los títulos falla sin nada que clasificar, no se reintenta hasta el próximo arranque. */
+  let titularFallido = false
   const tejerInicial = async (): Promise<void> => {
     const g = almacen.galaxia()
     const ids = g.ideas
@@ -233,7 +256,24 @@ export function registrarIpc(
       return true
     }
     const pendientes = almacen.porClasificar()
-    if (pendientes.length === 0) return false
+    if (pendientes.length === 0) {
+      // Nada que clasificar, pero quizá títulos por resumir (las notas de antes de la 0.22.0).
+      if (titularFallido || !hayQueTitular()) return false
+      poner({ fase: 'clasificando', cuantas: 0, que: 'Resumiendo títulos…' })
+      void titularSolas()
+        .catch((e: unknown) => {
+          titularFallido = true
+          console.error('[títulos]', e)
+        })
+        .finally(() => {
+          poner({ fase: 'quieto' })
+          if (otraVez) {
+            otraVez = false
+            empezar()
+          }
+        })
+      return true
+    }
     poner({ fase: 'clasificando', cuantas: pendientes.length })
     // No se espera: el progreso llega por `clasificar:cambio` y `galaxia:cambio`.
     void clasificar(almacen.galaxia().temas, pendientes, carpetaClaude)

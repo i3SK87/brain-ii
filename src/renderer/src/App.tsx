@@ -182,6 +182,9 @@ export function App(): React.JSX.Element {
   /** Eligiendo notas para unirlas: al pulsar una nota, entra o sale. */
   /** La síntesis abierta en su panel. */
   const [abierta, setAbierta] = useState<string | null>(null)
+  /** La nota de «Unida a» o «Sale de» con el ratón encima: su nodo brilla más (14/12). */
+  const [encendida, setEncendida] = useState<string | null>(null)
+  useEffect(() => setEncendida(null), [sel, abierta])
   const [foco, setFoco] = useState<string | null>(null)
   const [consulta, setConsulta] = useState('')
   const [arrastrando, setArrastrando] = useState(false)
@@ -817,8 +820,14 @@ export function App(): React.JSX.Element {
             transform={`translate(${n.x.toFixed(1)} ${n.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
             onClick={() => pulsarNota(n.id)}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarNota(n.id)}
-            style={{ opacity: n.o, transition: 'opacity .6s ease' }}
+            style={{ opacity: encendida === n.id ? 1 : n.o, transition: 'opacity .6s ease' }}
           >
+            {encendida === n.id && (
+              <g className="encendida" aria-hidden="true">
+                <circle r={26} fill={n.color} fillOpacity={0.22} />
+                <circle r={12} fill="none" stroke={n.color} strokeWidth={1.6} />
+              </g>
+            )}
             <circle r={n.fijada ? 17 : 14} fill={n.color} style={{ fillOpacity: n.hecha ? 0 : n.fijada ? 0.26 : 0.1, transition: 'fill 1s ease' }} />
             {n.fijada && !n.hecha && <circle r={7} fill={n.color} fillOpacity={0.35} />}
             <circle
@@ -1037,6 +1046,7 @@ export function App(): React.JSX.Element {
             setAbierta(null)
             setSel(id)
           }}
+          alEncender={setEncendida}
           alCerrar={() => setAbierta(null)}
         />
       )}
@@ -1052,11 +1062,13 @@ export function App(): React.JSX.Element {
           alBorrar={borrarIdea}
           parecida={parecida}
           alVer={setSel}
+          alEncender={setEncendida}
           red={{
             hilos: ideaSel
               ? hilosDe(galaxia, ideaSel.id).map((h) => {
                   const otra = galaxia.ideas.find((i) => i.id === h.otra)!
-                  return { otra, motivo: h.motivo, color: galaxia.temas.find((t) => t.id === otra.temas[0])?.color ?? '#5d5d66' }
+                  // Con su título corto, si es larga: entera, sin «…» (14/12).
+                  return { otra: { ...otra, texto: galaxia.titulos?.[otra.id] ?? otra.texto }, motivo: h.motivo, color: galaxia.temas.find((t) => t.id === otra.temas[0])?.color ?? '#5d5d66' }
                 })
               : [],
             usarClaude,

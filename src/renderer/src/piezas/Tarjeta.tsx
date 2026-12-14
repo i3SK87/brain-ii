@@ -37,6 +37,8 @@ interface Props {
   parecida: { id: string; tema: string | null } | null
   /** Abrir otra nota en la tarjeta. */
   alVer: (id: string) => void
+  /** Con el ratón (o el foco) en una nota unida: su nodo brilla más en la galaxia; null al salir. */
+  alEncender?: (id: string | null) => void
   /** La red: sus hilos y lo que propone Claude al expandirla. */
   red: {
     hilos: Array<{ otra: Idea; motivo: string; color: string }>
@@ -55,7 +57,7 @@ interface Props {
 const HILOS_VISIBLES = 4
 
 /** La tarjeta de abajo a la derecha: la idea elegida, con Editar y Borrar. */
-export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, red }: Props): React.JSX.Element | null {
+export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, red }: Props): React.JSX.Element | null {
   /** Enseñar todos los hilos, no solo los primeros. */
   const [todos, setTodos] = useState(false)
   /** Aceptando una propuesta: no se puede pulsar otra a la vez. */
@@ -329,7 +331,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
           {(todos ? red.hilos : red.hilos.slice(0, HILOS_VISIBLES)).map((h) => (
             <div className="hilo" key={h.otra.id}>
               <i style={{ background: h.color }} />
-              <button type="button" className="ir" title="Abrir esa nota" onClick={() => alVer(h.otra.id)}>
+              <button type="button" className="ir" title="Abrir esa nota" onClick={() => alVer(h.otra.id)} onMouseEnter={() => alEncender?.(h.otra.id)} onMouseLeave={() => alEncender?.(null)} onFocus={() => alEncender?.(h.otra.id)} onBlur={() => alEncender?.(null)}>
                 <span className="t">{h.otra.texto || 'Nota de voz'}</span>
                 {h.motivo && <span className="m">{h.motivo}</span>}
               </button>

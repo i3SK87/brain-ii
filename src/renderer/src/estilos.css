@@ -71,6 +71,11 @@ kbd { font: 400 inherit var(--mono); border: 1px solid var(--borde-fuerte); bord
 .tarjeta .fecha { font: 400 11px var(--mono); color: var(--apagado); }
 .tarjeta .texto { font: 400 14px/1.55 var(--mono); color: var(--texto); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
 .tarjeta.vacia { width: auto; }
+/* Siempre del mismo alto (14/12, él: que cambie de tamaño le molesta al pasar de nota en nota):
+   las flechas no se mueven; lo que no cabe, se desplaza dentro. */
+.tarjeta:not(.vacia) { height: min(400px, calc(100vh - 110px)); }
+.tarjeta > * { flex-shrink: 0; }
+.tarjeta .pie { margin-top: auto !important; }
 .tarjeta .pista { font: 400 12px var(--mono); color: var(--apagado); }
 .chips { display: flex; flex-wrap: wrap; gap: 12px; }
 .chip { display: flex; align-items: center; gap: 6px; font: 400 11px var(--mono); color: var(--claro); }
@@ -123,6 +128,9 @@ button.chip:focus-visible { outline: 1px solid var(--claro); }
 button.chip:disabled { cursor: default; }
 .tarjeta .fecha .hecha { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; color: #6fd08c; vertical-align: -1px; animation: pop .45s ease-out; }
 .check-hecha { transform-box: fill-box; transform-origin: center; animation: pop .45s ease-out; }
+/* El nodo de una nota unida con el ratón encima en la tarjeta: se enciende y late. */
+.encendida { animation: encender .25s ease-out, late 1.6s ease-in-out .25s infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes encender { from { opacity: 0; transform: scale(.5) } to { opacity: 1; transform: scale(1) } }
 @keyframes pop { 0% { transform: scale(0); opacity: 0 } 60% { transform: scale(1.3); opacity: 1 } 100% { transform: scale(1) } }
 .tarjeta .elegir { display: flex; flex-direction: column; gap: 6px; }
 .tarjeta .elegir input { height: 30px; padding: 0 10px; background: #0f0f12; border: 1px solid var(--borde-fuerte); border-radius: 7px; color: var(--texto); font: 400 12px var(--mono); }
@@ -371,6 +379,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
   .zoom { right: 12px; }
 
   .tarjeta { left: 12px; right: 12px; bottom: 60px; width: auto; max-height: calc(100vh - 136px); }
+  .tarjeta:not(.vacia) { height: min(400px, calc(100vh - 136px)); }
   .tarjeta.vacia { left: auto; bottom: 14px; }
   .ajustes { right: 12px; width: min(330px, calc(100vw - 24px)); }
   .sintesis { right: 12px; bottom: 60px; max-width: calc(100vw - 24px); }
