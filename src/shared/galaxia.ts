@@ -121,6 +121,8 @@ export interface Linea {
   y2: number
   color: string
   op: number
+  /** La nota de la que sale (en las rectas de nota a tema). */
+  idea?: string
 }
 
 export interface Escena {
@@ -314,7 +316,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
     const op = (p >= 1 ? (dentro(temasValidos) && brilla(idea.id) ? 0.3 : 0.04) : 0) * (hecha ? APAGADA : 1)
     for (const id of temasValidos) {
       const c = enPantalla.get(id)!
-      lineas.push({ x1: x, y1: y, x2: c.x, y2: c.y, color: galaxia.temas[indice.get(id)!].color, op })
+      lineas.push({ x1: x, y1: y, x2: c.x, y2: c.y, color: galaxia.temas[indice.get(id)!].color, op, idea: idea.id })
     }
   }
 

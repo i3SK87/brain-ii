@@ -470,7 +470,8 @@ export function App(): React.JSX.Element {
     const { d } = curvaFija(a, b, guia(a), guia(b), esc.sol, radioSol, clave)
     // Se apagan con sus notas (al elegir un tema o al buscar), y brillan si su nota está abierta.
     // Con una síntesis abierta, casi apagados: manda la síntesis (14/12, pedido por él).
-    const op = activo ? 0.75 : sel ? 0.1 : abierta ? 0.04 : 0.24 * Math.min(a.o, b.o)
+    // Con una nota abierta, igual: solo destacan las suyas (15/12, él: «pinchar en cualquier nodo»).
+    const op = activo ? 0.75 : sel || abierta ? 0.04 : 0.24 * Math.min(a.o, b.o)
     return [{ clave, d, activo, op }]
   })
   // Lo que no debe tapar una síntesis: las notas y los
@@ -506,7 +507,7 @@ export function App(): React.JSX.Element {
     const curvas = notas.map((n) => {
       const g = guia(n!)
       const propia = !tema || n!.temas[0] === casa
-      return curvaFija(sitio, n!, propia ? g : tema.fijo, g, esc.sol, radioSol, `${s.id}|${n!.id}`, 0.06).d
+      return { d: curvaFija(sitio, n!, propia ? g : tema.fijo, g, esc.sol, radioSol, `${s.id}|${n!.id}`, 0.06).d, nota: n!.id }
     })
     const o = foco ? (notas.some((n) => n!.o > 0.5) ? 1 : 0.25) : 1
     // El nombre, al lado del hexágono y hacia fuera del tema: debajo pisaba las notas.
@@ -748,7 +749,7 @@ export function App(): React.JSX.Element {
         </g>
 
         {esc.rayos.map((r, i) => (
-          <line key={i} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke={r.color} strokeWidth="1.2" style={{ strokeOpacity: abierta ? r.op * 0.15 : r.op, transition: 'stroke-opacity .6s ease' }} />
+          <line key={i} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke={r.color} strokeWidth="1.2" style={{ strokeOpacity: abierta || sel ? r.op * 0.15 : r.op, transition: 'stroke-opacity .6s ease' }} />
         ))}
 
         <g
@@ -766,7 +767,7 @@ export function App(): React.JSX.Element {
         </g>
 
         {esc.lineas.map((l, i) => (
-          <line key={i} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={l.color} strokeWidth="1" style={{ strokeOpacity: abierta ? l.op * 0.12 : l.op, transition: 'stroke-opacity .6s ease' }} />
+          <line key={i} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={l.color} strokeWidth="1" style={{ strokeOpacity: abierta || (sel && l.idea !== sel) ? l.op * 0.12 : l.op, transition: 'stroke-opacity .6s ease' }} />
         ))}
 
         {/* La red: los hilos entre notas, curvos y punteados, por encima de las rectas de los temas. */}
@@ -786,8 +787,18 @@ export function App(): React.JSX.Element {
           ))}
         {modo === 'galaxia' &&
           sintesisPintadas.map((s) =>
-            s.curvas.map((d, k) => (
-              <path key={`${s.id}-${k}`} d={d} fill="none" stroke={ORO} strokeWidth={2} strokeDasharray="0 5" strokeLinecap="round" style={{ strokeOpacity: s.abierta ? 0.9 : abierta ? 0.06 : 0.35, transition: 'stroke-opacity .4s ease' }} aria-hidden="true" />
+            s.curvas.map(({ d, nota }, k) => (
+              <path
+                key={`${s.id}-${k}`}
+                d={d}
+                fill="none"
+                stroke={ORO}
+                strokeWidth={2}
+                strokeDasharray="0 5"
+                strokeLinecap="round"
+                style={{ strokeOpacity: s.abierta ? 0.9 : abierta ? 0.06 : sel ? (nota === sel ? 0.7 : 0.06) : 0.35, transition: 'stroke-opacity .4s ease' }}
+                aria-hidden="true"
+              />
             ))
           )}
 
