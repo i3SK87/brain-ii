@@ -321,19 +321,8 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta .fantasma button:hover:not(:disabled) { background: #1c1c21; color: var(--texto); }
 .tarjeta .fantasma button:disabled { opacity: .4; cursor: default; }
 .tarjeta .fantasma button:focus-visible { outline: 1px solid var(--claro); }
-.tarjeta .pie .red-acciones { display: flex; margin-right: auto; margin-left: -8px; }
-.enlace.red { color: #f0c674; }
-.enlace.red:hover { color: #ffe0a0; }
 .enlace:disabled { opacity: .4; cursor: default; }
 
-.unir-barra { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 48px); padding: 7px 8px 7px 16px; background: var(--panel); border: 1px solid var(--borde-fuerte); border-radius: 10px; font: 400 12px var(--mono); color: var(--claro); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
-.unir-barra .pista { color: var(--apagado); }
-.unir-barra .error { color: var(--aviso); font-size: 11px; }
-.unir-barra .enlace { height: 30px; }
-.boton-unir { height: 30px; padding: 0 14px; background: #f0c674; color: var(--fondo); border: 0; border-radius: 7px; font: 600 12px var(--mono); cursor: pointer; white-space: nowrap; }
-.boton-unir:disabled { background: #2a2a30; color: var(--apagado); cursor: default; }
-.boton-unir[aria-busy='true'] { background: #f0c674; color: var(--fondo); opacity: .7; }
-.boton-unir:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
 
 .sintesis { position: absolute; right: 24px; top: 78px; bottom: 22px; z-index: 2; width: 420px; max-width: calc(100vw - 48px); padding: 18px 20px 14px; background: var(--panel); border: 1px solid var(--borde-fuerte); border-radius: 12px; display: flex; flex-direction: column; gap: 12px; user-select: text; overflow: hidden; }
 .sintesis .cabeza { display: flex; align-items: center; justify-content: space-between; }

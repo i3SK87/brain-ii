@@ -349,16 +349,6 @@ export function registrarIpc(
     trasGuardar()
     return idea
   })
-  manejar('red:unir', async (ids: string[]) => {
-    conClaude()
-    const g = almacen.galaxia()
-    const notas = (Array.isArray(ids) ? ids.map(String) : []).map((id) => g.ideas.find((i) => i.id === id)).filter((i) => !!i && i.texto.trim())
-    if (notas.length < 2) throw new Error('Elige al menos dos notas con texto.')
-    const hecho = await unir(notas.map((i) => comoNota(i!, g)), carpetaClaude)
-    const s = almacen.crearSintesis(hecho.titulo, hecho.texto, notas.map((i) => i!.id))
-    cambio()
-    return s
-  })
   /** Otra versión de una síntesis, con otro enfoque. */
   manejar('red:rehacer', async (id: string) => {
     conClaude()

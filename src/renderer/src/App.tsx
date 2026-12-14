@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { EstadoClasificar, Galaxia, Idea, Propuesta } from '@shared/tipos'
-import { acortar, curva, hilosDe, ramas as abanico, sitioSintesis, vecinas, type Caja } from '@shared/red'
+import { acortar, curva, hilosDe, ramas as abanico, sitioSintesis, type Caja } from '@shared/red'
 import { PanelSintesis } from './piezas/PanelSintesis'
 import {
   ALTO,
@@ -161,7 +161,6 @@ export function App(): React.JSX.Element {
    */
   const [ramas, setRamas] = useState<{ origen: string; cargando: boolean; error: string | null; vistas: string[] } | null>(null)
   /** Eligiendo notas para unirlas: al pulsar una nota, entra o sale. */
-  const [uniendo, setUniendo] = useState<{ ids: string[]; cargando: boolean; error: string | null } | null>(null)
   /** La síntesis abierta en su panel. */
   const [abierta, setAbierta] = useState<string | null>(null)
   const [foco, setFoco] = useState<string | null>(null)
@@ -270,7 +269,6 @@ export function App(): React.JSX.Element {
   // Una síntesis borrada (o una nota que ya no está en la unión) no se queda colgando.
   useEffect(() => {
     setAbierta((a) => (a && !galaxia.sintesis?.some((s) => s.id === a) ? null : a))
-    setUniendo((u) => (u ? { ...u, ids: u.ids.filter((id) => galaxia.ideas.some((i) => i.id === id)) } : u))
   }, [galaxia])
 
   /** Pide a Claude ideas que salgan de una nota; `vistas`, lo ya propuesto (para no repetir). */
@@ -293,26 +291,8 @@ export function App(): React.JSX.Element {
     }
   }, [])
 
-  const unirElegidas = async (): Promise<void> => {
-    if (!uniendo || uniendo.ids.length < 2) return
-    setUniendo({ ...uniendo, cargando: true, error: null })
-    try {
-      const s = await window.brain.red.unir(uniendo.ids)
-      setUniendo(null)
-      setSel(null)
-      setAbierta(s.id)
-    } catch (e) {
-      setUniendo((u) => (u ? { ...u, cargando: false, error: e instanceof Error ? e.message : String(e) } : u))
-    }
-  }
-
-  /** Al pulsar una nota: se abre, o, si se están eligiendo notas para unir, entra o sale de la unión. */
+  /** Al pulsar una nota: se abre (y se cierra la síntesis que hubiera). */
   const pulsarNota = (id: string): void => {
-    if (uniendo) {
-      // Con la forma de función: dos clics seguidos no se pisan.
-      setUniendo((u) => (!u || u.cargando ? u : { ...u, error: null, ids: u.ids.includes(id) ? u.ids.filter((x) => x !== id) : [...u.ids, id] }))
-      return
-    }
     setAbierta(null)
     setSel(id)
   }
@@ -476,7 +456,7 @@ export function App(): React.JSX.Element {
   const pensandoSel = !!ramas && ramas.origen === sel && ramas.cargando
   const origenRamas = sel && (propuestasSel.length > 0 || pensandoSel) ? enEscena.get(sel) : undefined
   const ramasPintadas =
-    origenRamas && modo === 'galaxia' && !uniendo
+    origenRamas && modo === 'galaxia'
       ? {
           origen: origenRamas as Punto,
           color: origenRamas.gris ? '#b8b8c0' : origenRamas.color,
@@ -485,7 +465,7 @@ export function App(): React.JSX.Element {
         }
       : null
   const brotes =
-    modo === 'galaxia' && !uniendo
+    modo === 'galaxia'
       ? Object.entries(galaxia.propuestas ?? {}).flatMap(([id, lista]) => {
           const n = id === sel ? undefined : enEscena.get(id)
           if (!n || lista.length === 0) return []
@@ -593,7 +573,7 @@ export function App(): React.JSX.Element {
   const alSoltar = (): void => {
     // Un clic en un hueco (sin arrastrar) cierra la nota abierta, salvo que se esté editando.
     // Eligiendo notas para unir, un clic en un hueco no cierra nada.
-    if (arrastre.current && !arrastre.current.movido && !uniendo && !document.querySelector('.tarjeta textarea, .sintesis textarea')) {
+    if (arrastre.current && !arrastre.current.movido && !document.querySelector('.tarjeta textarea, .sintesis textarea')) {
       setSel(null)
       setAbierta(null)
     }
@@ -655,7 +635,6 @@ export function App(): React.JSX.Element {
       else if (e.key === 'ArrowLeft') pasar(-1)
       else if (e.key === 'Escape') {
         if (ajustes) setAjustes(false)
-        else if (uniendo) setUniendo(null)
         else if (abierta) setAbierta(null)
         else if (sel) setSel(null)
         else if (modo === 'lista') setModo('galaxia')
@@ -665,7 +644,7 @@ export function App(): React.JSX.Element {
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [zoom, encuadrar, pasar, enfocar, sel, ajustes, modo, ramas, uniendo, abierta])
+  }, [zoom, encuadrar, pasar, enfocar, sel, ajustes, modo, ramas, abierta])
 
   const temaFoco = galaxia.temas.find((x) => x.id === foco)
   const sintesisAbierta = abierta ? (galaxia.sintesis?.find((s) => s.id === abierta) ?? null) : null
@@ -778,11 +757,6 @@ export function App(): React.JSX.Element {
             {sel === n.id && <circle r={9} fill="none" stroke="#e6e6ea" strokeWidth={1.2} />}
           </g>
         ))}
-        {/* Eligiendo notas para unir: las elegidas, con un anillo dorado. */}
-        {uniendo &&
-          esc.ideas
-            .filter((n) => uniendo.ids.includes(n.id))
-            .map((n) => <circle key={`u-${n.id}`} cx={n.x} cy={n.y} r={10} fill="none" stroke={ORO} strokeWidth={1.5} aria-hidden="true" />)}
         {/* Ideas esperando en otras notas: puntitos tenues alrededor. */}
         {brotes.map((b) => (
           <circle key={b.clave} cx={b.x} cy={b.y} r={1.8} fill={b.color} style={{ opacity: 0.55 * Math.min(1, b.o) }} aria-hidden="true" />
@@ -965,23 +939,7 @@ export function App(): React.JSX.Element {
 
       {ajustes && <Ajustes usarClaude={usarClaude} ocultarHechas={ocultarHechas} alCerrar={cerrarAjustes} />}
 
-      {uniendo && (
-        <div className="unir-barra" role="group" aria-label="Unir notas">
-          <span className="cuenta-unir">
-            {uniendo.ids.length === 1 ? '1 nota elegida' : `${uniendo.ids.length} notas elegidas`}
-            <span className="pista"> · pulsa notas para añadirlas o quitarlas</span>
-          </span>
-          {uniendo.error && <span className="error">{uniendo.error}</span>}
-          <button type="button" className="enlace" disabled={uniendo.cargando} onClick={() => setUniendo(null)}>
-            Cancelar
-          </button>
-          <button type="button" className="boton-unir" disabled={uniendo.ids.length < 2 || uniendo.cargando} aria-busy={uniendo.cargando} onClick={() => void unirElegidas()}>
-            {uniendo.cargando ? 'Uniendo…' : 'Unir con Claude'}
-          </button>
-        </div>
-      )}
-
-      {usarClaude && !uniendo && (
+      {usarClaude && (
         <div className="clasificar">
           <span className={clas.fase === 'error' ? 'estado error' : 'estado'} role="status">
             {textoEstado(clas)}
@@ -1020,7 +978,7 @@ export function App(): React.JSX.Element {
         />
       )}
 
-      {!sintesisAbierta && !uniendo && (
+      {!sintesisAbierta && (
         <Tarjeta
           idea={ideaSel}
           temas={galaxia.temas}
@@ -1043,7 +1001,6 @@ export function App(): React.JSX.Element {
               ideaSel && (propuestasSel.length > 0 || (ramas && ramas.origen === ideaSel.id))
                 ? { propuestas: pensandoSel ? [] : propuestasSel, cargando: pensandoSel, error: ramas && ramas.origen === ideaSel.id ? ramas.error : null }
                 : null,
-            alExpandir: () => ideaSel && void expandir(ideaSel.id, []),
             alOtras: () => ideaSel && void expandir(ideaSel.id, [...(ramas && ramas.origen === ideaSel.id ? ramas.vistas : []), ...propuestasSel.map((p) => p.texto)]),
             alAceptar: async (p) => {
               if (ideaSel) await aceptar(ideaSel.id, p)
@@ -1055,12 +1012,6 @@ export function App(): React.JSX.Element {
             alCerrarRamas: () => {
               if (ideaSel) void window.brain.red.descartar(ideaSel.id, null)
               setRamas(null)
-            },
-            alUnir: () => {
-              if (!ideaSel) return
-              setRamas(null)
-              setUniendo({ ids: vecinas(galaxia, ideaSel.id), cargando: false, error: null })
-              setSel(null)
             }
           }}
         />

@@ -43,13 +43,11 @@ interface Props {
     usarClaude: boolean
     /** Lo propuesto al expandir esta nota, si se ha pedido. */
     ramas: { propuestas: Propuesta[]; cargando: boolean; error: string | null } | null
-    alExpandir: () => void
     alOtras: () => void
     alAceptar: (p: Propuesta) => Promise<void>
     alDescartar: (p: Propuesta) => void
     alAceptarTodas: () => Promise<void>
     alCerrarRamas: () => void
-    alUnir: () => void
   }
 }
 
@@ -472,16 +470,6 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
           </>
         ) : (
           <>
-            {red.usarClaude && idea.texto && (
-              <span className="red-acciones">
-                <button type="button" className="enlace red" title="Que Claude proponga ideas que salgan de esta" onClick={red.alExpandir}>
-                  Expandir
-                </button>
-                <button type="button" className="enlace red" title="Elegir notas y que Claude las una en algo mayor" onClick={red.alUnir}>
-                  Unir
-                </button>
-              </span>
-            )}
             <button type="button" className={confirmar ? 'enlace peligro' : 'enlace'} onClick={() => void borrar()}>
               {confirmar ? '¿Seguro? Pulsa otra vez' : 'Borrar'}
             </button>
