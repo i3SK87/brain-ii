@@ -24,6 +24,12 @@ const PY = 0.69
 /** La columna de las ideas sin clasificar, a la izquierda, centrada en alto. */
 const FILA_X = 56
 const FILA_ALTO = 540
+/**
+ * Lo que gira cada cúmulo (radianes por segundo de su fase): todos sus anillos a la
+ * vez, como una pieza (14/12). Antes cada anillo iba a 6/r y los de dentro corrían
+ * más: las notas cambiaban de distancia entre sí sin parar y sus hilos ondulaban.
+ */
+const GIRO_CUMULO = 6 / 50
 /** Lo que tarda una idea recién clasificada en llegar a su órbita. */
 export const VIAJE = 1.6
 const ANILLOS = [
@@ -83,6 +89,8 @@ export interface TemaEnEscena extends Punto {
   o: number
   /** Lo que ocupa su cúmulo en pantalla. */
   radio: number
+  /** Su centro sin el vaivén: solo gira con toda la galaxia. Guía la forma de los hilos. */
+  fijo: Punto
 }
 
 export interface IdeaEnEscena extends Punto {
@@ -100,6 +108,8 @@ export interface IdeaEnEscena extends Punto {
   fijada: boolean
   /** Si está en la fila de abajo, su sitio en ella. */
   hueco: number | null
+  /** Sus temas (los que existen); vacío si espera a clasificarse. */
+  temas: string[]
 }
 
 export interface Linea {
@@ -255,7 +265,7 @@ function disponer(galaxia: Galaxia, temaId: string, base: Punto, reloj: Reloj): 
   const lista = anillos(suyas.length, 42, 20)
   lista.forEach((anillo, m) => {
     for (let q = 0; q < anillo.n; q++, j++) {
-      const a = (q * 2 * Math.PI) / anillo.n + m * 0.7 + fase * (6 / anillo.r)
+      const a = (q * 2 * Math.PI) / anillo.n + m * 0.7 + fase * GIRO_CUMULO
       const r = anillo.r * abre
       ideas.push({ idea: suyas[j], p: { x: base.x + Math.cos(a) * r, y: base.y + Math.sin(a) * r } })
     }
@@ -276,7 +286,8 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
   const aPantalla = k * camara.z * PX
 
   const indice = new Map(galaxia.temas.map((x, i) => [x.id, i]))
-  const centros = centrosTemas(galaxia.temas.length).map((c, j) => mecer(c, j, t))
+  const quietos = centrosTemas(galaxia.temas.length)
+  const centros = quietos.map((c, j) => mecer(c, j, t))
   const enPlano = new Map(galaxia.temas.map((x, j) => [x.id, centros[j]]))
   const enPantalla = new Map(galaxia.temas.map((x, j) => [x.id, pantalla(centros[j])]))
   const dentro = (temas: string[]): boolean => !foco || temas.includes(foco)
@@ -297,7 +308,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
     const color = gris ? '#5d5d66' : galaxia.temas[indice.get(temasValidos[0])!].color
     const hecha = !!idea.hecha
     const o = (dentro(temasValidos) ? 1 : 0.12) * (brilla(idea.id) ? 1 : 0.15) * (hecha ? APAGADA : 1)
-    ideas.push({ id: idea.id, x, y, color, r: gris ? 3.5 : 4.5, o, gris, hecha, voz: !!idea.audio, fijada: !!idea.fijada, hueco: null })
+    ideas.push({ id: idea.id, x, y, color, r: gris ? 3.5 : 4.5, o, gris, hecha, voz: !!idea.audio, fijada: !!idea.fijada, hueco: null, temas: temasValidos })
     const op = (p >= 1 ? (dentro(temasValidos) && brilla(idea.id) ? 0.3 : 0.04) : 0) * (hecha ? APAGADA : 1)
     for (const id of temasValidos) {
       const c = enPantalla.get(id)!
@@ -330,7 +341,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
     const abre = 1 + APERTURA * Math.max(...v.map((id) => reloj.abiertos[id] ?? 0))
     const r0 = 22 + (mixtas % 2) * 8
     const r = r0 * abre
-    const a = mixtas * 2.399 + (reloj.fases[v[0]] ?? t) * (6 / r0)
+    const a = mixtas * 2.399 + (reloj.fases[v[0]] ?? t) * GIRO_CUMULO
     mixtas++
     colocar(idea, v, pantalla({ x: base.x + Math.cos(a) * r, y: base.y + Math.sin(a) * r }))
   }
@@ -340,13 +351,13 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
   pendientes.forEach((idea, h) => {
     const p = huecoFila(h, pendientes.length, t)
     const o = (foco ? 0.35 : 1) * (brilla(idea.id) ? 1 : 0.15) * (idea.hecha ? APAGADA : 1)
-    ideas.push({ id: idea.id, ...p, color: '#5d5d66', r: 3.5, o, gris: true, hecha: !!idea.hecha, voz: !!idea.audio, fijada: !!idea.fijada, hueco: h })
+    ideas.push({ id: idea.id, ...p, color: '#5d5d66', r: 3.5, o, gris: true, hecha: !!idea.hecha, voz: !!idea.audio, fijada: !!idea.fijada, hueco: h, temas: [] })
   })
   // Una idea con temas que ya no existen se trata como pendiente; aquí no llega nunca, pero por si acaso.
   for (const idea of ordenadas) {
     if (validosDe(idea).length === 0 && idea.temas.length > 0) {
       const p = huecoFila(pendientes.length, pendientes.length + 1, t)
-      ideas.push({ id: idea.id, ...p, color: '#5d5d66', r: 3.5, o: 1, gris: true, hecha: !!idea.hecha, voz: !!idea.audio, fijada: !!idea.fijada, hueco: pendientes.length })
+      ideas.push({ id: idea.id, ...p, color: '#5d5d66', r: 3.5, o: 1, gris: true, hecha: !!idea.hecha, voz: !!idea.audio, fijada: !!idea.fijada, hueco: pendientes.length, temas: [] })
     }
   }
 
@@ -357,7 +368,8 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
     color: x.color,
     ...enPantalla.get(x.id)!,
     o: (!foco || foco === x.id ? 1 : 0.25) * (temaVisible(x.id) ? 1 : 0.3),
-    radio: radioTema.get(x.id) ?? 30
+    radio: radioTema.get(x.id) ?? 30,
+    fijo: pantalla(quietos[indice.get(x.id)!])
   }))
 
   const sol = pantalla({ x: 0, y: 0 })

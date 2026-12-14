@@ -21,7 +21,7 @@ import { buscarAviso, textoAviso } from '../src/shared/avisos'
 import { leerRecordatorio, opcionesAviso, textoAntes } from '../src/shared/recordatorios'
 import { interpretarParecidas, promptParecidas } from '../src/main/clasificar'
 import { fijadasPrimero } from '../src/shared/galaxia'
-import { bloques, curva, grupos, hilosDe, ramas, sitioSintesis, trozos, vecinas } from '../src/shared/red'
+import { bloques, curva, curvaFija, grupos, hilosDe, ramas, sitioJuntoATema, sitioSintesis, trozos, vecinas } from '../src/shared/red'
 import { buscarHilos, expandir, expandirSiDa, interpretarExpandir, interpretarHilos, interpretarUnir, promptExpandir, promptHilos, promptUnir, unir } from '../src/main/red'
 import { sintesisAArchivo, sintesisDeArchivo } from '../src/main/almacen'
 
@@ -769,6 +769,43 @@ async function red(): Promise<void> {
     // Lejos de la calavera, la curva suave de siempre.
     const lejos = curva({ x: 0, y: 0 }, { x: 100, y: 0 }, 0.18, sol)
     igual(Math.round(Math.abs(lejos.medio.y)), 9)
+  })
+  await prueba('un hilo no cambia de forma mientras sus notas giran: lo guían sus temas', () => {
+    const sol = { x: 640, y: 400 }
+    const ta = { x: 300, y: 380 }
+    const tb = { x: 980, y: 380 }
+    // Dos temas a los lados con la calavera en medio: el arco va siempre por el mismo lado
+    // y con la misma fuerza, aunque las notas den vueltas alrededor de sus temas.
+    const fuerzas = new Set<string>()
+    for (let g = 0; g < 360; g += 15) {
+      const r = (g * Math.PI) / 180
+      const a = { x: ta.x + Math.cos(r) * 50, y: ta.y + Math.sin(r) * 50 }
+      const b = { x: tb.x + Math.cos(r) * 50, y: tb.y + Math.sin(r) * 50 }
+      const c = curvaFija(a, b, ta, tb, sol, 150, 'x|y')
+      const mx = (a.x + b.x) / 2
+      const my = (a.y + b.y) / 2
+      const largo = Math.hypot(b.x - a.x, b.y - a.y)
+      // La calavera queda por debajo de la recta: el arco, por arriba.
+      cierto(c.medio.y < my, `cambia de lado a ${g}°`)
+      fuerzas.add((Math.hypot(c.control.x - mx, c.control.y - my) / largo).toFixed(4))
+    }
+    igual(fuerzas.size, 1)
+    // Dos notas del mismo tema: arco suave, siempre hacia el mismo lado para el mismo hilo.
+    const t = { x: 300, y: 300 }
+    const uno = curvaFija({ x: 260, y: 300 }, { x: 340, y: 300 }, t, t, sol, 150, 'p|q')
+    const otro = curvaFija({ x: 300, y: 260 }, { x: 300, y: 340 }, t, t, sol, 150, 'p|q')
+    igual(Math.round(Math.abs(uno.medio.y - 300)), 7)
+    igual(Math.sign(uno.control.y - 300), Math.sign(-(otro.control.x - 300)))
+  })
+  await prueba('una síntesis va junto a su tema, por fuera de su cúmulo y lejos de la calavera', () => {
+    const sol = { x: 640, y: 400 }
+    const p = sitioJuntoATema({ x: 940, y: 400 }, 60, sol, 0, 1)
+    igual([Math.round(p.x), Math.round(p.y)], [1034, 400])
+    // Dos en el mismo tema: a la misma distancia, separadas.
+    const a = sitioJuntoATema({ x: 940, y: 400 }, 60, sol, 0, 2)
+    const b = sitioJuntoATema({ x: 940, y: 400 }, 60, sol, 1, 2)
+    igual(Math.round(Math.hypot(a.x - 940, a.y - 400)), 94)
+    cierto(Math.hypot(a.x - b.x, a.y - b.y) > 40, 'se pisan')
   })
   await prueba('las ideas propuestas brotan hacia fuera de la calavera, a la misma distancia', () => {
     const sol = { x: 640, y: 400 }

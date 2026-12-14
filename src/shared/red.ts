@@ -51,6 +51,69 @@ export function curva(a: Punto, b: Punto, curvatura = 0.18, lejosDe?: Punto): { 
   }
 }
 
+/** Un número estable a partir de un texto (para que cada hilo se arquee siempre hacia el mismo lado). */
+export function semilla(texto: string): number {
+  let h = 2166136261
+  for (let i = 0; i < texto.length; i++) h = Math.imul(h ^ texto.charCodeAt(i), 16777619)
+  return h >>> 0
+}
+
+/** El punto de una curva cuadrática a–c–b en `t` (0 en a, 1 en b). */
+export function enCurva(a: Punto, c: Punto, b: Punto, t: number): Punto {
+  const u = 1 - t
+  return { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y }
+}
+
+/**
+ * Un hilo que no cambia de forma mientras sus notas se mueven (14/12, él: «no
+ * paran quietas, ondulan constantemente»). El lado y la fuerza del arco no salen
+ * de las notas, que orbitan, sino de `guiaA` y `guiaB`: los centros de sus temas
+ * sin vaivén, que solo giran con toda la galaxia, así que la calavera queda
+ * siempre al mismo lado. Si las dos guías coinciden (notas del mismo tema), el
+ * arco es suave y su lado sale de `clave`. `radio`: lo que ocupa la calavera.
+ */
+export function curvaFija(
+  a: Punto,
+  b: Punto,
+  guiaA: Punto,
+  guiaB: Punto,
+  sol: Punto,
+  radio: number,
+  clave: string,
+  curvatura = 0.18
+): { d: string; medio: Punto; control: Punto } {
+  const gx = guiaB.x - guiaA.x
+  const gy = guiaB.y - guiaA.y
+  const gl = Math.hypot(gx, gy)
+  const alAzar = semilla(clave) % 2 === 0 ? 1 : -1
+  let k = curvatura * alAzar
+  if (gl > 1) {
+    // Hacia qué lado de la recta entre los temas queda la calavera (y a qué distancia).
+    const lado = (gx * (sol.y - guiaA.y) - gy * (sol.x - guiaA.x)) / gl
+    const fuerza = Math.max(curvatura, Math.min(0.9, (2 * Math.max(0, radio - Math.abs(lado))) / gl))
+    k = Math.abs(lado) < 0.5 ? fuerza * alAzar : lado > 0 ? -fuerza : fuerza
+  }
+  const control = { x: (a.x + b.x) / 2 - (b.y - a.y) * k, y: (a.y + b.y) / 2 + (b.x - a.x) * k }
+  return {
+    d: `M${a.x.toFixed(1)} ${a.y.toFixed(1)} Q${control.x.toFixed(1)} ${control.y.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`,
+    medio: enCurva(a, control, b, 0.5),
+    control
+  }
+}
+
+/**
+ * El sitio fijo de una síntesis: junto a su tema, por fuera de su cúmulo y del
+ * lado contrario a la calavera, así que nunca salta ni pisa las notas (antes
+ * buscaba hueco entre ellas y daba brincos al moverse). Con varias en el mismo
+ * tema (`i` de `n`), se reparten en abanico.
+ */
+export function sitioJuntoATema(tema: Punto, radio: number, sol: Punto, i: number, n: number, separa = 34): Punto {
+  const base = Math.atan2(tema.y - sol.y, tema.x - sol.x)
+  const a = base + (i - (n - 1) / 2) * 0.6
+  const r = radio + separa
+  return { x: tema.x + Math.cos(a) * r, y: tema.y + Math.sin(a) * r }
+}
+
 /**
  * Dónde salen las `n` ideas propuestas de una nota: en abanico, hacia fuera
  * de la calavera (para no taparla), a `LARGO_RAMA` de la nota.
@@ -72,7 +135,8 @@ export type Caja = Punto & { rx?: number; ry?: number }
 const MEDIO_HEXAGONO = 14
 const BAJA_ROTULO = 26
 
-function solape(a: Required<Caja>, b: Caja): number {
+/** Lo que se pisan dos cajas (0 si nada). */
+export function solape(a: Required<Caja>, b: Caja): number {
   const dx = a.rx + (b.rx ?? 10) - Math.abs(a.x - b.x)
   const dy = a.ry + (b.ry ?? 10) - Math.abs(a.y - b.y)
   return dx > 0 && dy > 0 ? dx * dy : 0
