@@ -39,12 +39,19 @@ const api = {
     guardar: (texto: string) => llamar<Idea>('ideas:guardar', texto),
     editar: (id: string, texto: string) => llamar<Idea>('ideas:editar', id, texto),
     reclasificar: (id: string) => llamar<Idea>('ideas:reclasificar', id),
+    marcarHecha: (id: string, hecha: boolean) => llamar<Idea>('ideas:hecha', id, hecha),
+    /** Cambiar a mano el tema `viejo` (null si estaba sin clasificar) por otro, por nombre. */
+    cambiarCategoria: (id: string, viejo: string | null, tema: string, subtema: string) => llamar<Idea>('ideas:categoria', id, viejo, tema, subtema),
     borrar: (id: string) => llamar<boolean>('ideas:borrar', id)
   },
   clasificar: {
     estado: () => llamar<EstadoClasificar>('clasificar:estado'),
     empezar: () => llamar<boolean>('clasificar:empezar'),
-    alCambiar: (fn: (e: EstadoClasificar) => void) => escuchar('clasificar:cambio', fn)
+    alCambiar: (fn: (e: EstadoClasificar) => void) => escuchar('clasificar:cambio', fn),
+    /** Si clasifica sola cada nota al guardarla. */
+    solo: () => llamar<boolean>('clasificar:solo'),
+    ponerSolo: (solo: boolean) => llamar<boolean>('clasificar:ponerSolo', solo),
+    alCambiarSolo: (fn: (solo: boolean) => void) => escuchar('clasificar:solo', fn)
   },
   captura: {
     cerrar: () => llamar<void>('captura:cerrar'),

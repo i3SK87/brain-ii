@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { MAX_TEXTO, type Idea, type Tema } from '@shared/tipos'
 import { Contador } from './Contador'
+import { ElegirCategoria } from './ElegirCategoria'
 
 function fechaCorta(iso: string): string {
   const d = new Date(iso)
@@ -40,6 +41,8 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
   const [error, setError] = useState<string | null>(null)
   /** Recién copiada: el icono pasa a ser una marca un momento. */
   const [copiada, setCopiada] = useState(false)
+  /** Cambiando la categoría desde un chip: el id del tema que se cambia ('' si estaba sin clasificar). */
+  const [cambiando, setCambiando] = useState<string | null>(null)
   const campo = useRef<HTMLTextAreaElement>(null)
 
   // Otra idea: fuera lo que estuviera a medias.
@@ -48,6 +51,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
     setConfirmar(false)
     setPreguntar(false)
     setCopiada(false)
+    setCambiando(null)
     setError(null)
   }, [idea?.id])
 
@@ -109,6 +113,24 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
     }
   }
 
+  const cambiarCategoria = async (tema: string, subtema: string): Promise<void> => {
+    const viejo = cambiando || null
+    setCambiando(null)
+    try {
+      await window.brain.ideas.cambiarCategoria(idea.id, viejo, tema, subtema)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  const marcarHecha = async (): Promise<void> => {
+    try {
+      await window.brain.ideas.marcarHecha(idea.id, !idea.hecha)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
   const borrar = async (): Promise<void> => {
     if (!confirmar) return setConfirmar(true)
     try {
@@ -123,7 +145,10 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
   return (
     <div className="tarjeta">
       <div className="cabeza">
-        <span className="fecha">{fechaCorta(idea.fecha)}</span>
+        <span className="fecha">
+          {fechaCorta(idea.fecha)}
+          {idea.hecha && <span className="hecha"> · hecha</span>}
+        </span>
         {total > 1 && !editando && (
           <div className="pasar">
             <button type="button" className="flecha" aria-label="Idea anterior del tema (←)" title="Anterior (←)" onClick={() => alPasar(-1)}>
@@ -187,25 +212,29 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
       ) : (
         <span className="texto">{idea.texto}</span>
       )}
-      <div className="chips">
-        {suyos.length === 0 ? (
-          <span className="chip">
-            <i style={{ background: '#5d5d66' }} />
-            sin clasificar
-          </span>
-        ) : (
-          suyos.map((t) => {
-            const sub = t.subtemas.find((s) => s.id === idea.subtemas[t.id])
-            return (
-              <span className="chip" key={t.id}>
-                <i style={{ background: t.color }} />
-                {enFrase(t.nombre)}
-                {sub && <span className="sub">· {enFrase(sub.nombre)}</span>}
-              </span>
-            )
-          })
-        )}
-      </div>
+      {cambiando !== null ? (
+        <ElegirCategoria temas={temas} alElegir={(t, s) => void cambiarCategoria(t, s)} alCerrar={() => setCambiando(null)} />
+      ) : (
+        <div className="chips">
+          {suyos.length === 0 ? (
+            <button type="button" className="chip" title="Elegir categoría" disabled={editando} onClick={() => setCambiando('')}>
+              <i style={{ background: '#5d5d66' }} />
+              sin clasificar
+            </button>
+          ) : (
+            suyos.map((t) => {
+              const sub = t.subtemas.find((s) => s.id === idea.subtemas[t.id])
+              return (
+                <button type="button" className="chip" key={t.id} title="Cambiar categoría" disabled={editando} onClick={() => setCambiando(t.id)}>
+                  <i style={{ background: t.color }} />
+                  {enFrase(t.nombre)}
+                  {sub && <span className="sub">· {enFrase(sub.nombre)}</span>}
+                </button>
+              )
+            })
+          )}
+        </div>
+      )}
       {editando && (
         <span className="cuenta">
           <Contador largo={borrador.length} />
@@ -213,7 +242,11 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
       )}
       {error && <span className="error">{error}</span>}
       <div className="pie">
-        {preguntar ? (
+        {cambiando !== null ? (
+          <button type="button" className="enlace" onClick={() => setCambiando(null)}>
+            Cancelar
+          </button>
+        ) : preguntar ? (
           <>
             <span className="pregunta">¿La vuelves a clasificar?</span>
             <button type="button" className="enlace" onClick={() => setPreguntar(false)}>
@@ -236,6 +269,9 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
           <>
             <button type="button" className={confirmar ? 'enlace peligro' : 'enlace'} onClick={() => void borrar()}>
               {confirmar ? '¿Seguro? Pulsa otra vez' : 'Borrar'}
+            </button>
+            <button type="button" className="enlace" onClick={() => void marcarHecha()}>
+              {idea.hecha ? 'Sin hacer' : 'Hecha'}
             </button>
             <button
               type="button"

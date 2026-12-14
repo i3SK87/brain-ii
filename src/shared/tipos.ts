@@ -13,6 +13,8 @@ export interface Idea {
   reclasificar?: boolean
   /** Su tema lo puso la persona con «#Tema#» al apuntarla: Claude Code solo le busca el subtema. */
   soloSubtema?: boolean
+  /** Marcada como hecha: se apaga en la galaxia, pero se queda. */
+  hecha?: boolean
 }
 
 /** Un grupo de ideas parecidas dentro de un tema. */
@@ -27,6 +29,8 @@ export interface Tema {
   nombre: string
   color: string
   subtemas: Subtema[]
+  /** Lo puso la persona (con «#Tema#» o desde el chip): Claude Code no lo renombra. */
+  aMano?: boolean
 }
 
 export interface Galaxia {
@@ -35,7 +39,8 @@ export interface Galaxia {
 }
 
 export type EstadoClasificar =
-  | { fase: 'quieto' }
+  /** `aviso`: los temas que Claude Code acaba de juntar o renombrar, para contarlo. */
+  | { fase: 'quieto'; aviso?: string }
   | { fase: 'clasificando'; cuantas: number }
   | { fase: 'error'; mensaje: string }
 
@@ -50,6 +55,21 @@ export interface EstadoActualizacion {
 export interface Asignacion {
   id: string
   temas: { tema: string; subtema: string }[]
+}
+
+/**
+ * Un arreglo de temas que propone Claude Code al clasificar: con un tema,
+ * renombrarlo; con varios, juntarlos en uno con ese nombre.
+ */
+export interface Cambio {
+  temas: string[]
+  nombre: string
+}
+
+/** Lo que devuelve una clasificación: dónde va cada idea y los temas que se juntan o renombran. */
+export interface Clasificacion {
+  asignaciones: Asignacion[]
+  cambios: Cambio[]
 }
 
 /** Como mucho, lo que cabía en un tuit del Twitter original. */

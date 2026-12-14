@@ -92,6 +92,8 @@ export interface IdeaEnEscena extends Punto {
   o: number
   /** Sin clasificar (o aún de camino): en gris. */
   gris: boolean
+  /** Hecha: apagada y sin titilar. */
+  hecha: boolean
   /** Si está en la fila de abajo, su sitio en ella. */
   hueco: number | null
 }
@@ -252,6 +254,9 @@ function disponer(galaxia: Galaxia, temaId: string, base: Punto, reloj: Reloj): 
   return { ideas, alcance: Math.max(30, (lista.at(-1)?.r ?? 0) * abre + 8) }
 }
 
+/** Lo que brilla una idea hecha, respecto a las demás. */
+export const APAGADA = 0.3
+
 export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Entrada): Escena {
   const { t } = reloj
   const k = escalaParaCaber(galaxia.temas.length)
@@ -281,9 +286,10 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
     const y = ll ? ll.y + (orbita.y - ll.y) * e : orbita.y
     const gris = p < 0.55
     const color = gris ? '#5d5d66' : galaxia.temas[indice.get(temasValidos[0])!].color
-    const o = (dentro(temasValidos) ? 1 : 0.12) * (brilla(idea.id) ? 1 : 0.15)
-    ideas.push({ id: idea.id, x, y, color, r: gris ? 3.5 : 4.5, o, gris, hueco: null })
-    const op = p >= 1 ? (dentro(temasValidos) && brilla(idea.id) ? 0.3 : 0.04) : 0
+    const hecha = !!idea.hecha
+    const o = (dentro(temasValidos) ? 1 : 0.12) * (brilla(idea.id) ? 1 : 0.15) * (hecha ? APAGADA : 1)
+    ideas.push({ id: idea.id, x, y, color, r: gris ? 3.5 : 4.5, o, gris, hecha, hueco: null })
+    const op = (p >= 1 ? (dentro(temasValidos) && brilla(idea.id) ? 0.3 : 0.04) : 0) * (hecha ? APAGADA : 1)
     for (const id of temasValidos) {
       const c = enPantalla.get(id)!
       lineas.push({ x1: x, y1: y, x2: c.x, y2: c.y, color: galaxia.temas[indice.get(id)!].color, op })
@@ -324,14 +330,14 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
   const pendientes = sinClasificar(galaxia)
   pendientes.forEach((idea, h) => {
     const p = huecoFila(h, pendientes.length, t)
-    const o = (foco ? 0.35 : 1) * (brilla(idea.id) ? 1 : 0.15)
-    ideas.push({ id: idea.id, ...p, color: '#5d5d66', r: 3.5, o, gris: true, hueco: h })
+    const o = (foco ? 0.35 : 1) * (brilla(idea.id) ? 1 : 0.15) * (idea.hecha ? APAGADA : 1)
+    ideas.push({ id: idea.id, ...p, color: '#5d5d66', r: 3.5, o, gris: true, hecha: !!idea.hecha, hueco: h })
   })
   // Una idea con temas que ya no existen se trata como pendiente; aquí no llega nunca, pero por si acaso.
   for (const idea of ordenadas) {
     if (validosDe(idea).length === 0 && idea.temas.length > 0) {
       const p = huecoFila(pendientes.length, pendientes.length + 1, t)
-      ideas.push({ id: idea.id, ...p, color: '#5d5d66', r: 3.5, o: 1, gris: true, hueco: pendientes.length })
+      ideas.push({ id: idea.id, ...p, color: '#5d5d66', r: 3.5, o: 1, gris: true, hecha: !!idea.hecha, hueco: pendientes.length })
     }
   }
 

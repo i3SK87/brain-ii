@@ -75,6 +75,8 @@ const separacion = (z: number): number => Math.min(1, Math.max(0, (ZOOM_TEMA - z
 const LENTO = 0.1
 /** Lo que se acerca o aleja cada pulsación de + y −. */
 const PASO_ZOOM = 1.4
+/** Lo que tarda en irse el aviso de los temas juntados o renombrados, en ms. */
+const AVISO_DURA = 12000
 /** Lo que dura la estrella fugaz de una idea borrada. */
 const FUGAZ = 1.3
 
@@ -97,6 +99,7 @@ function textoEstado(clas: EstadoClasificar, pendientes: number, total: number):
   // Mientras clasifica, basta con el icono de carga del botón.
   if (clas.fase === 'clasificando') return ''
   if (clas.fase === 'error') return clas.mensaje
+  if (clas.aviso) return clas.aviso
   if (pendientes > 0) return `${pendientes} sin clasificar`
   return total > 0 ? 'Todo clasificado' : ''
 }
@@ -130,6 +133,8 @@ function temaDeNavegacion(idea: Idea, foco: string | null): string | null {
 export function App(): React.JSX.Element {
   const [galaxia, setGalaxia] = useState<Galaxia>({ ideas: [], temas: [] })
   const [clas, setClas] = useState<EstadoClasificar>({ fase: 'quieto' })
+  /** Clasificar cada nota nada más guardarla. */
+  const [solo, setSolo] = useState(false)
   const [sel, setSel] = useState<string | null>(null)
   const [foco, setFoco] = useState<string | null>(null)
   const [consulta, setConsulta] = useState('')
@@ -174,12 +179,14 @@ export function App(): React.JSX.Element {
           k++
         }
       }
-      // Las reclasificadas viajan desde donde estaban hasta su sitio nuevo.
+      // Las que cambian de tema (reclasificadas, cambiadas a mano o de un tema
+      // que se ha juntado con otro) viajan desde donde estaban hasta su sitio nuevo.
       const estaban = new Map((ultimaEscena.current?.ideas ?? []).map((n) => [n.id, n]))
       for (const idea of g.ideas) {
         const vieja = antes.ideas.find((i) => i.id === idea.id)
         const n = estaban.get(idea.id)
-        if (vieja?.reclasificar && !idea.reclasificar && n) llegadas.current[idea.id] = { t0: reloj.current.t, x: n.x, y: n.y }
+        if (!vieja || !n || vieja.temas.length === 0 || idea.temas.length === 0) continue
+        if ((vieja.reclasificar && !idea.reclasificar) || vieja.temas.join() !== idea.temas.join()) llegadas.current[idea.id] = { t0: reloj.current.t, x: n.x, y: n.y }
       }
     }
     anterior.current = g
@@ -195,13 +202,23 @@ export function App(): React.JSX.Element {
     }
     traer()
     window.brain.clasificar.estado().then(setClas, () => undefined)
+    window.brain.clasificar.solo().then(setSolo, () => undefined)
     const dejar1 = window.brain.galaxia.alCambiar(traer)
     const dejar2 = window.brain.clasificar.alCambiar(setClas)
+    const dejar3 = window.brain.clasificar.alCambiarSolo(setSolo)
     return () => {
       dejar1()
       dejar2()
+      dejar3()
     }
   }, [recibir])
+
+  // El aviso de los temas juntados o renombrados se va solo al rato.
+  useEffect(() => {
+    if (clas.fase !== 'quieto' || !clas.aviso) return
+    const reloj = setTimeout(() => setClas({ fase: 'quieto' }), AVISO_DURA)
+    return () => clearTimeout(reloj)
+  }, [clas])
 
   /** El sitio exacto al que apunta la cámara ahora mismo. */
   const objetivo = useCallback((): Camara => {
@@ -566,8 +583,13 @@ export function App(): React.JSX.Element {
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setSel(n.id)}
             style={{ opacity: n.o, transition: 'opacity .6s ease' }}
           >
-            <circle r={14} fill={n.color} style={{ fillOpacity: 0.1, transition: 'fill 1s ease' }} />
-            <circle className="punto" r={n.r} fill={n.color} style={{ animation: `tw 4.5s ease-in-out ${((i * 0.7) % 4.5).toFixed(1)}s infinite`, transition: 'fill 1s ease' }} />
+            <circle r={14} fill={n.color} style={{ fillOpacity: n.hecha ? 0 : 0.1, transition: 'fill 1s ease' }} />
+            <circle
+              className="punto"
+              r={n.r}
+              fill={n.color}
+              style={{ animation: n.hecha ? undefined : `tw 4.5s ease-in-out ${((i * 0.7) % 4.5).toFixed(1)}s infinite`, transition: 'fill 1s ease' }}
+            />
             {sel === n.id && <circle r={9} fill="none" stroke="#e6e6ea" strokeWidth={1.2} />}
           </g>
         ))}
@@ -634,25 +656,38 @@ export function App(): React.JSX.Element {
         <span className={clas.fase === 'error' ? 'estado error' : 'estado'} role="status">
           {textoEstado(clas, pendientes, galaxia.ideas.length)}
         </span>
-        <button
-          type="button"
-          className="boton"
-          disabled={pendientes === 0 || clas.fase === 'clasificando'}
-          aria-busy={clas.fase === 'clasificando'}
-          onClick={() => void window.brain.clasificar.empezar().catch((e) => setClas({ fase: 'error', mensaje: String(e?.message ?? e) }))}
-        >
-          {clas.fase === 'clasificando' ? (
-            <>
-              <svg className="carga" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-                <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeOpacity=".25" strokeWidth="1.6" fill="none" />
-                <path d="M7 1.5a5.5 5.5 0 0 1 5.5 5.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
-              </svg>
-              Clasificar
-            </>
-          ) : (
-            'Clasificar'
-          )}
-        </button>
+        <div className="fila">
+          <button
+            type="button"
+            className="boton"
+            disabled={pendientes === 0 || clas.fase === 'clasificando'}
+            aria-busy={clas.fase === 'clasificando'}
+            onClick={() => void window.brain.clasificar.empezar().catch((e) => setClas({ fase: 'error', mensaje: String(e?.message ?? e) }))}
+          >
+            {clas.fase === 'clasificando' ? (
+              <>
+                <svg className="carga" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                  <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeOpacity=".25" strokeWidth="1.6" fill="none" />
+                  <path d="M7 1.5a5.5 5.5 0 0 1 5.5 5.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+                </svg>
+                Clasificar
+              </>
+            ) : (
+              'Clasificar'
+            )}
+          </button>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={solo}
+            className="solo"
+            title="Clasificar cada nota nada más guardarla"
+            onClick={() => void window.brain.clasificar.ponerSolo(!solo).then(setSolo, () => undefined)}
+          >
+            <span className="interruptor" aria-hidden="true" />
+            Automático
+          </button>
+        </div>
       </div>
 
       <div className="zoom" role="group" aria-label="Zoom">

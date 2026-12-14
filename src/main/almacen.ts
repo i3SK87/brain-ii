@@ -6,6 +6,7 @@
  *   temas: juegos/zombis, cafe
  *   reclasificar: sí        (solo si espera a volver a clasificarse)
  *   solo-subtema: sí        (solo si su tema se puso a mano y falta el subtema)
+ *   hecha: sí               (solo si está hecha)
  *   ---
  *   El texto de la idea, tal cual.
  *
@@ -17,7 +18,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
-import { MAX_TEXTO, type Asignacion, type Galaxia, type Idea, type Subtema, type Tema } from '@shared/tipos'
+import { MAX_TEXTO, type Asignacion, type Cambio, type Galaxia, type Idea, type Subtema, type Tema } from '@shared/tipos'
 import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@shared/temas'
 
 
@@ -29,7 +30,7 @@ function escribir(ruta: string, contenido: string): void {
 
 export function aArchivo(idea: Idea): string {
   const temas = idea.temas.map((t) => (idea.subtemas[t] ? `${t}/${idea.subtemas[t]}` : t))
-  const marca = (idea.reclasificar ? 'reclasificar: sí\n' : '') + (idea.soloSubtema ? 'solo-subtema: sí\n' : '')
+  const marca = (idea.reclasificar ? 'reclasificar: sí\n' : '') + (idea.soloSubtema ? 'solo-subtema: sí\n' : '') + (idea.hecha ? 'hecha: sí\n' : '')
   return `---\nfecha: ${idea.fecha}\ntemas: ${temas.join(', ')}\n${marca}---\n${idea.texto}\n`
 }
 
@@ -41,6 +42,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
   let fecha = fechaSiFalta
   let reclasificar = false
   let soloSubtema = false
+  let hecha = false
   const temas: string[] = []
   const subtemas: Record<string, string> = {}
   for (const linea of m[1].split('\n')) {
@@ -51,6 +53,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
     if (clave === 'fecha' && !Number.isNaN(Date.parse(valor))) fecha = valor
     if (clave === 'reclasificar') reclasificar = valor === 'sí'
     if (clave === 'solo-subtema') soloSubtema = valor === 'sí'
+    if (clave === 'hecha') hecha = valor === 'sí'
     if (clave === 'temas')
       for (const trozo of valor.split(',')) {
         const [tema, sub] = trozo.split('/').map((s) => s.trim())
@@ -62,6 +65,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
   const idea: Idea = { id, texto: m[2].replace(/\n$/, ''), fecha, temas, subtemas }
   if (reclasificar) idea.reclasificar = true
   if (soloSubtema && temas.length > 0) idea.soloSubtema = true
+  if (hecha) idea.hecha = true
   return idea
 }
 
@@ -83,6 +87,8 @@ export class Almacen {
   private readonly rutaTemas: string
   private ideas = new Map<string, Idea>()
   private temas: Tema[] = []
+  /** Mientras se aplica una clasificación: los nombres de antes de juntar o renombrar, y adónde llevan. */
+  private alias: { nombre: string; id: string }[] = []
 
   constructor(raiz: string) {
     this.carpeta = join(raiz, 'ideas')
@@ -156,6 +162,7 @@ export class Almacen {
     const idea: Idea = { id: nuevoId(ahora), texto: limpiarTexto(etiqueta ? etiqueta.resto : texto), fecha: ahora.toISOString(), temas: [], subtemas: {} }
     if (etiqueta) {
       const tema = this.temaPorNombre(etiqueta.tema)
+      tema.aMano = true
       idea.temas = [tema.id]
       if (etiqueta.subtema && !mismoNombre(etiqueta.subtema, tema.nombre)) idea.subtemas[tema.id] = this.subtemaPorNombre(tema, etiqueta.subtema).id
       else idea.soloSubtema = true
@@ -183,11 +190,109 @@ export class Almacen {
     return nueva
   }
 
+  /** Marcarla como hecha o quitarle la marca. */
+  marcarHecha(id: string, hecha: boolean): Idea {
+    const idea = this.ideas.get(id)
+    if (!idea) throw new Error('Esa idea ya no existe.')
+    const nueva: Idea = { ...idea }
+    if (hecha) nueva.hecha = true
+    else delete nueva.hecha
+    this.escribirIdea(nueva)
+    return nueva
+  }
+
+  /**
+   * Cambiar a mano la categoría de una idea, desde su chip: `viejo` es el tema
+   * que se cambia (null si estaba sin clasificar); el nuevo va por nombre y se
+   * crea si no existe. Sin subtema, y si se queda con un solo tema, Claude Code
+   * le buscará uno al clasificar, como con «#Tema#».
+   */
+  cambiarCategoria(id: string, viejo: string | null, tema: string, subtema = ''): Idea {
+    const idea = this.ideas.get(id)
+    if (!idea) throw new Error('Esa idea ya no existe.')
+    if (!nombreLimpio(tema)) throw new Error('Falta el nombre de la categoría.')
+    const nuevo = this.temaPorNombre(tema)
+    nuevo.aMano = true
+    const temas = idea.temas.filter((t) => t !== viejo && t !== nuevo.id)
+    const subtemas: Record<string, string> = {}
+    for (const t of temas) if (idea.subtemas[t]) subtemas[t] = idea.subtemas[t]
+    // El cambiado se queda en su sitio (el primero sigue siendo el primero).
+    const sitio = viejo ? idea.temas.indexOf(viejo) : -1
+    temas.splice(sitio >= 0 ? Math.min(sitio, temas.length) : 0, 0, nuevo.id)
+    if (subtema.trim() && !mismoNombre(subtema, nuevo.nombre)) subtemas[nuevo.id] = this.subtemaPorNombre(nuevo, subtema).id
+    const nueva: Idea = { ...idea, temas, subtemas }
+    delete nueva.reclasificar
+    delete nueva.soloSubtema
+    if (temas.length === 1 && !subtemas[nuevo.id]) nueva.soloSubtema = true
+    this.escribirIdea(nueva)
+    this.quitarTemasVacios()
+    this.guardarTemas()
+    return nueva
+  }
+
   borrar(id: string): void {
     if (!this.ideas.has(id)) return
     rmSync(join(this.carpeta, `${id}.md`), { force: true })
     this.ideas.delete(id)
     this.quitarTemasVacios()
+  }
+
+  /**
+   * Juntar o renombrar temas, como propone Claude Code al clasificar. Un tema
+   * puesto a mano no cambia de nombre: si entra en un grupo, el grupo se queda
+   * con su nombre. El que se queda es el más antiguo del grupo (conserva su
+   * sitio y su color); las ideas de los demás pasan a él, con sus subtemas.
+   * Devuelve lo que ha cambiado, en frases para contarlo.
+   */
+  juntar(cambios: Cambio[]): string[] {
+    const hecho: string[] = []
+    for (const c of cambios) {
+      const nombre = nombreLimpio(c.nombre ?? '')
+      if (!nombre || !Array.isArray(c.temas)) continue
+      const grupo = this.temas.filter((t) => c.temas.some((n) => typeof n === 'string' && mismoNombre(n, t.nombre)))
+      // Si el nombre final es el de otro tema que ya existe, también entra.
+      const otro = this.temas.find((t) => mismoNombre(t.nombre, nombre) && !grupo.includes(t))
+      if (otro) grupo.push(otro)
+      if (grupo.length === 0) continue
+      grupo.sort((a, b) => this.temas.indexOf(a) - this.temas.indexOf(b))
+      const aMano = grupo.find((t) => t.aMano)
+      const final = aMano ? aMano.nombre : nombre
+      const queda = grupo[0]
+      const antes = grupo.map((t) => t.nombre)
+      for (const n of antes) this.alias.push({ nombre: n, id: queda.id })
+      if (grupo.length === 1) {
+        if (aMano || queda.nombre === final) continue
+        queda.nombre = final
+        hecho.push(`«${antes[0]}» ahora es «${final}»`)
+        continue
+      }
+      queda.nombre = final
+      if (aMano) queda.aMano = true
+      const fuera = new Set(grupo.slice(1).map((t) => t.id))
+      for (const idea of [...this.ideas.values()]) {
+        if (!idea.temas.some((t) => fuera.has(t))) continue
+        const temas: string[] = []
+        const subtemas: Record<string, string> = {}
+        for (const t of idea.temas) {
+          const destino = fuera.has(t) ? queda.id : t
+          if (!temas.includes(destino)) temas.push(destino)
+          const sub = idea.subtemas[t]
+          if (!sub || subtemas[destino]) continue
+          if (fuera.has(t)) {
+            const nombreSub = this.temas.find((x) => x.id === t)?.subtemas.find((s) => s.id === sub)?.nombre
+            if (nombreSub && !mismoNombre(nombreSub, queda.nombre)) subtemas[destino] = this.subtemaPorNombre(queda, nombreSub).id
+          } else subtemas[destino] = sub
+        }
+        this.escribirIdea({ ...idea, temas, subtemas })
+      }
+      this.temas = this.temas.filter((t) => !fuera.has(t.id))
+      hecho.push(`${antes.map((n) => `«${n}»`).join(' y ')} juntas en «${final}»`)
+    }
+    if (hecho.length > 0) {
+      this.quitarTemasVacios()
+      this.guardarTemas()
+    }
+    return hecho
   }
 
   /**
@@ -228,6 +333,7 @@ export class Almacen {
       hechas++
     }
     // Una reclasificada puede dejar vacío el tema (o el subtema) del que sale.
+    this.alias = []
     this.quitarTemasVacios()
     this.guardarTemas()
     return hechas
@@ -236,6 +342,9 @@ export class Almacen {
   private temaPorNombre(nombre: string): Tema {
     const hay = this.temas.find((t) => mismoNombre(t.nombre, nombre))
     if (hay) return hay
+    const viejo = this.alias.find((a) => mismoNombre(a.nombre, nombre))
+    const llevaA = viejo && this.temas.find((t) => t.id === viejo.id)
+    if (llevaA) return llevaA
     const limpio = nombreLimpio(nombre)
     let id = aId(limpio)
     const usados = new Set(this.temas.map((t) => t.id))

@@ -117,6 +117,29 @@ kbd { font: 400 inherit var(--mono); border: 1px solid var(--borde-fuerte); bord
 .tarjeta .flecha:hover { background: #1c1c21; color: var(--texto); }
 .tarjeta .flecha:focus-visible { outline: 1px solid var(--claro); }
 .chip .sub { color: var(--apagado); }
+button.chip { background: none; border: 0; padding: 2px 4px; margin: -2px -4px; border-radius: 5px; cursor: pointer; }
+button.chip:hover:not(:disabled) { background: #1c1c21; color: var(--texto); }
+button.chip:focus-visible { outline: 1px solid var(--claro); }
+button.chip:disabled { cursor: default; }
+.tarjeta .fecha .hecha { color: var(--claro); }
+.tarjeta .elegir { display: flex; flex-direction: column; gap: 6px; }
+.tarjeta .elegir input { height: 30px; padding: 0 10px; background: #0f0f12; border: 1px solid var(--borde-fuerte); border-radius: 7px; color: var(--texto); font: 400 12px var(--mono); }
+.tarjeta .elegir input:focus { outline: none; border-color: #4a4a52; }
+.tarjeta .elegir input::placeholder { color: var(--apagado); }
+.tarjeta .categorias { margin: 0; padding: 4px; list-style: none; background: #17171b; border: 1px solid var(--borde-fuerte); border-radius: 9px; }
+.tarjeta .categorias li { display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 8px; border-radius: 5px; font: 400 12px var(--mono); color: var(--claro); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.tarjeta .categorias li.activa { background: #24242a; color: var(--texto); }
+.tarjeta .categorias li i { flex: none; width: 6px; height: 6px; border-radius: 50%; }
+.tarjeta .categorias .sub { color: var(--apagado); }
+.clasificar .fila { position: relative; }
+.clasificar .solo { position: absolute; left: calc(100% + 14px); top: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 0 4px; background: none; border: 0; border-radius: 6px; font: 400 11px var(--mono); color: var(--apagado); white-space: nowrap; cursor: pointer; }
+.clasificar .solo:hover { color: var(--claro); }
+.clasificar .solo:focus-visible { outline: 1px solid var(--claro); }
+.clasificar .solo .interruptor { position: relative; width: 24px; height: 14px; border-radius: 7px; background: #24242a; border: 1px solid var(--borde-fuerte); transition: background .2s ease; }
+.clasificar .solo .interruptor::after { content: ''; position: absolute; left: 2px; top: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--apagado); transition: transform .2s ease, background .2s ease; }
+.clasificar .solo[aria-checked='true'] { color: var(--claro); }
+.clasificar .solo[aria-checked='true'] .interruptor { background: #3a3a42; }
+.clasificar .solo[aria-checked='true'] .interruptor::after { transform: translateX(10px); background: var(--texto); }
 
 /* El cuadro de apuntar */
 body.captura { background: transparent; }

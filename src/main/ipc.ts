@@ -25,19 +25,66 @@ function avisarTodas(canal: string, dato?: unknown): void {
   for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send(canal, dato)
 }
 
-export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaClaude: string, alCambiarAtajo: () => void): void {
+/** Lo que hay que llamar tras guardar una nota por otro camino (la de voz): clasifica si está en automático. */
+export type TrasGuardar = () => void
+
+export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaClaude: string, alCambiarAtajo: () => void): TrasGuardar {
   let estado: EstadoClasificar = { fase: 'quieto' }
+  /** Llegó otra nota mientras se clasificaba (en automático): al acabar, otra vuelta. */
+  let otraVez = false
   const poner = (e: EstadoClasificar): void => {
     estado = e
     avisarTodas('clasificar:cambio', e)
   }
   const cambio = (): void => avisarTodas('galaxia:cambio')
 
+  /** Clasifica las pendientes, si hay y no se está clasificando ya. */
+  const empezar = (): boolean => {
+    if (estado.fase === 'clasificando') return false
+    const pendientes = almacen.sinClasificar()
+    if (pendientes.length === 0) return false
+    poner({ fase: 'clasificando', cuantas: pendientes.length })
+    // No se espera: el progreso llega por `clasificar:cambio` y `galaxia:cambio`.
+    void clasificar(almacen.galaxia().temas, pendientes, carpetaClaude)
+      .then(({ asignaciones, cambios }) => {
+        // Primero se juntan y renombran los temas: las asignaciones pueden usar ya el nombre nuevo.
+        const juntados = almacen.juntar(cambios)
+        const hechas = almacen.aplicar(asignaciones)
+        cambio()
+        if (hechas === 0) return poner({ fase: 'error', mensaje: 'Claude Code no ha clasificado ninguna idea.' })
+        poner(juntados.length > 0 ? { fase: 'quieto', aviso: `Temas: ${juntados.join('; ')}.` } : { fase: 'quieto' })
+        if (otraVez) {
+          otraVez = false
+          if (ajustes.get().clasificarSolo) empezar()
+        }
+      })
+      .catch((e: unknown) => poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))
+    return true
+  }
+
+  const trasGuardar: TrasGuardar = () => {
+    if (!ajustes.get().clasificarSolo) return
+    if (estado.fase === 'clasificando') otraVez = true
+    else empezar()
+  }
+
   manejar('galaxia:obtener', () => almacen.galaxia())
 
   manejar('ideas:guardar', (texto: string) => {
     const idea = almacen.guardar(String(texto))
     cambio()
+    trasGuardar()
+    return idea
+  })
+  manejar('ideas:hecha', (id: string, hecha: boolean) => {
+    const idea = almacen.marcarHecha(String(id), !!hecha)
+    cambio()
+    return idea
+  })
+  manejar('ideas:categoria', (id: string, viejo: string | null, tema: string, subtema: string) => {
+    const idea = almacen.cambiarCategoria(String(id), viejo ? String(viejo) : null, String(tema ?? ''), String(subtema ?? ''))
+    cambio()
+    trasGuardar()
     return idea
   })
   manejar('ideas:editar', (id: string, texto: string) => {
@@ -57,20 +104,14 @@ export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaC
   })
 
   manejar('clasificar:estado', () => estado)
-  manejar('clasificar:empezar', () => {
-    if (estado.fase === 'clasificando') return false
-    const pendientes = almacen.sinClasificar()
-    if (pendientes.length === 0) return false
-    poner({ fase: 'clasificando', cuantas: pendientes.length })
-    // No se espera: el progreso llega por `clasificar:cambio` y `galaxia:cambio`.
-    void clasificar(almacen.galaxia().temas, pendientes, carpetaClaude)
-      .then((asignaciones) => {
-        const hechas = almacen.aplicar(asignaciones)
-        cambio()
-        poner(hechas > 0 ? { fase: 'quieto' } : { fase: 'error', mensaje: 'Claude Code no ha clasificado ninguna idea.' })
-      })
-      .catch((e: unknown) => poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))
-    return true
+  manejar('clasificar:empezar', () => empezar())
+  manejar('clasificar:solo', () => ajustes.get().clasificarSolo)
+  manejar('clasificar:ponerSolo', (solo: boolean) => {
+    ajustes.poner({ clasificarSolo: !!solo })
+    avisarTodas('clasificar:solo', !!solo)
+    // Al encenderlo, las que esperaban se clasifican ya.
+    if (solo) empezar()
+    return !!solo
   })
 
   manejar('captura:cerrar', () => esconderCaptura())
@@ -106,4 +147,5 @@ export function registrarIpc(almacen: Almacen, ajustes: AlmacenAjustes, carpetaC
   manejar('actualizacion:estado', () => estadoActualizacion())
   manejar('actualizacion:descargar', () => descargarActualizacion())
   manejar('actualizacion:instalar', () => instalarActualizacion())
+  return trasGuardar
 }
