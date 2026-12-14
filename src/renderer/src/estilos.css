@@ -1,3 +1,5 @@
+/* Las barras de desplazamiento, finas y oscuras en toda la app (14/12, él: «no pega nada con el diseño»). */
+* { scrollbar-width: thin; scrollbar-color: #2f2f36 transparent; }
 /* BRAIN II: casi negro y grises, un color apagado por tema. Todo en
    JetBrains Mono, también lo que se escribe. */
 :root {
@@ -76,6 +78,12 @@ kbd { font: 400 inherit var(--mono); border: 1px solid var(--borde-fuerte); bord
 .tarjeta:not(.vacia) { height: min(400px, calc(100vh - 110px)); }
 .tarjeta > * { flex-shrink: 0; }
 .tarjeta .pie { margin-top: auto !important; }
+/* La categoría, como etiqueta y abajo, encima de los botones (14/12, él: «así parece una nota
+   sin texto»). Con ella, el hueco libre queda encima de la etiqueta, no entre ella y el pie. */
+.tarjeta .chips { margin-top: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.tarjeta .chips ~ .pie { margin-top: 0 !important; }
+.tarjeta .chips button.chip { margin: 0; padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--tema, #5d5d66) 45%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--tema, #5d5d66) 8%, transparent); }
+.tarjeta .chips button.chip:hover:not(:disabled) { background: color-mix(in srgb, var(--tema, #5d5d66) 16%, transparent); }
 .tarjeta .pista { font: 400 12px var(--mono); color: var(--apagado); }
 .chips { display: flex; flex-wrap: wrap; gap: 12px; }
 .chip { display: flex; align-items: center; gap: 6px; font: 400 11px var(--mono); color: var(--claro); }

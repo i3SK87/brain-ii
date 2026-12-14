@@ -407,7 +407,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
             suyos.map((t) => {
               const sub = t.subtemas.find((s) => s.id === idea.subtemas[t.id])
               return (
-                <button type="button" className="chip" key={t.id} title="Cambiar categoría" disabled={editando} onClick={() => setCambiando(t.id)}>
+                <button type="button" className="chip" key={t.id} title="Cambiar categoría" disabled={editando} onClick={() => setCambiando(t.id)} style={{ ['--tema' as string]: t.color }}>
                   <i style={{ background: t.color }} />
                   {enFrase(t.nombre)}
                   {sub && <span className="sub">· {enFrase(sub.nombre)}</span>}
