@@ -119,7 +119,7 @@ if (!app.requestSingleInstanceLock()) {
     const ajustes = new AlmacenAjustes(datos)
     // Una carpeta vacía para que Claude Code no cargue instrucciones de ningún proyecto.
     const carpetaClaude = join(datos, 'claude')
-    const trasGuardar = registrarIpc(almacen, ajustes, datos, carpetaClaude, menuBandeja)
+    const trasGuardar = registrarIpc(almacen, ajustes, carpetaClaude, menuBandeja)
     // El micrófono, solo audio y solo para las páginas propias (todas son locales).
     session.defaultSession.setPermissionRequestHandler((_wc, permiso, responder, detalles) => {
       const tipos = 'mediaTypes' in detalles ? (detalles.mediaTypes ?? []) : []

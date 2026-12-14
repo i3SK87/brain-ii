@@ -1,65 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { EstadoCopia } from '@shared/tipos'
 import { usarAtajo } from './Atajo'
-
-/** «hoy a las 14:05», «ayer a las 9:30» o «12 dic a las 9:30». */
-function cuando(iso: string): string {
-  const d = new Date(iso)
-  const hora = d.toLocaleTimeString('es-ES', { hour: 'numeric', minute: '2-digit' })
-  const dias = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86_400_000)
-  const dia = dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '')
-  return `${dia} a las ${hora}`
-}
-
-/** La copia de seguridad: elegir la carpeta, cuándo fue la última y copiar ya. */
-function Copia({ alError }: { alError: (e: string) => void }): React.JSX.Element {
-  const [copia, setCopia] = useState<EstadoCopia | null>(null)
-  useEffect(() => {
-    window.brain.copia.estado().then(setCopia, () => undefined)
-    return window.brain.copia.alCambiar(setCopia)
-  }, [])
-  const hacer = (p: Promise<EstadoCopia | void>): void => {
-    p.then((e) => e && setCopia(e)).catch((e: unknown) => alError(e instanceof Error ? e.message : String(e)))
-  }
-  if (!copia) return <section />
-  return (
-    <section>
-      <h3>Copia de seguridad</h3>
-      {copia.carpeta ? (
-        <>
-          <div className="fila">
-            <button type="button" className="ruta" title={`Abrir ${copia.carpeta}`} onClick={() => hacer(window.brain.copia.abrir())}>
-              {copia.carpeta}
-            </button>
-            <button type="button" className="boton-sec" disabled={copia.copiando} onClick={() => hacer(window.brain.copia.ahora())}>
-              {copia.copiando ? 'Copiando…' : 'Copiar ahora'}
-            </button>
-          </div>
-          {copia.error ? (
-            <div className="nota aviso">No se ha podido copiar: {copia.error}</div>
-          ) : (
-            <div className="nota">{copia.ultima ? `Última copia: ${cuando(copia.ultima)}.` : 'Aún sin copia.'} Una al día; se guardan las 7 últimas.</div>
-          )}
-          <div className="nota">
-            <button type="button" className="cambiar" onClick={() => hacer(window.brain.copia.elegir())}>
-              Cambiar de carpeta
-            </button>
-            <button type="button" className="cambiar" onClick={() => hacer(window.brain.copia.quitar())}>
-              · Dejar de copiar
-            </button>
-          </div>
-        </>
-      ) : (
-        <div className="fila">
-          <span>Sin copia</span>
-          <button type="button" className="boton-sec" onClick={() => hacer(window.brain.copia.elegir())}>
-            Elegir carpeta
-          </button>
-        </div>
-      )}
-    </section>
-  )
-}
 
 /** Un atajo en el panel: su nombre, la combinación y «Cambiar». */
 function FilaAtajo({ cual, nombre }: { cual: 'nota' | 'voz'; nombre: string }): React.JSX.Element {
@@ -90,8 +30,8 @@ interface Props {
 
 /**
  * El panel de ajustes, bajo la rueda de arriba a la derecha: usar Claude o no
- * (y si está listo), los dos atajos, la carpeta de las notas, ocultar las
- * hechas y la copia de seguridad.
+ * (y si está listo), los dos atajos, la carpeta de las notas y ocultar las
+ * hechas.
  */
 export function Ajustes({ usarClaude, ocultarHechas, alCerrar }: Props): React.JSX.Element {
   const [claude, setClaude] = useState<{ encontrado: boolean; sesion: boolean } | null>(null)
@@ -182,7 +122,6 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar }: Props): React.J
           />
         </div>
       </section>
-      <Copia alError={setError} />
       {error && <div className="nota aviso">{error}</div>}
     </div>
   )

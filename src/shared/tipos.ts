@@ -78,12 +78,3 @@ export interface Clasificacion {
 
 /** Como mucho, lo que cabía en un tuit del Twitter original. */
 export const MAX_TEXTO = 140
-
-/** Cómo va la copia de seguridad, para el panel de ajustes. */
-export interface EstadoCopia {
-  carpeta: string | null
-  ultima: string | null
-  /** Si la última vez no se pudo (el disco no estaba, por ejemplo). */
-  error: string | null
-  copiando: boolean
-}

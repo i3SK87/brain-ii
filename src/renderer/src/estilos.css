@@ -232,10 +232,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .audio .dura { flex: none; font: 400 11px var(--mono); color: var(--apagado); font-variant-numeric: tabular-nums; }
 
 .ajustes section + section .fila + .fila { margin-top: 6px; }
-.ajustes .ruta { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; background: none; border: 0; padding: 0; font: 400 11px var(--mono); color: var(--texto); cursor: pointer; }
-.ajustes .ruta:hover { text-decoration: underline; }
-.ajustes .boton-sec:disabled { color: var(--apagado); cursor: default; }
-.ajustes .nota .cambiar { padding: 0 4px 0 0; }
 
 /* Los enlaces de una nota. */
 .tarjeta .texto a { color: #9ab8ff; text-decoration: underline; text-decoration-color: rgba(154, 184, 255, .4); text-underline-offset: 2px; cursor: pointer; }
