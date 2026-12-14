@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { EstadoClasificar, Galaxia, Idea, Propuesta, Sintesis } from '@shared/tipos'
-import { acortar, curvaFija, enCurva, hilosDe, ramas as abanico, sitioJuntoATema, sitioSintesis, solape, type Caja } from '@shared/red'
+import { acortar, curvaFija, hilosDe, ramas as abanico, sitioJuntoATema, sitioSintesis, type Caja } from '@shared/red'
 import { PanelSintesis } from './piezas/PanelSintesis'
 import {
   ALTO,
@@ -190,9 +190,6 @@ export function App(): React.JSX.Element {
 
   const quieto = useRef(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const reloj = useRef<Reloj>({ ...RELOJ_CERO, fases: {}, abiertos: {} })
-  /** Dónde va el porqué de cada hilo de la nota abierta (`t` en su curva), elegido al abrirla. */
-  const sitioMotivo = useRef<Record<string, { t: number; meta: number }>>({})
-  const motivoDe = useRef<string | null>(null)
   /** Por tema, por dónde va su apertura (0–1), antes de suavizarla. */
   const progreso = useRef<Record<string, number>>({})
   /** Por tema, hacia dónde va su apertura (1 abrirse, 0 cerrarse): no cambia hasta llegar. */
@@ -460,18 +457,18 @@ export function App(): React.JSX.Element {
   const temasEnEscena = new Map(esc.temas.map((t) => [t.id, t]))
   const guia = (n: IdeaEnEscena): Punto => (n.temas.length ? (temasEnEscena.get(n.temas[0])?.fijo ?? n) : n)
   const radioSol = 150 * esc.solEscala
-  const hilosBase = (galaxia.hilos ?? []).flatMap((h) => {
+  const hilosPintados = (galaxia.hilos ?? []).flatMap((h) => {
     const a = enEscena.get(h.a)
     const b = enEscena.get(h.b)
     if (!a || !b) return []
     const clave = `${h.a}|${h.b}`
     const activo = sel === h.a || sel === h.b
-    const { d, control } = curvaFija(a, b, guia(a), guia(b), esc.sol, radioSol, clave)
+    const { d } = curvaFija(a, b, guia(a), guia(b), esc.sol, radioSol, clave)
     // Se apagan con sus notas (al elegir un tema o al buscar), y brillan si su nota está abierta.
     const op = activo ? 0.75 : sel ? 0.1 : 0.24 * Math.min(a.o, b.o)
-    return [{ clave, d, a: a as Punto, b: b as Punto, control, activo, op, motivo: h.motivo }]
+    return [{ clave, d, activo, op }]
   })
-  // Lo que no debe tapar una síntesis ni el porqué de un hilo: las notas y los
+  // Lo que no debe tapar una síntesis: las notas y los
   // nombres de los temas (16 px por encima de su centro; 8 px por letra, más o menos).
   const estorbos: Caja[] = [...esc.ideas, ...esc.temas.map((t) => ({ x: t.x, y: t.y - 16 * lupa, rx: (t.nombre.length * 4.1 + 6) * lupa, ry: 8 * lupa }))]
   // Las síntesis, junto al tema de la mayoría de sus notas, por fuera del cúmulo:
@@ -510,39 +507,6 @@ export function App(): React.JSX.Element {
     // El nombre, al lado del hexágono y hacia fuera del tema: debajo pisaba las notas.
     const fuera: 'izquierda' | 'derecha' | 'abajo' = tema ? (sitio.x >= tema.x ? 'derecha' : 'izquierda') : 'abajo'
     return [{ id: s.id, titulo: s.titulo, ...sitio, curvas, abierta: abierta === s.id, o, fuera }]
-  })
-  // El porqué de los hilos de la nota abierta: en el punto de su curva que menos
-  // tapa (nombres de temas, notas, síntesis y los otros porqués). Si su sitio
-  // empieza a tapar algo y hay otro claramente mejor, se desliza por la curva
-  // hasta él, sin saltos.
-  if (motivoDe.current !== sel) {
-    motivoDe.current = sel
-    sitioMotivo.current = {}
-  }
-  const ocupado: Caja[] = [
-    ...estorbos,
-    ...sintesisPintadas.flatMap((s) => {
-      const ancho = acortar(s.titulo, 26).length * 7.2 * lupa
-      const lado = s.fuera === 'derecha' ? 1 : s.fuera === 'izquierda' ? -1 : 0
-      return [
-        { x: s.x, y: s.y, rx: 16 * lupa, ry: 16 * lupa },
-        lado ? { x: s.x + lado * (17 * lupa + ancho / 2), y: s.y, rx: ancho / 2, ry: 8 * lupa } : { x: s.x, y: s.y + 26 * lupa, rx: ancho / 2, ry: 8 * lupa }
-      ]
-    })
-  ]
-  const hilosPintados = hilosBase.map((h) => {
-    if (!h.activo || !h.motivo) return { ...h, medio: enCurva(h.a, h.control, h.b, 0.5) }
-    const ancho = (acortar(h.motivo, 44).length * 6.35 + 18) * lupa
-    const caja = (t: number): Required<Caja> => ({ ...enCurva(h.a, h.control, h.b, t), rx: ancho / 2 + 4 * lupa, ry: 12 * lupa })
-    const nota = (t: number): number => ocupado.reduce((suma, o) => suma + solape(caja(t), o), 0) + Math.abs(t - 0.5) * 40
-    let mejor = 0.5
-    for (let t = 0.2; t <= 0.801; t += 0.05) if (nota(t) < nota(mejor)) mejor = t
-    const s0 = sitioMotivo.current[h.clave] ?? { t: mejor, meta: mejor }
-    if (nota(s0.meta) > nota(mejor) + 60) s0.meta = mejor
-    s0.t += (s0.meta - s0.t) * 0.15
-    sitioMotivo.current[h.clave] = s0
-    ocupado.push(caja(s0.meta))
-    return { ...h, medio: enCurva(h.a, h.control, h.b, s0.t) }
   })
   // Lo que propone Claude brota de su nota: con la nota abierta, con sus textos;
   // si no, solo unos puntitos tenues que dicen «aquí hay ideas esperando».
@@ -920,18 +884,6 @@ export function App(): React.JSX.Element {
               </text>
             </g>
           ))}
-        {/* El porqué de los hilos de la nota abierta, encima de todo. */}
-        {modo === 'galaxia' &&
-          hilosPintados
-            .filter((h) => h.activo && h.motivo)
-            .map((h) => (
-              <g key={`m-${h.clave}`} transform={`translate(${h.medio.x.toFixed(1)} ${h.medio.y.toFixed(1)}) scale(${lupa.toFixed(3)})`} aria-hidden="true">
-                <rect x={-(acortar(h.motivo, 44).length * 6.35 + 18) / 2} y={-10} width={acortar(h.motivo, 44).length * 6.35 + 18} height={20} rx={10} className="pastilla-hilo" />
-                <text y={3.8} textAnchor="middle" className="motivo-hilo">
-                  {acortar(h.motivo, 44)}
-                </text>
-              </g>
-            ))}
         {/* El icono de las notas de voz: a la derecha del punto, o a la izquierda si ya lleva el check. */}
         {esc.ideas
           .filter((n) => n.voz && !despidiendose.has(n.id))
