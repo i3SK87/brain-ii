@@ -102,6 +102,30 @@ export function argumentosTerminal(carpeta: string, exe: string, primera: boolea
   return ['-w', 'new', '-d', carpeta, exe, ...argumentosClaude(primera)]
 }
 
+/**
+ * En Linux cada escritorio trae su terminal: se prueban en orden (la que diga
+ * `$TERMINAL` primero) y se abre la primera que exista, en la carpeta y con
+ * Claude Code dentro.
+ */
+export function terminalesLinux(carpeta: string, orden: string[], terminal?: string): Array<{ programa: string; args: string[] }> {
+  const lista: Array<{ programa: string; args: string[] }> = [
+    { programa: 'ptyxis', args: ['--new-window', `--working-directory=${carpeta}`, '--', ...orden] },
+    { programa: 'gnome-terminal', args: [`--working-directory=${carpeta}`, '--', ...orden] },
+    { programa: 'kgx', args: [`--working-directory=${carpeta}`, '--', ...orden] },
+    { programa: 'konsole', args: ['--workdir', carpeta, '-e', ...orden] },
+    { programa: 'xfce4-terminal', args: [`--working-directory=${carpeta}`, '-x', ...orden] },
+    { programa: 'mate-terminal', args: [`--working-directory=${carpeta}`, '-x', ...orden] },
+    { programa: 'tilix', args: ['-w', carpeta, '-e', ...orden] },
+    { programa: 'kitty', args: ['--directory', carpeta, ...orden] },
+    { programa: 'alacritty', args: ['--working-directory', carpeta, '-e', ...orden] },
+    { programa: 'wezterm', args: ['start', '--cwd', carpeta, '--', ...orden] },
+    { programa: 'foot', args: ['-D', carpeta, ...orden] },
+    { programa: 'x-terminal-emulator', args: ['-e', ...orden] },
+    { programa: 'xterm', args: ['-e', ...orden] }
+  ]
+  return terminal ? [{ programa: terminal, args: ['-e', ...orden] }, ...lista] : lista
+}
+
 type Arrancar = (programa: string, args: string[], cwd: string) => Promise<void>
 
 /** Lanza un programa suelto, con su propia ventana; falla si no existe. */
@@ -119,8 +143,18 @@ const arrancar: Arrancar = (programa, args, cwd) =>
  * Abre Claude Code en la carpeta: en Windows Terminal y, si no está, en una
  * consola propia (que Windows 11 abre también en el terminal predeterminado).
  */
-export async function abrirClaude(carpeta: string, exe: string | null, primera: boolean, lanzar: Arrancar = arrancar): Promise<void> {
+export async function abrirClaude(carpeta: string, exe: string | null, primera: boolean, lanzar: Arrancar = arrancar, plataforma: NodeJS.Platform = process.platform): Promise<void> {
   if (!exe) throw new Error('No encuentro Claude Code en este equipo.')
+  if (plataforma === 'linux') {
+    for (const t of terminalesLinux(carpeta, [exe, ...argumentosClaude(primera)], process.env.TERMINAL)) {
+      try {
+        return await lanzar(t.programa, t.args, carpeta)
+      } catch {
+        /* esa terminal no está: la siguiente */
+      }
+    }
+    throw new Error('No encuentro ninguna terminal para abrir Claude Code.')
+  }
   try {
     await lanzar('wt.exe', argumentosTerminal(carpeta, exe, primera), carpeta)
   } catch {

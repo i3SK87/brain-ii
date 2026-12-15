@@ -227,7 +227,7 @@ async function bajarModelo(carpeta: string, ruta: string): Promise<string> {
 }
 
 /** Pasa a texto un WAV con Whisper, en el equipo. */
-export function transcribir(wav: Uint8Array, modelo: string, exe = join(carpetaWhisper(), 'whisper-cli.exe')): Promise<string> {
+export function transcribir(wav: Uint8Array, modelo: string, exe = join(carpetaWhisper(), process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli')): Promise<string> {
   if (!existsSync(exe)) return Promise.reject(new Error('Falta Whisper: reinstala BRAIN II.'))
   const tmp = join(tmpdir(), `brain-ii-voz-${randomBytes(4).toString('hex')}.wav`)
   writeFileSync(tmp, wav)

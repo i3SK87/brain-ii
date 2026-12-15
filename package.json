@@ -14,7 +14,8 @@
     "dist": "npm run whisper && npm run build && electron-builder --win --config electron-builder.yml --publish never",
     "pack": "npm run whisper && npm run build && electron-builder --win --dir --config electron-builder.yml",
     "whisper": "node scripts/whisper.mjs",
-    "icono": "node scripts/icono.mjs"
+    "icono": "node scripts/icono.mjs",
+    "dist:linux": "npm run build && electron-builder --linux --config electron-builder-linux.yml --publish never"
   },
   "devDependencies": {
     "@fontsource/jetbrains-mono": "^5.2.8",

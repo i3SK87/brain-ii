@@ -26,6 +26,8 @@ import { buscarHilos, expandir, expandirSiDa, interpretarApps, interpretarExpand
 import { AlmacenAjustes } from '../src/main/ajustes'
 import { argumentosClaude, leerUso, modeloPara, ponerModelos } from '../src/main/modelos'
 import { errorLegible, leerSalida } from '../src/main/clasificar'
+import { escritorioDeArranque } from '../src/main/escritorio'
+import { terminalesLinux } from '../src/main/desarrollar'
 import { PRIMER_ENCARGO, abrirClaude, archivosDelProyecto, argumentosTerminal, carpetaPropuesta, nombreDeCarpeta, prepararProyecto } from '../src/main/desarrollar'
 import { sintesisAArchivo, sintesisDeArchivo } from '../src/main/almacen'
 import { cambiosPendientes, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
@@ -1005,6 +1007,44 @@ async function red(): Promise<void> {
   await prueba('un modelo que el plan no incluye se explica, sin decir «límite»', () => {
     igual(errorLegible('Fable 5.2 requires usage credits. Switch to another model'), 'Ese modelo no entra en tu plan: necesita créditos de uso aparte. Elige otro en Ajustes.')
     igual(errorLegible("You've hit your usage limit"), 'Has llegado al límite de uso de Claude. Prueba cuando se reinicie.')
+  })
+
+  await prueba('linux: Claude Code en ~/.local/bin aunque no esté en el PATH', () => {
+    const casa = join(carpeta, 'casa-linux')
+    mkdirSync(join(casa, '.local', 'bin'), { recursive: true })
+    igual(buscarClaude({ HOME: casa, PATH: '' }, 'linux'), null, 'sin instalar, nada')
+    writeFileSync(join(casa, '.local', 'bin', 'claude'), '')
+    const hallado = buscarClaude({ HOME: casa, PATH: '' }, 'linux')
+    cierto(hallado !== null && hallado.endsWith('.local/bin/claude'), `lo encuentra: ${hallado}`)
+    // Relativa: una ruta de Windows lleva «C:» y el PATH de Linux se parte por los dos puntos.
+    const enPath = 'out/test/bin-linux'
+    mkdirSync(enPath, { recursive: true })
+    writeFileSync(join(enPath, 'claude'), '')
+    igual(buscarClaude({ HOME: casa, PATH: `/nada:${enPath}` }, 'linux'), `${enPath}/claude`, 'el del PATH va antes')
+  })
+
+  await prueba('linux: DESARROLLAR prueba terminales hasta dar con una', async () => {
+    const probadas: string[] = []
+    const lanzar = async (programa: string, args: string[]): Promise<void> => {
+      probadas.push(programa)
+      if (programa !== 'konsole') throw new Error('ENOENT')
+      cierto(args.includes('--workdir') && args.includes('/home/yo/cafe') && args.includes('/home/yo/.local/bin/claude'), 'konsole con su carpeta y claude')
+    }
+    await abrirClaude('/home/yo/cafe', '/home/yo/.local/bin/claude', true, lanzar, 'linux')
+    igual(probadas, ['ptyxis', 'gnome-terminal', 'kgx', 'konsole'])
+    const t = terminalesLinux('/p', ['claude', 'hola mundo'], 'mi-term')
+    igual(t[0], { programa: 'mi-term', args: ['-e', 'claude', 'hola mundo'] }, '$TERMINAL primero')
+    igual(t.find((x) => x.programa === 'gnome-terminal')?.args, ['--working-directory=/p', '--', 'claude', 'hola mundo'], 'el encargo, un solo argumento')
+    let error = ''
+    await abrirClaude('/p', '/c', false, async () => Promise.reject(new Error('ENOENT')), 'linux').catch((e: Error) => (error = e.message))
+    igual(error, 'No encuentro ninguna terminal para abrir Claude Code.')
+  })
+
+  await prueba('linux: el arranque con el sistema, con la ruta entre comillas', () => {
+    const d = escritorioDeArranque('/home/yo/Aplicaciones/BRAIN II.AppImage', '--bandeja')
+    cierto(d.includes('Exec="/home/yo/Aplicaciones/BRAIN II.AppImage" --bandeja'), d)
+    cierto(d.startsWith('[Desktop Entry]') && d.includes('Type=Application'), 'un .desktop')
+    cierto(escritorioDeArranque('/a/"raro"$x', '--b').includes('Exec="/a/\\"raro\\"\\$x" --b'), 'escapa comillas y $')
   })
 
   await prueba('la bienvenida sale una vez: lo recuerdan los ajustes, también los de antes', () => {

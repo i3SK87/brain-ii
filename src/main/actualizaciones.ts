@@ -36,8 +36,9 @@ function legible(error: unknown): string {
 
 export function iniciarActualizaciones(notificar: (e: EstadoActualizacion) => void): void {
   avisar = notificar
-  // Sin empaquetar no hay nada que actualizar ni «app-update.yml» que leer.
-  if (!app.isPackaged) return
+  // Sin empaquetar no hay nada que actualizar ni «app-update.yml» que leer. En Linux
+  // solo se actualiza sola el AppImage: el .deb se actualiza bajando el nuevo.
+  if (!app.isPackaged || (process.platform === 'linux' && !process.env.APPIMAGE)) return
 
   autoUpdater.autoDownload = false
   autoUpdater.autoInstallOnAppQuit = true

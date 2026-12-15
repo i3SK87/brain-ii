@@ -11,7 +11,7 @@
 import { spawn } from 'node:child_process'
 import { argumentosClaude, avisarUso, modeloPara } from './modelos'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
-import { delimiter, dirname, join } from 'node:path'
+import { delimiter, dirname, join, posix } from 'node:path'
 import type { Asignacion, Cambio, Clasificacion, Idea, Tema } from '@shared/tipos'
 
 const LIMITE_MS = 180_000
@@ -147,7 +147,8 @@ export function errorLegible(texto: string, queHacia = 'clasificar las ideas'): 
  * los sitios donde lo dejan sus instaladores. Lanzar el .cmd pediría un cmd.exe
  * en medio; el .exe se lanza directo.
  */
-export function buscarClaude(entorno: NodeJS.ProcessEnv = process.env): string | null {
+export function buscarClaude(entorno: NodeJS.ProcessEnv = process.env, plataforma: NodeJS.Platform = process.platform): string | null {
+  if (plataforma === 'linux') return buscarClaudeLinux(entorno)
   const carpetas = (entorno.PATH ?? entorno.Path ?? '').split(delimiter).filter(Boolean)
   for (const c of carpetas) {
     const exe = join(c, 'claude.exe')
@@ -172,6 +173,26 @@ export function buscarClaude(entorno: NodeJS.ProcessEnv = process.env): string |
     join(appdata, 'npm', 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe')
   ]) {
     if (ruta && existsSync(ruta)) return ruta
+  }
+  return null
+}
+
+/**
+ * En Linux: `claude` en el PATH o donde lo deja su instalador (`~/.local/bin`,
+ * que una app abierta desde el menú no siempre tiene en el PATH) o npm.
+ */
+function buscarClaudeLinux(entorno: NodeJS.ProcessEnv): string | null {
+  const casa = entorno.HOME ?? ''
+  const carpetas = [
+    ...(entorno.PATH ?? '').split(':').filter(Boolean),
+    casa && posix.join(casa, '.local', 'bin'),
+    casa && posix.join(casa, '.npm-global', 'bin'),
+    '/usr/local/bin',
+    '/usr/bin'
+  ].filter(Boolean)
+  for (const c of carpetas) {
+    const ruta = posix.join(c, 'claude')
+    if (existsSync(ruta)) return ruta
   }
   return null
 }

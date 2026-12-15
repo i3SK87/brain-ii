@@ -621,7 +621,7 @@ export function registrarIpc(
     const otro = este === 'nota' ? 'voz' : 'nota'
     const nuevo = String(acelerador)
     if (atajos[otro].estado().acelerador === nuevo) throw new Error(`Ese atajo ya es el de ${otro === 'voz' ? 'la nota de voz' : 'apuntar una nota'}`)
-    if (!atajos[este].cambiar(nuevo)) throw new Error('Ese atajo no se puede usar: lo tiene otro programa o Windows')
+    if (!atajos[este].cambiar(nuevo)) throw new Error('Ese atajo no se puede usar: lo tiene otro programa o el sistema')
     ajustes.poner(este === 'nota' ? { atajo: nuevo } : { atajoVoz: nuevo })
     alCambiarAtajo()
     avisarTodas('atajo:cambio', { cual: este, ...atajos[este].estado() })

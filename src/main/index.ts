@@ -11,10 +11,12 @@ import { iniciarAvisos } from './avisos'
 import { iniciarCalendario, pedirSincronizacion } from './calendario'
 import { menuDeTexto, prepararCorrector } from './ortografia'
 import { aTexto } from '@shared/atajos'
+import { arrancarConElSistema } from './arranque'
 
 const FONDO = '#0b0b0d'
 const NOMBRE = 'BRAIN II'
-const rutaIcono = join(__dirname, '../../resources/icon.ico')
+// En Linux no hay .ico: la ventana, la bandeja y los avisos van con el PNG.
+const rutaIcono = join(__dirname, process.platform === 'win32' ? '../../resources/icon.ico' : '../../resources/icon.png')
 
 let ventana: BrowserWindow | null = null
 /** La nota que abrir cuando la galaxia acabe de cargar (de un aviso pulsado con ella cerrada). */
@@ -117,6 +119,9 @@ function crearBandeja(): void {
   bandeja.on('click', mostrar)
 }
 
+// En Linux con Wayland, los atajos globales pasan por el portal del escritorio.
+if (process.platform === 'linux') app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal')
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
@@ -124,7 +129,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', () => mostrar())
 
   app.whenReady().then(() => {
-    app.setAppUserModelId('com.brainii.desktop')
+    if (process.platform === 'win32') app.setAppUserModelId('com.brainii.desktop')
     const datos = app.getPath('userData')
     const almacen = new Almacen(datos)
     const ajustes = new AlmacenAjustes(datos)
@@ -141,7 +146,7 @@ if (!app.requestSingleInstanceLock()) {
       responder(permiso === 'media' && tipos.length > 0 && tipos.every((t) => t === 'audio'))
     })
 
-    if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, args: [EN_BANDEJA] })
+    if (app.isPackaged) arrancarConElSistema(EN_BANDEJA)
     prepararCorrector()
     crearCaptura(cargar)
     crearVoz(cargar, {

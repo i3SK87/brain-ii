@@ -3,3 +3,4 @@ out/
 release/
 *.tsbuildinfo
 vendor/
+release-linux/

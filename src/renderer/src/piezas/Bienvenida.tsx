@@ -5,8 +5,10 @@ export interface EstadoClaude {
   sesion: boolean
 }
 
-/** La orden de instalar, de la guía oficial de Claude Code (PowerShell, sin ser administrador). */
-const INSTALAR = 'irm https://claude.ai/install.ps1 | iex'
+/** En Linux, los pasos con su terminal y su orden. */
+const EN_LINUX = navigator.userAgent.includes('Linux')
+/** La orden de instalar, de la guía oficial de Claude Code: PowerShell sin ser administrador, o la terminal de Linux sin sudo. */
+const INSTALAR = EN_LINUX ? 'curl -fsSL https://claude.ai/install.sh | bash' : 'irm https://claude.ai/install.ps1 | iex'
 const GUIA = 'https://code.claude.com/docs/en/setup'
 const PLANES = 'https://claude.com/pricing'
 /** Cada cuánto se mira si ya está, con el tutorial abierto. */
@@ -108,12 +110,14 @@ export function Bienvenida({ estado, alEstado, alCerrar, alSinClaude }: Props): 
             </span>
           </Paso>
           <Paso n={2} hecho={!!estado?.encontrado} titulo="Instala Claude Code">
-            <span>Abre PowerShell (pulsa Inicio y escribe «PowerShell») y pega esta línea:</span>
+            <span>{EN_LINUX ? 'Abre una terminal y pega esta línea:' : 'Abre PowerShell (pulsa Inicio y escribe «PowerShell») y pega esta línea:'}</span>
             <Orden texto={INSTALAR} />
-            <span className="pista-paso">No hace falta ser administrador. Tarda un poco y no enseña cómo va: espera a que vuelva a salir el cursor.</span>
+            <span className="pista-paso">
+              {EN_LINUX ? 'No hace falta sudo. Lo deja en ~/.local/bin; si la terminal no encuentra «claude», ciérrala y abre otra.' : 'No hace falta ser administrador. Tarda un poco y no enseña cómo va: espera a que vuelva a salir el cursor.'}
+            </span>
           </Paso>
           <Paso n={3} hecho={!!estado?.sesion} titulo="Entra con tu cuenta">
-            <span>Cierra PowerShell, abre otra y escribe:</span>
+            <span>{EN_LINUX ? 'Abre otra terminal y escribe:' : 'Cierra PowerShell, abre otra y escribe:'}</span>
             <Orden texto="claude" />
             <span className="pista-paso">Se abre el navegador para entrar con tu cuenta de Claude. Cuando acabes, puedes cerrar la terminal: BRAIN II lo abre solo cuando lo necesita.</span>
           </Paso>

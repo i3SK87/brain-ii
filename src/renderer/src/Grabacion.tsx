@@ -59,7 +59,8 @@ function minutos(ms: number): string {
 
 function errorDeMicro(e: unknown): string {
   const nombre = e instanceof DOMException ? e.name : ''
-  if (nombre === 'NotAllowedError') return 'Windows no deja usar el micrófono: mira Configuración › Privacidad › Micrófono.'
+  if (nombre === 'NotAllowedError')
+    return navigator.userAgent.includes('Linux') ? 'El sistema no deja usar el micrófono: mira los ajustes de privacidad o de sonido.' : 'Windows no deja usar el micrófono: mira Configuración › Privacidad › Micrófono.'
   if (nombre === 'NotFoundError') return 'No encuentro ningún micrófono.'
   if (nombre === 'NotReadableError') return 'El micrófono lo está usando otro programa.'
   return `No se ha podido grabar: ${e instanceof Error ? e.message : String(e)}`

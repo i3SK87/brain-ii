@@ -1,0 +1,44 @@
+# La versión de Linux de BRAIN II: se compila aquí, en Ubuntu, porque desde
+# Windows no se puede. Se lanza a mano (Actions › Linux › Run workflow) y deja
+# el AppImage, el .deb y unas capturas como artefactos. Publicarlos en
+# i3SK87/brain-ii-linux se hace después, aparte.
+name: Linux
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  linux:
+    # La más antigua que hay: lo compilado aquí funciona en sistemas de su edad en adelante.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Whisper para Linux
+        run: bash scripts/whisper-linux.sh
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Empaquetar (AppImage y .deb)
+        run: npx electron-builder --linux --config electron-builder-linux.yml --publish never
+      - name: Whisper arranca
+        run: ./release-linux/linux-unpacked/resources/whisper/whisper-cli --help | head -5
+      - name: Capturas
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb imagemagick
+          npx esbuild test/linux/capturas.ts --bundle --platform=node --format=cjs --external:electron --alias:@shared=./src/shared --outfile=out/test/linux/capturas.cjs
+          xvfb-run -a -s "-screen 0 1280x800x24" npx electron --no-sandbox out/test/linux/capturas.cjs
+          # Y la app empaquetada de verdad, con una carpeta de usuario vacía.
+          export HOME="$(mktemp -d)"
+          xvfb-run -a -s "-screen 0 1280x800x24" bash -c './release-linux/linux-unpacked/brain-ii --no-sandbox & sleep 15; import -window root capturas/0-empaquetada.png; kill %1 || true'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: brain-ii-linux
+          path: |
+            release-linux/*.AppImage
+            release-linux/*.deb
+            release-linux/latest-linux.yml
+            capturas/*.png
