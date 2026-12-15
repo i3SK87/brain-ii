@@ -16,6 +16,22 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
   - En la tarjeta de una idea, **← →** pasan por las demás de su tema. Al borrarla, sale disparada como una estrella fugaz.
 - Arranca con Windows y vive en la bandeja.
 
+## Tus datos
+
+BRAIN II no tiene servidor: las notas se guardan en tu equipo, en
+`%APPDATA%\BRAIN II`, y solo salen de él hacia los servicios que tú actives.
+
+- **Claude**, si está activado en Ajustes: para clasificar, resumir y tejer la
+  red, Claude Code manda a Anthropic las notas que hacen falta.
+- **Google Calendar**, solo si lo conectas: BRAIN II pide el permiso más corto
+  que hay (`calendar.app.created`), que solo deja crear calendarios y tocar los
+  que ha creado BRAIN II. No ve tus otros calendarios ni nada más de tu cuenta.
+  Sube el texto, el día y la hora de tus recordatorios, con los avisos que les
+  hayas puesto, y nada más. El permiso se guarda cifrado con tu usuario de
+  Windows. Al desconectar, BRAIN II lo revoca; el calendario «BRAIN II» se
+  queda en tu cuenta hasta que lo borres tú.
+- Ninguno de estos datos se comparte con nadie más.
+
 ## Desarrollo
 
 ```
