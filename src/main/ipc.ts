@@ -614,12 +614,23 @@ export function registrarIpc(
   // Los dos atajos: «nota» (apuntar) y «voz» (grabar).
   const atajos: Record<'nota' | 'voz', AtajoGlobal> = { nota: atajoNota, voz: atajoVoz }
   const cual = (c: unknown): 'nota' | 'voz' => (c === 'voz' ? 'voz' : 'nota')
-  manejar('atajo:estado', (c: string) => atajos[cual(c)].estado())
-  manejar('atajo:pausar', (c: string, pausa: boolean) => atajos[cual(c)].pausar(!!pausa))
+  // El de guardar y apuntar otra es del cuadro de apuntar, no de todo el equipo: no se registra en el sistema.
+  const seguir = (): { acelerador: string; activo: boolean } => ({ acelerador: ajustes.get().atajoSeguir, activo: true })
+  manejar('atajo:estado', (c: string) => (c === 'seguir' ? seguir() : atajos[cual(c)].estado()))
+  manejar('atajo:pausar', (c: string, pausa: boolean) => (c === 'seguir' ? undefined : atajos[cual(c)].pausar(!!pausa)))
   manejar('atajo:cambiar', (c: string, acelerador: string) => {
+    if (c === 'seguir') {
+      const nuevo = String(acelerador)
+      if (nuevo === 'Control+Enter') throw new Error('Ctrl+Intro ya es guardar y cerrar')
+      if (nuevo === atajos.nota.estado().acelerador || nuevo === atajos.voz.estado().acelerador) throw new Error('Ese atajo ya es de apuntar una nota o de la nota de voz')
+      ajustes.poner({ atajoSeguir: nuevo })
+      avisarTodas('atajo:cambio', { cual: 'seguir', ...seguir() })
+      return seguir()
+    }
     const este = cual(c)
     const otro = este === 'nota' ? 'voz' : 'nota'
     const nuevo = String(acelerador)
+    if (nuevo === ajustes.get().atajoSeguir) throw new Error('Ese atajo ya es el de guardar y apuntar otra')
     if (atajos[otro].estado().acelerador === nuevo) throw new Error(`Ese atajo ya es el de ${otro === 'voz' ? 'la nota de voz' : 'apuntar una nota'}`)
     if (!atajos[este].cambiar(nuevo)) throw new Error('Ese atajo no se puede usar: lo tiene otro programa o el sistema')
     ajustes.poner(este === 'nota' ? { atajo: nuevo } : { atajoVoz: nuevo })

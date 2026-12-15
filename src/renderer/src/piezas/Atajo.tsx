@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { aAcelerador, aTexto } from '@shared/atajos'
+import { aAcelerador, aAtajoCuadro, aTexto } from '@shared/atajos'
 
 interface EstadoAtajo {
   acelerador: string
@@ -22,7 +22,7 @@ interface Props {
  * se pulse pasa a ser el atajo (Esc cancela). Lo usan el botón de abajo a la
  * izquierda y el panel de ajustes.
  */
-export function usarAtajo(cual: 'nota' | 'voz'): {
+export function usarAtajo(cual: 'nota' | 'voz' | 'seguir'): {
   estado: EstadoAtajo | null
   texto: string
   grabando: boolean
@@ -46,11 +46,11 @@ export function usarAtajo(cual: 'nota' | 'voz'): {
     const tecla = (e: KeyboardEvent): void => {
       e.preventDefault()
       e.stopPropagation()
-      if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
         setAviso(null)
         return terminar()
       }
-      const g = aAcelerador(e)
+      const g = cual === 'seguir' ? aAtajoCuadro(e) : aAcelerador(e)
       if (!g) return
       if ('falta' in g) return setAviso(g.falta)
       window.brain.atajo.cambiar(cual, g.acelerador).then(
@@ -80,7 +80,8 @@ export function usarAtajo(cual: 'nota' | 'voz'): {
     setAviso(null)
     setGrabando((g) => !g)
   }
-  return { estado, texto: estado ? aTexto(estado.acelerador) : '…', grabando, aviso, alternar }
+  // «Mayús+↵», como en los botones del cuadro de apuntar: cabe en la fila sin partir el nombre.
+  return { estado, texto: estado ? aTexto(estado.acelerador).replace(/Enter$/, '↵') : '…', grabando, aviso, alternar }
 }
 
 /** Un botón de abajo a la izquierda y su atajo al lado. Pulsando el atajo se graba uno nuevo. */

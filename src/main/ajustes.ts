@@ -6,6 +6,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MODELOS_POR_DEFECTO, type Modelo, type Uso } from '@shared/tipos'
+import { SEGUIR_POR_DEFECTO } from '@shared/atajos'
 import { esModelo } from './modelos'
 
 export interface Ajustes {
@@ -13,6 +14,8 @@ export interface Ajustes {
   atajo: string
   /** El de grabar una nota de voz. */
   atajoVoz: string
+  /** Dentro del cuadro de apuntar: guardar y dejarlo abierto para otra («Shift+Enter»). */
+  atajoSeguir: string
   /** Con Claude: clasifica al guardar, junta temas y resume las notas de voz. Sin él, nada sale del equipo. */
   usarClaude: boolean
   /** Las notas hechas, fuera de la galaxia. */
@@ -26,7 +29,7 @@ export interface Ajustes {
   uso?: Uso
 }
 
-export const POR_DEFECTO: Ajustes = { atajo: 'Control+Shift+N', atajoVoz: 'Control+Shift+G', usarClaude: true, ocultarHechas: false, bienvenidaVista: false, modeloOrdenar: MODELOS_POR_DEFECTO.ordenar, modeloPensar: MODELOS_POR_DEFECTO.pensar }
+export const POR_DEFECTO: Ajustes = { atajo: 'Control+Shift+N', atajoVoz: 'Control+Shift+G', atajoSeguir: SEGUIR_POR_DEFECTO, usarClaude: true, ocultarHechas: false, bienvenidaVista: false, modeloOrdenar: MODELOS_POR_DEFECTO.ordenar, modeloPensar: MODELOS_POR_DEFECTO.pensar }
 
 export class AlmacenAjustes {
   private readonly ruta: string
@@ -40,6 +43,7 @@ export class AlmacenAjustes {
         const leidos = JSON.parse(readFileSync(this.ruta, 'utf8')) as Partial<Ajustes>
         if (typeof leidos.atajo === 'string' && leidos.atajo) this.ajustes.atajo = leidos.atajo
         if (typeof leidos.atajoVoz === 'string' && leidos.atajoVoz) this.ajustes.atajoVoz = leidos.atajoVoz
+        if (typeof leidos.atajoSeguir === 'string' && leidos.atajoSeguir) this.ajustes.atajoSeguir = leidos.atajoSeguir
         if (typeof leidos.usarClaude === 'boolean') this.ajustes.usarClaude = leidos.usarClaude
         if (typeof leidos.ocultarHechas === 'boolean') this.ajustes.ocultarHechas = leidos.ocultarHechas
         if (typeof leidos.bienvenidaVista === 'boolean') this.ajustes.bienvenidaVista = leidos.bienvenidaVista

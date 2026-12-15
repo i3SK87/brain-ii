@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { EnPapelera, EstadoActualizacion, EstadoCalendario, EstadoClasificar, Galaxia, Idea, Modelo, Propuesta, Sintesis, Tarea, Uso } from '@shared/tipos'
 import type { EstadoVoz } from '@shared/voz'
 
-type CualAtajo = 'nota' | 'voz'
+type CualAtajo = 'nota' | 'voz' | 'seguir'
 interface EstadoAtajo {
   acelerador: string
   activo: boolean

@@ -83,7 +83,7 @@ function SeccionCalendario(): React.JSX.Element | null {
 }
 
 /** Un atajo en el panel: su nombre, la combinación y «Cambiar». */
-function FilaAtajo({ cual, nombre }: { cual: 'nota' | 'voz'; nombre: string }): React.JSX.Element {
+function FilaAtajo({ cual, nombre }: { cual: 'nota' | 'voz' | 'seguir'; nombre: string }): React.JSX.Element {
   const { estado, texto, grabando, aviso, alternar } = usarAtajo(cual)
   return (
     <>
@@ -195,6 +195,7 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Pro
         <h3>Atajos</h3>
         <FilaAtajo cual="nota" nombre="Nueva nota" />
         <FilaAtajo cual="voz" nombre="Nota de voz" />
+        <FilaAtajo cual="seguir" nombre="Guardar y seguir" />
       </section>
       <section>
         <h3>Notas</h3>

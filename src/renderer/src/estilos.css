@@ -228,7 +228,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .ajustes .interruptor.si { background: #3a3a42; }
 .ajustes .interruptor.si::after { transform: translateX(12px); background: var(--texto); }
 .ajustes .interruptor:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
-.ajustes .atajo-fila { display: flex; align-items: center; gap: 4px; }
+.ajustes .atajo-fila { flex: none; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .ajustes .grabar { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
 .ajustes kbd { padding: 2px 6px; }
 .ajustes kbd.grabando { border-color: var(--claro); color: var(--texto); }
