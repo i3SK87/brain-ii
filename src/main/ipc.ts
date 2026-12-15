@@ -222,6 +222,35 @@ export function registrarIpc(
     cambio()
   }
 
+  /**
+   * Las uniones cuyas notas han cambiado (se borró o editó alguna) se rehacen
+   * con las de ahora; si se quedan con menos de MIN_GRUPO, a la papelera (no
+   * cuenta como rechazada). Las que tienen proyecto no se tiran. Devuelve los avisos.
+   */
+  const reajustar = async (): Promise<string[]> => {
+    const avisos: string[] = []
+    for (const s of almacen.desfasadas()) {
+      const g = almacen.galaxia()
+      const notas = s.de.map((id) => g.ideas.find((i) => i.id === id)).filter((i): i is Idea => !!i && !!i.texto.trim())
+      if (notas.length < MIN_GRUPO) {
+        if (s.proyecto) continue
+        almacen.retirarUnion(s.id)
+        avisos.push(`«${s.titulo}» se ha quedado con menos de ${MIN_GRUPO} notas: está en la papelera.`)
+        cambio()
+        continue
+      }
+      try {
+        const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(s.de) })
+        almacen.rehacerSintesis(s.id, hecho.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, s.desfasada)
+        avisos.push(`«${hecho.titulo}» se ha rehecho con sus notas de ahora.`)
+        cambio()
+      } catch (e) {
+        console.error('[reajustar]', e)
+      }
+    }
+    return avisos
+  }
+
   /** La red, tras clasificar unas notas: hilos, expandir y unir, todo solo. Devuelve los avisos. */
   const crecer = async (ids: string[]): Promise<string[]> => {
     const avisos: string[] = []
@@ -235,6 +264,7 @@ export function registrarIpc(
     const expandidas = await expandirSolas(ids)
     if (expandidas > 0) avisos.push(expandidas === 1 ? 'Claude propone ideas para una nota.' : `Claude propone ideas para ${expandidas} notas.`)
     poner({ fase: 'clasificando', cuantas: ids.length, que: 'Uniendo notas…' })
+    avisos.push(...(await reajustar()))
     avisos.push(...(await unirSolas()))
     poner({ fase: 'clasificando', cuantas: ids.length, que: 'Resumiendo títulos…' })
     await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
@@ -286,6 +316,23 @@ export function registrarIpc(
       return true
     }
     const pendientes = almacen.porClasificar()
+    if (pendientes.length === 0 && almacen.desfasadas().length > 0) {
+      // Nada que clasificar, pero uniones cuyas notas han cambiado: se rehacen.
+      poner({ fase: 'clasificando', cuantas: 0, que: 'Rehaciendo uniones…' })
+      void reajustar()
+        .then(async (avisos) => {
+          await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
+          poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join(' ') } : { fase: 'quieto' })
+        })
+        .catch((e: unknown) => poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))
+        .finally(() => {
+          if (otraVez) {
+            otraVez = false
+            empezar()
+          }
+        })
+      return true
+    }
     if (pendientes.length === 0) {
       // Nada que clasificar, pero quizá títulos por resumir (las notas de antes de la 0.22.0).
       if (titularFallido || !hayQueTitular()) return false
@@ -359,6 +406,8 @@ export function registrarIpc(
   manejar('ideas:editar', (id: string, texto: string) => {
     const idea = almacen.editar(String(id), String(texto))
     cambio()
+    // Si estaba en alguna unión, se rehace.
+    trasGuardar()
     return idea
   })
   manejar('ideas:reclasificar', (id: string) => {
@@ -369,6 +418,8 @@ export function registrarIpc(
   manejar('ideas:borrar', (id: string) => {
     almacen.borrar(String(id))
     cambio()
+    // Si estaba en alguna unión, se rehace o, si se queda corta, a la papelera.
+    trasGuardar()
     return true
   })
 
@@ -527,6 +578,8 @@ export function registrarIpc(
   manejar('temas:borrar', (id: string) => {
     const n = almacen.borrarTema(String(id))
     cambio()
+    // Las uniones que tocaban sus notas y siguen en pie se rehacen sin ellas.
+    trasGuardar()
     return n
   })
   manejar('papelera:ver', () => almacen.verPapelera())

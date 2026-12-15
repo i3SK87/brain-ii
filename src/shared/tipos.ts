@@ -78,6 +78,12 @@ export interface Sintesis {
   app?: boolean
   /** Su proyecto, si se pulsó «Desarrollar»: la carpeta y desde cuándo (ISO). */
   proyecto?: { carpeta: string; desde: string }
+  /**
+   * Alguna de sus notas se ha borrado o editado desde que se hizo: se rehace
+   * sola con las de ahora (15/12, él: «los hexágonos no son sagrados»). Es
+   * cuándo (ISO): si vuelve a cambiar mientras Claude la rehace, sigue marcada.
+   */
+  desfasada?: string
 }
 
 /** Una idea que propone Claude al expandir una nota: aún no es una nota. */

@@ -14,6 +14,7 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
   - Los botones de la derecha (o **+**, **−** y **0**) acercan, alejan y encuadran.
   - **Ctrl+F** busca temas e ideas.
   - En la tarjeta de una idea, **← →** pasan por las demás de su tema. Al borrarla, sale disparada como una estrella fugaz.
+- Las uniones (los hexágonos) siguen a sus notas: si borras o editas una, Claude rehace la unión con las que quedan; si se queda con menos de 3, va a la papelera. Las retocadas a mano no se tocan.
 - Arranca con Windows y vive en la bandeja.
 
 ## Qué hace falta

@@ -283,6 +283,37 @@ async function main(): Promise<void> {
   })
 
   console.log('Atajos')
+  await prueba('las uniones siguen a sus notas: al borrar o editar una, se marcan para rehacerse', () => {
+    const al = new Almacen(join(carpeta, 'desfasadas'))
+    const t0 = new Date('2026-12-15T10:00:00Z')
+    const ns = ['Café de Brasil', 'Café de Colombia', 'Moler más fino', 'Agua a 92 grados'].map((t) => al.guardar(t, t0))
+    const u = al.crearSintesis('Diario de cafés', 'Plan', ns.map((n) => n.id), t0, true, true)
+    igual(al.desfasadas().length, 0, 'recién hecha, al día')
+    // Editar sin cambiar el texto no la toca; cambiándolo, sí.
+    al.editar(ns[2].id, 'Moler más fino', new Date('2026-12-15T10:01:00Z'))
+    igual(al.desfasadas().length, 0, 'mismo texto')
+    al.editar(ns[2].id, 'Moler más grueso', new Date('2026-12-15T10:02:00Z'))
+    igual(al.desfasadas().map((s) => s.desfasada), ['2026-12-15T10:02:00.000Z'])
+    // Rehecha con esa marca: al día. Si cambió entretanto (otra marca), sigue desfasada.
+    al.rehacerSintesis(u.id, 'Diario de cafés', 'Plan nuevo', ns.map((n) => n.id), true, '2026-12-15T10:00:00.000Z')
+    igual(al.desfasadas().length, 1, 'cambió mientras se rehacía')
+    al.rehacerSintesis(u.id, 'Diario de cafés', 'Plan nuevo', ns.map((n) => n.id), true, '2026-12-15T10:02:00.000Z')
+    igual(al.desfasadas().length, 0, 'rehecha')
+    // Borrar una: sale de la unión, que queda marcada (y se lee igual del disco).
+    al.borrar(ns[0].id, new Date('2026-12-15T10:03:00Z'))
+    const leida = new Almacen(join(carpeta, 'desfasadas')).desfasadas()
+    igual(leida.map((s) => [s.de.length, s.desfasada]), [[3, '2026-12-15T10:03:00.000Z']])
+    // Retocada a mano: no se rehace sola.
+    al.cambiarSintesis(u.id, 'Diario de cafés', 'Mi plan')
+    igual(al.desfasadas().length, 0, 'retocada a mano')
+    // Retirada por quedarse corta: a la papelera, pero no rechazada (puede volver a salir).
+    const v = al.crearSintesis('Otra', 'Plan', [ns[1].id, ns[2].id, ns[3].id], t0, true)
+    al.retirarUnion(v.id)
+    cierto(!al.galaxia().sintesis!.some((s) => s.id === v.id), 'fuera de la red')
+    cierto(al.verPapelera().some((e) => e.id === v.id && e.union), 'en la papelera')
+    cierto(!al.grupoDescartado([ns[1].id, ns[2].id, ns[3].id]), 'no cuenta como rechazada')
+  })
+
   await prueba('guardar y apuntar otra: su atajo, con Mayús pero sin tapar letras', () => {
     const p = (code: string, m: Partial<{ ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean }> = {}) => ({ code, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...m })
     igual(SEGUIR_POR_DEFECTO, 'Shift+Enter')

@@ -143,7 +143,8 @@ export function sintesisAArchivo(s: Sintesis): string {
     (s.auto ? 'auto: sí\n' : '') +
     (s.editada ? 'editada: sí\n' : '') +
     (s.app !== undefined ? `app: ${s.app ? 'sí' : 'no'}\n` : '') +
-    (s.proyecto ? `proyecto: ${s.proyecto.carpeta}\nproyecto-desde: ${s.proyecto.desde}\n` : '')
+    (s.proyecto ? `proyecto: ${s.proyecto.carpeta}\nproyecto-desde: ${s.proyecto.desde}\n` : '') +
+    (s.desfasada ? `desfasada: ${s.desfasada}\n` : '')
   return `---\nfecha: ${s.fecha}\ntitulo: ${s.titulo.replace(/\n/g, ' ')}\nde: ${s.de.join(', ')}\n${marcas}---\n${s.texto}\n`
 }
 
@@ -164,6 +165,7 @@ export function sintesisDeArchivo(id: string, contenido: string): Sintesis | nul
     if (clave === 'app' && (valor === 'sí' || valor === 'no')) s.app = valor === 'sí'
     if (clave === 'proyecto' && valor) s.proyecto = { carpeta: valor, desde: s.proyecto?.desde ?? new Date(0).toISOString() }
     if (clave === 'proyecto-desde' && !Number.isNaN(Date.parse(valor))) s.proyecto = { carpeta: s.proyecto?.carpeta ?? '', desde: valor }
+    if (clave === 'desfasada' && !Number.isNaN(Date.parse(valor))) s.desfasada = valor
   }
   if (s.proyecto && !s.proyecto.carpeta) delete s.proyecto
   return s.titulo || s.texto ? s : null
@@ -515,16 +517,32 @@ export class Almacen {
     return structuredClone(nueva)
   }
 
-  /** Rehecha por Claude (a petición o porque su grupo ha crecido), quizá con más notas. */
-  rehacerSintesis(id: string, titulo: string, texto: string, de?: string[], app?: boolean): Sintesis {
+  /**
+   * Rehecha por Claude (a petición, porque su grupo ha crecido o porque sus
+   * notas han cambiado), quizá con otras notas. `marca`: la de `desfasada` con
+   * la que se empezó; si ha cambiado entretanto, sigue desfasada.
+   */
+  rehacerSintesis(id: string, titulo: string, texto: string, de?: string[], app?: boolean, marca?: string): Sintesis {
     const s = this.sintesis.get(id)
     if (!s) throw new Error('Esa síntesis ya no existe.')
     const suyas = de ? [...new Set(de)].filter((x) => this.ideas.has(x)) : s.de
     // Una que ya tiene proyecto sigue siéndolo aunque Claude ahora diga que no.
     const nueva: Sintesis = { ...s, ...limpiarSintesis(titulo, texto), de: suyas, ...(app !== undefined ? { app: app || !!s.proyecto } : {}) }
     delete nueva.editada
+    if (marca === undefined || nueva.desfasada === marca) delete nueva.desfasada
     this.escribirSintesis(nueva)
     return structuredClone(nueva)
+  }
+
+  /** Las automáticas, sin retocar a mano, a las que se les ha borrado o editado alguna nota. */
+  desfasadas(): Sintesis[] {
+    return [...this.sintesis.values()].filter((s) => s.desfasada && s.auto && !s.editada).map((s) => structuredClone(s))
+  }
+
+  /** Se ha quedado sin notas bastantes: a la papelera, sin contar como rechazada (puede volver a salir). */
+  retirarUnion(id: string, ahora = new Date()): void {
+    const s = this.sintesis.get(id)
+    if (s) this.unionAPapelera(s, s.de, ahora)
   }
 
   /** Las uniones de las que aún no se sabe si son algo que se puede programar (las de antes de la 0.28.0). */
@@ -698,6 +716,8 @@ export class Almacen {
         else delete nueva.evento
         ponerAvisos(nueva, evento ? adelantos.map((m) => new Date(evento.getTime() - m)).filter((d) => d > ahora) : [])
       } else ponerAviso(nueva, ahora)
+      // Sus uniones ya no dicen lo mismo que sus notas: se rehacen.
+      for (const s of [...this.sintesis.values()]) if (s.de.includes(id)) this.escribirSintesis({ ...s, desfasada: ahora.toISOString() })
     }
     this.escribirIdea(nueva)
     return nueva
@@ -1028,7 +1048,7 @@ export class Almacen {
     const hilos = this.hilos.length
     this.hilos = this.hilos.filter((h) => h.a !== id && h.b !== id)
     if (this.hilos.length !== hilos) this.guardarHilos()
-    for (const s of [...this.sintesis.values()]) if (s.de.includes(id)) this.escribirSintesis({ ...s, de: s.de.filter((x) => x !== id) })
+    for (const s of [...this.sintesis.values()]) if (s.de.includes(id)) this.escribirSintesis({ ...s, de: s.de.filter((x) => x !== id), desfasada: ahora.toISOString() })
     if (this.propuestas.delete(id)) this.guardarPropuestas()
   }
 
