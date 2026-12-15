@@ -87,6 +87,8 @@ const SOLTAR_DURA = 0.45
 function gruposDe(g: Galaxia, id: string | null): Set<string> {
   const fuera = new Set<string>()
   if (!id) return fuera
+  // Encima de una categoría o una subcategoría: se para su categoría (15/12, él).
+  if (id.startsWith('tema:')) return fuera.add(id.slice(5))
   const temasDe = (nota: string): void => g.ideas.find((i) => i.id === nota)?.temas.forEach((t) => fuera.add(t))
   const union = (u: string): void => {
     const s = g.sintesis?.find((x) => x.id === u)
@@ -826,7 +828,7 @@ export function App(): React.JSX.Element {
   const alMover = (e: React.PointerEvent<SVGSVGElement>): void => {
     const p = aLienzo(e)
     puntero.current = p
-    // Encima de una nota o un hexágono: se para su grupo entero (ver gruposDe), no
+    // Encima de una nota, un hexágono, una categoría o una subcategoría: se para su grupo entero (ver gruposDe), no
     // se clava el nodo en la pantalla (15/12, él: la línea se estiraba y volvía deslizándose).
     bajoRaton.current = arrastre.current?.movido ? null : ((e.target as Element).closest?.('[data-nodo]')?.getAttribute('data-nodo') ?? null)
     const a = arrastre.current
@@ -1124,6 +1126,7 @@ export function App(): React.JSX.Element {
             role="button"
             tabIndex={0}
             aria-label={estaDentro(r.tema, r.id) ? `Salir de ${r.nombre}` : `Acercar a ${r.nombre}`}
+            data-nodo={`tema:${r.tema}`}
             onClick={() => pulsarRama(r.tema, r.id)}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarRama(r.tema, r.id)}
             transform={`translate(${r.x.toFixed(1)} ${r.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
@@ -1177,6 +1180,7 @@ export function App(): React.JSX.Element {
             tabIndex={0}
             aria-label={foco === x.id ? 'Volver a toda la red' : `Acercar a ${x.nombre}`}
             aria-haspopup="menu"
+            data-nodo={`tema:${x.id}`}
             onClick={() => pulsarTema(x.id)}
             onContextMenu={(e) => {
               e.preventDefault()
@@ -1241,6 +1245,7 @@ export function App(): React.JSX.Element {
             tabIndex={0}
             aria-label={estaDentro(m.tema, m.rama) ? `Salir de ${m.nombre}` : `Acercar a ${m.nombre}`}
             aria-haspopup="menu"
+            data-nodo={`tema:${m.tema}`}
             onClick={(e) => {
               e.stopPropagation()
               if (m.rama) pulsarRama(m.tema, m.rama)

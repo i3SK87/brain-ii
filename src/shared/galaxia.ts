@@ -24,7 +24,8 @@ export const CX = ANCHO / 2
 export const CY = ALTO / 2
 
 /** Una vuelta cada 5 minutos. */
-const GIRO = (2 * Math.PI) / 300
+// Más lento (15/12, él): una vuelta de toda la red cada 10 minutos.
+const GIRO = (2 * Math.PI) / 600
 export const PX = 0.92
 export const PY = 0.43
 /** La columna de las ideas sin clasificar, a la izquierda, centrada en alto. */
@@ -35,7 +36,8 @@ const FILA_ALTO = 540
  * vez, como una pieza (14/12). Antes cada anillo iba a 6/r y los de dentro corrían
  * más: las notas cambiaban de distancia entre sí sin parar y sus hilos ondulaban.
  */
-const GIRO_CUMULO = 6 / 50
+// Más lento (15/12, él): la mitad que antes, una vuelta en unos 105 s.
+const GIRO_CUMULO = 3 / 50
 /** Lo que tarda una idea recién clasificada en llegar a su órbita. */
 export const VIAJE = 1.6
 const ANILLOS = [
