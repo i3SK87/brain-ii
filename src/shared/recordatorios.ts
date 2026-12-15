@@ -37,6 +37,15 @@ export function leerRecordatorio(texto: string): string | null {
   return resto.charAt(0).toLocaleUpperCase('es-ES') + resto.slice(1)
 }
 
+/**
+ * Cuándo es lo que dice una nota: la cita de un recordatorio o, en una nota
+ * normal que dice cuándo, su aviso. Es lo que se pone al día al leerla y lo
+ * que sube a Google Calendar.
+ */
+export function cuandoEs(idea: { evento?: string; aviso?: string }): string | undefined {
+  return idea.evento ?? idea.aviso
+}
+
 /** Los avisos de lo elegido, del primero al último (solo los que aún no han pasado). */
 export function avisosPara(evento: Date | string, antes: Antes, ahora = new Date()): Date[] {
   const e = typeof evento === 'string' ? Date.parse(evento) : evento.getTime()

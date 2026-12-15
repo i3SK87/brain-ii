@@ -455,11 +455,14 @@ export function registrarIpc(
   }
   vaciarPapelera()
   setInterval(vaciarPapelera, 10 * 60_000)
-  // Al cambiar de día, los recordatorios se leen de otra manera («mañana» pasa a «hoy»).
+  // Al cambiar de día, las notas que dicen cuándo se leen de otra manera («mañana» pasa a «hoy»),
+  // y los recordatorios de ayer se dan por hechos.
+  almacen.cerrarPasados()
   let hoy = new Date().toDateString()
   setInterval(() => {
     if (new Date().toDateString() === hoy) return
     hoy = new Date().toDateString()
+    almacen.cerrarPasados()
     cambio()
     almacen.alCambiarNota()
   }, 60_000)

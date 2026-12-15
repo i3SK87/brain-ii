@@ -1025,7 +1025,9 @@ async function red(): Promise<void> {
       { ...base, id: '20261215-100004-dddd', texto: 'Solo avisa, no es recordatorio', aviso: evento }
     ]
     const deseados = eventosDeseados(ideas, ahora, 'Europe/Madrid')
-    igual(deseados.map((e) => e.summary), ['Dentista', 'Sin aviso'], 'solo los recordatorios por venir y sin hacer')
+    igual(deseados.map((e) => e.summary), ['Dentista', 'Sin aviso', 'Solo avisa, no es recordatorio'], 'los recordatorios y las notas con fecha, por venir y sin hacer')
+    igual(deseados[2].reminders.overrides.map((o) => o.minutes), [0], 'una nota normal avisa al empezar')
+    igual(deseados[2].start.dateTime, evento, 'a la hora de su aviso')
     igual(deseados[0].id, 'brain202612151000006a6b', 'id de la nota, sin guiones')
     cierto(/^[0-9a-v]{5,1024}$/.test(deseados[0].id) && /^[0-9a-v]+$/.test(idDeEvento('Nota rara_ñ')), 'ids que acepta Google')
     igual(deseados[0].reminders.overrides.map((o) => o.minutes), [1440, 60], 'los dos avisos')
@@ -1042,10 +1044,10 @@ async function red(): Promise<void> {
       { id: 'amano', firma: null, inicio: Date.parse(evento) }
     ]
     const c = cambiosPendientes(deseados, subidos, ahora)
-    igual(c.crear.length, 0, 'nada que crear')
+    igual(c.crear.map((e) => e.id), [deseados[2].id], 'crea el que falta')
     igual(c.cambiar.map((e) => e.id), [deseados[1].id], 'cambia el de firma vieja')
     igual(c.borrar, ['brainborrada'], 'borra solo lo suyo y por venir')
-    igual(cambiosPendientes(deseados, [], ahora).crear.length, 2, 'crea los que faltan')
+    igual(cambiosPendientes(deseados, [], ahora).crear.length, 3, 'crea los que faltan')
   })
 
   await prueba('recordatorios: el día se lee desde hoy', () => {
@@ -1115,6 +1117,17 @@ async function red(): Promise<void> {
       igual(new Almacen(dir).verPapelera().length, 0, 'y al volver a abrir')
       // Revisar uniones: olvida los grupos descartados.
       igual(al.olvidarDescartadas(), 0)
+      // Un recordatorio de ayer se da por hecho; el de hoy, no; una nota normal, tampoco.
+      const dia = new Date(2026, 11, 15, 10)
+      const ayer = al.guardar('Recordatorio cita ayer a las 19:00', dia)
+      const hoyR = al.guardar('Recordatorio cita hoy a las 19:00', dia)
+      const normal = al.guardar('Llamar a Juan hoy a las 19:00', dia)
+      igual([ayer.evento, normal.evento, typeof normal.aviso], [undefined, undefined, 'string'], 'el de «ayer» no tiene cita')
+      const conCita = al.guardar('Recordatorio dentista mañana a las 9', dia)
+      igual(al.cerrarPasados(new Date(2026, 11, 16, 0, 5)), 1, 'solo el de la cita de ayer')
+      const g3 = al.galaxia(new Date(2026, 11, 16, 0, 5))
+      igual([g3.ideas.find((i) => i.id === hoyR.id)?.hecha, g3.ideas.find((i) => i.id === conCita.id)?.hecha, g3.ideas.find((i) => i.id === normal.id)?.hecha], [true, undefined, undefined])
+      igual(g3.ideas.find((i) => i.id === normal.id)?.texto, 'Llamar a Juan ayer a las 19:00', 'una nota normal también se lee desde hoy')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

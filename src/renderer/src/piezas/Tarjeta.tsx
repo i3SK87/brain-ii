@@ -64,7 +64,6 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
   const [aceptando, setAceptando] = useState(false)
   const [editando, setEditando] = useState(false)
   const [borrador, setBorrador] = useState('')
-  const [confirmar, setConfirmar] = useState(false)
   /** Tras editar una idea con tema: ¿se vuelve a clasificar o se queda donde está? */
   const [preguntar, setPreguntar] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -77,7 +76,6 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
   // Otra idea: fuera lo que estuviera a medias.
   useEffect(() => {
     setEditando(false)
-    setConfirmar(false)
     setPreguntar(false)
     setCopiada(false)
     setCambiando(null)
@@ -90,12 +88,6 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
     const reloj = setTimeout(() => setCopiada(false), 1500)
     return () => clearTimeout(reloj)
   }, [copiada])
-
-  useEffect(() => {
-    if (!confirmar) return
-    const reloj = setTimeout(() => setConfirmar(false), 3000)
-    return () => clearTimeout(reloj)
-  }, [confirmar])
 
   useEffect(() => {
     if (editando) campo.current?.focus()
@@ -170,8 +162,8 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
     }
   }
 
+  /** De un clic: va a la papelera, que la guarda 24 h. */
   const borrar = async (): Promise<void> => {
-    if (!confirmar) return setConfirmar(true)
     try {
       await alBorrar(idea.id)
     } catch (e) {
@@ -472,8 +464,8 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
           </>
         ) : (
           <>
-            <button type="button" className={confirmar ? 'enlace peligro' : 'enlace'} onClick={() => void borrar()}>
-              {confirmar ? '¿Seguro? Pulsa otra vez' : 'Borrar'}
+            <button type="button" className="enlace" title="A la papelera: se puede recuperar durante 24 h" onClick={() => void borrar()}>
+              Borrar
             </button>
             <button type="button" className="enlace" onClick={() => void marcarHecha()}>
               {idea.hecha ? 'Sin hacer' : 'Hecha'}

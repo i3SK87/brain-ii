@@ -20,7 +20,7 @@ function SeccionCalendario(): React.JSX.Element | null {
 
   if (!estado || estado.fase === 'sin-credenciales') return null
   const c = window.brain.calendario
-  const recordatorios = `${estado.eventos} ${estado.eventos === 1 ? 'recordatorio' : 'recordatorios'}`
+  const recordatorios = `${estado.eventos} ${estado.eventos === 1 ? 'aviso' : 'avisos'}`
 
   return (
     <section>
@@ -33,7 +33,7 @@ function SeccionCalendario(): React.JSX.Element | null {
               Conectar
             </button>
           </div>
-          <div className="nota">Copia los recordatorios a un calendario «BRAIN II» de tu Google, con los mismos avisos, para que el móvil avise aunque el PC esté apagado.</div>
+          <div className="nota">Copia los recordatorios y las notas que dicen cuándo a un calendario «BRAIN II» de tu Google, con los mismos avisos, para que el móvil avise aunque el PC esté apagado.</div>
         </>
       )}
       {estado.fase === 'conectando' && (

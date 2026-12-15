@@ -1,7 +1,7 @@
 import type { Idea } from './tipos'
 
 /**
- * Los recordatorios, como eventos de Google Calendar.
+ * Los recordatorios (y las notas que dicen cuándo), como eventos de Google Calendar.
  *
  * Es para que el móvil avise aunque el PC esté apagado: los avisos los dispara
  * Google, así que basta con que los eventos estén allí con sus recordatorios.
@@ -53,7 +53,9 @@ function firmaDe(partes: string[]): string {
  * en el PC se caen de la lista; da igual, en Google también han pasado.
  */
 export function minutosDeAviso(idea: Pick<Idea, 'evento' | 'aviso' | 'avisoLuego' | 'avisada'>): number[] {
-  if (!idea.evento || idea.avisada) return []
+  if (idea.avisada || !idea.aviso) return []
+  // Una nota normal avisa a la hora que dice: al empezar el evento.
+  if (!idea.evento) return [0]
   const evento = Date.parse(idea.evento)
   return [idea.aviso, idea.avisoLuego]
     .filter((a): a is string => !!a)
@@ -64,8 +66,8 @@ export function minutosDeAviso(idea: Pick<Idea, 'evento' | 'aviso' | 'avisoLuego
 
 export function eventoDeRecordatorio(idea: Idea, zona: string): EventoDeCalendario {
   const summary = idea.texto.trim() || 'Recordatorio'
-  const description = 'Recordatorio de BRAIN II.\n\nLo pone BRAIN II: si lo borras o lo marcas como hecho, el evento se va solo.'
-  const inicio = new Date(idea.evento!)
+  const description = `${idea.evento ? 'Recordatorio' : 'Nota'} de BRAIN II.\n\nLo pone BRAIN II: si la borras o la marcas como hecha, el evento se va solo.`
+  const inicio = new Date(idea.evento ?? idea.aviso!)
   const fin = new Date(inicio.getTime() + DURACION_MIN * 60_000)
   const minutos = minutosDeAviso(idea)
   return {
@@ -83,13 +85,15 @@ export function eventoDeRecordatorio(idea: Idea, zona: string): EventoDeCalendar
 }
 
 /**
- * Lo que tiene que haber en el calendario: los recordatorios con fecha que aún
- * no han llegado y no están hechos. Las notas que solo avisan (sin empezar por
- * «Recordatorio») no suben.
+ * Lo que tiene que haber en el calendario: los recordatorios con fecha y las
+ * notas que dicen cuándo, que aún no han llegado y no están hechos.
  */
 export function eventosDeseados(ideas: readonly Idea[], ahora: Date, zona: string): EventoDeCalendario[] {
   return ideas
-    .filter((i) => i.evento && !i.hecha && !Number.isNaN(Date.parse(i.evento)) && Date.parse(i.evento) >= ahora.getTime())
+    .filter((i) => {
+      const cuando = i.evento ?? i.aviso
+      return cuando && !i.hecha && !Number.isNaN(Date.parse(cuando)) && Date.parse(cuando) >= ahora.getTime()
+    })
     .map((i) => eventoDeRecordatorio(i, zona))
 }
 

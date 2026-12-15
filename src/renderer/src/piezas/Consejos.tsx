@@ -9,7 +9,7 @@ const TODOS: Array<{ texto: string; claude?: boolean }> = [
   { texto: 'Empieza una nota por «Recordatorio» y di cuándo («mañana a las 10») para que te avise.' },
   { texto: 'Si una nota dice cuándo («el viernes», «dentro de 2 horas»), avisa ese día.' },
   { texto: 'Clic derecho en una categoría para borrarla con sus notas.' },
-  { texto: 'Lo que borras pasa 24 h en la papelera, arriba a la derecha, por si lo quieres recuperar.' },
+  { texto: 'Borrar es de un clic: lo borrado pasa 24 h en la papelera, arriba a la derecha, por si lo quieres recuperar.' },
   { texto: 'El atajo de abajo a la izquierda apunta una nota desde cualquier programa. Púlsalo para cambiarlo.' },
   { texto: 'Las notas de voz tienen su propio atajo, en Ajustes. Paran solas cuando te callas 3 segundos.' },
   { texto: 'Ctrl+F busca notas y categorías.' },
@@ -17,7 +17,8 @@ const TODOS: Array<{ texto: string; claude?: boolean }> = [
   { texto: 'La rueda acerca y aleja; arrastrando te mueves. La calavera o la tecla 0 encuadran toda la red.' },
   { texto: 'La chincheta de una nota la fija: brilla más y sale la primera de su categoría.' },
   { texto: 'La etiqueta de abajo de una nota cambia su categoría.' },
-  { texto: 'En Ajustes puedes conectar Google Calendar para que el móvil te avise de los recordatorios.' },
+  { texto: 'En Ajustes puedes conectar Google Calendar para que el móvil te avise de los recordatorios y las notas con fecha.' },
+  { texto: 'Los recordatorios se dan por hechos solos al día siguiente de la cita.' },
   { texto: 'Los hexágonos dorados son notas que Claude ha unido en algo mayor. Púlsalos para leerlo.', claude: true },
   { texto: 'Los puntitos tenues alrededor de una nota son ideas que propone Claude. Ábrela para verlas.', claude: true }
 ]

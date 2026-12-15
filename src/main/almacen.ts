@@ -39,7 +39,7 @@ import { HORAS_PAPELERA, MAX_TEXTO, type Asignacion, type Cambio, type EnPapeler
 import { mismoHilo } from '@shared/red'
 import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@shared/temas'
 import { buscarAviso } from '@shared/avisos'
-import { ANTES_POR_DEFECTO, TEMA_RECORDATORIOS, avisosPara, leerRecordatorio, textoAlDia, type Antes } from '@shared/recordatorios'
+import { ANTES_POR_DEFECTO, TEMA_RECORDATORIOS, avisosPara, cuandoEs, leerRecordatorio, textoAlDia, type Antes } from '@shared/recordatorios'
 
 
 function escribir(ruta: string, contenido: string | Uint8Array): void {
@@ -330,10 +330,13 @@ export class Almacen {
       }
   }
 
-  /** Todo lo que se ve. El texto de los recordatorios, con el día dicho desde hoy («mañana» → «hoy»). */
+  /** Todo lo que se ve. El texto de las notas que dicen cuándo, con el día dicho desde hoy («mañana» → «hoy»). */
   galaxia(ahora = new Date()): Galaxia {
     return structuredClone({
-      ideas: [...this.ideas.values()].map((i) => (i.evento ? { ...i, texto: textoAlDia(i.texto, new Date(i.evento), ahora) } : i)),
+      ideas: [...this.ideas.values()].map((i) => {
+        const cuando = cuandoEs(i)
+        return cuando ? { ...i, texto: textoAlDia(i.texto, new Date(cuando), ahora) } : i
+      }),
       temas: this.temas,
       hilos: this.hilos,
       sintesis: [...this.sintesis.values()],
@@ -641,6 +644,21 @@ export class Almacen {
     return this.cambiarIdea(id, (n) => ponerAvisos(n, []))
   }
 
+  /**
+   * Los recordatorios cuya cita fue antes de hoy se marcan como hechos solos:
+   * al día siguiente se apagan en gris. Devuelve cuántos.
+   */
+  cerrarPasados(ahora = new Date()): number {
+    const hoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()).getTime()
+    let n = 0
+    for (const idea of [...this.ideas.values()]) {
+      if (!idea.evento || idea.hecha || !(Date.parse(idea.evento) < hoy)) continue
+      this.escribirIdea({ ...idea, hecha: true })
+      n++
+    }
+    return n
+  }
+
   /** Las que tienen que avisar ya: con aviso pasado, sin avisar y sin hacer. */
   porAvisar(ahora = new Date()): Idea[] {
     return [...this.ideas.values()].filter((i) => i.aviso && !i.avisada && !i.hecha && Date.parse(i.aviso) <= ahora.getTime())
@@ -875,7 +893,7 @@ export class Almacen {
       temas,
       hilos: this.hilos.filter((h) => h.a === id || h.b === id),
       ...(idea.audio ? { audio: idea.audio } : {}),
-      ...(idea.evento ? { evento: idea.evento } : {})
+      ...(cuandoEs(idea) ? { evento: cuandoEs(idea) } : {})
     })
     this.guardarPapelera()
     this.ideas.delete(id)

@@ -113,7 +113,7 @@ export interface EnPapelera {
   /** Sus hilos, para devolverlos si la otra nota sigue ahí. */
   hilos: Hilo[]
   audio?: string
-  /** Si era un recordatorio: cuándo (para leer su texto desde hoy). */
+  /** Si decía cuándo (cita de un recordatorio o aviso de una nota): para leer su texto desde hoy. */
   evento?: string
 }
 

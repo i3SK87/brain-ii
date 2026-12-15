@@ -26,9 +26,9 @@ BRAIN II no tiene servidor: las notas se guardan en tu equipo, en
 - **Google Calendar**, solo si lo conectas: BRAIN II pide el permiso más corto
   que hay (`calendar.app.created`), que solo deja crear calendarios y tocar los
   que ha creado BRAIN II. No ve tus otros calendarios ni nada más de tu cuenta.
-  Sube el texto, el día y la hora de tus recordatorios, con los avisos que les
-  hayas puesto, y nada más. El permiso se guarda cifrado con tu usuario de
-  Windows. Al desconectar, BRAIN II lo revoca; el calendario «BRAIN II» se
+  Sube el texto, el día y la hora de tus recordatorios y de las notas que dicen
+  cuándo, con los avisos que les hayas puesto, y nada más. El permiso se guarda
+  cifrado con tu usuario de Windows. Al desconectar, BRAIN II lo revoca; el calendario «BRAIN II» se
   queda en tu cuenta hasta que lo borres tú.
 - Ninguno de estos datos se comparte con nadie más.
 
