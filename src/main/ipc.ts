@@ -234,6 +234,8 @@ export function registrarIpc(
       const hilos = ids.length >= 2 ? await tejer(ids) : 0
       poner({ fase: 'clasificando', cuantas: ids.length, que: 'Uniendo notas…' })
       const avisos = await unirSolas()
+      poner({ fase: 'clasificando', cuantas: ids.length, que: 'Resumiendo títulos…' })
+      await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
       almacen.marcarRedTejida()
       if (hilos > 0) avisos.unshift(hilos === 1 ? 'Un hilo nuevo entre tus notas.' : `${hilos} hilos nuevos entre tus notas.`)
       poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join(' ') } : { fase: 'quieto' })
@@ -422,7 +424,13 @@ export function registrarIpc(
     almacen.olvidarDescartadas()
     cambio()
     poner({ fase: 'clasificando', cuantas: 0, que: 'Revisando uniones…' })
-    void unirSolas()
+    void (async () => {
+      const avisos = await unirSolas()
+      // Las uniones nuevas, con su título corto (si no, salen cortadas con «…»).
+      poner({ fase: 'clasificando', cuantas: 0, que: 'Resumiendo títulos…' })
+      await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
+      return avisos
+    })()
       .then((avisos) => poner({ fase: 'quieto', aviso: avisos.length > 0 ? avisos.join(' ') : 'Ninguna unión nueva: esas notas ya no forman grupo.' }))
       .catch((e: unknown) => poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))
   })

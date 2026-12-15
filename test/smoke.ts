@@ -1085,10 +1085,17 @@ async function red(): Promise<void> {
       igual(al.galaxia().ideas.some((i) => i.id === tres.id), false, 'fuera de la red')
       cierto(existsSync(join(dir, 'papelera', `${tres.id}.md`)) && !existsSync(join(dir, 'ideas', `${tres.id}.md`)), 'el archivo, en la papelera')
       igual(al.verPapelera().map((e) => e.id), [tres.id])
+      // Sus hexágonos se van con ella; el de otra categoría, no.
+      const v2 = al.guardar('#Viajes# Ryokan en Kioto')
+      const v3 = al.guardar('#Viajes# Rail pass')
+      const reposteria = al.crearSintesis('Repostería', 'Postres y pan', [uno.id, dos.id])
+      const japon = al.crearSintesis('Japón', 'El viaje', [mixta.id, v2.id, v3.id])
       // Borrar Cocina: las dos suyas a la papelera; la mixta se queda en Viajes.
       const cocina = al.galaxia().temas.find((t) => t.nombre === 'Cocina')!.id
       igual(al.borrarTema(cocina, t0), 2, 'dos notas a la papelera')
       const g = al.galaxia()
+      igual(g.sintesis!.map((x) => x.id), [japon.id], 'el hexágono de Cocina, fuera')
+      cierto(!existsSync(join(dir, 'uniones', `${reposteria.id}.md`)), 'y su archivo')
       igual(g.temas.some((t) => t.id === cocina), false, 'la categoría, fuera')
       igual(g.ideas.find((i) => i.id === mixta.id)?.temas.map((t) => g.temas.find((x) => x.id === t)?.nombre), ['Viajes'], 'la mixta, en su otra categoría')
       igual(al.verPapelera().filter((e) => e.categoria === 'Cocina').length, 2, 'agrupadas por su categoría')

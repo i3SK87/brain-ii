@@ -728,14 +728,29 @@ export class Almacen {
     this.alCambiarNota()
   }
 
+  /** El tema de la mayoría de las notas de una síntesis (donde se dibuja su hexágono). */
+  private casaDe(s: Sintesis): string | null {
+    const cuenta = new Map<string, number>()
+    for (const id of s.de) {
+      const t = this.ideas.get(id)?.temas[0]
+      if (t) cuenta.set(t, (cuenta.get(t) ?? 0) + 1)
+    }
+    let mejor: string | null = null
+    for (const t of this.temas) if ((cuenta.get(t.id) ?? 0) > (mejor ? cuenta.get(mejor)! : 0)) mejor = t.id
+    return mejor
+  }
+
   /**
    * Borrar una categoría entera: sus notas van a la papelera, salvo las que
-   * también están en otra categoría, que se quedan en esa. Devuelve cuántas
-   * notas han ido a la papelera.
+   * también están en otra categoría, que se quedan en esa. Sus hexágonos (las
+   * síntesis que se dibujan junto a ella, y las que se quedan con menos de dos
+   * notas) se borran con ella. Devuelve cuántas notas han ido a la papelera.
    */
   borrarTema(temaId: string, ahora = new Date()): number {
     const tema = this.temas.find((t) => t.id === temaId)
     if (!tema) throw new Error('Esa categoría ya no existe.')
+    const suyas = new Set([...this.sintesis.values()].filter((s) => this.casaDe(s) === temaId).map((s) => s.id))
+    const tocadas = new Set([...this.sintesis.values()].filter((s) => s.de.some((id) => this.ideas.get(id)?.temas.includes(temaId))).map((s) => s.id))
     let n = 0
     for (const idea of [...this.ideas.values()]) {
       if (!idea.temas.includes(temaId)) continue
@@ -747,6 +762,11 @@ export class Almacen {
       const nueva: Idea = { ...idea, temas: idea.temas.filter((t) => t !== temaId), subtemas: { ...idea.subtemas } }
       delete nueva.subtemas[temaId]
       this.escribirIdea(nueva)
+    }
+    for (const s of [...this.sintesis.values()]) {
+      if (!suyas.has(s.id) && !(tocadas.has(s.id) && s.de.length < 2)) continue
+      rmSync(join(this.carpetaUniones, `${s.id}.md`), { force: true })
+      this.sintesis.delete(s.id)
     }
     this.temas = this.temas.filter((t) => t.id !== temaId)
     this.guardarTemas()

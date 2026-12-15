@@ -764,6 +764,20 @@ export function App(): React.JSX.Element {
   }
 
   const borrarTema = async (id: string): Promise<void> => {
+    // Las notas que se van salen disparadas a la vez, como una lluvia de estrellas:
+    // todas hacia el mismo lado, cada una con un poco de retraso y de giro.
+    const seVan = new Set(galaxia.ideas.filter((i) => i.temas.length === 1 && i.temas[0] === id).map((i) => i.id))
+    if (!quieto.current) {
+      const nodos = (ultimaEscena.current?.ideas ?? []).filter((n) => seVan.has(n.id))
+      nodos.forEach((n, k) => {
+        const giro = (Math.random() - 0.5) * 0.12
+        const dx = 0.45 + giro
+        const dy = 0.89 - giro * 0.5
+        const m = Math.hypot(dx, dy)
+        fugaces.current.push({ id: n.id, x: n.x, y: n.y, dx: dx / m, dy: dy / m, color: n.gris ? '#b8b8c0' : n.color, t0: reloj.current.t + k * 0.07 + Math.random() * 0.12 })
+      })
+    }
+    if (sel && seVan.has(sel)) setSel(null)
     try {
       await window.brain.temas.borrar(id)
       if (estado.current.foco === id) enfocar(null)
@@ -994,7 +1008,8 @@ export function App(): React.JSX.Element {
             </g>
           ))}
         {fugaces.current.map((f) => {
-          const p = Math.min(1, (reloj.current.t - f.t0) / FUGAZ)
+          // En una lluvia, cada una arranca con su retraso: hasta entonces, quieta en su sitio.
+          const p = Math.max(0, Math.min(1, (reloj.current.t - f.t0) / FUGAZ))
           // Arranca despacio y acelera; la estela crece y todo se apaga al final.
           const d = 620 * p * p
           const cola = 150 * Math.min(1, p * 2.5)
