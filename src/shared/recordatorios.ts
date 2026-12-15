@@ -54,3 +54,61 @@ export function textoAntes(evento: string, aviso: string): string {
   const ms = Date.parse(evento) - Date.parse(aviso)
   return ms === DIA ? '1 día antes' : ms === HORA ? '1 hora antes' : ''
 }
+
+const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+const NUMEROS = 'un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|\\d+'
+const L = '(?<![\\p{L}\\d])'
+const R = '(?![\\p{L}\\d])'
+
+function inicioDelDia(d: Date): number {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+}
+
+/** El día del evento dicho desde hoy: «hoy», «mañana», «el viernes», «el 22 de diciembre»… */
+export function diaDicho(evento: Date, ahora: Date): string {
+  const dias = Math.round((inicioDelDia(evento) - inicioDelDia(ahora)) / 86_400_000)
+  if (dias === 0) return 'hoy'
+  if (dias === 1) return 'mañana'
+  if (dias === 2) return 'pasado mañana'
+  if (dias === -1) return 'ayer'
+  if (dias > 2 && dias < 7) return `el ${DIAS_SEMANA[evento.getDay()]}`
+  const mes = evento.toLocaleDateString('es-ES', { month: 'long' })
+  const año = evento.getFullYear() === ahora.getFullYear() ? '' : ` de ${evento.getFullYear()}`
+  return `el ${evento.getDate()} de ${mes}${año}`
+}
+
+/** Lo que pone en lugar de lo encontrado, con la mayúscula del principio si la llevaba. */
+function comoEstaba(encontrado: string, nuevo: string): string {
+  const primera = encontrado.charAt(0)
+  return primera !== primera.toLocaleLowerCase('es-ES') ? nuevo.charAt(0).toLocaleUpperCase('es-ES') + nuevo.slice(1) : nuevo
+}
+
+/**
+ * El texto de un recordatorio con el día dicho desde hoy: «Dentista mañana a
+ * las 19:30», apuntado ayer, hoy se lee «Dentista hoy a las 19:30». Solo se
+ * cambian las palabras que cuentan desde el día en que se apuntó (hoy,
+ * mañana, pasado mañana, el viernes, dentro de 3 días, esta tarde, dentro de
+ * 2 horas…); una fecha escrita entera se queda como está. El archivo guarda lo
+ * que se escribió: esto es solo para leerlo.
+ */
+export function textoAlDia(texto: string, evento: Date, ahora = new Date()): string {
+  if (Number.isNaN(evento.getTime())) return texto
+  const dia = diaDicho(evento, ahora)
+  const hora = `${evento.getHours()}:${String(evento.getMinutes()).padStart(2, '0')}`
+  // «Dentro de 2 horas», «en media hora»: pasa a la hora del evento.
+  const enHoras = new RegExp(`${L}(?:dentro\\s+de|en)\\s+(?:${NUMEROS}|media)\\s+(?:minutos?|horas?)${R}`, 'iu')
+  if (enHoras.test(texto)) return texto.replace(enHoras, (m) => comoEstaba(m, `${dia === 'hoy' ? '' : `${dia} `}a las ${hora}`))
+  // «Esta tarde», «esta noche»: si ya no es hoy, el día y la parte.
+  const estaParte = new RegExp(`${L}esta\\s+(tarde|noche)${R}`, 'iu')
+  const parte = estaParte.exec(texto)
+  if (parte) return dia === 'hoy' ? texto : texto.replace(estaParte, (m) => comoEstaba(m, `${dia} por la ${parte[1].toLocaleLowerCase('es-ES')}`))
+  const patrones = [
+    new RegExp(`${L}pasado\\s+ma[ñn]ana${R}`, 'iu'),
+    new RegExp(`${L}(?<!(?:la|esta)\\s+)ma[ñn]ana${R}`, 'iu'),
+    new RegExp(`${L}hoy${R}`, 'iu'),
+    new RegExp(`${L}(?:(?:el|este|para\\s+el)\\s+(?:pr[oó]ximo\\s+)?|pr[oó]ximo\\s+)(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)(?:\\s+que\\s+viene)?${R}`, 'iu'),
+    new RegExp(`${L}(?:dentro\\s+de|en)\\s+(?:${NUMEROS})\\s+(?:d[ií]as?|semanas?)${R}`, 'iu')
+  ]
+  for (const p of patrones) if (p.test(texto)) return texto.replace(p, (m) => comoEstaba(m, dia))
+  return texto
+}

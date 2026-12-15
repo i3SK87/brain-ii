@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { EstadoActualizacion, EstadoCalendario, EstadoClasificar, Galaxia, Idea, Propuesta, Sintesis } from '@shared/tipos'
+import type { EnPapelera, EstadoActualizacion, EstadoCalendario, EstadoClasificar, Galaxia, Idea, Propuesta, Sintesis } from '@shared/tipos'
 import type { EstadoVoz } from '@shared/voz'
 
 type CualAtajo = 'nota' | 'voz'
@@ -39,7 +39,16 @@ const api = {
     descartar: (id: string, texto: string | null) => llamar<void>('red:descartar', id, texto),
     rehacer: (id: string) => llamar<Sintesis>('red:rehacer', id),
     cambiarSintesis: (id: string, titulo: string, texto: string) => llamar<Sintesis>('red:cambiarSintesis', id, titulo, texto),
-    borrarSintesis: (id: string) => llamar<void>('red:borrarSintesis', id)
+    borrarSintesis: (id: string) => llamar<void>('red:borrarSintesis', id),
+    revisarUniones: () => llamar<void>('red:revisarUniones')
+  },
+  temas: {
+    /** Borra la categoría: sus notas van a la papelera (las que están en otra, se quedan). Devuelve cuántas. */
+    borrar: (id: string) => llamar<number>('temas:borrar', id)
+  },
+  papelera: {
+    ver: () => llamar<EnPapelera[]>('papelera:ver'),
+    recuperar: (ids: string[]) => llamar<number>('papelera:recuperar', ids)
   },
   galaxia: {
     obtener: () => llamar<Galaxia>('galaxia:obtener'),

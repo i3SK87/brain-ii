@@ -93,6 +93,28 @@ export interface Galaxia {
   titulos?: Record<string, string>
   /** Lo que Claude propone para cada nota (por id), esperando a que se acepte o descarte. */
   propuestas?: Record<string, Propuesta[]>
+  /** Cuántos grupos tienen su unión borrada (Claude no los vuelve a unir hasta «Revisar uniones»). */
+  descartadas?: number
+}
+
+/** Lo que dura una nota en la papelera antes de irse del todo. */
+export const HORAS_PAPELERA = 24
+
+/** Una nota en la papelera: se recupera tal cual, o se va del todo a las 24 h. */
+export interface EnPapelera {
+  id: string
+  texto: string
+  /** Cuándo se borró (ISO). */
+  borrada: string
+  /** Si se fue al borrar su categoría entera: el nombre de esa categoría. */
+  categoria?: string
+  /** Sus categorías al borrarla, por nombre (los id pueden no existir al recuperarla). */
+  temas: { nombre: string; color: string; subtema?: string }[]
+  /** Sus hilos, para devolverlos si la otra nota sigue ahí. */
+  hilos: Hilo[]
+  audio?: string
+  /** Si era un recordatorio: cuándo (para leer su texto desde hoy). */
+  evento?: string
 }
 
 export type EstadoClasificar =

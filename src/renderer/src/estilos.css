@@ -402,3 +402,29 @@ body.grabacion { background: transparent; display: flex; justify-content: center
   .sintesis.plegada { bottom: auto; }
   .lista-dentro { margin: 0 16px; }
 }
+
+/* Los consejos de abajo: discretos, y entran despacio al cambiar. */
+.clasificar .consejo { opacity: .75; font-size: 11.5px; animation: consejo .8s ease; }
+@keyframes consejo { from { opacity: 0; } to { opacity: .75; } }
+.clasificar .revisar { height: 26px; color: #c9a35a; }
+.clasificar .revisar:hover { color: #f0c674; }
+
+/* La papelera, en el mismo sitio y con el mismo aire que los ajustes. */
+.ajustes.papelera { width: 360px; }
+.papelera .vacia { color: var(--apagado); font-size: 11px; }
+.papelera section h3 { margin: 0; }
+.papelera section > h3 { margin-bottom: 8px; }
+.papelera section > .fila { margin-bottom: 6px; min-height: 0; }
+.papelera ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.papelera li { display: flex; align-items: baseline; gap: 8px; }
+.papelera .texto-borrado { flex: 1; min-width: 0; line-height: 1.45; color: var(--texto); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.papelera .queda { flex: none; font-size: 10.5px; color: var(--apagado); }
+
+/* El menú del clic derecho en una categoría. */
+.menu-tema { position: fixed; z-index: 8; min-width: 200px; max-width: 270px; padding: 6px; background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; box-shadow: 0 14px 30px rgba(0, 0, 0, .55); font: 400 12px var(--mono); }
+.menu-tema .menu-titulo { padding: 4px 8px 6px; font-size: 10.5px; letter-spacing: .08em; }
+.menu-tema button { display: block; width: 100%; text-align: left; padding: 7px 8px; background: none; border: 0; border-radius: 6px; color: var(--texto); font: inherit; cursor: pointer; }
+.menu-tema button:hover, .menu-tema button:focus-visible { background: #1c1c21; outline: none; }
+.menu-tema button.peligro { color: var(--aviso); }
+.menu-tema .menu-nota { padding: 4px 8px 4px; font-size: 11px; line-height: 1.45; color: var(--apagado); }
+.menu-tema .menu-nota.aviso { color: var(--aviso); }

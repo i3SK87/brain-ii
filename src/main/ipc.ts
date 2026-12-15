@@ -412,6 +412,49 @@ export function registrarIpc(
     almacen.borrarSintesis(String(id))
     cambio()
   })
+  /**
+   * «Revisar uniones»: Claude vuelve a mirar los grupos cuya unión se borró
+   * (y los que aún no tienen), y los une si siguen formando grupo.
+   */
+  manejar('red:revisarUniones', () => {
+    conClaude()
+    if (estado.fase === 'clasificando') throw new Error('Espera a que Claude acabe lo que está haciendo.')
+    almacen.olvidarDescartadas()
+    cambio()
+    poner({ fase: 'clasificando', cuantas: 0, que: 'Revisando uniones…' })
+    void unirSolas()
+      .then((avisos) => poner({ fase: 'quieto', aviso: avisos.length > 0 ? avisos.join(' ') : 'Ninguna unión nueva: esas notas ya no forman grupo.' }))
+      .catch((e: unknown) => poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))
+  })
+
+  // La papelera: borrar categorías enteras, ver lo borrado y recuperarlo.
+  manejar('temas:borrar', (id: string) => {
+    const n = almacen.borrarTema(String(id))
+    cambio()
+    return n
+  })
+  manejar('papelera:ver', () => almacen.verPapelera())
+  manejar('papelera:recuperar', (ids: string[]) => {
+    const vueltas = almacen.recuperar(Array.isArray(ids) ? ids.map(String) : [])
+    cambio()
+    // Una que vuelve sin categoría (la suya ya no estaba) se clasifica otra vez.
+    if (vueltas.some((i) => i.temas.length === 0)) empezar()
+    return vueltas.length
+  })
+  // Lo que lleva 24 h en la papelera se va del todo.
+  const vaciarPapelera = (): void => {
+    if (almacen.vaciarCaducadas() > 0) cambio()
+  }
+  vaciarPapelera()
+  setInterval(vaciarPapelera, 10 * 60_000)
+  // Al cambiar de día, los recordatorios se leen de otra manera («mañana» pasa a «hoy»).
+  let hoy = new Date().toDateString()
+  setInterval(() => {
+    if (new Date().toDateString() === hoy) return
+    hoy = new Date().toDateString()
+    cambio()
+    almacen.alCambiarNota()
+  }, 60_000)
   manejar('calendario:estado', () => estadoCalendario())
   manejar('calendario:conectar', () => conectarCalendario())
   manejar('calendario:cancelar', () => cancelarConexion())

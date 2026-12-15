@@ -30,6 +30,8 @@ import {
 } from '@shared/galaxia'
 import { Actualizacion } from './piezas/Actualizacion'
 import { Ajustes } from './piezas/Ajustes'
+import { Papelera } from './piezas/Papelera'
+import { Consejos } from './piezas/Consejos'
 import { Lista } from './piezas/Lista'
 import { sinHechas } from '@shared/vista'
 import { Atajo } from './piezas/Atajo'
@@ -173,6 +175,12 @@ export function App(): React.JSX.Element {
   const ocultar = useRef(false)
   const cruda = useRef<Galaxia | null>(null)
   const cerrarAjustes = useCallback(() => setAjustes(false), [])
+  const [papelera, setPapelera] = useState(false)
+  const cerrarPapelera = useCallback(() => setPapelera(false), [])
+  /** El menú del clic derecho en una categoría: dónde sale y si ya se pulsó «Borrar» una vez. */
+  const [menuTema, setMenuTema] = useState<{ id: string; x: number; y: number; confirmar: boolean } | null>(null)
+  const [errorMenu, setErrorMenu] = useState<string | null>(null)
+  const menu = useRef<HTMLDivElement>(null)
   const [sel, setSel] = useState<string | null>(null)
   /**
    * Expandir a mano una nota: mientras Claude piensa, y lo ya propuesto (para
@@ -712,6 +720,7 @@ export function App(): React.JSX.Element {
       else if (e.key === 'ArrowLeft') pasar(-1)
       else if (e.key === 'Escape') {
         if (ajustes) setAjustes(false)
+        else if (papelera) setPapelera(false)
         else if (abierta) setAbierta(null)
         else if (sel) setSel(null)
         else if (modo === 'lista') setModo('galaxia')
@@ -721,7 +730,48 @@ export function App(): React.JSX.Element {
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [zoom, encuadrar, pasar, enfocar, sel, ajustes, modo, ramas, abierta])
+  }, [zoom, encuadrar, pasar, enfocar, sel, ajustes, papelera, modo, ramas, abierta])
+
+  // El menú de una categoría se cierra con un clic fuera, Esc o la rueda.
+  useEffect(() => {
+    if (!menuTema) return
+    const cerrar = (): void => {
+      setMenuTema(null)
+      setErrorMenu(null)
+    }
+    const fuera = (e: MouseEvent): void => {
+      if (!menu.current?.contains(e.target as Node)) cerrar()
+    }
+    const tecla = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      e.preventDefault()
+      cerrar()
+    }
+    document.addEventListener('mousedown', fuera)
+    window.addEventListener('keydown', tecla, true)
+    window.addEventListener('wheel', cerrar, { passive: true })
+    return () => {
+      document.removeEventListener('mousedown', fuera)
+      window.removeEventListener('keydown', tecla, true)
+      window.removeEventListener('wheel', cerrar)
+    }
+  }, [menuTema !== null]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const abrirMenuTema = (id: string, x: number, y: number): void => {
+    setErrorMenu(null)
+    setMenuTema({ id, x: Math.min(x, window.innerWidth - 280), y: Math.min(y, window.innerHeight - 120), confirmar: false })
+  }
+
+  const borrarTema = async (id: string): Promise<void> => {
+    try {
+      await window.brain.temas.borrar(id)
+      if (estado.current.foco === id) enfocar(null)
+      setMenuTema(null)
+    } catch (e) {
+      setErrorMenu(e instanceof Error ? e.message : String(e))
+    }
+  }
 
   const temaFoco = galaxia.temas.find((x) => x.id === foco)
   const sintesisAbierta = abierta ? (galaxia.sintesis?.find((s) => s.id === abierta) ?? null) : null
@@ -809,8 +859,20 @@ export function App(): React.JSX.Element {
             role="button"
             tabIndex={0}
             aria-label={foco === x.id ? 'Volver a toda la red' : `Acercar a ${x.nombre}`}
+            aria-haspopup="menu"
             onClick={() => enfocar(foco === x.id ? null : x.id)}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && enfocar(foco === x.id ? null : x.id)}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              abrirMenuTema(x.id, e.clientX, e.clientY)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') enfocar(foco === x.id ? null : x.id)
+              else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+                e.preventDefault()
+                const r = e.currentTarget.getBoundingClientRect()
+                abrirMenuTema(x.id, r.left + r.width / 2, r.top + r.height / 2)
+              }
+            }}
             style={{ opacity: x.o, transition: 'opacity .6s ease' }}
           >
             <g transform={`translate(${x.x.toFixed(1)} ${x.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}>
@@ -999,7 +1061,25 @@ export function App(): React.JSX.Element {
               </svg>
             )}
           </button>
-          <button type="button" className={ajustes ? 'rueda abierta' : 'rueda'} title="Ajustes" aria-label="Ajustes" aria-expanded={ajustes} onClick={() => setAjustes((a) => !a)}>
+          <button
+            type="button"
+            className={papelera ? 'rueda boton-papelera abierta' : 'rueda boton-papelera'}
+            title="Papelera"
+            aria-label="Papelera"
+            aria-expanded={papelera}
+            onClick={() => {
+              setAjustes(false)
+              setPapelera((p) => !p)
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2.5 4h11M6.2 4V2.4h3.6V4M3.8 4l.8 9.6h6.8l.8-9.6M6.6 6.6v4.8M9.4 6.6v4.8" fill="none" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <button type="button" className={ajustes ? 'rueda abierta' : 'rueda'} title="Ajustes" aria-label="Ajustes" aria-expanded={ajustes} onClick={() => {
+              setPapelera(false)
+              setAjustes((a) => !a)
+            }}>
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M6.72 2.86L6.87 0.89L9.13 0.89L9.28 2.86A5.3 5.3 0 0 1 10.73 3.46L10.73 3.46L12.23 2.18L13.82 3.77L12.54 5.27A5.3 5.3 0 0 1 13.14 6.72L13.14 6.72L15.11 6.87L15.11 9.13L13.14 9.28A5.3 5.3 0 0 1 12.54 10.73L12.54 10.73L13.82 12.23L12.23 13.82L10.73 12.54A5.3 5.3 0 0 1 9.28 13.14L9.28 13.14L9.13 15.11L6.87 15.11L6.72 13.14A5.3 5.3 0 0 1 5.27 12.54L5.27 12.54L3.77 13.82L2.18 12.23L3.46 10.73A5.3 5.3 0 0 1 2.86 9.28L2.86 9.28L0.89 9.13L0.89 6.87L2.86 6.72A5.3 5.3 0 0 1 3.46 5.27L3.46 5.27L2.18 3.77L3.77 2.18L5.27 3.46A5.3 5.3 0 0 1 6.72 2.86Z" fill="none" stroke="currentColor" strokeWidth="1.15" strokeLinejoin="round" />
               <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.15" />
@@ -1023,14 +1103,58 @@ export function App(): React.JSX.Element {
       </header>
 
       {ajustes && <Ajustes usarClaude={usarClaude} ocultarHechas={ocultarHechas} alCerrar={cerrarAjustes} />}
+      {papelera && <Papelera alCerrar={cerrarPapelera} />}
 
-      {usarClaude && (
-        <div className="clasificar">
+      {menuTema &&
+        (() => {
+          const tema = galaxia.temas.find((t) => t.id === menuTema.id)
+          if (!tema) return null
+          const suyas = galaxia.ideas.filter((i) => i.temas.includes(tema.id))
+          const solo = suyas.filter((i) => i.temas.length === 1).length
+          const compartidas = suyas.length - solo
+          return (
+            <div className="menu-tema" ref={menu} role="menu" aria-label={`Categoría ${tema.nombre}`} style={{ left: menuTema.x, top: menuTema.y }}>
+              <div className="menu-titulo" style={{ color: tema.color }}>
+                {tema.nombre.toLocaleUpperCase('es-ES')}
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                autoFocus
+                className={menuTema.confirmar ? 'peligro' : undefined}
+                onClick={() => (menuTema.confirmar ? void borrarTema(tema.id) : setMenuTema({ ...menuTema, confirmar: true }))}
+              >
+                {menuTema.confirmar ? `¿Seguro? ${solo} ${solo === 1 ? 'nota va' : 'notas van'} a la papelera` : 'Borrar categoría'}
+              </button>
+              {menuTema.confirmar && compartidas > 0 && (
+                <div className="menu-nota">
+                  {compartidas === 1 ? 'Una nota que también está en otra categoría se queda en esa.' : `${compartidas} notas que también están en otra categoría se quedan en esa.`}
+                </div>
+              )}
+              {errorMenu && <div className="menu-nota aviso">{errorMenu}</div>}
+            </div>
+          )
+        })()}
+
+      <div className="clasificar">
+        {usarClaude && clas.fase === 'quieto' && !clas.aviso && (galaxia.descartadas ?? 0) > 0 && (
+          <button
+            type="button"
+            className="enlace revisar"
+            title="Claude vuelve a mirar las notas cuyas uniones borraste, y las une otra vez si siguen formando grupo"
+            onClick={() => window.brain.red.revisarUniones().catch((e: unknown) => setClas({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))}
+          >
+            Revisar uniones · {galaxia.descartadas === 1 ? '1 borrada' : `${galaxia.descartadas} borradas`}
+          </button>
+        )}
+        {usarClaude && textoEstado(clas) ? (
           <span className={clas.fase === 'error' ? 'estado error' : 'estado'} role="status">
             {textoEstado(clas)}
           </span>
-        </div>
-      )}
+        ) : (
+          <Consejos usarClaude={usarClaude} />
+        )}
+      </div>
 
       {modo === 'lista' && <Lista galaxia={galaxia} consulta={consulta} sel={sel} alElegir={setSel} />}
 

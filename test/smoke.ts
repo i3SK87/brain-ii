@@ -5,7 +5,7 @@
  *
  *   npm test
  */
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Almacen, aArchivo, deArchivo } from '../src/main/almacen'
@@ -18,7 +18,7 @@ import { interpretarNota, promptAcortar, promptResumen, resumir } from '../src/m
 import type { Galaxia, Idea } from '../src/shared/tipos'
 import { esEnlaceWeb, sinHechas, trozosConEnlaces } from '../src/shared/vista'
 import { buscarAviso, textoAviso } from '../src/shared/avisos'
-import { leerRecordatorio, opcionesAviso, textoAntes } from '../src/shared/recordatorios'
+import { leerRecordatorio, opcionesAviso, textoAlDia, textoAntes } from '../src/shared/recordatorios'
 import { interpretarParecidas, promptParecidas } from '../src/main/clasificar'
 import { fijadasPrimero } from '../src/shared/galaxia'
 import { bloques, curva, curvaFija, grupos, hilosDe, ramas, sitioJuntoATema, sitioSintesis, trozos, vecinas } from '../src/shared/red'
@@ -389,7 +389,7 @@ async function main(): Promise<void> {
     const jueves = new Date(2026, 11, 17, 19, 30)
     await prueba('escrito: va a Recordatorios, a mano, con el aviso elegido', () => {
       const r = al.guardar(frase, ahora, 'dia')
-      const g = new Almacen(otra).galaxia()
+      const g = new Almacen(otra).galaxia(ahora)
       const idea = g.ideas.find((i) => i.id === r.id)!
       const tema = g.temas.find((t) => t.id === idea.temas[0])!
       igual([tema.nombre, tema.aMano, idea.soloSubtema], ['Recordatorios', true, true])
@@ -1046,6 +1046,71 @@ async function red(): Promise<void> {
     igual(c.cambiar.map((e) => e.id), [deseados[1].id], 'cambia el de firma vieja')
     igual(c.borrar, ['brainborrada'], 'borra solo lo suyo y por venir')
     igual(cambiosPendientes(deseados, [], ahora).crear.length, 2, 'crea los que faltan')
+  })
+
+  await prueba('recordatorios: el día se lee desde hoy', () => {
+    const ev = new Date(2026, 11, 15, 19, 30)
+    const ayer = new Date(2026, 11, 14, 12, 0)
+    const hoy = new Date(2026, 11, 15, 9, 0)
+    igual(textoAlDia('Dentista mañana a las 19:30.', ev, ayer), 'Dentista mañana a las 19:30.', 'el mismo día que se apuntó')
+    igual(textoAlDia('Dentista mañana a las 19:30.', ev, hoy), 'Dentista hoy a las 19:30.')
+    igual(textoAlDia('Mañana dentista', ev, hoy), 'Hoy dentista', 'con su mayúscula')
+    igual(textoAlDia('Dentista mañana a las 19:30', ev, new Date(2026, 11, 16, 9)), 'Dentista ayer a las 19:30', 'ya pasado')
+    igual(textoAlDia('Llamar el viernes por la mañana', new Date(2026, 11, 18, 9), new Date(2026, 11, 17, 8)), 'Llamar mañana por la mañana', '«la mañana» no se toca')
+    igual(textoAlDia('Llamar el viernes', new Date(2026, 11, 18, 9), new Date(2026, 11, 14, 8)), 'Llamar el viernes', 'a 4 días, sigue siendo el viernes')
+    igual(textoAlDia('Pagar dentro de 3 días', new Date(2026, 11, 18, 9), new Date(2026, 11, 17, 8)), 'Pagar mañana')
+    igual(textoAlDia('Cita pasado mañana', new Date(2026, 11, 17, 9), new Date(2026, 11, 15, 8)), 'Cita pasado mañana')
+    igual(textoAlDia('Cita pasado mañana', new Date(2026, 11, 17, 9), new Date(2026, 11, 16, 8)), 'Cita mañana')
+    igual(textoAlDia('Recoger paquete esta tarde', new Date(2026, 11, 15, 17), new Date(2026, 11, 16, 8)), 'Recoger paquete ayer por la tarde')
+    igual(textoAlDia('Sacar el pan en 2 horas', new Date(2026, 11, 15, 11, 5), new Date(2026, 11, 15, 10)), 'Sacar el pan a las 11:05')
+    igual(textoAlDia('Revisión el 20 de diciembre', new Date(2026, 11, 20, 9), new Date(2026, 11, 20, 8)), 'Revisión el 20 de diciembre', 'una fecha entera se queda')
+    igual(textoAlDia('Cita mañana', new Date(2026, 11, 30, 9), new Date(2026, 11, 15, 8)), 'Cita el 30 de diciembre')
+  })
+
+  await prueba('papelera: borrar, recuperar y vaciar a las 24 h', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'brain-ii-papelera-'))
+    try {
+      const al = new Almacen(dir)
+      const uno = al.guardar('#Cocina/Postres# Tarta de queso')
+      const dos = al.guardar('#Cocina# Pan de masa madre')
+      const tres = al.guardar('#Viajes# Japón en primavera')
+      const mixta = al.guardar('Receta para el viaje')
+      al.aplicar([{ id: mixta.id, temas: [{ tema: 'Cocina', subtema: '' }, { tema: 'Viajes', subtema: '' }] }])
+      al.ponerHilos([{ a: uno.id, b: tres.id, motivo: 'postre japonés' }])
+      let n = 0
+      al.alCambiarNota = () => n++
+      const t0 = new Date('2026-12-15T10:00:00Z')
+      al.borrar(tres.id, t0)
+      cierto(n > 0, 'avisa del cambio (calendario)')
+      igual(al.galaxia().ideas.some((i) => i.id === tres.id), false, 'fuera de la red')
+      cierto(existsSync(join(dir, 'papelera', `${tres.id}.md`)) && !existsSync(join(dir, 'ideas', `${tres.id}.md`)), 'el archivo, en la papelera')
+      igual(al.verPapelera().map((e) => e.id), [tres.id])
+      // Borrar Cocina: las dos suyas a la papelera; la mixta se queda en Viajes.
+      const cocina = al.galaxia().temas.find((t) => t.nombre === 'Cocina')!.id
+      igual(al.borrarTema(cocina, t0), 2, 'dos notas a la papelera')
+      const g = al.galaxia()
+      igual(g.temas.some((t) => t.id === cocina), false, 'la categoría, fuera')
+      igual(g.ideas.find((i) => i.id === mixta.id)?.temas.map((t) => g.temas.find((x) => x.id === t)?.nombre), ['Viajes'], 'la mixta, en su otra categoría')
+      igual(al.verPapelera().filter((e) => e.categoria === 'Cocina').length, 2, 'agrupadas por su categoría')
+      // Recuperar: vuelve su categoría (con su subtema) y su hilo si la otra nota está.
+      igual(al.recuperar([tres.id, uno.id]).length, 2)
+      const g2 = al.galaxia()
+      const tarta = g2.ideas.find((i) => i.id === uno.id)!
+      const tCocina = g2.temas.find((t) => t.nombre === 'Cocina')!
+      igual(tarta.temas, [tCocina.id], 'su categoría, creada otra vez')
+      igual(tCocina.subtemas.find((s) => s.id === tarta.subtemas[tCocina.id])?.nombre, 'Postres', 'y su subtema')
+      cierto(g2.hilos!.some((h) => [h.a, h.b].includes(uno.id) && [h.a, h.b].includes(tres.id)), 'su hilo vuelve')
+      igual(al.verPapelera().map((e) => e.id), [dos.id])
+      // Lo que no ha cumplido 24 h se queda; lo que sí, se va del todo.
+      igual(al.vaciarCaducadas(new Date('2026-12-16T09:59:00Z')), 0)
+      igual(al.vaciarCaducadas(new Date('2026-12-16T10:00:00Z')), 1)
+      igual(existsSync(join(dir, 'papelera', `${dos.id}.md`)), false, 'borrada del todo')
+      igual(new Almacen(dir).verPapelera().length, 0, 'y al volver a abrir')
+      // Revisar uniones: olvida los grupos descartados.
+      igual(al.olvidarDescartadas(), 0)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 }
 

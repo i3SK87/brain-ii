@@ -28,15 +28,18 @@
  * de qué notas sale en la cabecera; lo que Claude propone para cada nota, en
  * `propuestas.json`; y los grupos cuya síntesis automática se borró (para no
  * volver a hacerla mientras no crezcan), en `uniones-descartadas.json`.
+ *
+ * Lo borrado va a `papelera/` (el archivo tal cual) con su ficha en
+ * `papelera.json`, y se va del todo a las 24 h.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
-import { MAX_TEXTO, type Asignacion, type Cambio, type Galaxia, type Hilo, type Idea, type Propuesta, type Sintesis, type Subtema, type Tema } from '@shared/tipos'
+import { HORAS_PAPELERA, MAX_TEXTO, type Asignacion, type Cambio, type EnPapelera, type Galaxia, type Hilo, type Idea, type Propuesta, type Sintesis, type Subtema, type Tema } from '@shared/tipos'
 import { mismoHilo } from '@shared/red'
 import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@shared/temas'
 import { buscarAviso } from '@shared/avisos'
-import { ANTES_POR_DEFECTO, TEMA_RECORDATORIOS, avisosPara, leerRecordatorio, type Antes } from '@shared/recordatorios'
+import { ANTES_POR_DEFECTO, TEMA_RECORDATORIOS, avisosPara, leerRecordatorio, textoAlDia, type Antes } from '@shared/recordatorios'
 
 
 function escribir(ruta: string, contenido: string | Uint8Array): void {
@@ -224,6 +227,9 @@ export class Almacen {
   private alias: { nombre: string; id: string }[] = []
   /** Se llama cada vez que se escribe o se borra una nota (para el calendario de Google). */
   alCambiarNota: () => void = () => {}
+  private papelera: EnPapelera[] = []
+  private readonly carpetaPapelera: string
+  private readonly rutaPapelera: string
 
   constructor(raiz: string) {
     this.carpeta = join(raiz, 'ideas')
@@ -233,6 +239,8 @@ export class Almacen {
     this.rutaPropuestas = join(raiz, 'propuestas.json')
     this.rutaDescartadas = join(raiz, 'uniones-descartadas.json')
     this.rutaTitulos = join(raiz, 'titulos.json')
+    this.carpetaPapelera = join(raiz, 'papelera')
+    this.rutaPapelera = join(raiz, 'papelera.json')
     mkdirSync(this.carpeta, { recursive: true })
     this.cargar()
   }
@@ -303,6 +311,9 @@ export class Almacen {
         if (buenas.length) this.propuestas.set(id, buenas)
       }
     this.descartadas = leerJson<string[][]>(this.rutaDescartadas, []).filter((g) => Array.isArray(g))
+    this.papelera = leerJson<EnPapelera[]>(this.rutaPapelera, []).filter(
+      (e) => e && typeof e.id === 'string' && !this.ideas.has(e.id) && existsSync(join(this.carpetaPapelera, `${e.id}.md`))
+    )
     this.titulos.clear()
     for (const [id, t] of Object.entries(leerJson<Record<string, { titulo?: unknown; de?: unknown }>>(this.rutaTitulos, {})))
       if (this.ideas.has(id) && typeof t?.titulo === 'string' && t.titulo && typeof t.de === 'string') this.titulos.set(id, { titulo: t.titulo, de: t.de })
@@ -319,14 +330,16 @@ export class Almacen {
       }
   }
 
-  galaxia(): Galaxia {
+  /** Todo lo que se ve. El texto de los recordatorios, con el día dicho desde hoy («mañana» → «hoy»). */
+  galaxia(ahora = new Date()): Galaxia {
     return structuredClone({
-      ideas: [...this.ideas.values()],
+      ideas: [...this.ideas.values()].map((i) => (i.evento ? { ...i, texto: textoAlDia(i.texto, new Date(i.evento), ahora) } : i)),
       temas: this.temas,
       hilos: this.hilos,
       sintesis: [...this.sintesis.values()],
       propuestas: Object.fromEntries(this.propuestas),
-      titulos: Object.fromEntries([...this.titulos].filter(([id, t]) => this.ideas.get(id)?.texto === t.de).map(([id, t]) => [id, t.titulo]))
+      titulos: Object.fromEntries([...this.titulos].filter(([id, t]) => this.ideas.get(id)?.texto === t.de).map(([id, t]) => [id, t.titulo])),
+      descartadas: this.descartadas.length
     })
   }
 
@@ -474,6 +487,14 @@ export class Almacen {
     const s = this.sintesis.get(id)
     if (!s) throw new Error('Esa síntesis ya no existe.')
     return s.de.map((x) => this.ideas.get(x)).filter((i): i is Idea => !!i).map((i) => structuredClone(i))
+  }
+
+  /** «Revisar uniones»: Claude puede volver a unir los grupos cuya unión se borró. Devuelve cuántos había. */
+  olvidarDescartadas(): number {
+    const n = this.descartadas.length
+    this.descartadas = []
+    if (n > 0) escribir(this.rutaDescartadas, '[]\n')
+    return n
   }
 
   /** Una automática borrada no vuelve mientras su grupo no crezca. */
@@ -699,11 +720,144 @@ export class Almacen {
     return nueva
   }
 
-  borrar(id: string): void {
+  /** A la papelera: se puede recuperar durante 24 h. */
+  borrar(id: string, ahora = new Date()): void {
+    if (!this.ideas.has(id)) return
+    this.aPapelera(id, ahora)
+    this.quitarTemasVacios()
+    this.alCambiarNota()
+  }
+
+  /**
+   * Borrar una categoría entera: sus notas van a la papelera, salvo las que
+   * también están en otra categoría, que se quedan en esa. Devuelve cuántas
+   * notas han ido a la papelera.
+   */
+  borrarTema(temaId: string, ahora = new Date()): number {
+    const tema = this.temas.find((t) => t.id === temaId)
+    if (!tema) throw new Error('Esa categoría ya no existe.')
+    let n = 0
+    for (const idea of [...this.ideas.values()]) {
+      if (!idea.temas.includes(temaId)) continue
+      if (idea.temas.length === 1) {
+        this.aPapelera(idea.id, ahora, tema.nombre)
+        n++
+        continue
+      }
+      const nueva: Idea = { ...idea, temas: idea.temas.filter((t) => t !== temaId), subtemas: { ...idea.subtemas } }
+      delete nueva.subtemas[temaId]
+      this.escribirIdea(nueva)
+    }
+    this.temas = this.temas.filter((t) => t.id !== temaId)
+    this.guardarTemas()
+    this.quitarTemasVacios()
+    this.alCambiarNota()
+    return n
+  }
+
+  /** Lo que hay en la papelera, lo último borrado primero. */
+  verPapelera(ahora = new Date()): EnPapelera[] {
+    return structuredClone([...this.papelera].sort((a, b) => (a.borrada < b.borrada ? 1 : -1))).map((e) =>
+      e.evento ? { ...e, texto: textoAlDia(e.texto, new Date(e.evento), ahora) } : e
+    )
+  }
+
+  /**
+   * Sacar notas de la papelera: vuelven a sus categorías (que se crean otra
+   * vez si ya no están, con su color si sigue libre) y a sus hilos con las
+   * notas que siguen ahí. Devuelve las recuperadas.
+   */
+  recuperar(ids: string[]): Idea[] {
+    const salida: Idea[] = []
+    const hilosVuelta: Hilo[] = []
+    for (const id of ids) {
+      const e = this.papelera.find((x) => x.id === id)
+      if (!e) continue
+      const ruta = join(this.carpetaPapelera, `${id}.md`)
+      if (!existsSync(ruta)) {
+        this.papelera = this.papelera.filter((x) => x.id !== id)
+        continue
+      }
+      const idea = deArchivo(id, readFileSync(ruta, 'utf8'), new Date(0).toISOString())
+      const temas: string[] = []
+      const subtemas: Record<string, string> = {}
+      for (const t of e.temas ?? []) {
+        if (!nombreLimpio(t.nombre)) continue
+        const habia = this.temas.some((x) => mismoNombre(x.nombre, t.nombre))
+        const tema = this.temaPorNombre(t.nombre)
+        if (!habia && t.color && !this.temas.some((x) => x !== tema && x.color.toLowerCase() === t.color.toLowerCase())) tema.color = t.color
+        if (temas.includes(tema.id)) continue
+        temas.push(tema.id)
+        if (t.subtema && !mismoNombre(t.subtema, tema.nombre)) subtemas[tema.id] = this.subtemaPorNombre(tema, t.subtema).id
+      }
+      const nueva: Idea = { ...idea, temas: temas.slice(0, 2), subtemas }
+      if (nueva.temas.length === 0) delete nueva.soloSubtema
+      renameSync(ruta, join(this.carpeta, `${id}.md`))
+      if (e.audio && existsSync(join(this.carpetaPapelera, e.audio))) renameSync(join(this.carpetaPapelera, e.audio), join(this.carpeta, e.audio))
+      this.papelera = this.papelera.filter((x) => x.id !== id)
+      this.escribirIdea(nueva)
+      hilosVuelta.push(...(e.hilos ?? []))
+      salida.push(structuredClone(nueva))
+    }
+    // Sus hilos, al final: así vuelven también los que unían dos notas recuperadas a la vez.
+    let hilos = false
+    for (const h of hilosVuelta) {
+      if (!this.ideas.has(h.a) || !this.ideas.has(h.b) || this.hilos.some((x) => mismoHilo(x, h.a, h.b))) continue
+      this.hilos.push({ a: h.a, b: h.b, motivo: String(h.motivo ?? '').slice(0, MAX_MOTIVO), ...(h.rama ? { rama: true } : {}) })
+      hilos = true
+    }
+    if (hilos) this.guardarHilos()
+    this.guardarTemas()
+    this.guardarPapelera()
+    return salida
+  }
+
+  /** Lo que lleva 24 h en la papelera se va del todo. Devuelve cuántas notas se han ido. */
+  vaciarCaducadas(ahora = new Date()): number {
+    const limite = ahora.getTime() - HORAS_PAPELERA * 3_600_000
+    const fuera = this.papelera.filter((e) => !(Date.parse(e.borrada) > limite))
+    if (fuera.length === 0) return 0
+    for (const e of fuera) {
+      rmSync(join(this.carpetaPapelera, `${e.id}.md`), { force: true })
+      if (e.audio) rmSync(join(this.carpetaPapelera, e.audio), { force: true })
+    }
+    this.papelera = this.papelera.filter((e) => !fuera.includes(e))
+    this.guardarPapelera()
+    return fuera.length
+  }
+
+  private guardarPapelera(): void {
+    escribir(this.rutaPapelera, JSON.stringify(this.papelera, null, 2) + '\n')
+  }
+
+  /** Mueve la nota a la papelera y la quita de la red. No avisa ni limpia temas: eso lo hace quien llama. */
+  private aPapelera(id: string, ahora: Date, categoria?: string): void {
     const idea = this.ideas.get(id)
     if (!idea) return
-    rmSync(join(this.carpeta, `${id}.md`), { force: true })
-    if (idea.audio) rmSync(join(this.carpeta, idea.audio), { force: true })
+    mkdirSync(this.carpetaPapelera, { recursive: true })
+    const archivo = join(this.carpeta, `${id}.md`)
+    if (existsSync(archivo)) renameSync(archivo, join(this.carpetaPapelera, `${id}.md`))
+    else writeFileSync(join(this.carpetaPapelera, `${id}.md`), aArchivo(idea), 'utf8')
+    if (idea.audio && existsSync(join(this.carpeta, idea.audio))) renameSync(join(this.carpeta, idea.audio), join(this.carpetaPapelera, idea.audio))
+    const temas: EnPapelera['temas'] = []
+    for (const t of idea.temas) {
+      const tema = this.temas.find((x) => x.id === t)
+      if (!tema) continue
+      const sub = tema.subtemas.find((x) => x.id === idea.subtemas[t])?.nombre
+      temas.push({ nombre: tema.nombre, color: tema.color, ...(sub ? { subtema: sub } : {}) })
+    }
+    this.papelera = this.papelera.filter((e) => e.id !== id)
+    this.papelera.push({
+      id,
+      texto: idea.texto,
+      borrada: ahora.toISOString(),
+      ...(categoria ? { categoria } : {}),
+      temas,
+      hilos: this.hilos.filter((h) => h.a === id || h.b === id),
+      ...(idea.audio ? { audio: idea.audio } : {}),
+      ...(idea.evento ? { evento: idea.evento } : {})
+    })
+    this.guardarPapelera()
     this.ideas.delete(id)
     // Las que decían parecerse a esta ya no tienen a cuál.
     for (const otra of [...this.ideas.values()]) if (otra.parecida === id) this.marcarParecida(otra.id, null)
@@ -713,8 +867,6 @@ export class Almacen {
     if (this.hilos.length !== hilos) this.guardarHilos()
     for (const s of [...this.sintesis.values()]) if (s.de.includes(id)) this.escribirSintesis({ ...s, de: s.de.filter((x) => x !== id) })
     if (this.propuestas.delete(id)) this.guardarPropuestas()
-    this.quitarTemasVacios()
-    this.alCambiarNota()
   }
 
   /**
