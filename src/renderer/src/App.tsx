@@ -733,8 +733,18 @@ export function App(): React.JSX.Element {
   }, [abierta, enfocar])
 
   /** Pulsar una categoría o una rama: entrar en ella o, si ya se está dentro, subir un nivel. */
-  const pulsarTema = (temaId: string): void => (foco === temaId && !subfoco ? alejar() : enfocar(temaId))
-  const pulsarRama = (temaId: string, ramaId: string): void => (subfoco?.tipo === 'rama' && subfoco.id === ramaId ? alejar() : enfocarRama(temaId, ramaId))
+  // Un solo clic entra y enseña su información: el nodo que estuviera abierto se cierra,
+  // para que la tarjeta pase a los nodos de la categoría o subcategoría (15/12, él).
+  const pulsarTema = (temaId: string): void => {
+    if (foco === temaId && !subfoco) return alejar()
+    setSel(null)
+    enfocar(temaId)
+  }
+  const pulsarRama = (temaId: string, ramaId: string): void => {
+    if (subfoco?.tipo === 'rama' && subfoco.id === ramaId) return alejar()
+    setSel(null)
+    enfocarRama(temaId, ramaId)
+  }
   /** Si ya se está dentro de esa categoría o rama (para decir «Alejar» en vez de «Acercar»). */
   const estaDentro = (temaId: string, ramaId?: string): boolean => (ramaId ? subfoco?.tipo === 'rama' && subfoco.id === ramaId : foco === temaId && !subfoco)
   /** Las notas de una unión de uniones: las de las uniones que junta. */
