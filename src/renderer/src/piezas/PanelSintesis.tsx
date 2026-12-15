@@ -124,8 +124,8 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
             <>Une {sintesis.uniones.length} uniones · sigue a sus uniones</>
           ) : (
             <>
-              {sintesis.auto ? 'Unido solo' : 'Unido'} de {sintesis.de.length} {sintesis.de.length === 1 ? 'nota' : 'notas'}
-              {sintesis.auto ? ' · sigue a sus notas' : sintesis.desfasada ? ' · se rehace con sus notas de ahora' : ''}
+              {sintesis.auto ? 'Unido solo' : 'Unido'} de {sintesis.de.length} {sintesis.de.length === 1 ? 'nodo' : 'nodos'}
+              {sintesis.auto ? ' · sigue a sus nodos' : sintesis.desfasada ? ' · se rehace con sus nodos de ahora' : ''}
             </>
           )}
         </span>

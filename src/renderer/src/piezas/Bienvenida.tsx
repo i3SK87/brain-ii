@@ -98,7 +98,7 @@ export function Bienvenida({ estado, alEstado, alCerrar, alSinClaude }: Props): 
         <div className="marca">BRAIN II</div>
         <h2 id="titulo-bienvenida">{listo ? 'Todo listo' : 'Para que tu red piense sola'}</h2>
         <p className="intro">
-          BRAIN II ya funciona como app de notas. Para que la red crezca sola (clasificar tus notas, conectarlas, proponerte ideas, unirlas y desarrollarlas) necesita <b>Claude Code</b>, el Claude de la terminal. Con Claude Desktop no basta.
+          BRAIN II ya funciona como app de nodos. Para que la red crezca sola (clasificar tus nodos, conectarlas, proponerte ideas, unirlas y desarrollarlas) necesita <b>Claude Code</b>, el Claude de la terminal. Con Claude Desktop no basta.
         </p>
         <ol className="pasos">
           <Paso n={1} hecho={null} titulo="Una cuenta de pago de Claude">

@@ -14,18 +14,19 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
   - La rueda acerca y aleja; arrastrando, te mueves.
   - Los botones de la derecha (o **+**, **−** y **0**) acercan, alejan y encuadran.
   - **Ctrl+F** busca temas e ideas.
-  - El botón de la lista enseña las categorías, cerradas, y las uniones. Al pulsar una categoría se despliegan sus notas; al buscar, se abren solas las que tienen algo que coincide.
+  - El botón de la lista enseña las categorías, cerradas, y las uniones. Al pulsar una categoría se despliegan sus nodos; al buscar, se abren solas las que tienen algo que coincide.
+  - Dentro de una categoría o una subcategoría, la tarjeta de abajo a la derecha enseña sus nodos; pulsar uno lo abre.
   - En la tarjeta de una idea, **← →** pasan por las demás de su tema. Al borrarla, sale disparada como una estrella fugaz.
-- Con el ratón encima de una nota, un hexágono, una categoría o una subcategoría, se para su grupo entero (sin estirar líneas ni volver a ningún sitio); las demás categorías siguen girando. Al quitar el ratón, sigue girando desde ahí.
+- Con el ratón encima de un nodo, un hexágono, una categoría o una subcategoría, se para su grupo entero (sin estirar líneas ni volver a ningún sitio); las demás categorías siguen girando. Al quitar el ratón, sigue girando desde ahí.
 - Al arrancar mira si hay versión nueva; como suele arrancar escondida en la bandeja, avisa con una notificación de Windows.
 - Con BRAIN II en la bandeja, avisa con una notificación de lo nuevo en la red: uniones nuevas y las que se pueden desarrollar (un aviso por tanda; pulsarlo abre la unión). Se apaga en Ajustes.
-- La red sigue a tus notas: si editas o reclasificas una, Claude revisa sus hilos (quita los que ya no valen, busca nuevos) y, si tenía ideas propuestas, se las vuelve a pensar. Las uniones (los hexágonos) van con su grupo de notas: se rehacen cuando el grupo crece, se parte, pierde notas o alguna cambia; si se queda sin grupo, a la papelera. Los cúmulos de más de 10 notas tienen la suya, hecha con su núcleo. Ninguna es intocable: también se rehacen las retocadas a mano.
-- La red se ramifica, sin números fijos: dentro de una categoría, cada grupo de notas unidas por hilos es una línea de pensamiento; si hay dos o más que no se tocan, salen como cúmulos propios unidos por una rama, y las notas sueltas se quedan en la categoría. Un clic en el centro de una categoría te mete en ella; en el de una subcategoría, en esa subcategoría sola, encuadrada; en un hexágono, en el hexágono con sus notas (aunque sean de varias categorías) y su panel. El clic derecho en el centro de una categoría o subcategoría abre su menú (Acercar o Alejar, y Borrar; borrar una subcategoría deja sus notas en la categoría). Alejar sube un nivel cada vez: nota, subcategoría o hexágono, categoría y toda la red. Las uniones que tienen que ver entre sí se unen con una línea dorada que dice por qué, y varias uniones unidas así forman una unión de uniones: un hexágono más grande por encima, que también se puede desarrollar.
+- La red sigue a tus nodos: si editas o reclasificas uno, Claude revisa sus hilos (quita los que ya no valen, busca nuevos) y, si tenía ideas propuestas, se las vuelve a pensar. Las uniones (los hexágonos) van con su grupo de nodos: se rehacen cuando el grupo crece, se parte, pierde nodos o alguno cambia; si se queda sin grupo, a la papelera. Los cúmulos de más de 10 nodos tienen la suya, hecha con su núcleo. Ninguna es intocable: también se rehacen las retocadas a mano.
+- La red se ramifica, sin números fijos: dentro de una categoría, cada grupo de nodos unidos por hilos es una línea de pensamiento; si hay dos o más que no se tocan, salen como cúmulos propios unidos por una rama, y los nodos sueltos se quedan en la categoría. Un clic en el centro de una categoría te mete en ella; en el de una subcategoría, en esa subcategoría sola, encuadrada; en un hexágono, en el hexágono con sus nodos (aunque sean de varias categorías) y su panel. El clic derecho en el centro de una categoría o subcategoría abre su menú (Acercar o Alejar, y Borrar; borrar una subcategoría deja sus nodos en la categoría). Alejar sube un nivel cada vez: nodo, subcategoría o hexágono, categoría y toda la red. Las uniones que tienen que ver entre sí se unen con una línea dorada que dice por qué, y varias uniones unidas así forman una unión de uniones: un hexágono más grande por encima, que también se puede desarrollar.
 - Arranca con Windows y vive en la bandeja.
 
 ## Qué hace falta
 
-BRAIN II funciona sola como app de notas. Para que la red crezca sola (clasificar, conectar, proponer ideas, unirlas y desarrollarlas) necesita **Claude Code**, el Claude de la terminal; con Claude Desktop no basta. La primera vez que se abre, si falta, sale un tutorial que marca cada paso en cuanto está hecho:
+BRAIN II funciona sola como app de nodos. Para que la red crezca sola (clasificar, conectar, proponer ideas, unirlas y desarrollarlas) necesita **Claude Code**, el Claude de la terminal; con Claude Desktop no basta. La primera vez que se abre, si falta, sale un tutorial que marca cada paso en cuanto está hecho:
 
 1. Una cuenta de pago de Claude (Pro, Max, Team o Enterprise): el plan gratis no incluye Claude Code. No hace falta clave de API.
 2. En PowerShell, sin ser administrador: `irm https://claude.ai/install.ps1 | iex`
@@ -35,15 +36,15 @@ Más detalles en la [guía oficial](https://code.claude.com/docs/en/setup). El t
 
 ## Tus datos
 
-BRAIN II no tiene servidor: las notas se guardan en tu equipo, en
+BRAIN II no tiene servidor: los nodos se guardan en tu equipo, en
 `%APPDATA%\BRAIN II`, y solo salen de él hacia los servicios que tú actives.
 
 - **Claude**, si está activado en Ajustes: para clasificar, resumir y tejer la
-  red, Claude Code manda a Anthropic las notas que hacen falta.
+  red, Claude Code manda a Anthropic los nodos que hacen falta.
 - **Google Calendar**, solo si lo conectas: BRAIN II pide el permiso más corto
   que hay (`calendar.app.created`), que solo deja crear calendarios y tocar los
   que ha creado BRAIN II. No ve tus otros calendarios ni nada más de tu cuenta.
-  Sube el texto, el día y la hora de tus recordatorios y de las notas que dicen
+  Sube el texto, el día y la hora de tus recordatorios y de los nodos que dicen
   cuándo, con los avisos que les hayas puesto, y nada más. El permiso se guarda
   cifrado con tu usuario de Windows. Al desconectar, BRAIN II lo revoca; el calendario «BRAIN II» se
   queda en tu cuenta hasta que lo borres tú.

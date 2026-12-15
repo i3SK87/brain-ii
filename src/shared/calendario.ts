@@ -66,7 +66,7 @@ export function minutosDeAviso(idea: Pick<Idea, 'evento' | 'aviso' | 'avisoLuego
 
 export function eventoDeRecordatorio(idea: Idea, zona: string): EventoDeCalendario {
   const summary = idea.texto.trim() || 'Recordatorio'
-  const description = `${idea.evento ? 'Recordatorio' : 'Nota'} de BRAIN II.\n\nLo pone BRAIN II: si la borras o la marcas como hecha, el evento se va solo.`
+  const description = `${idea.evento ? 'Recordatorio' : 'Nodo'} de BRAIN II.\n\nLo pone BRAIN II: si lo borras o lo marcas como hecho, el evento se va solo.`
   const inicio = new Date(idea.evento ?? idea.aviso!)
   const fin = new Date(inicio.getTime() + DURACION_MIN * 60_000)
   const minutos = minutosDeAviso(idea)

@@ -91,7 +91,7 @@ export function promptHilos(nuevas: Nota[], guardadas: Nota[]): string {
 
 /** Los hilos que de verdad existen: ids reales, sin repetir y como mucho los de la regla por nota. */
 export function interpretarHilos(salida: string, nuevas: Nota[], guardadas: Nota[]): Hilo[] {
-  const lista = leerSalida(salida, 'buscar hilos entre notas')?.hilos
+  const lista = leerSalida(salida, 'buscar hilos entre nodos')?.hilos
   if (!Array.isArray(lista)) throw new Error('Claude Code no ha devuelto los hilos.')
   const nuevasIds = new Set(nuevas.map((n) => n.id))
   const todas = new Set([...nuevasIds, ...guardadas.map((n) => n.id)])
@@ -162,7 +162,7 @@ export function promptRevisarHilos(nota: Nota, actuales: Actual[], guardadas: No
 
 /** Lo que de verdad vale: solo hilos que tenía en «siguen», y nuevos con ideas de la lista que no tenía. */
 export function interpretarRevision(salida: string, nota: Nota, actuales: Actual[], guardadas: Nota[]): { siguen: string[]; nuevos: Hilo[] } {
-  const so = leerSalida(salida, 'revisar los hilos de una nota') as { siguen?: unknown; nuevos?: unknown } | undefined
+  const so = leerSalida(salida, 'revisar los hilos de un nodo') as { siguen?: unknown; nuevos?: unknown } | undefined
   if (!so || !Array.isArray(so.siguen) || !Array.isArray(so.nuevos)) throw new Error('Claude Code no ha devuelto la revisión de los hilos.')
   const tenia = new Set(actuales.map((a) => a.con))
   const siguen = [...new Set(so.siguen.map(String))].filter((id) => tenia.has(id))
@@ -374,7 +374,7 @@ export function promptUnir(notas: Nota[], antes: AntesDeUnir = {}): string {
 }
 
 export function interpretarUnir(salida: string): { titulo: string; texto: string; app: boolean } {
-  const so = leerSalida(salida, 'unir las notas') as { titulo?: unknown; texto?: unknown; app?: unknown } | undefined
+  const so = leerSalida(salida, 'unir los nodos') as { titulo?: unknown; texto?: unknown; app?: unknown } | undefined
   const titulo = limpio(so?.titulo).slice(0, MAX_TITULO)
   const texto = typeof so?.texto === 'string' ? so.texto.replace(/\r\n/g, '\n').trim().slice(0, MAX_SINTESIS) : ''
   if (!titulo || !texto) throw new Error('Claude Code no ha devuelto la unión.')
@@ -382,7 +382,7 @@ export function interpretarUnir(salida: string): { titulo: string; texto: string
 }
 
 export async function unir(notas: Nota[], cwd: string, antes: AntesDeUnir = {}, lanzar: Lanzador = lanzarClaude, exe = buscarClaude()): Promise<{ titulo: string; texto: string; app: boolean }> {
-  if (notas.length < 2) throw new Error('Para unir hacen falta al menos dos notas.')
+  if (notas.length < 2) throw new Error('Para unir hacen falta al menos dos nodos.')
   const ruta = preparar(cwd, exe)
   return interpretarUnir(await lanzar(ruta, argumentosPara('pensar', ESQUEMA_UNIR), promptUnir(notas, antes), cwd))
 }

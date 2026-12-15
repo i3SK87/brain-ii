@@ -320,7 +320,7 @@ export function Captura(): React.JSX.Element {
             className={mas ? 'mas abierta' : 'mas'}
             aria-expanded={mas}
             aria-controls="mas-opciones"
-            title={mas ? 'Esconder lo demás' : 'Más: guardar y apuntar otra, notas sin clasificar'}
+            title={mas ? 'Esconder lo demás' : 'Más: guardar y apuntar otro, nodos sin clasificar'}
             aria-label={mas ? 'Esconder lo demás' : 'Más opciones'}
             onMouseDown={(e) => e.preventDefault()}
             onClick={alternarMas}
@@ -333,7 +333,7 @@ export function Captura(): React.JSX.Element {
             <span className="error">{error}</span>
           ) : guardada && !texto ? (
             <span className="guardada" role="status">
-              Guardada ✓
+              Guardado ✓
             </span>
           ) : aviso ? (
             <span className="aviso-nota" title="Te avisará ese día">
@@ -344,7 +344,7 @@ export function Captura(): React.JSX.Element {
         </div>
         <div className="teclas">
           <Contador largo={largo} />
-          <button type="button" className="voz" title={`Nota de voz${atajoVoz ? ` (${atajoVoz})` : ''}`} aria-label="Grabar una nota de voz" onClick={() => void grabar()}>
+          <button type="button" className="voz" title={`Nodo de voz${atajoVoz ? ` (${atajoVoz})` : ''}`} aria-label="Grabar un nodo de voz" onClick={() => void grabar()}>
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
               <rect x="4.6" y="1" width="4.8" height="8" rx="2.4" stroke="currentColor" strokeWidth="1.2" fill="none" />
               <path d="M2.6 6.6a4.4 4.4 0 0 0 8.8 0M7 11v2" stroke="currentColor" strokeWidth="1.2" fill="none" strokeLinecap="round" />

@@ -98,7 +98,7 @@ export function Papelera({ alCerrar }: Props): React.JSX.Element {
                 )}
               </div>
             ) : (
-              <h3>{g.uniones ? 'Uniones' : 'Notas'}</h3>
+              <h3>{g.uniones ? 'Uniones' : 'Nodos'}</h3>
             )}
             <ul>
               {g.notas.map((n) => (
@@ -109,7 +109,7 @@ export function Papelera({ alCerrar }: Props): React.JSX.Element {
                     </svg>
                   )}
                   <span className="texto-borrado" title={n.texto}>
-                    {n.texto || 'Nota de voz'}
+                    {n.texto || 'Nodo de voz'}
                   </span>
                   <span className="queda">{queda(n.borrada, ahora)}</span>
                   <button type="button" className="cambiar" onClick={() => recuperar([n.id])}>

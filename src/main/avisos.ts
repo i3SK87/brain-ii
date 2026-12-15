@@ -36,7 +36,7 @@ export function iniciarAvisos(almacen: Almacen, icono: string, abrir: (id: strin
     for (const idea of almacen.porAvisar()) {
       const n = new Notification({
         title: 'BRAIN II',
-        body: (cuandoEs(idea) ? textoAlDia(idea.texto, new Date(cuandoEs(idea)!)) : idea.texto) || 'Nota de voz',
+        body: (cuandoEs(idea) ? textoAlDia(idea.texto, new Date(cuandoEs(idea)!)) : idea.texto) || 'Nodo de voz',
         ...(existsSync(icono) ? { icon: icono } : {})
       })
       vivas.add(n)

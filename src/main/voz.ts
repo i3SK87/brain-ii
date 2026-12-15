@@ -110,7 +110,7 @@ export function crearVoz(cargar: (v: BrowserWindow, pagina: 'grabacion') => void
     alwaysOnTop: true,
     hasShadow: false,
     focusable: true,
-    title: 'Nota de voz',
+    title: 'Nodo de voz',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,

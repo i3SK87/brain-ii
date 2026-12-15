@@ -175,7 +175,7 @@ export function registrarIpc(
       const s = almacen.galaxia().sintesis?.find((x) => x.id === id)
       if (!s) continue
       almacen.retirarUnion(id)
-      avisos.push(`«${s.titulo}» ya no tiene un grupo de notas detrás: está en la papelera.`)
+      avisos.push(`«${s.titulo}» ya no tiene un grupo de nodos detrás: está en la papelera.`)
       cambio()
     }
     const notasDe = (g: Galaxia, de: string[]): Idea[] => de.map((id) => g.ideas.find((i) => i.id === id)).filter((i): i is Idea => !!i && !!i.texto.trim())
@@ -188,7 +188,7 @@ export function registrarIpc(
         const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(r.de) })
         // Rehecha sola, conserva su título (15/12): solo cambia el plan. Con «Rehacer» a mano sí puede cambiar.
         almacen.rehacerSintesis(s.id, s.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, s.desfasada)
-        avisos.push(`«${s.titulo}» se ha rehecho con ${notas.length} notas.`)
+        avisos.push(`«${s.titulo}» se ha rehecho con ${notas.length} nodos.`)
         cambio()
       } catch (e) {
         console.error('[rehacer unión]', e)
@@ -332,7 +332,7 @@ export function registrarIpc(
     if (otraVezPropuestas.length > 0) {
       const n = await expandirSolas(otraVezPropuestas)
       for (const id of otraVezPropuestas) almacen.revisada(id, 'propuestas')
-      if (n > 0) avisos.push(n === 1 ? 'Claude ha repensado las ideas de una nota editada.' : `Claude ha repensado las ideas de ${n} notas editadas.`)
+      if (n > 0) avisos.push(n === 1 ? 'Claude ha repensado las ideas de un nodo editado.' : `Claude ha repensado las ideas de ${n} nodos editados.`)
     }
     return avisos
   }
@@ -400,8 +400,8 @@ export function registrarIpc(
     avisos.push(...(await revisarCambiadas()))
     poner({ fase: 'clasificando', cuantas: ids.length, que: 'Pensando ideas…' })
     const expandidas = await expandirSolas(ids)
-    if (expandidas > 0) avisos.push(expandidas === 1 ? 'Claude propone ideas para una nota.' : `Claude propone ideas para ${expandidas} notas.`)
-    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Uniendo notas…' })
+    if (expandidas > 0) avisos.push(expandidas === 1 ? 'Claude propone ideas para un nodo.' : `Claude propone ideas para ${expandidas} nodos.`)
+    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Uniendo nodos…' })
     avisos.push(...(await ordenarUniones()))
     poner({ fase: 'clasificando', cuantas: ids.length, que: 'Resumiendo títulos…' })
     await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
@@ -423,15 +423,15 @@ export function registrarIpc(
       .sort((a, b) => ordenPorFecha(b, a))
       .slice(0, MAX_CONTEXTO_HILOS)
       .map((i) => i.id)
-    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Tejiendo la red con tus notas…' })
+    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Tejiendo la red con tus nodos…' })
     try {
       const hilos = ids.length >= 2 ? await tejer(ids) : 0
-      poner({ fase: 'clasificando', cuantas: ids.length, que: 'Uniendo notas…' })
+      poner({ fase: 'clasificando', cuantas: ids.length, que: 'Uniendo nodos…' })
       const avisos = await ordenarUniones()
       poner({ fase: 'clasificando', cuantas: ids.length, que: 'Resumiendo títulos…' })
       await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
       almacen.marcarRedTejida()
-      if (hilos > 0) avisos.unshift(hilos === 1 ? 'Un hilo nuevo entre tus notas.' : `${hilos} hilos nuevos entre tus notas.`)
+      if (hilos > 0) avisos.unshift(hilos === 1 ? 'Un hilo nuevo entre tus nodos.' : `${hilos} hilos nuevos entre tus nodos.`)
       poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join(' ') } : { fase: 'quieto' })
     } catch (e) {
       redInicialFallida = true
@@ -502,7 +502,7 @@ export function registrarIpc(
           console.error('[parecidas]', e)
           return 0
         })
-        if (repetidas > 0) avisos.push(repetidas === 1 ? 'Una nota nueva se parece a otra que ya tenías.' : `${repetidas} notas nuevas se parecen a otras que ya tenías.`)
+        if (repetidas > 0) avisos.push(repetidas === 1 ? 'Un nodo nuevo se parece a otro que ya tenías.' : `${repetidas} nodos nuevos se parecen a otros que ya tenías.`)
         avisos.push(...(await crecer(pendientes.map((p) => p.id))))
         poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join(' ') } : { fase: 'quieto' })
         if (otraVez) {
@@ -588,7 +588,7 @@ export function registrarIpc(
     conClaude()
     const g = almacen.galaxia()
     const idea = g.ideas.find((i) => i.id === String(id))
-    if (!idea?.texto.trim()) throw new Error('Esa nota no tiene texto que expandir.')
+    if (!idea?.texto.trim()) throw new Error('Ese nodo no tiene texto que expandir.')
     const previas = Array.isArray(ya) ? ya.map(String).slice(0, 30) : []
     const lista = await expandir(comoNota(idea, g), cercaDe(g, idea).map((i) => comoNota(i, g)), previas, carpetaClaude)
     almacen.ponerPropuestas(idea.id, lista)
@@ -622,7 +622,7 @@ export function registrarIpc(
       return nueva
     }
     const notas = almacen.notasDe(s.id).filter((i) => i.texto.trim())
-    if (notas.length < 2) throw new Error('Le quedan menos de dos notas: no hay nada que unir.')
+    if (notas.length < 2) throw new Error('Le quedan menos de dos nodos: no hay nada que unir.')
     const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasPara(s.de) })
     const nueva = almacen.rehacerSintesis(s.id, hecho.titulo, hecho.texto, undefined, hecho.app)
     cambio()
@@ -653,7 +653,7 @@ export function registrarIpc(
       await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
       return avisos
     })()
-      .then((avisos) => poner({ fase: 'quieto', aviso: avisos.length > 0 ? avisos.join(' ') : 'Ninguna unión nueva: esas notas ya no forman grupo.' }))
+      .then((avisos) => poner({ fase: 'quieto', aviso: avisos.length > 0 ? avisos.join(' ') : 'Ninguna unión nueva: esos nodos ya no forman grupo.' }))
       .catch((e: unknown) => poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))
   })
 
@@ -739,7 +739,7 @@ export function registrarIpc(
     // red se reajusta con lo que vuelve (sus uniones la recogen, o sale una nueva).
     if (vueltas.ideas.length > 0) trasGuardar()
     if (vueltas.sinNotas > 0 && vueltas.ideas.length + vueltas.uniones === 0)
-      throw new Error('A esa unión le quedan menos de dos notas: recupera antes sus notas.')
+      throw new Error('A esa unión le quedan menos de dos nodos: recupera antes sus nodos.')
     return vueltas.ideas.length + vueltas.uniones
   })
   // Lo que lleva 24 h en la papelera se va del todo.
@@ -837,7 +837,7 @@ export function registrarIpc(
     if (c === 'seguir') {
       const nuevo = String(acelerador)
       if (nuevo === 'Control+Enter') throw new Error('Ctrl+Intro ya es guardar y cerrar')
-      if (nuevo === atajos.nota.estado().acelerador || nuevo === atajos.voz.estado().acelerador) throw new Error('Ese atajo ya es de apuntar una nota o de la nota de voz')
+      if (nuevo === atajos.nota.estado().acelerador || nuevo === atajos.voz.estado().acelerador) throw new Error('Ese atajo ya es de apuntar un nodo o del nodo de voz')
       ajustes.poner({ atajoSeguir: nuevo })
       avisarTodas('atajo:cambio', { cual: 'seguir', ...seguir() })
       return seguir()
@@ -846,7 +846,7 @@ export function registrarIpc(
     const otro = este === 'nota' ? 'voz' : 'nota'
     const nuevo = String(acelerador)
     if (nuevo === ajustes.get().atajoSeguir) throw new Error('Ese atajo ya es el de guardar y apuntar otra')
-    if (atajos[otro].estado().acelerador === nuevo) throw new Error(`Ese atajo ya es el de ${otro === 'voz' ? 'la nota de voz' : 'apuntar una nota'}`)
+    if (atajos[otro].estado().acelerador === nuevo) throw new Error(`Ese atajo ya es el de ${otro === 'voz' ? 'el nodo de voz' : 'apuntar un nodo'}`)
     if (!atajos[este].cambiar(nuevo)) throw new Error('Ese atajo no se puede usar: lo tiene otro programa o el sistema')
     ajustes.poner(este === 'nota' ? { atajo: nuevo } : { atajoVoz: nuevo })
     alCambiarAtajo()

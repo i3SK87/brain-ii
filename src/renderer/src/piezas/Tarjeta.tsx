@@ -41,6 +41,8 @@ interface Props {
   alEncender?: (id: string | null) => void
   /** En la vista de lista no hay nodos: se pulsa una nota. */
   enLista?: boolean
+  /** Dentro de una categoría o subcategoría, sin nodo elegido: sus nodos, para abrirlos (15/12, él). */
+  grupo?: { nombre: string; color: string; nodos: Array<{ id: string; texto: string; hecha: boolean }> } | null
   /** La red: sus hilos y lo que propone Claude al expandirla. */
   red: {
     hilos: Array<{ otra: Idea; motivo: string; color: string }>
@@ -59,7 +61,7 @@ interface Props {
 const HILOS_VISIBLES = 4
 
 /** La tarjeta de abajo a la derecha: la idea elegida, con Editar y Borrar. */
-export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, enLista, red }: Props): React.JSX.Element | null {
+export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, enLista, grupo, red }: Props): React.JSX.Element | null {
   /** Enseñar todos los hilos, no solo los primeros. */
   const [todos, setTodos] = useState(false)
   /** Aceptando una propuesta: no se puede pulsar otra a la vez. */
@@ -98,9 +100,29 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
   if (!idea) {
     // Sin ideas no hay nada que leer: el atajo ya se ve abajo a la izquierda.
     if (!hayIdeas) return null
+    if (grupo && grupo.nodos.length > 0)
+      return (
+        <div className="tarjeta grupo" role="region" aria-label={`Nodos de ${grupo.nombre}`}>
+          <div className="cabeza-grupo">
+            <i style={{ background: grupo.color }} />
+            <span className="nombre">{enFrase(grupo.nombre)}</span>
+            <span className="cuenta">{grupo.nodos.length}</span>
+          </div>
+          <div className="hilos">
+            {grupo.nodos.map((n) => (
+              <div className={n.hecha ? 'hilo hecha' : 'hilo'} key={n.id}>
+                <i style={{ background: grupo.color }} />
+                <button type="button" className="ir" onClick={() => alVer(n.id)} onMouseEnter={() => alEncender?.(n.id)} onMouseLeave={() => alEncender?.(null)} onFocus={() => alEncender?.(n.id)} onBlur={() => alEncender?.(null)}>
+                  <span className="t">{n.texto}</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )
     return (
       <div className="tarjeta vacia">
-        <span className="pista">{enLista ? 'Pulsa una nota para leerla' : 'Pulsa un nodo para leerlo'}</span>
+        <span className="pista">Pulsa un nodo para leerlo</span>
       </div>
     )
   }
@@ -216,7 +238,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
               type="button"
               className={idea.fijada ? 'flecha fijada' : 'flecha'}
               aria-pressed={!!idea.fijada}
-              aria-label={idea.fijada ? 'Soltar la nota' : 'Fijar la nota'}
+              aria-label={idea.fijada ? 'Soltar el nodo' : 'Fijar el nodo'}
               title={idea.fijada ? 'Soltar' : 'Fijar'}
               onClick={() => void hacer(() => window.brain.ideas.fijar(idea.id, !idea.fijada))}
             >
@@ -226,8 +248,8 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
               <button
                 type="button"
                 className="flecha"
-                aria-label={copiada ? 'Copiada' : 'Copiar el texto'}
-                title={copiada ? 'Copiada' : 'Copiar'}
+                aria-label={copiada ? 'Copiado' : 'Copiar el texto'}
+                title={copiada ? 'Copiado' : 'Copiar'}
                 onClick={() => void copiar()}
               >
                 {copiada ? (
@@ -290,7 +312,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
           )}
         </span>
       ) : (
-        <span className="texto vacio">Nota de voz</span>
+        <span className="texto vacio">Nodo de voz</span>
       )}
       {idea.audio && !editando && <Reproductor key={idea.id} id={idea.id} duracion={idea.duracion ?? 0} />}
       {idea.aviso && !editando && (
@@ -321,12 +343,12 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
       )}
       {red.hilos.length > 0 && !editando && (
         <div className="hilos">
-          <h4>Unida a</h4>
+          <h4>Unido a</h4>
           {(todos ? red.hilos : red.hilos.slice(0, HILOS_VISIBLES)).map((h) => (
             <div className="hilo" key={h.otra.id}>
               <i style={{ background: h.color }} />
-              <button type="button" className="ir" title="Abrir esa nota" onClick={() => alVer(h.otra.id)} onMouseEnter={() => alEncender?.(h.otra.id)} onMouseLeave={() => alEncender?.(null)} onFocus={() => alEncender?.(h.otra.id)} onBlur={() => alEncender?.(null)}>
-                <span className="t">{h.otra.texto || 'Nota de voz'}</span>
+              <button type="button" className="ir" title="Abrir ese nodo" onClick={() => alVer(h.otra.id)} onMouseEnter={() => alEncender?.(h.otra.id)} onMouseLeave={() => alEncender?.(null)} onFocus={() => alEncender?.(h.otra.id)} onBlur={() => alEncender?.(null)}>
+                <span className="t">{h.otra.texto || 'Nodo de voz'}</span>
                 {h.motivo && <span className="m">{h.motivo}</span>}
               </button>
               <button
@@ -371,7 +393,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
                   type="button"
                   className="si"
                   disabled={aceptando}
-                  title="Apuntarla como nota, unida a esta"
+                  title="Apuntarla como nodo, unido a este"
                   aria-label={`Apuntar: ${p.texto}`}
                   onClick={async () => {
                     setAceptando(true)
@@ -447,9 +469,9 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
           </button>
         ) : preguntar ? (
           <>
-            <span className="pregunta">¿La vuelves a clasificar?</span>
+            <span className="pregunta">¿Lo vuelves a clasificar?</span>
             <button type="button" className="enlace" onClick={() => setPreguntar(false)}>
-              Dejarla
+              Dejarlo
             </button>
             <button type="button" className="enlace" onClick={() => void reclasificar()}>
               Reclasificar
@@ -470,7 +492,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
               Borrar
             </button>
             <button type="button" className="enlace" onClick={() => void marcarHecha()}>
-              {idea.hecha ? 'Sin hacer' : 'Hecha'}
+              {idea.hecha ? 'Sin hacer' : 'Hecho'}
             </button>
             {idea.texto && (
               <button

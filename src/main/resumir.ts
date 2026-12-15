@@ -53,7 +53,7 @@ export function promptAcortar(nota: string): string {
 
 /** La nota que devuelve Claude, limpia (sin comillas ni espacios de más), aún sin cortar. */
 export function interpretarNota(salida: string): string {
-  const so = leerSalida(salida, 'resumir la nota de voz') as { nota?: unknown } | undefined
+  const so = leerSalida(salida, 'resumir el nodo de voz') as { nota?: unknown } | undefined
   const nota =
     typeof so?.nota === 'string'
       ? so.nota
@@ -62,7 +62,7 @@ export function interpretarNota(salida: string): string {
           .replace(/^["«“]+|["»”]+$/g, '')
           .trim()
       : ''
-  if (!nota) throw new Error('Claude Code no ha devuelto la nota.')
+  if (!nota) throw new Error('Claude Code no ha devuelto el nodo.')
   return nota
 }
 

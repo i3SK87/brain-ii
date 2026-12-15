@@ -32,7 +32,8 @@ import {
   type RamaEnEscena,
   type Llegada,
   type Punto,
-  type Reloj
+  type Reloj,
+  ordenPorFecha,
 } from '@shared/galaxia'
 import { Actualizacion } from './piezas/Actualizacion'
 import { Ajustes } from './piezas/Ajustes'
@@ -886,6 +887,19 @@ export function App(): React.JSX.Element {
 
   // La tarjeta: las ideas de su mismo tema, para pasar de una a otra.
   const ideaSel = galaxia.ideas.find((i) => i.id === sel) ?? null
+  // Dentro de una categoría o subcategoría (no en un hexágono, que tiene su panel): sus nodos en la tarjeta (15/12, él).
+  const grupoTarjeta = (() => {
+    if (modo !== 'galaxia' || !foco || subfoco?.tipo === 'hex') return null
+    const tema = galaxia.temas.find((t) => t.id === foco)
+    if (!tema) return null
+    const rama = subfoco?.tipo === 'rama' ? esc.ramas.find((r) => r.id === subfoco.id) : undefined
+    const enRama = rama ? new Set(esc.ideas.filter((n) => n.rama === rama.id).map((n) => n.id)) : null
+    const nodos = galaxia.ideas
+      .filter((i) => i.temas.includes(foco) && (!enRama || enRama.has(i.id)))
+      .sort((a, b) => -ordenPorFecha(a, b))
+      .map((i) => ({ id: i.id, texto: galaxia.titulos?.[i.id] ?? (i.texto || 'Nodo de voz'), hecha: !!i.hecha }))
+    return { nombre: rama ? rama.nombre : tema.nombre, color: tema.color, nodos }
+  })()
   const hermanas = useMemo(() => {
     if (!ideaSel) return []
     const tema = temaDeNavegacion(ideaSel, foco)
@@ -1223,7 +1237,7 @@ export function App(): React.JSX.Element {
             data-nodo={n.id}
             role="button"
             tabIndex={0}
-            aria-label={galaxia.ideas.find((x) => x.id === n.id)?.texto || 'Nota de voz'}
+            aria-label={galaxia.ideas.find((x) => x.id === n.id)?.texto || 'Nodo de voz'}
             transform={`translate(${n.x.toFixed(1)} ${n.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
             onClick={() => pulsarNota(n.id)}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarNota(n.id)}
@@ -1620,7 +1634,7 @@ export function App(): React.JSX.Element {
                 <button type="button" role="menuitem" onClick={() => void borrarSubtema(tema.id, rama)}>
                   {rama.sub ? 'Borrar subcategoría' : `Devolver a ${tema.nombre}`}
                 </button>
-                <div className="menu-nota">{rama.sub ? `Sus notas se quedan en ${tema.nombre}, sin esta subcategoría.` : `Sus notas vuelven al centro de ${tema.nombre}.`}</div>
+                <div className="menu-nota">{rama.sub ? `Sus nodos se quedan en ${tema.nombre}, sin esta subcategoría.` : `Sus nodos vuelven al centro de ${tema.nombre}.`}</div>
                 {errorMenu && <div className="menu-nota aviso">{errorMenu}</div>}
               </div>
             )
@@ -1653,11 +1667,11 @@ export function App(): React.JSX.Element {
                 className={menuTema.confirmar ? 'peligro' : undefined}
                 onClick={() => (menuTema.confirmar ? void borrarTema(tema.id) : setMenuTema({ ...menuTema, confirmar: true }))}
               >
-                {menuTema.confirmar ? `¿Seguro? ${solo} ${solo === 1 ? 'nota va' : 'notas van'} a la papelera` : 'Borrar categoría'}
+                {menuTema.confirmar ? `¿Seguro? ${solo} ${solo === 1 ? 'nodo va' : 'nodos van'} a la papelera` : 'Borrar categoría'}
               </button>
               {menuTema.confirmar && compartidas > 0 && (
                 <div className="menu-nota">
-                  {compartidas === 1 ? 'Una nota que también está en otra categoría se queda en esa.' : `${compartidas} notas que también están en otra categoría se quedan en esa.`}
+                  {compartidas === 1 ? 'Un nodo que también está en otra categoría se queda en esa.' : `${compartidas} nodos que también están en otra categoría se quedan en esa.`}
                 </div>
               )}
               {errorMenu && <div className="menu-nota aviso">{errorMenu}</div>}
@@ -1670,7 +1684,7 @@ export function App(): React.JSX.Element {
           <button
             type="button"
             className="enlace revisar"
-            title="Claude busca una unión distinta con las notas que quedan, sin repetir las que borraste"
+            title="Claude busca una unión distinta con los nodos que quedan, sin repetir las que borraste"
             onClick={() => window.brain.red.pensarOtras().catch((e: unknown) => setClas({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))}
           >
             {galaxia.descartadas === 1 ? 'Pensar otra unión' : `Pensar otras uniones · ${galaxia.descartadas}`}
@@ -1719,7 +1733,7 @@ export function App(): React.JSX.Element {
         </button>
       </div>
 
-      <Atajo cual="nota" nombre="Nueva nota" para="Apuntar una nota" alPulsar={() => void window.brain.captura.abrir()} />
+      <Atajo cual="nota" nombre="Nuevo nodo" para="Apuntar un nodo" alPulsar={() => void window.brain.captura.abrir()} />
 
       {sintesisAbierta && (
         <PanelSintesis
@@ -1749,6 +1763,7 @@ export function App(): React.JSX.Element {
           alVer={setSel}
           alEncender={setEncendida}
           enLista={modo === 'lista'}
+          grupo={grupoTarjeta}
           red={{
             hilos: ideaSel
               ? hilosDe(galaxia, ideaSel.id).map((h) => {

@@ -273,9 +273,9 @@ export function promptParecidas(nuevas: Idea[], existentes: Idea[]): string {
 
 /** Las parejas [nueva, guardada] que de verdad existen (Claude podría inventarse un id). */
 export function interpretarParecidas(salida: string, nuevas: Idea[], existentes: Idea[]): Array<{ id: string; parecida: string }> {
-  const json = leerSalida(salida, 'buscar notas repetidas')
+  const json = leerSalida(salida, 'buscar nodos repetidos')
   const lista = json?.parecidas
-  if (!Array.isArray(lista)) throw new Error('Claude Code no ha dicho qué notas se repiten.')
+  if (!Array.isArray(lista)) throw new Error('Claude Code no ha dicho qué nodos se repiten.')
   const nuevasIds = new Set(nuevas.map((i) => i.id))
   const viejasIds = new Set(existentes.map((i) => i.id))
   const fuera: Array<{ id: string; parecida: string }> = []

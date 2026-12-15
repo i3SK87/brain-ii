@@ -529,7 +529,7 @@ export class Almacen {
    * (sin clasificar, como cualquier otra) unida a la de la que sale.
    */
   aceptarPropuesta(origen: string, texto: string, motivo: string, ahora = new Date()): Idea {
-    if (!this.ideas.has(origen)) throw new Error('Esa nota ya no existe.')
+    if (!this.ideas.has(origen)) throw new Error('Ese nodo ya no existe.')
     const idea = this.guardar(texto, ahora)
     this.ponerHilos([{ a: origen, b: idea.id, motivo, rama: true }])
     this.quitarPropuesta(origen, texto)
@@ -538,7 +538,7 @@ export class Almacen {
 
   crearSintesis(titulo: string, texto: string, de: string[], ahora = new Date(), auto = false, app?: boolean): Sintesis {
     const suyas = [...new Set(de)].filter((id) => this.ideas.has(id))
-    if (suyas.length < 2) throw new Error('Para unir hacen falta al menos dos notas.')
+    if (suyas.length < 2) throw new Error('Para unir hacen falta al menos dos nodos.')
     const s: Sintesis = {
       id: nuevoId(ahora),
       ...limpiarSintesis(titulo, texto),
@@ -825,7 +825,7 @@ export class Almacen {
   /** El audio de una nota de voz. */
   leerAudio(id: string): Uint8Array {
     const idea = this.ideas.get(id)
-    if (!idea?.audio) throw new Error('Esa nota no tiene audio.')
+    if (!idea?.audio) throw new Error('Ese nodo no tiene audio.')
     return new Uint8Array(readFileSync(join(this.carpeta, idea.audio)))
   }
 

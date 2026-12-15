@@ -331,6 +331,12 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .pastilla-hilo { fill: #1b1b20; stroke: #2f2f36; stroke-width: 1; }
 
 .tarjeta h4, .sintesis h4 { margin: 2px 0 0; font: 600 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--apagado); }
+.tarjeta.grupo { height: auto; max-height: calc(50vh - 92px); }
+.tarjeta .cabeza-grupo { display: flex; align-items: center; gap: 8px; font: 600 12px var(--mono); color: var(--texto); }
+.tarjeta .cabeza-grupo i { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.tarjeta .cabeza-grupo .nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tarjeta .cabeza-grupo .cuenta { flex: none; font-weight: 400; font-size: 11px; color: var(--apagado); }
+.tarjeta .hilo.hecha .t { color: var(--apagado); }
 .tarjeta .hilos, .tarjeta .propone { display: flex; flex-direction: column; gap: 6px; }
 .tarjeta .hilo { display: flex; align-items: flex-start; gap: 8px; }
 .tarjeta .hilo i { flex: none; width: 6px; height: 6px; border-radius: 50%; margin-top: 6px; }

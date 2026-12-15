@@ -83,7 +83,7 @@ export function Desarrollar({ sintesis, alCerrar }: Props): React.JSX.Element {
           <div className="etiqueta">CLAUDE CODE RECIBE</div>
           <div className="punto">El plan de la unión: orden, lo que queda por decidir y el siguiente paso.</div>
           <div className="punto">
-            {notas === 1 ? 'La nota' : `Las ${notas} notas`} de las que sale, con sus hilos.
+            {notas === 1 ? 'El nodo' : `Los ${notas} nodos`} de los que sale, con sus hilos.
           </div>
           <div className="punto">Cómo trabajar: en español de España, preguntando antes de decidir y sin publicar nada.</div>
         </div>

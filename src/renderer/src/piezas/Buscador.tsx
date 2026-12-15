@@ -82,7 +82,7 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
         tipo: 'idea',
         tema: i.temas[0] ?? null,
         idea: i.id,
-        texto: i.texto ? recorte(i.texto, q) : 'Nota de voz',
+        texto: i.texto ? recorte(i.texto, q) : 'Nodo de voz',
         detalle: i.audio ? minutos(i.duracion ?? 0) : '',
         color: colores.get(i.temas[0]) ?? '#5d5d66'
       })
@@ -138,7 +138,7 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
         aria-expanded={visible}
         aria-controls="resultados"
         aria-activedescendant={visible && resultados.length ? `resultado-${activo}` : undefined}
-        placeholder="Busca notas y categorías"
+        placeholder="Busca nodos y categorías"
         value={consulta}
         spellCheck={false}
         onChange={(e) => {

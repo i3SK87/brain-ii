@@ -5,24 +5,24 @@ const CADA_MS = 14_000
 
 /** Los trucos de la app que no se ven a simple vista. Los de Claude, solo con Claude. */
 const TODOS: Array<{ texto: string; claude?: boolean }> = [
-  { texto: 'Empieza una nota por «#Tema#» para meterla en esa categoría; con «#Tema/Subtema#», también en el subtema.' },
-  { texto: 'Empieza una nota por «Recordatorio» y di cuándo («mañana a las 10») para que te avise.' },
-  { texto: 'Si una nota dice cuándo («el viernes», «dentro de 2 horas»), avisa ese día.' },
-  { texto: 'Clic derecho en una categoría para borrarla con sus notas.' },
+  { texto: 'Empieza un nodo por «#Tema#» para meterlo en esa categoría; con «#Tema/Subtema#», también en el subtema.' },
+  { texto: 'Empieza un nodo por «Recordatorio» y di cuándo («mañana a las 10») para que te avise.' },
+  { texto: 'Si un nodo dice cuándo («el viernes», «dentro de 2 horas»), avisa ese día.' },
+  { texto: 'Clic derecho en una categoría para borrarla con sus nodos.' },
   { texto: 'Borrar es de un clic: lo borrado pasa 24 h en la papelera, arriba a la derecha, por si lo quieres recuperar.' },
-  { texto: 'El atajo de abajo a la izquierda apunta una nota desde cualquier programa. Púlsalo para cambiarlo.' },
-  { texto: 'Las notas de voz tienen su propio atajo, en Ajustes. Paran solas cuando te callas 3 segundos.' },
-  { texto: 'Ctrl+F busca notas y categorías.' },
-  { texto: 'Con una nota abierta, ← y → pasan por las demás de su categoría.' },
+  { texto: 'El atajo de abajo a la izquierda apunta un nodo desde cualquier programa. Púlsalo para cambiarlo.' },
+  { texto: 'Los nodos de voz tienen su propio atajo, en Ajustes. Paran solas cuando te callas 3 segundos.' },
+  { texto: 'Ctrl+F busca nodos y categorías.' },
+  { texto: 'Con un nodo abierto, ← y → pasan por los demás de su categoría.' },
   { texto: 'La rueda acerca y aleja; arrastrando te mueves. La calavera o la tecla 0 encuadran toda la red.' },
-  { texto: 'La chincheta de una nota la fija: brilla más y sale la primera de su categoría.' },
-  { texto: 'La etiqueta de abajo de una nota cambia su categoría.' },
-  { texto: 'En Ajustes puedes conectar Google Calendar para que el móvil te avise de los recordatorios y las notas con fecha.' },
+  { texto: 'La chincheta de un nodo lo fija: brilla más y sale el primero de su categoría.' },
+  { texto: 'La etiqueta de abajo de un nodo cambia su categoría.' },
+  { texto: 'En Ajustes puedes conectar Google Calendar para que el móvil te avise de los recordatorios y los nodos con fecha.' },
   { texto: 'Los recordatorios se dan por hechos solos al día siguiente de la cita.' },
-  { texto: 'Los hexágonos dorados son notas que Claude ha unido en algo mayor. Púlsalos para leerlo.', claude: true },
+  { texto: 'Los hexágonos dorados son nodos que Claude ha unido en algo mayor. Púlsalos para leerlo.', claude: true },
   { texto: 'Un hexágono con «</>» es una app: DESARROLLAR, en su panel, abre Claude Code en una carpeta nueva para programarla.', claude: true },
-  { texto: 'Si un hexágono no te convence, bórralo: va a la papelera y «Pensar otra unión», aquí abajo, le pide a Claude otra distinta con las notas que quedan.', claude: true },
-  { texto: 'Los puntitos tenues alrededor de una nota son ideas que propone Claude. Ábrela para verlas.', claude: true }
+  { texto: 'Si un hexágono no te convence, bórralo: va a la papelera y «Pensar otra unión», aquí abajo, le pide a Claude otra distinta con los nodos que quedan.', claude: true },
+  { texto: 'Los puntitos tenues alrededor de un nodo son ideas que propone Claude. Ábrelo para verlas.', claude: true }
 ]
 
 /**

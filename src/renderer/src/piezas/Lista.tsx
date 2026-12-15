@@ -93,7 +93,7 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
   return (
     <div className="lista" role="region" aria-label="Categorías y uniones">
       <div className="lista-dentro">
-        {categorias.length === 0 && uniones.length === 0 && <p className="nada">{buscando ? `Nada con «${consulta.trim()}»` : 'Aún no hay notas.'}</p>}
+        {categorias.length === 0 && uniones.length === 0 && <p className="nada">{buscando ? `Nada con «${consulta.trim()}»` : 'Aún no hay nodos.'}</p>}
         {categorias.length > 0 && (
           <section>
             <h2>Categorías</h2>
@@ -123,7 +123,7 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
                               <button type="button" className={[sel === i.id ? 'elegida' : '', i.hecha ? 'hecha' : ''].join(' ').trim() || undefined} onClick={() => alElegir(i.id)}>
                                 <i className="punto" style={{ background: suyos[0]?.color ?? '#5d5d66' }} />
                                 <span className="cuerpo">
-                                  <span className={i.texto ? 'texto' : 'texto vacio'}>{i.texto || `Nota de voz · ${minutos(i.duracion ?? 0)}`}</span>
+                                  <span className={i.texto ? 'texto' : 'texto vacio'}>{i.texto || `Nodo de voz · ${minutos(i.duracion ?? 0)}`}</span>
                                   <span className="meta">
                                     {nombreDia(i.fecha)} · {hora(i.fecha)}
                                     {otras.length > 0 ? ` · también en ${otras.map((t) => enFrase(t.nombre)).join(', ')}` : ''}
@@ -131,7 +131,7 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
                                 </span>
                                 <span className="marcas">
                                   {i.audio && (
-                                    <svg width="12" height="11" viewBox="0 0 12 11" aria-label="Nota de voz">
+                                    <svg width="12" height="11" viewBox="0 0 12 11" aria-label="Nodo de voz">
                                       <path d="M1 5.5h0M3.5 3v5M6 1v9M8.5 3.5v4M11 5v1" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
                                     </svg>
                                   )}
@@ -141,12 +141,12 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
                                     </span>
                                   )}
                                   {i.fijada && (
-                                    <span className="estrella" aria-label="Fijada">
+                                    <span className="estrella" aria-label="Fijado">
                                       <Chincheta llena tam={12} />
                                     </span>
                                   )}
                                   {i.hecha && (
-                                    <svg className="check" width="11" height="11" viewBox="0 0 11 11" aria-label="Hecha">
+                                    <svg className="check" width="11" height="11" viewBox="0 0 11 11" aria-label="Hecho">
                                       <path d="M2 5.7 4.3 8 9 3.2" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
                                     </svg>
                                   )}
@@ -176,7 +176,7 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
                     <span className="cuerpo">
                       <span className="texto">{s.titulo}</span>
                       <span className="meta">
-                        {s.uniones ? `une ${s.uniones.length} uniones` : `${s.de.length} notas`}
+                        {s.uniones ? `une ${s.uniones.length} uniones` : `${s.de.length} nodos`}
                         {s.proyecto ? ' · en desarrollo' : s.app ? ' · se puede desarrollar' : ''}
                       </span>
                     </span>

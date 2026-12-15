@@ -34,7 +34,7 @@ function SeccionCalendario(): React.JSX.Element | null {
               Conectar
             </button>
           </div>
-          <div className="nota">Copia los recordatorios y las notas que dicen cuándo a un calendario «BRAIN II» de tu Google, con los mismos avisos, para que el móvil avise aunque el PC esté apagado.</div>
+          <div className="nota">Copia los recordatorios y los nodos que dicen cuándo a un calendario «BRAIN II» de tu Google, con los mismos avisos, para que el móvil avise aunque el PC esté apagado.</div>
         </>
       )}
       {estado.fase === 'conectando' && (
@@ -189,15 +189,15 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Pro
                 Cómo instalarlo, paso a paso
               </button>
             )}
-            <div className="nota">Clasifica las notas al guardarlas, junta temas repetidos, resume las de voz y teje la red sola: une notas que tienen que ver, propone ideas que salen de ellas y junta en algo mayor las que forman grupo. Lo que hace se manda a Anthropic; para la red, también tus notas más recientes de todos los temas.</div>
+            <div className="nota">Clasifica los nodos al guardarlos, junta temas repetidos, resume los de voz y teje la red sola: une nodos que tienen que ver, propone ideas que salen de ellos y junta en algo mayor los que forman grupo. Lo que hace se manda a Anthropic; para la red, también tus nodos más recientes de todos los temas.</div>
           </>
         ) : (
           <>
             <div className="estado-claude">
               <i style={{ background: '#5d5d66' }} />
-              Sin conexión: ninguna nota sale del ordenador
+              Sin conexión: ningún nodo sale del ordenador
             </div>
-            <div className="nota">Las categorías se ponen a mano, con #Tema# o desde el chip. Las notas de voz se pasan a texto en el PC, sin resumir.</div>
+            <div className="nota">Las categorías se ponen a mano, con #Tema# o desde el chip. Los nodos de voz se pasan a texto en el PC, sin resumir.</div>
           </>
         )}
       </section>
@@ -209,12 +209,12 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Pro
       )}
       <section>
         <h3>Atajos</h3>
-        <FilaAtajo cual="nota" nombre="Nueva nota" />
-        <FilaAtajo cual="voz" nombre="Nota de voz" />
+        <FilaAtajo cual="nota" nombre="Nuevo nodo" />
+        <FilaAtajo cual="voz" nombre="Nodo de voz" />
         <FilaAtajo cual="seguir" nombre="Guardar y seguir" />
       </section>
       <section>
-        <h3>Notas</h3>
+        <h3>Nodos</h3>
         <div className="fila">
           <span>Guardadas en este ordenador</span>
           <button type="button" className="boton-sec" onClick={() => window.brain.notas.abrirCarpeta().catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
