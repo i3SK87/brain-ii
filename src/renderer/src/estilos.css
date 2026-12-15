@@ -64,6 +64,7 @@ body { margin: 0; background: var(--fondo); color: var(--texto); font-family: va
 .atajo .grabar:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; border-radius: 5px; }
 .atajo .grabando kbd { border-color: var(--claro); color: var(--texto); }
 .atajo .aviso { color: var(--aviso); }
+.atajo .avisos { position: absolute; left: 0; bottom: calc(100% + 10px); width: max-content; max-width: 260px; display: flex; flex-direction: column; gap: 4px; line-height: 1.45; }
 .contador { font: 400 11px var(--mono); color: var(--apagado); font-variant-numeric: tabular-nums; }
 .contador.cerca { color: #f2b880; }
 .contador.lleno { color: var(--aviso); }

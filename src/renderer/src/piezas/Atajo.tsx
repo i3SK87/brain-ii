@@ -100,12 +100,17 @@ export function Atajo({ cual, nombre, para, alPulsar }: Props): React.JSX.Elemen
       >
         <kbd>{grabando ? 'Pulsa el atajo nuevo…' : texto}</kbd>
       </button>
-      {grabando ? (
-        <span>{aviso ?? 'Esc cancela'}</span>
-      ) : estado && !estado.activo ? (
-        <span className="aviso">lo tiene otro programa · pulsa para cambiarlo</span>
-      ) : null}
-      {aviso && !grabando && <span className="aviso">{aviso}</span>}
+      {/* Encima del botón, no al lado: al lado se pisaba con la línea de abajo en el centro. */}
+      {(grabando || (estado && !estado.activo) || aviso) && (
+        <div className="avisos">
+          {grabando ? (
+            <span>{aviso ?? 'Esc cancela'}</span>
+          ) : estado && !estado.activo ? (
+            <span className="aviso">Lo tiene otro programa · pulsa el atajo para cambiarlo</span>
+          ) : null}
+          {aviso && !grabando && <span className="aviso">{aviso}</span>}
+        </div>
+      )}
     </div>
   )
 }
