@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { EnPapelera, EstadoActualizacion, EstadoCalendario, EstadoClasificar, Galaxia, Idea, Modelo, Propuesta, Sintesis, Tarea, Uso } from '@shared/tipos'
+import type { EnPapelera, Esfuerzo, EstadoActualizacion, EstadoCalendario, EstadoClasificar, Galaxia, Idea, Modelo, Propuesta, Sintesis, Tarea, Uso } from '@shared/tipos'
 import type { EstadoVoz } from '@shared/voz'
 
 type CualAtajo = 'nota' | 'voz' | 'seguir'
@@ -118,7 +118,9 @@ const api = {
     ponerOcultarHechas: (si: boolean) => llamar<boolean>('ajustes:ponerOcultarHechas', si),
     alCambiarOcultarHechas: (fn: (si: boolean) => void) => escuchar('ajustes:ocultarHechas', fn),
     modelos: () => llamar<Record<Tarea, Modelo>>('ajustes:modelos'),
-    ponerModelo: (tarea: Tarea, modelo: Modelo) => llamar<Record<Tarea, Modelo>>('ajustes:ponerModelo', tarea, modelo)
+    ponerModelo: (tarea: Tarea, modelo: Modelo) => llamar<Record<Tarea, Modelo>>('ajustes:ponerModelo', tarea, modelo),
+    esfuerzos: () => llamar<Record<Tarea, Esfuerzo>>('ajustes:esfuerzos'),
+    ponerEsfuerzo: (tarea: Tarea, esfuerzo: Esfuerzo) => llamar<Record<Tarea, Esfuerzo>>('ajustes:ponerEsfuerzo', tarea, esfuerzo)
   },
   /** Abre un enlace web en el navegador. */
   abrirEnlace: (url: string) => llamar<void>('enlace:abrir', url),

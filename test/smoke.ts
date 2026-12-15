@@ -25,7 +25,7 @@ import { fijadasPrimero } from '../src/shared/galaxia'
 import { bloques, curva, curvaFija, grupos, hilosDe, ramas, sitioJuntoATema, sitioSintesis, trozos, vecinas } from '../src/shared/red'
 import { buscarHilos, expandir, expandirSiDa, interpretarApps, interpretarExpandir, interpretarHilos, interpretarRevision, interpretarTitulos, interpretarUnir, mirarApps, promptApps, promptExpandir, promptHilos, promptTitulos, promptUnir, titular, unir } from '../src/main/red'
 import { AlmacenAjustes } from '../src/main/ajustes'
-import { argumentosClaude, leerUso, modeloPara, ponerModelos } from '../src/main/modelos'
+import { argumentosClaude, argumentosPara, leerUso, modeloPara, ponerEsfuerzos, ponerModelos } from '../src/main/modelos'
 import { errorLegible, leerSalida } from '../src/main/clasificar'
 import { escritorioDeArranque } from '../src/main/escritorio'
 import { terminalesLinux } from '../src/main/desarrollar'
@@ -386,6 +386,22 @@ async function main(): Promise<void> {
     igual(planUniones(grande, sin).crear, [{ de: nucleo, descartado: false }])
     const casi = [...nucleo.slice(0, MAX_GRUPO - 2), ...ids.filter((x) => !nucleo.includes(x)).slice(0, 2)]
     cierto(planVacio(planUniones({ ...grande, sintesis: [union('G', casi)] }, sin)), 'dos notas de diferencia: se queda')
+  })
+
+  await prueba('esfuerzo: cada tarea con el suyo, en las llamadas y guardado', () => {
+    igual(argumentosClaude('haiku', {}).includes('--effort'), false, 'sin decir, no se pasa')
+    const args = argumentosClaude('haiku', {}, 'low')
+    igual(args.slice(args.indexOf('--effort'), args.indexOf('--effort') + 2), ['--effort', 'low'])
+    const dir = join(carpeta, 'ajustes-esfuerzo')
+    mkdirSync(dir, { recursive: true })
+    igual([new AlmacenAjustes(dir).get().esfuerzoOrdenar, new AlmacenAjustes(dir).get().esfuerzoPensar], ['low', 'high'], 'de serie')
+    new AlmacenAjustes(dir).poner({ esfuerzoPensar: 'max' })
+    writeFileSync(join(dir, 'ajustes.json'), JSON.stringify({ ...JSON.parse(readFileSync(join(dir, 'ajustes.json'), 'utf8')), esfuerzoOrdenar: 'muchísimo' }))
+    igual([new AlmacenAjustes(dir).get().esfuerzoOrdenar, new AlmacenAjustes(dir).get().esfuerzoPensar], ['low', 'max'], 'lo raro se ignora')
+    ponerEsfuerzos({ pensar: 'medium' })
+    const p = argumentosPara('pensar', {})
+    igual(p[p.indexOf('--effort') + 1], 'medium')
+    ponerEsfuerzos({ pensar: 'high' })
   })
 
   await prueba('guardar y apuntar otra: su atajo, con Mayús pero sin tapar letras', () => {

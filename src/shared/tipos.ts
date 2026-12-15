@@ -183,6 +183,19 @@ export type Modelo = 'haiku' | 'sonnet' | 'opus' | 'fable'
 export type Tarea = 'ordenar' | 'pensar'
 export const MODELOS_POR_DEFECTO: Record<Tarea, Modelo> = { ordenar: 'haiku', pensar: 'sonnet' }
 
+/** Cuánto piensa el modelo antes de contestar (el «effort» de Claude Code). */
+export type Esfuerzo = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+/** Ordenar es sencillo y se hace con cada nota: poco. Pensar es donde se nota: alto. */
+export const ESFUERZOS_POR_DEFECTO: Record<Tarea, Esfuerzo> = { ordenar: 'low', pensar: 'high' }
+/** Lo que conlleva cada nivel. */
+export const ESFUERZOS: { id: Esfuerzo; nombre: string; nota: string }[] = [
+  { id: 'low', nombre: 'Bajo', nota: 'Contesta rápido y gasta lo mínimo.' },
+  { id: 'medium', nombre: 'Medio', nota: 'Piensa algo más antes de contestar.' },
+  { id: 'high', nombre: 'Alto', nota: 'Piensa con calma: mejores ideas y uniones, algo más lento.' },
+  { id: 'xhigh', nombre: 'Muy alto', nota: 'Piensa mucho más: tarda y gasta bastante más.' },
+  { id: 'max', nombre: 'Máximo', nota: 'Todo lo que puede pensar. Lento y caro: rara vez compensa.' }
+]
+
 /**
  * Lo que conlleva cada modelo. `veces` es cuánto gasta frente a Haiku, por lo
  * que cuesta cada token en la API (Haiku 0,10/0,50 $, Sonnet 2/10, Opus 4/20 y

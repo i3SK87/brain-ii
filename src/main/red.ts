@@ -15,7 +15,7 @@ import { mkdirSync } from 'node:fs'
 import { MAX_TEXTO, type Galaxia, type Hilo, type Idea, type Propuesta } from '@shared/tipos'
 import { recortarNota } from '@shared/voz'
 import { buscarClaude, lanzarClaude, leerSalida, type Lanzador } from './clasificar'
-import { argumentosClaude as argumentos, modeloPara } from './modelos'
+import { argumentosPara } from './modelos'
 import { MAX_MOTIVO, MAX_SINTESIS, MAX_TITULO, MAX_TITULO_CORTO } from './almacen'
 
 /** Para pensar (expandir y unir), si no se elige otro en Ajustes: Sonnet. */
@@ -113,7 +113,7 @@ export function interpretarHilos(salida: string, nuevas: Nota[], guardadas: Nota
 export async function buscarHilos(nuevas: Nota[], guardadas: Nota[], cwd: string, lanzar: Lanzador = lanzarClaude, exe = buscarClaude()): Promise<Hilo[]> {
   if (nuevas.length === 0 || nuevas.length + guardadas.length < 2) return []
   const ruta = preparar(cwd, exe)
-  return interpretarHilos(await lanzar(ruta, argumentos(modeloPara('ordenar'), ESQUEMA_HILOS), promptHilos(nuevas, guardadas), cwd), nuevas, guardadas)
+  return interpretarHilos(await lanzar(ruta, argumentosPara('ordenar', ESQUEMA_HILOS), promptHilos(nuevas, guardadas), cwd), nuevas, guardadas)
 }
 
 // ── Revisar los hilos de una nota que ha cambiado ───────────────────────────
@@ -181,7 +181,7 @@ export function interpretarRevision(salida: string, nota: Nota, actuales: Actual
 export async function revisarHilos(nota: Nota, actuales: Actual[], guardadas: Nota[], cwd: string, lanzar: Lanzador = lanzarClaude, exe = buscarClaude()): Promise<{ siguen: string[]; nuevos: Hilo[] }> {
   if (actuales.length === 0 && guardadas.length === 0) return { siguen: [], nuevos: [] }
   const ruta = preparar(cwd, exe)
-  return interpretarRevision(await lanzar(ruta, argumentos(modeloPara('ordenar'), ESQUEMA_REVISAR_HILOS), promptRevisarHilos(nota, actuales, guardadas), cwd), nota, actuales, guardadas)
+  return interpretarRevision(await lanzar(ruta, argumentosPara('ordenar', ESQUEMA_REVISAR_HILOS), promptRevisarHilos(nota, actuales, guardadas), cwd), nota, actuales, guardadas)
 }
 
 // ── Expandir ────────────────────────────────────────────────────────────────
@@ -261,13 +261,13 @@ export function interpretarExpandir(salida: string, yaPropuestas: string[] = [],
 
 export async function expandir(nota: Nota, contexto: Nota[], yaPropuestas: string[], cwd: string, lanzar: Lanzador = lanzarClaude, exe = buscarClaude()): Promise<Propuesta[]> {
   const ruta = preparar(cwd, exe)
-  return interpretarExpandir(await lanzar(ruta, argumentos(modeloPara('pensar'), ESQUEMA_EXPANDIR), promptExpandir(nota, contexto, yaPropuestas), cwd), yaPropuestas)
+  return interpretarExpandir(await lanzar(ruta, argumentosPara('pensar', ESQUEMA_EXPANDIR), promptExpandir(nota, contexto, yaPropuestas), cwd), yaPropuestas)
 }
 
 /** Al guardar una nota: ideas que salen de ella, solo si da para más (si no, ninguna). */
 export async function expandirSiDa(nota: Nota, contexto: Nota[], cwd: string, lanzar: Lanzador = lanzarClaude, exe = buscarClaude()): Promise<Propuesta[]> {
   const ruta = preparar(cwd, exe)
-  return interpretarExpandir(await lanzar(ruta, argumentos(modeloPara('pensar'), ESQUEMA_EXPANDIR_SI_DA), promptExpandir(nota, contexto, [], true), cwd), [], true)
+  return interpretarExpandir(await lanzar(ruta, argumentosPara('pensar', ESQUEMA_EXPANDIR_SI_DA), promptExpandir(nota, contexto, [], true), cwd), [], true)
 }
 
 // ── Títulos cortos ──────────────────────────────────────────────────────────
@@ -322,7 +322,7 @@ export function interpretarTitulos(salida: string, textos: { id: string }[]): { 
 export async function titular(textos: { id: string; texto: string }[], cwd: string, lanzar: Lanzador = lanzarClaude, exe = buscarClaude()): Promise<{ id: string; titulo: string }[]> {
   if (textos.length === 0) return []
   const ruta = preparar(cwd, exe)
-  return interpretarTitulos(await lanzar(ruta, argumentos(modeloPara('ordenar'), ESQUEMA_TITULOS), promptTitulos(textos), cwd), textos)
+  return interpretarTitulos(await lanzar(ruta, argumentosPara('ordenar', ESQUEMA_TITULOS), promptTitulos(textos), cwd), textos)
 }
 
 // ── Unir ────────────────────────────────────────────────────────────────────
@@ -384,7 +384,7 @@ export function interpretarUnir(salida: string): { titulo: string; texto: string
 export async function unir(notas: Nota[], cwd: string, antes: AntesDeUnir = {}, lanzar: Lanzador = lanzarClaude, exe = buscarClaude()): Promise<{ titulo: string; texto: string; app: boolean }> {
   if (notas.length < 2) throw new Error('Para unir hacen falta al menos dos notas.')
   const ruta = preparar(cwd, exe)
-  return interpretarUnir(await lanzar(ruta, argumentos(modeloPara('pensar'), ESQUEMA_UNIR), promptUnir(notas, antes), cwd))
+  return interpretarUnir(await lanzar(ruta, argumentosPara('pensar', ESQUEMA_UNIR), promptUnir(notas, antes), cwd))
 }
 
 // ── ¿Se puede desarrollar? ──────────────────────────────────────────────────
@@ -431,5 +431,5 @@ export function interpretarApps(salida: string, uniones: { id: string }[]): { id
 export async function mirarApps(uniones: { id: string; titulo: string; texto: string }[], cwd: string, lanzar: Lanzador = lanzarClaude, exe = buscarClaude()): Promise<{ id: string; app: boolean }[]> {
   if (uniones.length === 0) return []
   const ruta = preparar(cwd, exe)
-  return interpretarApps(await lanzar(ruta, argumentos(modeloPara('ordenar'), ESQUEMA_APPS), promptApps(uniones), cwd), uniones)
+  return interpretarApps(await lanzar(ruta, argumentosPara('ordenar', ESQUEMA_APPS), promptApps(uniones), cwd), uniones)
 }

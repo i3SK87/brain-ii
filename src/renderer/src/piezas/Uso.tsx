@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { MODELOS, type Modelo, type Tarea, type Uso, type Ventana } from '@shared/tipos'
+import { ESFUERZOS, MODELOS, type Esfuerzo, type Modelo, type Tarea, type Uso, type Ventana } from '@shared/tipos'
 
 /** Lo que lleva gastado la cuenta de Claude, al día: lo cuenta Claude Code en cada llamada de BRAIN II. */
 export function usarUso(): { uso: Uso | null; ahora: number } {
@@ -124,11 +124,18 @@ const TAREAS: { id: Tarea; nombre: string; que: string }[] = [
 /** Qué modelo usa cada cosa, y lo que conlleva elegir otro. */
 export function SeccionModelos(): React.JSX.Element | null {
   const [modelos, setModelos] = useState<Record<Tarea, Modelo> | null>(null)
+  const [esfuerzos, setEsfuerzos] = useState<Record<Tarea, Esfuerzo> | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     window.brain.ajustes.modelos().then(setModelos, () => undefined)
+    window.brain.ajustes.esfuerzos().then(setEsfuerzos, () => undefined)
   }, [])
-  if (!modelos) return null
+  if (!modelos || !esfuerzos) return null
+
+  const ponerEsfuerzo = (tarea: Tarea, esfuerzo: Esfuerzo): void => {
+    setError(null)
+    window.brain.ajustes.ponerEsfuerzo(tarea, esfuerzo).then(setEsfuerzos, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+  }
 
   const poner = (tarea: Tarea, modelo: Modelo): void => {
     setError(null)
@@ -140,6 +147,7 @@ export function SeccionModelos(): React.JSX.Element | null {
       <h3>Modelos</h3>
       {TAREAS.map((t) => {
         const elegido = MODELOS.find((m) => m.id === modelos[t.id]) ?? MODELOS[0]
+        const nivel = ESFUERZOS.find((e) => e.id === esfuerzos[t.id]) ?? ESFUERZOS[0]
         return (
           <div key={t.id} className="modelo-fila">
             <div className="fila">
@@ -159,10 +167,24 @@ export function SeccionModelos(): React.JSX.Element | null {
             {t.id === 'ordenar' && elegido.veces >= 20 && (
               <div className="nota aviso">Ordenar se hace con cada nota que guardas: con este modelo la franja de 5 horas se va mucho antes.</div>
             )}
+            <div className="fila esfuerzo">
+              <label htmlFor={`esfuerzo-${t.id}`}>Esfuerzo</label>
+              <select id={`esfuerzo-${t.id}`} className="elegir-modelo" value={nivel.id} onChange={(e) => ponerEsfuerzo(t.id, e.target.value as Esfuerzo)}>
+                {ESFUERZOS.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className={nivel.id === 'max' || nivel.id === 'xhigh' ? 'nota aviso' : 'nota conlleva'}>{nivel.nota}</div>
+            {t.id === 'ordenar' && (nivel.id === 'xhigh' || nivel.id === 'max') && (
+              <div className="nota aviso">Con cada nota que guardas: este nivel gasta mucho más y tarda en clasificar.</div>
+            )}
           </div>
         )
       })}
-      <div className="nota">×N es lo que gasta cada modelo frente a Haiku, aproximado por su precio. Todo sale de los límites de tu suscripción de Claude.</div>
+      <div className="nota">×N es lo que gasta cada modelo frente a Haiku, aproximado por su precio; cuanto más esfuerzo, más gasta también. Todo sale de los límites de tu suscripción de Claude.</div>
       {error && <div className="nota aviso">{error}</div>}
     </section>
   )

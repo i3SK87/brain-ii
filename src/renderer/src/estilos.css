@@ -542,3 +542,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .cuadro .mas-opciones kbd { padding: 1px 5px; }
 .cuadro textarea.con-mas { height: 98px; }
 .cuadro textarea.con-recordatorio.con-mas { height: 60px; }
+/* El esfuerzo, debajo de su modelo: la etiqueta, más callada que el nombre de la tarea. */
+.ajustes .fila.esfuerzo { margin-top: 6px; }
+.ajustes .fila.esfuerzo label { color: var(--claro); }

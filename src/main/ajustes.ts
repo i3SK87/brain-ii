@@ -5,9 +5,9 @@
  */
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { MODELOS_POR_DEFECTO, type Modelo, type Uso } from '@shared/tipos'
+import { ESFUERZOS_POR_DEFECTO, MODELOS_POR_DEFECTO, type Esfuerzo, type Modelo, type Uso } from '@shared/tipos'
 import { SEGUIR_POR_DEFECTO } from '@shared/atajos'
-import { esModelo } from './modelos'
+import { esEsfuerzo, esModelo } from './modelos'
 
 export interface Ajustes {
   /** En formato de Electron: «Control+Shift+N». */
@@ -25,11 +25,14 @@ export interface Ajustes {
   /** El modelo para ordenar (clasificar, títulos, parecidas, hilos) y el de pensar (ideas, uniones, voz). */
   modeloOrdenar: Modelo
   modeloPensar: Modelo
+  /** Cuánto piensa cada uno (el «effort» de Claude Code). */
+  esfuerzoOrdenar: Esfuerzo
+  esfuerzoPensar: Esfuerzo
   /** Lo último que contó Claude Code del uso de la cuenta. */
   uso?: Uso
 }
 
-export const POR_DEFECTO: Ajustes = { atajo: 'Control+Shift+N', atajoVoz: 'Control+Shift+G', atajoSeguir: SEGUIR_POR_DEFECTO, usarClaude: true, ocultarHechas: false, bienvenidaVista: false, modeloOrdenar: MODELOS_POR_DEFECTO.ordenar, modeloPensar: MODELOS_POR_DEFECTO.pensar }
+export const POR_DEFECTO: Ajustes = { atajo: 'Control+Shift+N', atajoVoz: 'Control+Shift+G', atajoSeguir: SEGUIR_POR_DEFECTO, usarClaude: true, ocultarHechas: false, bienvenidaVista: false, modeloOrdenar: MODELOS_POR_DEFECTO.ordenar, modeloPensar: MODELOS_POR_DEFECTO.pensar, esfuerzoOrdenar: ESFUERZOS_POR_DEFECTO.ordenar, esfuerzoPensar: ESFUERZOS_POR_DEFECTO.pensar }
 
 export class AlmacenAjustes {
   private readonly ruta: string
@@ -49,6 +52,8 @@ export class AlmacenAjustes {
         if (typeof leidos.bienvenidaVista === 'boolean') this.ajustes.bienvenidaVista = leidos.bienvenidaVista
         if (esModelo(leidos.modeloOrdenar)) this.ajustes.modeloOrdenar = leidos.modeloOrdenar
         if (esModelo(leidos.modeloPensar)) this.ajustes.modeloPensar = leidos.modeloPensar
+        if (esEsfuerzo(leidos.esfuerzoOrdenar)) this.ajustes.esfuerzoOrdenar = leidos.esfuerzoOrdenar
+        if (esEsfuerzo(leidos.esfuerzoPensar)) this.ajustes.esfuerzoPensar = leidos.esfuerzoPensar
         if (leidos.uso && typeof leidos.uso.visto === 'number') this.ajustes.uso = leidos.uso
       } catch (e) {
         console.error('[ajustes] ajustes.json roto; se usan los de siempre', e)

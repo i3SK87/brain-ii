@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Almacen } from './almacen'
 import { MAX_POR_TEMA, buscarClaude, buscarParecidas, clasificar } from './clasificar'
-import { alLeerUso, esModelo, ponerModelos } from './modelos'
+import { alLeerUso, esEsfuerzo, esModelo, ponerEsfuerzos, ponerModelos } from './modelos'
 import { descargarActualizacion, estadoActualizacion, instalarActualizacion } from './actualizaciones'
 import { atajoNota, esconderCaptura, mostrarCaptura } from './captura'
 import { alternarVoz, atajoVoz, cerrarAviso, elegirAvisoVoz, estadoVoz, falloVoz, recibirAudio } from './voz'
@@ -73,6 +73,7 @@ export function registrarIpc(
 
   // Los modelos elegidos, y el uso de la cuenta que cuenta cada llamada: se guarda y se avisa.
   ponerModelos({ ordenar: ajustes.get().modeloOrdenar, pensar: ajustes.get().modeloPensar })
+  ponerEsfuerzos({ ordenar: ajustes.get().esfuerzoOrdenar, pensar: ajustes.get().esfuerzoPensar })
   alLeerUso((u) => {
     const antes = ajustes.get().uso
     // Lo que no trae esta llamada se queda como estaba.
@@ -674,6 +675,13 @@ export function registrarIpc(
     // Si el error era del modelo de antes, se reintenta con el nuevo.
     if (estado.fase === 'error') empezar()
     return { ordenar: ajustes.get().modeloOrdenar, pensar: ajustes.get().modeloPensar }
+  })
+  manejar('ajustes:esfuerzos', () => ({ ordenar: ajustes.get().esfuerzoOrdenar, pensar: ajustes.get().esfuerzoPensar }))
+  manejar('ajustes:ponerEsfuerzo', (tarea: string, esfuerzo: string) => {
+    if (!esEsfuerzo(esfuerzo) || (tarea !== 'ordenar' && tarea !== 'pensar')) throw new Error('Ese nivel no existe.')
+    ajustes.poner(tarea === 'ordenar' ? { esfuerzoOrdenar: esfuerzo } : { esfuerzoPensar: esfuerzo })
+    ponerEsfuerzos({ [tarea]: esfuerzo })
+    return { ordenar: ajustes.get().esfuerzoOrdenar, pensar: ajustes.get().esfuerzoPensar }
   })
   manejar('claude:uso', () => ajustes.get().uso ?? null)
   manejar('ajustes:verBienvenida', () => ajustes.poner({ bienvenidaVista: true }))

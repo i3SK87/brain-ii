@@ -9,7 +9,7 @@
  * las ideas va por la entrada estándar, no en la línea de órdenes.
  */
 import { spawn } from 'node:child_process'
-import { argumentosClaude, avisarUso, modeloPara } from './modelos'
+import { argumentosPara, avisarUso } from './modelos'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { delimiter, dirname, join, posix } from 'node:path'
 import type { Asignacion, Cambio, Clasificacion, Idea, Tema } from '@shared/tipos'
@@ -232,7 +232,7 @@ export async function clasificar(temas: Tema[], ideas: Idea[], cwd: string, lanz
   if (ideas.length === 0) return { asignaciones: [], cambios: [] }
   if (!exe) throw new Error('No encuentro Claude Code en este equipo.')
   mkdirSync(cwd, { recursive: true })
-  const args = argumentosClaude(modeloPara('ordenar'), ESQUEMA)
+  const args = argumentosPara('ordenar', ESQUEMA)
   const salida = await lanzar(exe, args, construirPrompt(temas, ideas), cwd)
   return interpretar(salida)
 }
@@ -295,6 +295,6 @@ export async function buscarParecidas(nuevas: Idea[], existentes: Idea[], cwd: s
   if (nuevas.length === 0 || existentes.length === 0) return []
   if (!exe) throw new Error('No encuentro Claude Code en este equipo.')
   mkdirSync(cwd, { recursive: true })
-  const args = argumentosClaude(modeloPara('ordenar'), ESQUEMA_PARECIDAS)
+  const args = argumentosPara('ordenar', ESQUEMA_PARECIDAS)
   return interpretarParecidas(await lanzar(exe, args, promptParecidas(nuevas, existentes), cwd), nuevas, existentes)
 }

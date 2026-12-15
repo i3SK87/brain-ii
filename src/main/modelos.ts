@@ -2,9 +2,10 @@
  * Qué modelo usa cada tarea, cómo se le llama a Claude Code y lo que este
  * cuenta del uso de la cuenta en cada llamada.
  */
-import { MODELOS_POR_DEFECTO, type Modelo, type Tarea, type Uso, type Ventana } from '@shared/tipos'
+import { ESFUERZOS_POR_DEFECTO, MODELOS_POR_DEFECTO, type Esfuerzo, type Modelo, type Tarea, type Uso, type Ventana } from '@shared/tipos'
 
 const elegidos: Record<Tarea, Modelo> = { ...MODELOS_POR_DEFECTO }
+const esfuerzos: Record<Tarea, Esfuerzo> = { ...ESFUERZOS_POR_DEFECTO }
 
 export function modeloPara(tarea: Tarea): Modelo {
   return elegidos[tarea]
@@ -18,13 +19,45 @@ export function esModelo(m: unknown): m is Modelo {
   return m === 'haiku' || m === 'sonnet' || m === 'opus' || m === 'fable'
 }
 
+export function esfuerzoPara(tarea: Tarea): Esfuerzo {
+  return esfuerzos[tarea]
+}
+
+export function ponerEsfuerzos(e: Partial<Record<Tarea, Esfuerzo>>): void {
+  for (const t of ['ordenar', 'pensar'] as const) if (esEsfuerzo(e[t])) esfuerzos[t] = e[t]
+}
+
+export function esEsfuerzo(e: unknown): e is Esfuerzo {
+  return e === 'low' || e === 'medium' || e === 'high' || e === 'xhigh' || e === 'max'
+}
+
 /**
  * Las opciones de cada llamada. En `stream-json` llega, además del resultado,
  * el aviso de cuánto lleva gastado la cuenta. `--strict-mcp-config` deja fuera
  * los conectores del usuario: no los necesita y cargaban unos 50.000 tokens.
  */
-export function argumentosClaude(modelo: string, esquema: object): string[] {
-  return ['-p', '--model', modelo, '--tools', '', '--json-schema', JSON.stringify(esquema), '--output-format', 'stream-json', '--verbose', '--strict-mcp-config', '--no-session-persistence']
+export function argumentosClaude(modelo: string, esquema: object, esfuerzo?: Esfuerzo): string[] {
+  return [
+    '-p',
+    '--model',
+    modelo,
+    // Fijado aquí (15/12): si no, cada equipo usa el de su configuración de Claude Code.
+    ...(esfuerzo ? ['--effort', esfuerzo] : []),
+    '--tools',
+    '',
+    '--json-schema',
+    JSON.stringify(esquema),
+    '--output-format',
+    'stream-json',
+    '--verbose',
+    '--strict-mcp-config',
+    '--no-session-persistence'
+  ]
+}
+
+/** Las opciones de una llamada para esa tarea: su modelo y su esfuerzo. */
+export function argumentosPara(tarea: Tarea, esquema: object): string[] {
+  return argumentosClaude(modeloPara(tarea), esquema, esfuerzoPara(tarea))
 }
 
 function ventana(v: unknown): Ventana | undefined {
