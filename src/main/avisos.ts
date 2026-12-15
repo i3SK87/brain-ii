@@ -7,13 +7,31 @@ import { BrowserWindow, Notification } from 'electron'
 import { existsSync } from 'node:fs'
 import type { Almacen } from './almacen'
 import { cuandoEs, textoAlDia } from '@shared/recordatorios'
+import { avisoDeNovedades, type Novedad } from '@shared/novedades'
 
 const CADA = 30_000
 
-export function iniciarAvisos(almacen: Almacen, icono: string, abrir: (id: string) => void): void {
+/** Para avisar de lo que hace la red; lo pone `iniciarAvisos`. */
+let avisarRed: ((lista: Novedad[]) => void) | null = null
+
+/** Lo nuevo de la red en una tanda, en un solo aviso. No avisa si se está mirando la galaxia. */
+export function avisarNovedades(lista: Novedad[]): void {
+  avisarRed?.(lista)
+}
+
+export function iniciarAvisos(almacen: Almacen, icono: string, abrir: (id: string) => void, mirandola: () => boolean): void {
   if (!Notification.isSupported()) return console.error('[avisos] este Windows no deja notificar')
   // Que no se pierdan mientras siguen en pantalla.
   const vivas = new Set<Notification>()
+  avisarRed = (lista) => {
+    const aviso = avisoDeNovedades(lista)
+    if (!aviso || mirandola()) return
+    const n = new Notification({ title: aviso.titulo, body: aviso.cuerpo, ...(existsSync(icono) ? { icon: icono } : {}) })
+    vivas.add(n)
+    n.on('click', () => abrir(aviso.abrir))
+    n.on('close', () => vivas.delete(n))
+    n.show()
+  }
   const mirar = (): void => {
     for (const idea of almacen.porAvisar()) {
       const n = new Notification({

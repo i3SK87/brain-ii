@@ -457,7 +457,8 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .ajustes .uso-fila + .uso-fila { margin-top: 10px; }
 .ajustes .uso-fila .barra-uso { margin-top: 6px; }
 .ajustes .uso-fila .cifra { color: var(--texto); }
-.ajustes .modelo-fila + .modelo-fila { margin-top: 12px; }
+.ajustes .modelo-fila + .modelo-fila { margin-top: 6px; }
+.ajustes .modelo-elegir { display: flex; gap: 6px; }
 .ajustes .nota.conlleva { color: var(--claro); }
 .ajustes .elegir-modelo { flex: none; height: 28px; padding: 0 8px; background: #1a1a1f; border: 1px solid var(--borde); border-radius: 7px; color: var(--texto); font: 400 11px var(--mono); cursor: pointer; }
 .ajustes .elegir-modelo:hover { border-color: #4a4a52; }
@@ -542,6 +543,3 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .cuadro .mas-opciones kbd { padding: 1px 5px; }
 .cuadro textarea.con-mas { height: 98px; }
 .cuadro textarea.con-recordatorio.con-mas { height: 60px; }
-/* El esfuerzo, debajo de su modelo: la etiqueta, más callada que el nombre de la tarea. */
-.ajustes .fila.esfuerzo { margin-top: 6px; }
-.ajustes .fila.esfuerzo label { color: var(--claro); }

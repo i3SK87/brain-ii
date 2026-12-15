@@ -4,6 +4,8 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Almacen } from './almacen'
 import { MAX_POR_TEMA, buscarClaude, buscarParecidas, clasificar } from './clasificar'
+import { avisarNovedades } from './avisos'
+import type { Novedad } from '@shared/novedades'
 import { alLeerUso, esEsfuerzo, esModelo, ponerEsfuerzos, ponerModelos } from './modelos'
 import { descargarActualizacion, estadoActualizacion, instalarActualizacion } from './actualizaciones'
 import { atajoNota, esconderCaptura, mostrarCaptura } from './captura'
@@ -65,9 +67,15 @@ export function registrarIpc(
   let estado: EstadoClasificar = { fase: 'quieto' }
   /** Llegó otra nota mientras se clasificaba: al acabar, otra vuelta. */
   let otraVez = false
+  /** Lo nuevo de la red en esta tanda: sale en un aviso de Windows cuando acaba. */
+  const novedades: Novedad[] = []
   const poner = (e: EstadoClasificar): void => {
     estado = e
     avisarTodas('clasificar:cambio', e)
+    if (e.fase !== 'clasificando' && novedades.length > 0) {
+      const lista = novedades.splice(0)
+      if (ajustes.get().avisarRed) avisarNovedades(lista)
+    }
   }
   const cambio = (): void => avisarTodas('galaxia:cambio')
 
@@ -145,6 +153,7 @@ export function registrarIpc(
       })
       if (lista.length === 0) continue
       almacen.ponerPropuestas(idea.id, lista)
+      novedades.push({ tipo: 'ideas', id: idea.id, titulo: idea.texto, cuantas: lista.length })
       n++
       cambio()
     }
@@ -188,7 +197,8 @@ export function registrarIpc(
       if (notas.length < MIN_GRUPO) continue
       try {
         const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(c.de) })
-        almacen.crearSintesis(hecho.titulo, hecho.texto, notas.map((i) => i.id), new Date(), true, hecho.app)
+        const nueva = almacen.crearSintesis(hecho.titulo, hecho.texto, notas.map((i) => i.id), new Date(), true, hecho.app)
+        novedades.push({ tipo: 'union', id: nueva.id, titulo: nueva.titulo, app: hecho.app === true })
         avisos.push(c.descartado ? `Otra unión: «${hecho.titulo}».` : `Unión nueva: «${hecho.titulo}».`)
         cambio()
       } catch (e) {
@@ -256,6 +266,7 @@ export function registrarIpc(
     const lista = almacen.porMarcarApp().slice(0, MAX_TITULAR)
     if (lista.length === 0) return
     const hecho = await mirarApps(lista.map((s) => ({ id: s.id, titulo: s.titulo, texto: s.texto })), carpetaClaude)
+    for (const s of lista) if (hecho.some((h) => h.id === s.id && h.app)) novedades.push({ tipo: 'app', id: s.id, titulo: s.titulo })
     if (almacen.marcarApps(hecho) > 0) cambio()
   }
   /** Los títulos y, de paso, qué uniones se pueden desarrollar. */
@@ -659,6 +670,11 @@ export function registrarIpc(
     await shell.openExternal(String(url))
   })
 
+  manejar('ajustes:avisarRed', () => ajustes.get().avisarRed)
+  manejar('ajustes:ponerAvisarRed', (si: boolean) => {
+    ajustes.poner({ avisarRed: !!si })
+    return ajustes.get().avisarRed
+  })
   manejar('ajustes:ocultarHechas', () => ajustes.get().ocultarHechas)
   manejar('ajustes:ponerOcultarHechas', (si: boolean) => {
     ajustes.poner({ ocultarHechas: !!si })

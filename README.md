@@ -6,7 +6,7 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
 - Como mucho **140 caracteres** por idea, como un tuit del Twitter original, con contador.
 - Corrector en español: subraya lo mal escrito, y el clic derecho da las sugerencias y «Añadir al diccionario».
 - Cada idea es un archivo `.md` en `%APPDATA%\BRAIN II\ideas`.
-- **Clasificar** manda las ideas pendientes a Claude Code, todas a la vez, y este las agrupa en temas y subtemas. Usa la sesión de Claude Code que ya tengas iniciada en el equipo, sin API de pago. Los modelos se eligen en Ajustes: uno para ordenar (Haiku por defecto, con esfuerzo bajo) y otro para pensar (Sonnet, con esfuerzo alto), con lo que gasta cada uno; el esfuerzo de cada uno también se elige. Arriba se ve lo que lleva gastado tu cuenta de Claude en la franja de 5 horas y en la semana.
+- **Clasificar** manda las ideas pendientes a Claude Code, todas a la vez, y este las agrupa en temas y subtemas. Usa la sesión de Claude Code que ya tengas iniciada en el equipo, sin API de pago. Los modelos se eligen en Ajustes, con su esfuerzo: uno para ordenar (Haiku, esfuerzo bajo, de serie) y otro para pensar (Sonnet, esfuerzo alto). Arriba se ve lo que lleva gastado tu cuenta de Claude en la franja de 5 horas y en la semana.
 - En la galaxia:
   - Un clic en un tema te acerca a él.
   - Con el ratón encima de un tema, sus ideas se separan y van más despacio.
@@ -14,6 +14,7 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
   - Los botones de la derecha (o **+**, **−** y **0**) acercan, alejan y encuadran.
   - **Ctrl+F** busca temas e ideas.
   - En la tarjeta de una idea, **← →** pasan por las demás de su tema. Al borrarla, sale disparada como una estrella fugaz.
+- Con BRAIN II en la bandeja, avisa con una notificación de lo nuevo en la red: uniones nuevas, las que se pueden desarrollar e ideas que propone Claude (un aviso por tanda; pulsarlo abre lo que dice). Se apaga en Ajustes.
 - La red sigue a tus notas: si editas o reclasificas una, Claude revisa sus hilos (quita los que ya no valen, busca nuevos) y, si tenía ideas propuestas, se las vuelve a pensar. Las uniones (los hexágonos) van con su grupo de notas: se rehacen cuando el grupo crece, se parte, pierde notas o alguna cambia; si se queda sin grupo, a la papelera. Los cúmulos de más de 10 notas tienen la suya, hecha con su núcleo. Ninguna es intocable: también se rehacen las retocadas a mano.
 - Arranca con Windows y vive en la bandeja.
 

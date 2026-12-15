@@ -187,25 +187,21 @@ export const MODELOS_POR_DEFECTO: Record<Tarea, Modelo> = { ordenar: 'haiku', pe
 export type Esfuerzo = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 /** Ordenar es sencillo y se hace con cada nota: poco. Pensar es donde se nota: alto. */
 export const ESFUERZOS_POR_DEFECTO: Record<Tarea, Esfuerzo> = { ordenar: 'low', pensar: 'high' }
-/** Lo que conlleva cada nivel. */
-export const ESFUERZOS: { id: Esfuerzo; nombre: string; nota: string }[] = [
-  { id: 'low', nombre: 'Bajo', nota: 'Contesta rápido y gasta lo mínimo.' },
-  { id: 'medium', nombre: 'Medio', nota: 'Piensa algo más antes de contestar.' },
-  { id: 'high', nombre: 'Alto', nota: 'Piensa con calma: mejores ideas y uniones, algo más lento.' },
-  { id: 'xhigh', nombre: 'Muy alto', nota: 'Piensa mucho más: tarda y gasta bastante más.' },
-  { id: 'max', nombre: 'Máximo', nota: 'Todo lo que puede pensar. Lento y caro: rara vez compensa.' }
+/** Los niveles, como salen en Ajustes. */
+export const ESFUERZOS: { id: Esfuerzo; nombre: string }[] = [
+  { id: 'low', nombre: 'Bajo' },
+  { id: 'medium', nombre: 'Medio' },
+  { id: 'high', nombre: 'Alto' },
+  { id: 'xhigh', nombre: 'Muy alto' },
+  { id: 'max', nombre: 'Máximo' }
 ]
 
-/**
- * Lo que conlleva cada modelo. `veces` es cuánto gasta frente a Haiku, por lo
- * que cuesta cada token en la API (Haiku 0,10/0,50 $, Sonnet 2/10, Opus 4/20 y
- * Fable 8/40 por millón): la suscripción lo descuenta más o menos igual.
- */
-export const MODELOS: { id: Modelo; nombre: string; veces: number; nota: string }[] = [
-  { id: 'haiku', nombre: 'Haiku', veces: 1, nota: 'Rápido y el que menos gasta. Para ordenar va sobrado.' },
-  { id: 'sonnet', nombre: 'Sonnet', veces: 20, nota: 'Piensa mejor. Gasta unas 20 veces lo que Haiku.' },
-  { id: 'opus', nombre: 'Opus', veces: 40, nota: 'Más fino todavía. Gasta unas 40 veces lo que Haiku y tarda más.' },
-  { id: 'fable', nombre: 'Fable', veces: 80, nota: 'El más capaz. Gasta unas 80 veces lo que Haiku y en muchos planes no entra en la suscripción: tira de créditos de uso, que se pagan aparte.' }
+/** Los modelos, como salen en Ajustes. */
+export const MODELOS: { id: Modelo; nombre: string }[] = [
+  { id: 'haiku', nombre: 'Haiku' },
+  { id: 'sonnet', nombre: 'Sonnet' },
+  { id: 'opus', nombre: 'Opus' },
+  { id: 'fable', nombre: 'Fable' }
 ]
 
 /** Una franja de uso de la cuenta de Claude: cuánto va gastado (0–1) y cuándo se renueva (ms). */

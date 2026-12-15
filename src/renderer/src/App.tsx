@@ -301,8 +301,15 @@ export function App(): React.JSX.Element {
     const dejar3 = window.brain.ajustes.alCambiarUsarClaude(setUsarClaude)
     const dejar4 = window.brain.ajustes.alCambiarOcultarHechas(alOcultar)
     // Al pulsar el aviso de una nota: se abre en la tarjeta.
-    const dejar5 = window.brain.ideas.alAbrir((id) => setSel(id))
-    window.brain.ideas.porAbrir().then((id) => id && setSel(id), () => undefined)
+    // De un aviso: una nota, o una unión (`union:<id>`).
+    const abrirAviso = (id: string): void => {
+      if (id.startsWith('union:')) {
+        setSel(null)
+        setAbierta(id.slice(6))
+      } else setSel(id)
+    }
+    const dejar5 = window.brain.ideas.alAbrir(abrirAviso)
+    window.brain.ideas.porAbrir().then((id) => id && abrirAviso(id), () => undefined)
     return () => {
       dejar1()
       dejar2()

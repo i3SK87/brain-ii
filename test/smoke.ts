@@ -13,6 +13,7 @@ import { buscarClaude, clasificar, construirPrompt, interpretar, type Lanzador }
 import { ALTO, ANCHO, CAMARA_NORMAL, ZOOM_TEMA, anclaTema, escena, type Reloj } from '../src/shared/galaxia'
 import { PALETA, aId, colorLibre, leerEtiqueta, nombreLimpio } from '../src/shared/temas'
 import { MAX_GRUPO, objetivoDe, planUniones, planVacio } from '../src/shared/red'
+import { avisoDeNovedades } from '../src/shared/novedades'
 import { SEGUIR_POR_DEFECTO, aAcelerador, aAtajoCuadro, aTexto, esAtajo } from '../src/shared/atajos'
 import { aWav, haySonido, limpiarTranscripcion, recortarNota, vigilarSilencio } from '../src/shared/voz'
 import { interpretarNota, promptAcortar, promptResumen, resumir } from '../src/main/resumir'
@@ -402,6 +403,25 @@ async function main(): Promise<void> {
     const p = argumentosPara('pensar', {})
     igual(p[p.indexOf('--effort') + 1], 'medium')
     ponerEsfuerzos({ pensar: 'high' })
+  })
+
+  await prueba('avisos de la red: uno por tanda, con lo grande y las ideas', () => {
+    igual(avisoDeNovedades([]), null)
+    igual(avisoDeNovedades([{ tipo: 'union', id: 'u', titulo: 'Diario de cafés' }]), { titulo: 'Unión nueva', cuerpo: '«Diario de cafés»', abrir: 'union:u' })
+    igual(avisoDeNovedades([{ tipo: 'union', id: 'u', titulo: 'Diario de cafés', app: true }])!.titulo, 'Unión nueva · se puede desarrollar')
+    igual(avisoDeNovedades([{ tipo: 'app', id: 'u', titulo: 'Diario' }]), { titulo: 'Se puede desarrollar', cuerpo: '«Diario»', abrir: 'union:u' })
+    igual(avisoDeNovedades([{ tipo: 'ideas', id: 'n', titulo: 'Arreglar   la bici', cuantas: 3 }]), { titulo: 'Ideas nuevas', cuerpo: '3 ideas para «Arreglar la bici»', abrir: 'n' })
+    igual(avisoDeNovedades([{ tipo: 'ideas', id: 'n', titulo: 'x', cuantas: 1 }])!.cuerpo, 'Una idea para «x»')
+    // Varias: un aviso, y abre la unión antes que la nota. Lo repetido cuenta una vez.
+    const varias = avisoDeNovedades([
+      { tipo: 'ideas', id: 'n1', titulo: 'Bici' },
+      { tipo: 'ideas', id: 'n2', titulo: 'Pan' },
+      { tipo: 'ideas', id: 'n2', titulo: 'Pan' },
+      { tipo: 'union', id: 'u1', titulo: 'Diario de cafés', app: true },
+      { tipo: 'app', id: 'u1', titulo: 'Diario de cafés' }
+    ])!
+    igual(varias, { titulo: 'La red ha crecido', cuerpo: 'Unión nueva: «Diario de cafés»\nUna se puede desarrollar\nIdeas para 2 notas', abrir: 'union:u1' })
+    cierto(avisoDeNovedades([{ tipo: 'ideas', id: 'n', titulo: 'a'.repeat(100) }])!.cuerpo.length < 80, 'texto largo, recortado')
   })
 
   await prueba('guardar y apuntar otra: su atajo, con Mayús pero sin tapar letras', () => {

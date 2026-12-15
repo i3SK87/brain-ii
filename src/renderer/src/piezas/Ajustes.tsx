@@ -119,10 +119,12 @@ interface Props {
 export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Props): React.JSX.Element {
   const [claude, setClaude] = useState<{ encontrado: boolean; sesion: boolean } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [avisarRed, setAvisarRed] = useState<boolean | null>(null)
   const panel = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     window.brain.claude.estado().then(setClaude, () => undefined)
+    window.brain.ajustes.avisarRed().then(setAvisarRed, () => undefined)
   }, [])
 
   // Un clic fuera lo cierra (la rueda se cuida sola: abre y cierra).
@@ -164,6 +166,20 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Pro
         </div>
         {usarClaude ? (
           <>
+            {avisarRed !== null && (
+              <div className="fila">
+                <b id="avisar-red">Avisar de lo nuevo en la red</b>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={avisarRed}
+                  aria-labelledby="avisar-red"
+                  title="Uniones nuevas, las que se pueden desarrollar e ideas que propone Claude"
+                  className={avisarRed ? 'interruptor si' : 'interruptor'}
+                  onClick={() => window.brain.ajustes.ponerAvisarRed(!avisarRed).then(setAvisarRed, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))}
+                />
+              </div>
+            )}
             <div className="estado-claude">
               <i style={{ background: estadoClaude.color }} />
               {estadoClaude.texto}

@@ -173,7 +173,7 @@ if (!app.requestSingleInstanceLock()) {
     // Escondida, la galaxia no se crea hasta que se abre: no gasta en la bandeja.
     if (!arrancaEscondida) crearVentana()
     iniciarActualizaciones((e) => ventana?.webContents.send('actualizacion:cambio', e))
-    iniciarAvisos(almacen, rutaIcono, abrirNota)
+    iniciarAvisos(almacen, rutaIcono, abrirNota, () => !!ventana && !ventana.isDestroyed() && ventana.isVisible() && ventana.isFocused())
     // Los recordatorios, también en Google Calendar (si está conectado).
     iniciarCalendario(datos, almacen, (e) => {
       for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('calendario:cambio', e)

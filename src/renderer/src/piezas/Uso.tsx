@@ -116,12 +116,12 @@ export function SeccionUso(): React.JSX.Element {
   )
 }
 
-const TAREAS: { id: Tarea; nombre: string; que: string }[] = [
-  { id: 'ordenar', nombre: 'Para ordenar', que: 'Clasificar cada nota al guardarla, los títulos, las parecidas y los hilos entre temas.' },
-  { id: 'pensar', nombre: 'Para pensar', que: 'Proponer ideas nuevas, unir notas en planes y resumir las notas de voz.' }
+const TAREAS: { id: Tarea; nombre: string }[] = [
+  { id: 'ordenar', nombre: 'Ordenar' },
+  { id: 'pensar', nombre: 'Pensar' }
 ]
 
-/** Qué modelo usa cada cosa, y lo que conlleva elegir otro. */
+/** Qué modelo y qué esfuerzo usa cada cosa. Sin explicaciones (15/12): lo quiso compacto. */
 export function SeccionModelos(): React.JSX.Element | null {
   const [modelos, setModelos] = useState<Record<Tarea, Modelo> | null>(null)
   const [esfuerzos, setEsfuerzos] = useState<Record<Tarea, Esfuerzo> | null>(null)
@@ -145,46 +145,29 @@ export function SeccionModelos(): React.JSX.Element | null {
   return (
     <section>
       <h3>Modelos</h3>
-      {TAREAS.map((t) => {
-        const elegido = MODELOS.find((m) => m.id === modelos[t.id]) ?? MODELOS[0]
-        const nivel = ESFUERZOS.find((e) => e.id === esfuerzos[t.id]) ?? ESFUERZOS[0]
-        return (
-          <div key={t.id} className="modelo-fila">
-            <div className="fila">
-              <label htmlFor={`modelo-${t.id}`}>
-                <b>{t.nombre}</b>
-              </label>
-              <select id={`modelo-${t.id}`} className="elegir-modelo" value={elegido.id} onChange={(e) => poner(t.id, e.target.value as Modelo)}>
-                {MODELOS.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.nombre} · ×{m.veces}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="nota">{t.que}</div>
-            <div className={elegido.id === 'fable' ? 'nota aviso' : 'nota conlleva'}>{elegido.nota}</div>
-            {t.id === 'ordenar' && elegido.veces >= 20 && (
-              <div className="nota aviso">Ordenar se hace con cada nota que guardas: con este modelo la franja de 5 horas se va mucho antes.</div>
-            )}
-            <div className="fila esfuerzo">
-              <label htmlFor={`esfuerzo-${t.id}`}>Esfuerzo</label>
-              <select id={`esfuerzo-${t.id}`} className="elegir-modelo" value={nivel.id} onChange={(e) => ponerEsfuerzo(t.id, e.target.value as Esfuerzo)}>
-                {ESFUERZOS.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.nombre}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className={nivel.id === 'max' || nivel.id === 'xhigh' ? 'nota aviso' : 'nota conlleva'}>{nivel.nota}</div>
-            {t.id === 'ordenar' && (nivel.id === 'xhigh' || nivel.id === 'max') && (
-              <div className="nota aviso">Con cada nota que guardas: este nivel gasta mucho más y tarda en clasificar.</div>
-            )}
-          </div>
-        )
-      })}
-      <div className="nota">×N es lo que gasta cada modelo frente a Haiku, aproximado por su precio; cuanto más esfuerzo, más gasta también. Todo sale de los límites de tu suscripción de Claude.</div>
+      {TAREAS.map((t) => (
+        <div key={t.id} className="fila modelo-fila">
+          <label htmlFor={`modelo-${t.id}`}>
+            <b>{t.nombre}</b>
+          </label>
+          <span className="modelo-elegir">
+            <select id={`modelo-${t.id}`} className="elegir-modelo" title="Modelo" value={modelos[t.id]} onChange={(e) => poner(t.id, e.target.value as Modelo)}>
+              {MODELOS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.nombre}
+                </option>
+              ))}
+            </select>
+            <select aria-label={`Esfuerzo para ${t.nombre.toLowerCase()}`} className="elegir-modelo" title="Esfuerzo" value={esfuerzos[t.id]} onChange={(e) => ponerEsfuerzo(t.id, e.target.value as Esfuerzo)}>
+              {ESFUERZOS.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.nombre}
+                </option>
+              ))}
+            </select>
+          </span>
+        </div>
+      ))}
       {error && <div className="nota aviso">{error}</div>}
     </section>
   )

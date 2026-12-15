@@ -114,6 +114,8 @@ const api = {
     verBienvenida: () => llamar<void>('ajustes:verBienvenida'),
     ponerUsarClaude: (si: boolean) => llamar<boolean>('ajustes:ponerUsarClaude', si),
     alCambiarUsarClaude: (fn: (si: boolean) => void) => escuchar('ajustes:usarClaude', fn),
+    avisarRed: () => llamar<boolean>('ajustes:avisarRed'),
+    ponerAvisarRed: (si: boolean) => llamar<boolean>('ajustes:ponerAvisarRed', si),
     ocultarHechas: () => llamar<boolean>('ajustes:ocultarHechas'),
     ponerOcultarHechas: (si: boolean) => llamar<boolean>('ajustes:ponerOcultarHechas', si),
     alCambiarOcultarHechas: (fn: (si: boolean) => void) => escuchar('ajustes:ocultarHechas', fn),
