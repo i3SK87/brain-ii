@@ -13,10 +13,10 @@ import { cancelarConexion, conectarCalendario, desconectarCalendario, estadoCale
 import type { AlmacenAjustes } from './ajustes'
 import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar, Galaxia, Idea, Sintesis } from '@shared/tipos'
-import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, expandir, expandirSiDa, mirarApps, titular, unir } from './red'
+import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, expandir, expandirSiDa, mirarApps, revisarHilos, titular, unir } from './red'
 import { abrirClaude, archivosDelProyecto, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
 import { ordenPorFecha } from '@shared/galaxia'
-import { MAX_GRUPO, MIN_GRUPO, grupos, hilosDe } from '@shared/red'
+import { MIN_GRUPO, hilosDe, planUniones, planVacio } from '@shared/red'
 
 /** Notas que expande Claude sola, como mucho, en cada tanda. */
 const MAX_EXPANDIR_SOLAS = 3
@@ -151,39 +151,94 @@ export function registrarIpc(
   }
 
   /**
-   * Los grupos de notas unidas por hilos (de 3 a 10) se unen
-   * solos en una síntesis, y la síntesis se rehace cuando el grupo crece. No se
-   * toca lo que tiene una síntesis hecha a mano, ni una automática retocada a
-   * mano, ni un grupo cuya unión se borró (hasta que crezca), salvo con
-   * «otras»: entonces Claude le busca otra distinta. Siempre sabe qué uniones
-   * de esas notas se borraron, para no repetirlas. Devuelve los avisos.
+   * Las uniones siguen a la red (planUniones): se rehacen las que han
+   * cambiado, salen las que se han quedado sin grupo y los grupos sin unión
+   * tienen una nueva. Con `otras` («Pensar otra unión»), también los grupos
+   * cuya unión se borró, sabiendo cuáles no convencieron. Devuelve los avisos.
    */
-  const unirSolas = async (otras = false): Promise<string[]> => {
+  const ordenarUniones = async (otras = false): Promise<string[]> => {
     const avisos: string[] = []
-    for (const grupo of grupos(almacen.galaxia())) {
-      if (grupo.length < MIN_GRUPO || grupo.length > MAX_GRUPO) continue
+    const plan = planUniones(almacen.galaxia(), (ids) => almacen.grupoDescartado(ids), otras)
+    for (const id of plan.retirar) {
+      const s = almacen.galaxia().sintesis?.find((x) => x.id === id)
+      if (!s) continue
+      almacen.retirarUnion(id)
+      avisos.push(`«${s.titulo}» ya no tiene un grupo de notas detrás: está en la papelera.`)
+      cambio()
+    }
+    const notasDe = (g: Galaxia, de: string[]): Idea[] => de.map((id) => g.ideas.find((i) => i.id === id)).filter((i): i is Idea => !!i && !!i.texto.trim())
+    for (const r of plan.rehacer) {
       const g = almacen.galaxia()
-      const tocan = (g.sintesis ?? []).filter((s) => s.de.some((id) => grupo.includes(id)))
-      if (tocan.some((s) => !s.auto)) continue
-      const auto = tocan[0]
-      if (auto && (auto.editada || grupo.every((id) => auto.de.includes(id)))) continue
-      const descartado = !auto && almacen.grupoDescartado(grupo)
-      if (descartado && !otras) continue
-      const notas = grupo.map((id) => g.ideas.find((i) => i.id === id)!).filter((i) => i.texto.trim())
-      if (notas.length < MIN_GRUPO) continue
+      const s = g.sintesis?.find((x) => x.id === r.id)
+      const notas = notasDe(g, r.de)
+      if (!s || notas.length < 2) continue
       try {
-        const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(grupo) })
-        if (auto) {
-          almacen.rehacerSintesis(auto.id, hecho.titulo, hecho.texto, notas.map((i) => i.id), hecho.app)
-          avisos.push(`«${hecho.titulo}» se ha rehecho con ${notas.length} notas.`)
-        } else {
-          almacen.crearSintesis(hecho.titulo, hecho.texto, notas.map((i) => i.id), new Date(), true, hecho.app)
-          avisos.push(descartado ? `Otra unión: «${hecho.titulo}».` : `Unión nueva: «${hecho.titulo}».`)
-        }
+        const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(r.de) })
+        almacen.rehacerSintesis(s.id, hecho.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, s.desfasada)
+        avisos.push(`«${hecho.titulo}» se ha rehecho con ${notas.length} notas.`)
         cambio()
       } catch (e) {
-        console.error('[unir solas]', e)
+        console.error('[rehacer unión]', e)
       }
+    }
+    for (const c of plan.crear) {
+      const g = almacen.galaxia()
+      const notas = notasDe(g, c.de)
+      if (notas.length < MIN_GRUPO) continue
+      try {
+        const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(c.de) })
+        almacen.crearSintesis(hecho.titulo, hecho.texto, notas.map((i) => i.id), new Date(), true, hecho.app)
+        avisos.push(c.descartado ? `Otra unión: «${hecho.titulo}».` : `Unión nueva: «${hecho.titulo}».`)
+        cambio()
+      } catch (e) {
+        console.error('[unión nueva]', e)
+      }
+    }
+    return avisos
+  }
+
+  /**
+   * Las notas que han cambiado (editadas o reclasificadas): Claude revisa sus
+   * hilos con lo que dicen ahora (quita los que ya no valen y busca nuevos) y,
+   * si tenían propuestas esperando, se las vuelve a pensar. Devuelve los avisos.
+   */
+  const revisarCambiadas = async (): Promise<string[]> => {
+    let quitados = 0
+    let puestos = 0
+    for (const id of almacen.hilosPorRevisar()) {
+      const g = almacen.galaxia()
+      const idea = g.ideas.find((i) => i.id === id)
+      if (!idea) continue
+      const suyos = hilosDe(g, id).filter((h) => !h.rama)
+      const conQuien = new Set(suyos.map((h) => h.otra))
+      const actuales = suyos.flatMap((h) => {
+        const otra = g.ideas.find((i) => i.id === h.otra)
+        return otra ? [{ con: otra.id, texto: comoNota(otra, g).texto, motivo: h.motivo }] : []
+      })
+      const guardadas = g.ideas
+        .filter((i) => i.id !== id && !conQuien.has(i.id) && i.texto.trim())
+        .sort((a, b) => ordenPorFecha(b, a))
+        .slice(0, MAX_CONTEXTO_HILOS)
+        .map((i) => comoNota(i, g))
+      try {
+        const r = await revisarHilos(comoNota(idea, g), actuales, guardadas, carpetaClaude)
+        const hecho = almacen.revisarHilos(id, r.siguen, r.nuevos)
+        quitados += hecho.quitados
+        puestos += hecho.puestos
+        almacen.revisada(id, 'hilos')
+        if (hecho.quitados + hecho.puestos > 0) cambio()
+      } catch (e) {
+        console.error('[revisar hilos]', e)
+      }
+    }
+    const avisos: string[] = []
+    const partes = [puestos > 0 && (puestos === 1 ? 'un hilo nuevo' : `${puestos} hilos nuevos`), quitados > 0 && (quitados === 1 ? 'un hilo quitado' : `${quitados} hilos quitados`)].filter(Boolean)
+    if (partes.length > 0) avisos.push(`La red se ha reajustado: ${partes.join(' y ')}.`)
+    const otraVezPropuestas = almacen.propuestasPorRevisar()
+    if (otraVezPropuestas.length > 0) {
+      const n = await expandirSolas(otraVezPropuestas)
+      for (const id of otraVezPropuestas) almacen.revisada(id, 'propuestas')
+      if (n > 0) avisos.push(n === 1 ? 'Claude ha repensado las ideas de una nota editada.' : `Claude ha repensado las ideas de ${n} notas editadas.`)
     }
     return avisos
   }
@@ -222,50 +277,28 @@ export function registrarIpc(
     cambio()
   }
 
-  /**
-   * Las uniones cuyas notas han cambiado (se borró o editó alguna) se rehacen
-   * con las de ahora; si se quedan con menos de MIN_GRUPO, a la papelera (no
-   * cuenta como rechazada). Las que tienen proyecto no se tiran. Devuelve los avisos.
-   */
-  const reajustar = async (): Promise<string[]> => {
-    const avisos: string[] = []
-    for (const s of almacen.desfasadas()) {
-      const g = almacen.galaxia()
-      const notas = s.de.map((id) => g.ideas.find((i) => i.id === id)).filter((i): i is Idea => !!i && !!i.texto.trim())
-      if (notas.length < MIN_GRUPO) {
-        if (s.proyecto) continue
-        almacen.retirarUnion(s.id)
-        avisos.push(`«${s.titulo}» se ha quedado con menos de ${MIN_GRUPO} notas: está en la papelera.`)
-        cambio()
-        continue
-      }
-      try {
-        const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(s.de) })
-        almacen.rehacerSintesis(s.id, hecho.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, s.desfasada)
-        avisos.push(`«${hecho.titulo}» se ha rehecho con sus notas de ahora.`)
-        cambio()
-      } catch (e) {
-        console.error('[reajustar]', e)
-      }
-    }
-    return avisos
-  }
+
+  /** Si la red tiene algo que seguir: notas cambiadas por revisar o uniones que no van con sus grupos. */
+  const hayQueReajustar = (): boolean =>
+    almacen.hilosPorRevisar().length > 0 || almacen.propuestasPorRevisar().length > 0 || !planVacio(planUniones(almacen.galaxia(), (ids) => almacen.grupoDescartado(ids)))
 
   /** La red, tras clasificar unas notas: hilos, expandir y unir, todo solo. Devuelve los avisos. */
   const crecer = async (ids: string[]): Promise<string[]> => {
     const avisos: string[] = []
     poner({ fase: 'clasificando', cuantas: ids.length, que: 'Tejiendo la red…' })
-    const hilos = await tejer(ids).catch((e: unknown) => {
+    // Las que ya estaban en la red (reclasificadas) no se tejen de cero: se revisan sus hilos.
+    const revisar = new Set(almacen.hilosPorRevisar())
+    const hilos = await tejer(ids.filter((id) => !revisar.has(id))).catch((e: unknown) => {
       console.error('[hilos]', e)
       return 0
     })
     if (hilos > 0) avisos.push(hilos === 1 ? 'Un hilo nuevo en la red.' : `${hilos} hilos nuevos en la red.`)
+    avisos.push(...(await revisarCambiadas()))
     poner({ fase: 'clasificando', cuantas: ids.length, que: 'Pensando ideas…' })
     const expandidas = await expandirSolas(ids)
     if (expandidas > 0) avisos.push(expandidas === 1 ? 'Claude propone ideas para una nota.' : `Claude propone ideas para ${expandidas} notas.`)
     poner({ fase: 'clasificando', cuantas: ids.length, que: 'Uniendo notas…' })
-    avisos.push(...(await reajustar()))
-    avisos.push(...(await unirSolas()))
+    avisos.push(...(await ordenarUniones()))
     poner({ fase: 'clasificando', cuantas: ids.length, que: 'Resumiendo títulos…' })
     await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
     return avisos
@@ -290,7 +323,7 @@ export function registrarIpc(
     try {
       const hilos = ids.length >= 2 ? await tejer(ids) : 0
       poner({ fase: 'clasificando', cuantas: ids.length, que: 'Uniendo notas…' })
-      const avisos = await unirSolas()
+      const avisos = await ordenarUniones()
       poner({ fase: 'clasificando', cuantas: ids.length, que: 'Resumiendo títulos…' })
       await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
       almacen.marcarRedTejida()
@@ -316,10 +349,10 @@ export function registrarIpc(
       return true
     }
     const pendientes = almacen.porClasificar()
-    if (pendientes.length === 0 && almacen.desfasadas().length > 0) {
-      // Nada que clasificar, pero uniones cuyas notas han cambiado: se rehacen.
-      poner({ fase: 'clasificando', cuantas: 0, que: 'Rehaciendo uniones…' })
-      void reajustar()
+    if (pendientes.length === 0 && hayQueReajustar()) {
+      // Nada que clasificar, pero la red tiene que seguir a lo que ha cambiado: hilos, propuestas y uniones.
+      poner({ fase: 'clasificando', cuantas: 0, que: 'Reajustando la red…' })
+      void (async () => [...(await revisarCambiadas()), ...(await ordenarUniones())])()
         .then(async (avisos) => {
           await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
           poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join(' ') } : { fase: 'quieto' })
@@ -502,7 +535,7 @@ export function registrarIpc(
     if (estado.fase === 'clasificando') throw new Error('Espera a que Claude acabe lo que está haciendo.')
     poner({ fase: 'clasificando', cuantas: 0, que: 'Pensando otra unión…' })
     void (async () => {
-      const avisos = await unirSolas(true)
+      const avisos = await ordenarUniones(true)
       // Las uniones nuevas, con su título corto (si no, salen cortadas con «…»).
       poner({ fase: 'clasificando', cuantas: 0, que: 'Resumiendo títulos…' })
       await titularSolas().catch((e: unknown) => console.error('[títulos]', e))

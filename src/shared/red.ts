@@ -3,7 +3,7 @@
  * las ideas que brotan al expandir una nota y las síntesis que unen varias.
  * Aquí, solo la geometría y las búsquedas; lo que pinta está en App.
  */
-import type { Galaxia, Hilo } from './tipos'
+import type { Galaxia, Hilo, Sintesis } from './tipos'
 import type { Punto } from './galaxia'
 
 /** Lo más cerca de la calavera que puede quedar una síntesis, en el lienzo. */
@@ -187,8 +187,117 @@ export function sitioSintesis(puntos: Punto[], sol: Punto, otras: Caja[] = [], a
 /** Las notas que se proponen al empezar a unir desde una: ella y las de sus hilos. */
 /** Un grupo de notas unidas por hilos se une solo a partir de estas notas… */
 export const MIN_GRUPO = 3
-/** …y hasta estas: más allá ya no es una cosa sino media galaxia. */
+/**
+ * …y con hasta estas. Un cúmulo más grande también tiene su unión (15/12, él:
+ * «la cúspide de un cúmulo»), hecha con su núcleo: las MAX_GRUPO notas más
+ * enlazadas dentro de él.
+ */
 export const MAX_GRUPO = 10
+/** En un cúmulo grande, su unión no se rehace hasta que el núcleo cambia en al menos estas notas: si no, cada nota nueva la movería. */
+export const CAMBIO_NUCLEO = 3
+
+/** Las notas con las que se hace la unión de un grupo: todo el grupo o, si es grande, su núcleo. */
+export function objetivoDe(g: Galaxia, grupo: string[]): string[] {
+  if (grupo.length <= MAX_GRUPO) return grupo
+  const dentro = new Set(grupo)
+  const grado = new Map(grupo.map((id) => [id, 0]))
+  for (const h of g.hilos ?? []) if (dentro.has(h.a) && dentro.has(h.b)) {
+    grado.set(h.a, grado.get(h.a)! + 1)
+    grado.set(h.b, grado.get(h.b)! + 1)
+  }
+  const fecha = new Map(g.ideas.map((i) => [i.id, i.fecha]))
+  return [...grupo]
+    .sort((a, b) => grado.get(b)! - grado.get(a)! || (fecha.get(b) ?? '').localeCompare(fecha.get(a) ?? ''))
+    .slice(0, MAX_GRUPO)
+}
+
+/** Lo que hay que hacer para que las uniones sigan a la red. */
+export interface PlanUniones {
+  /** Rehacer con estas notas (su grupo ha cambiado, o alguna nota se borró o editó). */
+  rehacer: { id: string; de: string[] }[]
+  /** Fuera de la red, a la papelera: su grupo ya no existe o ya tiene otra unión. */
+  retirar: string[]
+  /** Grupos sin unión: una nueva. `descartado`: ya se borró una de esas notas antes. */
+  crear: { de: string[]; descartado: boolean }[]
+}
+
+const mismas = (a: string[], b: string[]): boolean => a.length === b.length && a.every((x) => b.includes(x))
+/** Cuántas notas de `a` no están en `b`: las que entrarían. */
+const distintas = (a: string[], b: string[]): number => a.filter((x) => !b.includes(x)).length
+
+/**
+ * Las uniones siguen a la red (15/12, él: «los hexágonos no son sagrados, son
+ * la cúspide de un cúmulo de conceptos; todo debe evolucionar según el
+ * conjunto»):
+ * - Cada unión automática va con el grupo con el que más notas comparte; si
+ *   el grupo ha cambiado (creció, se partió, perdió notas) o alguna nota se
+ *   editó, se rehace con él. También las retocadas a mano.
+ * - Si dos uniones caen en el mismo grupo (se juntaron), se queda la que más
+ *   notas comparte; la otra, fuera. Sin grupo, fuera. Con proyecto no se
+ *   tira: se rehace con las notas que le queden.
+ * - Las hechas a mano (no automáticas) solo se rehacen si se borró o editó
+ *   alguna de sus notas; con menos de dos, fuera.
+ * - Los grupos que se quedan sin unión tienen una nueva, salvo si la que
+ *   tuvieron se borró (o con `otras`, «Pensar otra unión»).
+ */
+export function planUniones(g: Galaxia, descartado: (ids: string[]) => boolean, otras = false): PlanUniones {
+  const plan: PlanUniones = { rehacer: [], retirar: [], crear: [] }
+  const existe = new Set(g.ideas.filter((i) => i.texto.trim()).map((i) => i.id))
+  const gs = grupos(g).filter((x) => x.length >= MIN_GRUPO)
+  const todas = g.sintesis ?? []
+  const cogidos = new Set<number>()
+  const autos = todas
+    .filter((s) => s.auto)
+    .map((s) => {
+      let grupo = -1
+      let comun = 0
+      gs.forEach((x, i) => {
+        const c = x.filter((id) => s.de.includes(id)).length
+        if (c > comun) {
+          comun = c
+          grupo = i
+        }
+      })
+      return { s, grupo, comun }
+    })
+    .sort((a, b) => b.comun - a.comun)
+  const conProyecto = (s: Sintesis): void => {
+    const vivas = s.de.filter((id) => existe.has(id))
+    if (s.desfasada && vivas.length >= 2) plan.rehacer.push({ id: s.id, de: vivas })
+  }
+  for (const { s, grupo, comun } of autos) {
+    if (grupo < 0 || comun === 0 || cogidos.has(grupo)) {
+      if (s.proyecto) conProyecto(s)
+      else plan.retirar.push(s.id)
+      continue
+    }
+    cogidos.add(grupo)
+    const objetivo = objetivoDe(g, gs[grupo])
+    // En un cúmulo grande: si alguna de sus notas ya no está en él, o el núcleo ha cambiado bastante.
+    const cambio = gs[grupo].length > MAX_GRUPO ? s.de.some((id) => !gs[grupo].includes(id)) || distintas(objetivo, s.de) >= CAMBIO_NUCLEO : !mismas(objetivo, s.de)
+    if (cambio || s.desfasada) plan.rehacer.push({ id: s.id, de: objetivo })
+  }
+  for (const s of todas) {
+    if (s.auto || !s.desfasada) continue
+    const vivas = s.de.filter((id) => existe.has(id))
+    if (vivas.length >= 2) plan.rehacer.push({ id: s.id, de: vivas })
+    else if (!s.proyecto) plan.retirar.push(s.id)
+  }
+  // Las notas de cada unión tal y como quedarán (rehecha, retirada o igual): una que se parte deja libre su otra mitad.
+  const fuera = new Set(plan.retirar)
+  const quedan = todas.filter((s) => !fuera.has(s.id)).map((s) => plan.rehacer.find((r) => r.id === s.id)?.de ?? s.de)
+  gs.forEach((grupo, i) => {
+    if (cogidos.has(i)) return
+    if (quedan.some((de) => de.some((id) => grupo.includes(id)))) return
+    const de = objetivoDe(g, grupo)
+    const d = descartado(de)
+    if (d && !otras) return
+    plan.crear.push({ de, descartado: d })
+  })
+  return plan
+}
+
+export const planVacio = (p: PlanUniones): boolean => p.rehacer.length + p.retirar.length + p.crear.length === 0
 
 /**
  * Los grupos de notas unidas entre sí por hilos (directa o indirectamente),

@@ -12,17 +12,18 @@ import { Almacen, aArchivo, deArchivo } from '../src/main/almacen'
 import { buscarClaude, clasificar, construirPrompt, interpretar, type Lanzador } from '../src/main/clasificar'
 import { ALTO, ANCHO, CAMARA_NORMAL, ZOOM_TEMA, anclaTema, escena, type Reloj } from '../src/shared/galaxia'
 import { PALETA, aId, colorLibre, leerEtiqueta, nombreLimpio } from '../src/shared/temas'
+import { MAX_GRUPO, objetivoDe, planUniones, planVacio } from '../src/shared/red'
 import { SEGUIR_POR_DEFECTO, aAcelerador, aAtajoCuadro, aTexto, esAtajo } from '../src/shared/atajos'
 import { aWav, haySonido, limpiarTranscripcion, recortarNota, vigilarSilencio } from '../src/shared/voz'
 import { interpretarNota, promptAcortar, promptResumen, resumir } from '../src/main/resumir'
-import type { Galaxia, Idea } from '../src/shared/tipos'
+import type { Galaxia, Hilo, Idea, Sintesis } from '../src/shared/tipos'
 import { esEnlaceWeb, sinHechas, trozosConEnlaces } from '../src/shared/vista'
 import { buscarAviso, textoAviso } from '../src/shared/avisos'
 import { leerRecordatorio, opcionesAviso, textoAlDia, textoAntes } from '../src/shared/recordatorios'
 import { interpretarParecidas, promptParecidas } from '../src/main/clasificar'
 import { fijadasPrimero } from '../src/shared/galaxia'
 import { bloques, curva, curvaFija, grupos, hilosDe, ramas, sitioJuntoATema, sitioSintesis, trozos, vecinas } from '../src/shared/red'
-import { buscarHilos, expandir, expandirSiDa, interpretarApps, interpretarExpandir, interpretarHilos, interpretarTitulos, interpretarUnir, mirarApps, promptApps, promptExpandir, promptHilos, promptTitulos, promptUnir, titular, unir } from '../src/main/red'
+import { buscarHilos, expandir, expandirSiDa, interpretarApps, interpretarExpandir, interpretarHilos, interpretarRevision, interpretarTitulos, interpretarUnir, mirarApps, promptApps, promptExpandir, promptHilos, promptTitulos, promptUnir, titular, unir } from '../src/main/red'
 import { AlmacenAjustes } from '../src/main/ajustes'
 import { argumentosClaude, leerUso, modeloPara, ponerModelos } from '../src/main/modelos'
 import { errorLegible, leerSalida } from '../src/main/clasificar'
@@ -288,30 +289,103 @@ async function main(): Promise<void> {
     const t0 = new Date('2026-12-15T10:00:00Z')
     const ns = ['Café de Brasil', 'Café de Colombia', 'Moler más fino', 'Agua a 92 grados'].map((t) => al.guardar(t, t0))
     const u = al.crearSintesis('Diario de cafés', 'Plan', ns.map((n) => n.id), t0, true, true)
-    igual(al.desfasadas().length, 0, 'recién hecha, al día')
-    // Editar sin cambiar el texto no la toca; cambiándolo, sí.
+    const marca = (): string | undefined => al.galaxia().sintesis!.find((s) => s.id === u.id)?.desfasada
+    igual(marca(), undefined, 'recién hecha, al día')
+    // Editar sin cambiar el texto no la toca; cambiándolo, sí (y la nota queda por revisar en la red).
     al.editar(ns[2].id, 'Moler más fino', new Date('2026-12-15T10:01:00Z'))
-    igual(al.desfasadas().length, 0, 'mismo texto')
+    igual(marca(), undefined, 'mismo texto')
     al.editar(ns[2].id, 'Moler más grueso', new Date('2026-12-15T10:02:00Z'))
-    igual(al.desfasadas().map((s) => s.desfasada), ['2026-12-15T10:02:00.000Z'])
+    igual(marca(), '2026-12-15T10:02:00.000Z')
     // Rehecha con esa marca: al día. Si cambió entretanto (otra marca), sigue desfasada.
     al.rehacerSintesis(u.id, 'Diario de cafés', 'Plan nuevo', ns.map((n) => n.id), true, '2026-12-15T10:00:00.000Z')
-    igual(al.desfasadas().length, 1, 'cambió mientras se rehacía')
+    igual(marca(), '2026-12-15T10:02:00.000Z', 'cambió mientras se rehacía')
     al.rehacerSintesis(u.id, 'Diario de cafés', 'Plan nuevo', ns.map((n) => n.id), true, '2026-12-15T10:02:00.000Z')
-    igual(al.desfasadas().length, 0, 'rehecha')
+    igual(marca(), undefined, 'rehecha')
     // Borrar una: sale de la unión, que queda marcada (y se lee igual del disco).
     al.borrar(ns[0].id, new Date('2026-12-15T10:03:00Z'))
-    const leida = new Almacen(join(carpeta, 'desfasadas')).desfasadas()
-    igual(leida.map((s) => [s.de.length, s.desfasada]), [[3, '2026-12-15T10:03:00.000Z']])
-    // Retocada a mano: no se rehace sola.
-    al.cambiarSintesis(u.id, 'Diario de cafés', 'Mi plan')
-    igual(al.desfasadas().length, 0, 'retocada a mano')
-    // Retirada por quedarse corta: a la papelera, pero no rechazada (puede volver a salir).
-    const v = al.crearSintesis('Otra', 'Plan', [ns[1].id, ns[2].id, ns[3].id], t0, true)
-    al.retirarUnion(v.id)
-    cierto(!al.galaxia().sintesis!.some((s) => s.id === v.id), 'fuera de la red')
-    cierto(al.verPapelera().some((e) => e.id === v.id && e.union), 'en la papelera')
-    cierto(!al.grupoDescartado([ns[1].id, ns[2].id, ns[3].id]), 'no cuenta como rechazada')
+    const leida = new Almacen(join(carpeta, 'desfasadas')).galaxia().sintesis!.find((s) => s.id === u.id)!
+    igual([leida.de.length, leida.desfasada], [3, '2026-12-15T10:03:00.000Z'])
+    // Retirada: a la papelera, pero no rechazada (puede volver a salir).
+    al.retirarUnion(u.id)
+    cierto(!al.galaxia().sintesis!.some((s) => s.id === u.id), 'fuera de la red')
+    cierto(al.verPapelera().some((e) => e.id === u.id && e.union), 'en la papelera')
+    cierto(!al.grupoDescartado(ns.slice(1).map((n) => n.id)), 'no cuenta como rechazada')
+  })
+
+  await prueba('la red sigue a una nota que cambia: revisar hilos y repensar propuestas', () => {
+    const al = new Almacen(join(carpeta, 'revisar'))
+    const t0 = new Date('2026-12-15T10:00:00Z')
+    const [a, b, c, d] = ['Arreglar la bici', 'Comprar cámara de 28', 'Ruta del domingo', 'Hacer pan'].map((t) => al.guardar(t, t0))
+    al.aplicar([a, b, c, d].map((n) => ({ id: n.id, temas: [{ tema: 'Cosas', subtema: '' }] })))
+    al.ponerHilos([{ a: a.id, b: b.id, motivo: 'la cámara es de la bici' }, { a: a.id, b: c.id, motivo: 'sin bici no hay ruta' }])
+    al.ponerPropuestas(a.id, [{ texto: 'Mirar las pastillas de freno', motivo: 'siguiente paso' }])
+    igual(al.hilosPorRevisar(), [], 'nada por revisar')
+    al.editar(a.id, 'Arreglar la bici y llevarla a la ruta del domingo')
+    igual(al.hilosPorRevisar(), [a.id], 'sus hilos, por revisar')
+    igual(al.propuestasPorRevisar(), [a.id], 'sus propuestas, por repensar')
+    igual(al.galaxia().propuestas?.[a.id], undefined, 'las viejas, fuera')
+    // Lo que diga Claude: sigue el de la ruta, se va el de la cámara, uno nuevo con el pan (las ramas no se tocan).
+    al.ponerHilos([{ a: a.id, b: d.id, motivo: 'rama', rama: true }])
+    const r = al.revisarHilos(a.id, [c.id], [{ a: a.id, b: d.id, motivo: 'repetido' }])
+    igual(r, { quitados: 1, puestos: 0 }, 'ya estaba unida al pan por la rama')
+    const suyos = (al.galaxia().hilos ?? []).filter((h) => h.a === a.id || h.b === a.id).map((h) => (h.a === a.id ? h.b : h.a)).sort()
+    igual(suyos, [c.id, d.id].sort())
+    al.revisada(a.id, 'hilos')
+    al.revisada(a.id, 'propuestas')
+    igual(new Almacen(join(carpeta, 'revisar')).hilosPorRevisar(), [], 'guardado')
+    // Reclasificar también la manda revisar (cuando tenga su tema nuevo).
+    al.reclasificar(b.id)
+    igual(al.hilosPorRevisar(), [], 'aún sin clasificar del todo')
+    al.aplicar([{ id: b.id, temas: [{ tema: 'Bici', subtema: '' }] }])
+    igual(al.hilosPorRevisar(), [b.id], 'ya clasificada: a revisar')
+    // Lo que Claude dice se filtra: solo hilos que tenía, y nuevos con ideas de la lista.
+    const nota = { id: 'n', texto: 'x' }
+    const salida = JSON.stringify({ type: 'result', is_error: false, structured_output: { siguen: ['p', 'inventada'], nuevos: [{ con: 'q', motivo: 'Algo' }, { con: 'p', motivo: 'ya la tenía' }, { con: 'n', motivo: 'ella misma' }, { con: 'zz', motivo: 'no está' }] } })
+    igual(interpretarRevision(salida, nota, [{ con: 'p', texto: 'p', motivo: 'm' }], [{ id: 'q', texto: 'q' }]), { siguen: ['p'], nuevos: [{ a: 'n', b: 'q', motivo: 'Algo' }] })
+  })
+
+  await prueba('plan de uniones: crecer, partirse, juntarse, núcleo de los cúmulos grandes', () => {
+    const idea = (id: string, f = '2026-12-01T00:00:00Z'): Idea => ({ id, texto: id, fecha: f, temas: ['t'], subtemas: {} })
+    const hilo = (a: string, b: string): Hilo => ({ a, b, motivo: 'm' })
+    const cadena = (ids: string[]): Hilo[] => ids.slice(1).map((id, k) => hilo(ids[k], id))
+    const sin = (): boolean => false
+    const union = (id: string, de: string[], extra: Partial<Sintesis> = {}): Sintesis => ({ id, titulo: id, texto: 'x', fecha: '2026-12-01T00:00:00Z', de, auto: true, ...extra })
+    const g = (ideas: string[], hilos: Hilo[], sintesis: Sintesis[]): Galaxia => ({ ideas: ideas.map((x) => idea(x)), temas: [], hilos, sintesis })
+    // Al día: nada.
+    cierto(planVacio(planUniones(g(['a', 'b', 'c'], cadena(['a', 'b', 'c']), [union('U', ['a', 'b', 'c'])]), sin)), 'al día')
+    // Creció: se rehace con todo el grupo.
+    igual(planUniones(g(['a', 'b', 'c', 'd'], cadena(['a', 'b', 'c', 'd']), [union('U', ['a', 'b', 'c'])]), sin).rehacer, [{ id: 'U', de: ['a', 'b', 'c', 'd'] }])
+    // Una nota editada (desfasada) con el mismo grupo: se rehace igual. También las retocadas a mano.
+    igual(planUniones(g(['a', 'b', 'c'], cadena(['a', 'b', 'c']), [union('U', ['a', 'b', 'c'], { desfasada: 'x', editada: true })]), sin).rehacer, [{ id: 'U', de: ['a', 'b', 'c'] }])
+    // Se partió (sin el puente): se queda con una mitad y la otra tiene unión nueva.
+    const partida = planUniones(g(['a', 'b', 'c', 'd', 'e', 'f'], [...cadena(['a', 'b', 'c']), ...cadena(['d', 'e', 'f'])], [union('U', ['a', 'b', 'c', 'd', 'e', 'f'])]), sin)
+    igual(partida.rehacer.length, 1)
+    igual(partida.crear.length, 1)
+    igual([...partida.rehacer[0].de, ...partida.crear[0].de].sort(), ['a', 'b', 'c', 'd', 'e', 'f'])
+    // Se quedó sin grupo (menos de 3): fuera; con proyecto, no.
+    igual(planUniones(g(['a', 'b'], cadena(['a', 'b']), [union('U', ['a', 'b'])]), sin).retirar, ['U'])
+    const conProyecto = planUniones(g(['a', 'b'], cadena(['a', 'b']), [union('U', ['a', 'b'], { proyecto: { carpeta: 'C:\\p', desde: 'x' }, desfasada: 'x' })]), sin)
+    igual([conProyecto.retirar, conProyecto.rehacer], [[], [{ id: 'U', de: ['a', 'b'] }]])
+    // Dos grupos que se juntan: se queda la que más comparte; la otra, fuera.
+    const juntas = planUniones(g(['a', 'b', 'c', 'd', 'e', 'f', 'h'], cadena(['a', 'b', 'c', 'd', 'e', 'f', 'h']), [union('U', ['a', 'b', 'c', 'd']), union('V', ['e', 'f', 'h'])]), sin)
+    igual([juntas.rehacer.map((r) => r.id), juntas.retirar, juntas.crear], [['U'], ['V'], []])
+    // Un grupo nuevo sin unión: se crea; si se borró la suya, no (salvo «Pensar otra»).
+    igual(planUniones(g(['a', 'b', 'c'], cadena(['a', 'b', 'c']), []), sin).crear, [{ de: ['a', 'b', 'c'], descartado: false }])
+    igual(planUniones(g(['a', 'b', 'c'], cadena(['a', 'b', 'c']), []), () => true).crear, [])
+    igual(planUniones(g(['a', 'b', 'c'], cadena(['a', 'b', 'c']), []), () => true, true).crear, [{ de: ['a', 'b', 'c'], descartado: true }])
+    // Las hechas a mano: solo si cambió alguna nota, con las que quedan.
+    igual(planUniones(g(['a', 'b', 'c'], [], [union('M', ['a', 'b', 'x'], { auto: false, desfasada: 'x' })]), sin).rehacer, [{ id: 'M', de: ['a', 'b'] }])
+    cierto(planVacio(planUniones(g(['a', 'b', 'c'], [], [union('M', ['a', 'b'], { auto: false })]), sin)), 'a mano y al día')
+    // Un cúmulo de 14: su unión, con el núcleo (las más enlazadas), y no se mueve por poco.
+    const ids = Array.from({ length: 14 }, (_, k) => `n${k}`)
+    const estrella = ids.slice(1).map((id) => hilo('n0', id))
+    const grande = g(ids, [...estrella, hilo('n1', 'n2'), hilo('n3', 'n4')], [])
+    const nucleo = objetivoDe(grande, ids)
+    igual(nucleo.length, MAX_GRUPO)
+    cierto(['n0', 'n1', 'n2', 'n3', 'n4'].every((x) => nucleo.includes(x)), 'las más enlazadas, dentro')
+    igual(planUniones(grande, sin).crear, [{ de: nucleo, descartado: false }])
+    const casi = [...nucleo.slice(0, MAX_GRUPO - 2), ...ids.filter((x) => !nucleo.includes(x)).slice(0, 2)]
+    cierto(planVacio(planUniones({ ...grande, sintesis: [union('G', casi)] }, sin)), 'dos notas de diferencia: se queda')
   })
 
   await prueba('guardar y apuntar otra: su atajo, con Mayús pero sin tapar letras', () => {

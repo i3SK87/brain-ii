@@ -116,7 +116,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alEncender
             <polygon points="0,-6 5.2,-3 5.2,3 0,6 -5.2,3 -5.2,-3" fill="currentColor" />
           </svg>
           {sintesis.auto ? 'Unido solo' : 'Unido'} de {sintesis.de.length} {sintesis.de.length === 1 ? 'nota' : 'notas'}
-          {sintesis.auto && (sintesis.editada ? ' · retocado a mano, ya no se rehace' : ' · se rehace al crecer')}
+          {sintesis.auto ? ' · sigue a sus notas' : sintesis.desfasada ? ' · se rehace con sus notas de ahora' : ''}
         </span>
         {!editando && (
           <button

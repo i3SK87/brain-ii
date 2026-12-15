@@ -72,7 +72,7 @@ export interface Sintesis {
   de: string[]
   /** La creó Claude sola, al juntarse un grupo de notas por hilos: se rehace cuando el grupo crece. */
   auto?: boolean
-  /** Retocada a mano: ya no se rehace sola (para no pisar lo escrito). */
+  /** Retocada a mano. Ya no la protege (15/12): si sus notas cambian, se rehace igual y el retoque se pierde. */
   editada?: boolean
   /** Si lo que sale es algo que se puede programar (una app, una web, un juego…), según Claude. Sin decir: aún no se sabe. */
   app?: boolean

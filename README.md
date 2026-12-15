@@ -14,7 +14,7 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
   - Los botones de la derecha (o **+**, **−** y **0**) acercan, alejan y encuadran.
   - **Ctrl+F** busca temas e ideas.
   - En la tarjeta de una idea, **← →** pasan por las demás de su tema. Al borrarla, sale disparada como una estrella fugaz.
-- Las uniones (los hexágonos) siguen a sus notas: si borras o editas una, Claude rehace la unión con las que quedan; si se queda con menos de 3, va a la papelera. Las retocadas a mano no se tocan.
+- La red sigue a tus notas: si editas o reclasificas una, Claude revisa sus hilos (quita los que ya no valen, busca nuevos) y, si tenía ideas propuestas, se las vuelve a pensar. Las uniones (los hexágonos) van con su grupo de notas: se rehacen cuando el grupo crece, se parte, pierde notas o alguna cambia; si se queda sin grupo, a la papelera. Los cúmulos de más de 10 notas tienen la suya, hecha con su núcleo. Ninguna es intocable: también se rehacen las retocadas a mano.
 - Arranca con Windows y vive en la bandeja.
 
 ## Qué hace falta
