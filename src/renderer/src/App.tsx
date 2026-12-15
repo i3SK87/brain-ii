@@ -825,9 +825,8 @@ export function App(): React.JSX.Element {
           onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && encuadrar()}
           transform={`translate(${esc.sol.x.toFixed(1)} ${esc.sol.y.toFixed(1)}) scale(${esc.solEscala.toFixed(3)})`}
         >
-          <image href={calavera} x={-80} y={-82} width={160} height={163} style={{ mixBlendMode: 'screen' }}>
-            <title>Calavera: BodyParts3D © DBCLS (CC BY-SA 2.1 JP); animación de Jahobr, Wikimedia Commons</title>
-          </image>
+          {/* Sin rótulo al pasar el ratón (lo pidió él): los créditos de la calavera van en el README. */}
+          <image href={calavera} x={-80} y={-82} width={160} height={163} style={{ mixBlendMode: 'screen' }} />
         </g>
 
         {esc.lineas.map((l, i) => (
