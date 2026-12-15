@@ -2,9 +2,15 @@
  * Dónde está cada cosa de la galaxia en un instante.
  *
  * Todo vive en un «plano» centrado en 0,0 que gira despacio (una vuelta cada
- * 5 minutos) y se ve algo inclinado, como un disco: al proyectarlo, la x se
- * multiplica por 0,92 y la y por 0,69. Encima va la cámara (acercar, alejar,
- * mover). Las coordenadas de salida son las del lienzo de 1280 × 800.
+ * 5 minutos) y se ve tumbado, como un disco: al proyectarlo, la x se
+ * multiplica por 0,92 y la y por 0,43 (15/12, él: le gustó así en la maqueta).
+ * Encima va la cámara (acercar, alejar, mover). Las coordenadas de salida son
+ * las del lienzo de 1280 × 800.
+ *
+ * Lo único que se mueve solo es lo que gira (15/12, él: «ninguna animación que
+ * no sea la de rotar»): ni vaivén de los temas ni notas que se abren de cerca.
+ * Las categorías van en círculos alrededor de la calavera; cuando se llenan,
+ * sus círculos se abren hacia fuera en vez de apretarlas.
  *
  * Los giros no salen del reloj directamente sino de «fases» que avanza quien
  * pinta: así un tema puede frenar (al pasar el ratón por encima) sin que sus
@@ -19,8 +25,8 @@ export const CY = ALTO / 2
 
 /** Una vuelta cada 5 minutos. */
 const GIRO = (2 * Math.PI) / 300
-const PX = 0.92
-const PY = 0.69
+export const PX = 0.92
+export const PY = 0.43
 /** La columna de las ideas sin clasificar, a la izquierda, centrada en alto. */
 const FILA_X = 56
 const FILA_ALTO = 540
@@ -45,9 +51,12 @@ const APERTURA = 1.1
 const MEDIO_MINIMO = 220
 /** Hacia dónde sale cada rama, respecto a «hacia fuera» de la red (por fuera quedan las uniones): a un lado y a otro, abriéndose. */
 const RAMA_ANGULOS = [0.85, -0.85, 1.6, -1.6, 2.35, -2.35]
-/** Cuánto se abren las notas de cada grupo con el zoom (15/12, él: «que los nodos se sientan más espaciados»): nada de lejos, casi el doble al entrar en un tema. */
-export function aireDe(zoom: number): number {
-  return 1 + 0.9 * Math.min(1, Math.max(0, (zoom - 1) / (ZOOM_ENTRAR - 1)))
+/**
+ * Cuánto se abren las notas de cada grupo con el zoom: nada (15/12, él: nada
+ * de expandir ni contraer). Antes casi el doble al entrar en un tema.
+ */
+export function aireDe(_zoom: number): number {
+  return 1
 }
 
 export const ZOOM_TEMA = 2.4
@@ -159,6 +168,9 @@ export interface Escena {
   lineas: Linea[]
   rayos: Linea[]
   sol: Punto
+  /** Los círculos de los temas, alrededor de la calavera, y el borde de la red: sus radios en pantalla (es una elipse: tumbada). */
+  circulos: { rx: number; ry: number }[]
+  borde: { rx: number; ry: number }
   /** Cuánto mide la calavera (crece con el zoom, menos que la galaxia). */
   solEscala: number
   /** Para el polvo de fondo: gira con todo y se acerca menos que la galaxia. */
@@ -211,16 +223,77 @@ export function centrosTemas(n: number): Punto[] {
   return puntos
 }
 
-/** Cuánto hay que encoger la galaxia para que quepa: 1 con un solo anillo. */
-export function escalaParaCaber(n: number): number {
-  let r = ANILLOS[0].radio
-  let acumulado = 0
-  for (const a of ANILLOS) {
-    if (n > acumulado) r = a.radio
-    acumulado += a.cabe
-  }
-  const fuera = r + RADIO_CUMULO
+/** Cuánto hay que encoger la galaxia entera para que quepa en el lienzo, según lo que ocupa (`fuera`, en el plano). */
+export function escalaParaCaber(fuera: number): number {
   return Math.min(1, 300 / (PY * fuera), 600 / (PX * fuera))
+}
+
+/** Lo mínimo entre dos cúmulos vecinos, y entre la calavera y los del primer círculo. */
+const HUECO_CUMULOS = 34
+const LIBRE_CALAVERA = 150
+
+/** En qué círculo va el tema `i` (por su orden de creación, como `centrosTemas`). */
+function anilloDe(i: number): number {
+  let acumulado = 0
+  for (let k = 0; k < ANILLOS.length - 1; k++) {
+    acumulado += ANILLOS[k].cabe
+    if (i < acumulado) return k
+  }
+  return ANILLOS.length - 1
+}
+
+export interface Circulos {
+  /** El centro de cada tema en el plano, ya en su círculo. */
+  centros: Punto[]
+  /** El radio de cada círculo ocupado, en el plano. */
+  radios: number[]
+  /** Hasta dónde llega lo más lejano, en el plano. */
+  fuera: number
+}
+
+/**
+ * Los círculos de la red (15/12, él: «si se carga, que se expanda hacia los
+ * lados, en círculos circundantes»): cada tema en su círculo alrededor de la
+ * calavera, y cada círculo tan grande como haga falta para que sus cúmulos
+ * (con sus ramas) no se pisen entre sí, ni con la calavera, ni con los del
+ * círculo de dentro. Sin llenarse, los de siempre (320, 540, 760).
+ */
+export function circulos(galaxia: Galaxia, reloj: Reloj): Circulos {
+  const base = centrosTemas(galaxia.temas.length)
+  const info = galaxia.temas.map((tema, i) => {
+    const c = base[i]
+    const d = disponer(galaxia, tema.id, c, c, reloj, 1)
+    let ext = 30
+    for (const { p } of d.ideas) ext = Math.max(ext, Math.hypot(p.x - c.x, p.y - c.y) + 14)
+    for (const r of d.ramas) ext = Math.max(ext, Math.hypot(r.centro.x - c.x, r.centro.y - c.y) + r.alcance + 10)
+    return { c, r: Math.hypot(c.x, c.y) || 1, a: Math.atan2(c.y, c.x), anillo: anilloDe(i), ext, k: 1 }
+  })
+  const radios: number[] = []
+  let antes = 0
+  let extAntes = 0
+  for (let k = 0; k < ANILLOS.length; k++) {
+    const suyos = info.filter((x) => x.anillo === k).sort((a, b) => a.a - b.a)
+    if (!suyos.length) break
+    const extMax = Math.max(...suyos.map((x) => x.ext))
+    let R = k === 0 ? Math.max(ANILLOS[0].radio, LIBRE_CALAVERA + extMax) : Math.max(ANILLOS[k].radio + (antes - ANILLOS[k - 1].radio), antes + extAntes + extMax + HUECO_CUMULOS)
+    if (suyos.length > 1) {
+      suyos.forEach((x, j) => {
+        const y = suyos[(j + 1) % suyos.length]
+        let d = Math.abs(y.a - x.a)
+        if (d > Math.PI) d = 2 * Math.PI - d
+        R = Math.max(R, (x.ext + y.ext + HUECO_CUMULOS) / (2 * Math.sin(Math.max(0.05, d) / 2)))
+      })
+    }
+    radios.push(R)
+    for (const x of suyos) x.k = R / x.r
+    antes = R
+    extAntes = extMax
+  }
+  return {
+    centros: info.map((x) => ({ x: x.c.x * x.k, y: x.c.y * x.k })),
+    radios,
+    fuera: Math.max(ANILLOS[0].radio + RADIO_CUMULO, ...info.map((x) => x.r * x.k + x.ext))
+  }
 }
 
 /** Para pasar de una a otra en la tarjeta y en la lista: las fijadas primero, y luego por fecha. */
@@ -243,10 +316,6 @@ export function huecoFila(i: number, n: number, t: number): Punto {
   return { x: FILA_X + Math.sin(t * 0.9 + i * 1.3) * 4, y: CY - ((n - 1) * paso) / 2 + i * paso }
 }
 
-/** El vaivén de unos píxeles de cada tema. */
-function mecer(c: Punto, j: number, t: number): Punto {
-  return { x: c.x + Math.sin(t * 0.07 + j * 1.7) * 10, y: c.y + Math.cos(t * 0.06 + j * 2.3) * 7 }
-}
 
 /** Del plano al lienzo, sin cámara: girado e inclinado. */
 function proyectar(p: Punto, giro: number, k: number): Punto {
@@ -260,8 +329,8 @@ function proyectar(p: Punto, giro: number, k: number): Punto {
 export function anclaTema(galaxia: Galaxia, id: string, reloj: Reloj): Punto | null {
   const i = galaxia.temas.findIndex((x) => x.id === id)
   if (i < 0) return null
-  const c = centrosTemas(galaxia.temas.length)[i]
-  return proyectar(mecer(c, i, reloj.t), reloj.giro, escalaParaCaber(galaxia.temas.length))
+  const c = circulos(galaxia, reloj)
+  return proyectar(c.centros[i], reloj.giro, escalaParaCaber(c.fuera))
 }
 
 /**
@@ -271,10 +340,10 @@ export function anclaTema(galaxia: Galaxia, id: string, reloj: Reloj): Punto | n
 export function anclaRama(galaxia: Galaxia, temaId: string, ramaId: string, reloj: Reloj, zoomRelativo: number): Punto | null {
   const i = galaxia.temas.findIndex((x) => x.id === temaId)
   if (i < 0) return null
-  const quietos = centrosTemas(galaxia.temas.length)
-  const d = disponer(galaxia, temaId, mecer(quietos[i], i, reloj.t), quietos[i], reloj, aireDe(zoomRelativo))
+  const c = circulos(galaxia, reloj)
+  const d = disponer(galaxia, temaId, c.centros[i], c.centros[i], reloj, aireDe(zoomRelativo))
   const r = d.ramas.find((x) => x.id === ramaId)
-  return r ? proyectar(r.centro, reloj.giro, escalaParaCaber(galaxia.temas.length)) : null
+  return r ? proyectar(r.centro, reloj.giro, escalaParaCaber(c.fuera)) : null
 }
 
 /** De un punto de la pantalla al lienzo sin cámara, y al revés. */
@@ -431,7 +500,8 @@ export const APAGADA = 0.3
 
 export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomRelativo, sujetas, focoRama }: Entrada): Escena {
   const { t } = reloj
-  const k = escalaParaCaber(galaxia.temas.length)
+  const vivos = circulos(galaxia, reloj)
+  const k = escalaParaCaber(vivos.fuera)
   const pantalla = (p: Punto): Punto => {
     const q = proyectar(p, reloj.giro, k)
     return { x: CX + (q.x - camara.x) * camara.z, y: CY + (q.y - camara.y) * camara.z }
@@ -439,8 +509,8 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
   const aPantalla = k * camara.z * PX
 
   const indice = new Map(galaxia.temas.map((x, i) => [x.id, i]))
-  const quietos = centrosTemas(galaxia.temas.length)
-  const centros = quietos.map((c, j) => mecer(c, j, t))
+  const quietos = vivos.centros
+  const centros = quietos
   const enPlano = new Map(galaxia.temas.map((x, j) => [x.id, centros[j]]))
   const enPantalla = new Map(galaxia.temas.map((x, j) => [x.id, pantalla(centros[j])]))
   const dentro = (temas: string[]): boolean => !foco || temas.includes(foco)
@@ -561,6 +631,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
   const dfx = CX + (camara.x - CX) * 0.3
   const dfy = CY + (camara.y - CY) * 0.3
   const g = reloj.giro * GIRO
+  const elipse = (r: number): { rx: number; ry: number } => ({ rx: r * k * PX * camara.z, ry: r * k * PY * camara.z })
   return {
     temas,
     ramas,
@@ -568,6 +639,8 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
     lineas,
     rayos,
     sol,
+    circulos: vivos.radios.map(elipse),
+    borde: elipse(vivos.fuera + 20),
     solEscala,
     giro: { cos: Math.cos(g), sin: Math.sin(g) },
     polvo: `translate(${CX} ${CY}) scale(${dz.toFixed(3)}) translate(${(-dfx).toFixed(1)} ${(-dfy).toFixed(1)})`

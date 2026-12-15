@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Almacen, aArchivo, deArchivo } from '../src/main/almacen'
 import { buscarClaude, clasificar, construirPrompt, interpretar, type Lanzador } from '../src/main/clasificar'
-import { ALTO, ANCHO, CAMARA_NORMAL, ZOOM_ENTRAR, ZOOM_TEMA, aireDe, anclaTema, escena, ramasDe, type Reloj } from '../src/shared/galaxia'
+import { ALTO, ANCHO, CAMARA_NORMAL, PX, PY, ZOOM_ENTRAR, ZOOM_TEMA, aireDe, anclaTema, circulos, escena, ramasDe, type Reloj } from '../src/shared/galaxia'
 import { PALETA, aId, colorLibre, leerEtiqueta, nombreLimpio } from '../src/shared/temas'
 import { MAX_GRUPO, gruposDeUniones, objetivoDe, planCumbres, planUniones, planVacio } from '../src/shared/red'
 import { avisoDeNovedades } from '../src/shared/novedades'
@@ -457,7 +457,8 @@ async function main(): Promise<void> {
       const r = e.ramas[0]
       const t = e.temas[0]
       igual(e.ideas.filter((n) => n.rama === 't/a1').map((n) => n.id).sort(), ['a1', 'a2', 'a3', 'a4'])
-      const lejos = (n: { x: number; y: number }, c: { x: number; y: number }): number => Math.hypot(n.x - c.x, n.y - c.y)
+      // En el plano: la vista va tumbada (lo vertical, encogido), y un cúmulo es una elipse en pantalla.
+      const lejos = (n: { x: number; y: number }, c: { x: number; y: number }): number => Math.hypot(n.x - c.x, ((n.y - c.y) * PX) / PY)
       for (const n of e.ideas.filter((x) => x.rama === 't/a1')) cierto(lejos(n, r) < lejos(n, t), `${n.id} más cerca de su tema que de su rama`)
       cierto(lejos(r, t) > t.radio + r.radio, 'la rama pisa el cúmulo de su tema')
       cierto(lejos(e.ramas[0], e.ramas[1]) > e.ramas[0].radio + e.ramas[1].radio, 'las dos ramas se pisan')
@@ -465,15 +466,30 @@ async function main(): Promise<void> {
       const l = e.lineas.find((x) => x.idea === 'a1')!
       igual([Math.round(l.x2), Math.round(l.y2)], [Math.round(r.x), Math.round(r.y)])
     })
-    await prueba('de cerca, las notas de cada grupo se abren', () => {
-      igual([aireDe(0.5), aireDe(1), aireDe(ZOOM_ENTRAR)], [1, 1, 1.9])
+    await prueba('de cerca no se abre nada: solo se acerca (15/12)', () => {
+      igual([aireDe(0.5), aireDe(1), aireDe(ZOOM_ENTRAR)], [1, 1, 1])
       const g: Galaxia = { ideas: ['a', 'b', 'c', 'd', 'e'].map((x) => idea(x)), temas: [{ id: 't', nombre: 'Cocina', color: '#f0a070', subtemas: [] }] }
       const radio = (z: number): number => {
         const e = escena({ galaxia: g, reloj: { t: 0, giro: 0, fases: {}, abiertos: {} } as Reloj, foco: null, camara: { ...CAMARA_NORMAL, z }, llegadas: {} })
         const c = e.temas[0]
         return Math.max(...e.ideas.map((n) => Math.hypot(n.x - c.x, n.y - c.y))) / z
       }
-      cierto(radio(ZOOM_ENTRAR) > radio(1) * 1.8, `no se abren: ${radio(1)} → ${radio(ZOOM_ENTRAR)}`)
+      cierto(Math.abs(radio(ZOOM_ENTRAR) - radio(1)) < 0.01, `se abren: ${radio(1)} → ${radio(ZOOM_ENTRAR)}`)
+    })
+    await prueba('un círculo cargado se abre hacia fuera en vez de apretar sus categorías (15/12)', () => {
+      const temas = Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, nombre: `T${i}`, color: '#f0a070', subtemas: [] }))
+      const pocas: Galaxia = { ideas: temas.map((t) => ({ ...idea(`${t.id}-0`), temas: [t.id] })), temas }
+      const llenas: Galaxia = { ideas: temas.flatMap((t) => Array.from({ length: 120 }, (_, j) => ({ ...idea(`${t.id}-${j}`), temas: [t.id] }))), temas }
+      const r = { t: 0, giro: 0, fases: {}, abiertos: {} } as Reloj
+      const a = circulos(pocas, r)
+      const b = circulos(llenas, r)
+      igual(a.radios.map(Math.round), [320], 'sin llenarse, el círculo de siempre:')
+      cierto(b.radios[0] > a.radios[0] * 1.2, `no se abre: ${a.radios[0]} → ${b.radios[0]}`)
+      // Ningún cúmulo pisa a su vecino.
+      const e = escena({ galaxia: llenas, reloj: r, foco: null, camara: CAMARA_NORMAL, llegadas: {} })
+      for (const t of e.temas) for (const u of e.temas) if (t !== u) cierto(Math.hypot(t.x - u.x, t.y - u.y) > 0, 'dos temas en el mismo sitio')
+      igual(e.circulos.length, 1)
+      cierto(e.borde.rx > e.circulos[0].rx, 'el borde, por dentro del círculo')
     })
     await prueba('borrar una subcategoría desde su rama: las notas se quedan y la rama vuelve', () => {
       const dir = mkdtempSync(join(tmpdir(), 'brain-subtema-'))

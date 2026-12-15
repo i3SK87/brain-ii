@@ -1060,6 +1060,16 @@ export function App(): React.JSX.Element {
           </g>
         </g>
 
+        {/* Los círculos de las categorías alrededor de la calavera (15/12): se abren hacia fuera al llenarse. */}
+        {modo === 'galaxia' && (
+          <g aria-hidden="true" style={{ pointerEvents: 'none' }}>
+            <ellipse cx={esc.sol.x} cy={esc.sol.y} rx={esc.borde.rx} ry={esc.borde.ry} fill="#d8d8e0" fillOpacity={0.01} stroke="#d8d8e0" strokeOpacity={0.2} strokeDasharray="2 6" />
+            {esc.circulos.map((c, i) => (
+              <ellipse key={i} cx={esc.sol.x} cy={esc.sol.y} rx={c.rx} ry={c.ry} fill="none" stroke="#d8d8e0" strokeOpacity={0.12} />
+            ))}
+          </g>
+        )}
+
         {esc.rayos.map((r, i) => (
           <line key={i} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke={r.color} strokeWidth="1.2" style={{ strokeOpacity: abierta || sel ? r.op * 0.15 : r.op, transition: 'stroke-opacity .6s ease' }} />
         ))}
