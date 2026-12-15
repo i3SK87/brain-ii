@@ -757,6 +757,23 @@ export function App(): React.JSX.Element {
   /** Encuadrar: vuelta a la galaxia entera, también desde dentro de un tema (lo sale). */
   const encuadrar = useCallback(() => enfocar(null), [enfocar])
 
+  /**
+   * Alejar por niveles (15/12, él: «por fases, por jerarquía»): de la nota (o
+   * la unión) abierta a su categoría, y de la categoría a toda la red, con la
+   * calavera en el centro.
+   */
+  const alejar = useCallback(() => {
+    const { galaxia: g, foco: f } = estado.current
+    if (sel) {
+      const tema = g.ideas.find((i) => i.id === sel)?.temas[0]
+      setSel(null)
+      if (tema && tema !== f) enfocar(tema)
+      return
+    }
+    if (abierta) return setAbierta(null)
+    enfocar(null)
+  }, [sel, abierta, enfocar])
+
   /** Del ratón a las coordenadas del lienzo de 1280 × 800. */
   const aLienzo = (e: { clientX: number; clientY: number }): Punto | null => {
     const m = lienzo.current?.getScreenCTM()
@@ -907,7 +924,7 @@ export function App(): React.JSX.Element {
       }
       if (escribiendo(e) || e.ctrlKey || e.altKey || e.metaKey) return
       if (e.key === '+' || e.key === '=') zoom(PASO_ZOOM)
-      else if (e.key === '-') zoom(1 / PASO_ZOOM)
+      else if (e.key === '-') alejar()
       else if (e.key === '0') encuadrar()
       else if (e.key === 'ArrowRight') pasar(1)
       else if (e.key === 'ArrowLeft') pasar(-1)
@@ -923,7 +940,7 @@ export function App(): React.JSX.Element {
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [zoom, encuadrar, pasar, enfocar, sel, ajustes, papelera, modo, ramas, abierta])
+  }, [zoom, alejar, encuadrar, pasar, enfocar, sel, ajustes, papelera, modo, ramas, abierta])
 
   // El menú de una categoría se cierra con un clic fuera, Esc o la rueda.
   useEffect(() => {
@@ -1062,8 +1079,8 @@ export function App(): React.JSX.Element {
             role="button"
             tabIndex={0}
             aria-label={`Acercar a ${r.nombre}`}
-            onClick={() => enfocar(foco === r.tema ? null : r.tema)}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && enfocar(foco === r.tema ? null : r.tema)}
+            onClick={() => (foco === r.tema ? alejar() : enfocar(r.tema))}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (foco === r.tema ? alejar() : enfocar(r.tema))}
             transform={`translate(${r.x.toFixed(1)} ${r.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
             style={{ opacity: r.o, transition: 'opacity .6s ease' }}
           >
@@ -1115,13 +1132,13 @@ export function App(): React.JSX.Element {
             tabIndex={0}
             aria-label={foco === x.id ? 'Volver a toda la red' : `Acercar a ${x.nombre}`}
             aria-haspopup="menu"
-            onClick={() => enfocar(foco === x.id ? null : x.id)}
+            onClick={() => (foco === x.id ? alejar() : enfocar(x.id))}
             onContextMenu={(e) => {
               e.preventDefault()
               abrirMenuTema(x.id, e.clientX, e.clientY)
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') enfocar(foco === x.id ? null : x.id)
+              if (e.key === 'Enter' || e.key === ' ') (foco === x.id ? alejar() : enfocar(x.id))
               else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
                 e.preventDefault()
                 const r = e.currentTarget.getBoundingClientRect()
@@ -1169,24 +1186,38 @@ export function App(): React.JSX.Element {
             {sel === n.id && <circle r={9} fill="none" stroke="#e6e6ea" strokeWidth={1.2} />}
           </g>
         ))}
-        {/* El simbolito del centro de cada categoría y rama, donde se cruzan sus líneas: abre su menú (15/12, idea suya). */}
-        {[...esc.temas.map((x) => ({ clave: x.id, tema: x.id, rama: undefined as string | undefined, nombre: x.nombre, color: x.color, x: x.x, y: x.y, o: x.o, r: 9 })), ...esc.ramas.map((r) => ({ clave: r.id, tema: r.tema, rama: r.id, nombre: r.nombre, color: r.color, x: r.x, y: r.y, o: r.o, r: 8 }))].map((m) => (
+        {/* El circulito del centro de cada categoría y rama, donde se cruzan sus líneas: un clic acerca (o, ya dentro, aleja); el derecho abre su menú. */}
+        {[...esc.temas.map((x) => ({ clave: x.id, tema: x.id, rama: undefined as string | undefined, nombre: x.nombre, color: x.color, x: x.x, y: x.y, o: x.o, r: 4 })), ...esc.ramas.map((r) => ({ clave: r.id, tema: r.tema, rama: r.id, nombre: r.nombre, color: r.color, x: r.x, y: r.y, o: r.o, r: 3.5 }))].map((m) => (
           <g
             key={`menu-${m.clave}`}
             className="pinchable simbolito"
             role="button"
             tabIndex={0}
-            aria-label={`Opciones de ${m.nombre}`}
+            aria-label={foco === m.tema ? 'Volver a toda la red' : `Acercar a ${m.nombre}`}
             aria-haspopup="menu"
-            onClick={(e) => abrirMenuDesde(e, m.tema, m.rama)}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && abrirMenuDesde(e, m.tema, m.rama)}
+            onClick={(e) => {
+              e.stopPropagation()
+              if (foco === m.tema) alejar()
+              else enfocar(m.tema)
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              abrirMenuDesde(e, m.tema, m.rama)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                if (foco === m.tema) alejar()
+                else enfocar(m.tema)
+              } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+                e.preventDefault()
+                abrirMenuDesde(e, m.tema, m.rama)
+              }
+            }}
             transform={`translate(${m.x.toFixed(1)} ${m.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
             style={{ opacity: m.o, transition: 'opacity .6s ease' }}
           >
-            <circle r={m.r} fill="#0b0b0d" stroke={m.color} strokeOpacity={0.7} />
-            <circle cx={-3.2} r={1.2} fill={m.color} />
-            <circle r={1.2} fill={m.color} />
-            <circle cx={3.2} r={1.2} fill={m.color} />
+            <circle r={14} fill="#ffffff" fillOpacity={0} />
+            <circle r={m.r} fill="#0b0b0d" stroke={m.color} strokeOpacity={0.75} strokeWidth={1.2} />
           </g>
         ))}
         {/* Los nombres de los temas, encima de sus notas: que ninguna los tape al girar. */}
@@ -1525,10 +1556,11 @@ export function App(): React.JSX.Element {
                   autoFocus
                   onClick={() => {
                     setMenuTema(null)
-                    enfocar(tema.id)
+                    if (foco === tema.id) alejar()
+                    else enfocar(tema.id)
                   }}
                 >
-                  Acercar
+                  {foco === tema.id ? 'Alejar' : 'Acercar'}
                 </button>
                 <button type="button" role="menuitem" onClick={() => void borrarSubtema(tema.id, rama)}>
                   {rama.sub ? 'Borrar subcategoría' : `Devolver a ${tema.nombre}`}
@@ -1553,10 +1585,11 @@ export function App(): React.JSX.Element {
                   autoFocus
                   onClick={() => {
                     setMenuTema(null)
-                    enfocar(tema.id)
+                    if (foco === tema.id) alejar()
+                    else enfocar(tema.id)
                   }}
                 >
-                  Acercar
+                  {foco === tema.id ? 'Alejar' : 'Acercar'}
                 </button>
               )}
               <button
@@ -1622,7 +1655,7 @@ export function App(): React.JSX.Element {
         <button type="button" title="Acercar (+)" aria-label="Acercar" onClick={() => zoom(PASO_ZOOM)}>
           +
         </button>
-        <button type="button" title="Alejar (−)" aria-label="Alejar" onClick={() => zoom(1 / PASO_ZOOM)}>
+        <button type="button" title="Alejar un nivel (−)" aria-label="Alejar un nivel" onClick={alejar}>
           −
         </button>
         <button type="button" title="Encuadrar (0)" aria-label="Encuadrar" onClick={encuadrar}>
