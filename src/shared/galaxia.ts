@@ -264,6 +264,19 @@ export function anclaTema(galaxia: Galaxia, id: string, reloj: Reloj): Punto | n
   return proyectar(mecer(c, i, reloj.t), reloj.giro, escalaParaCaber(galaxia.temas.length))
 }
 
+/**
+ * El centro de una rama, en el lienzo sin cámara (como `anclaTema`): adonde
+ * mira la cámara al entrar en una subcategoría. Null si ya no existe.
+ */
+export function anclaRama(galaxia: Galaxia, temaId: string, ramaId: string, reloj: Reloj, zoomRelativo: number): Punto | null {
+  const i = galaxia.temas.findIndex((x) => x.id === temaId)
+  if (i < 0) return null
+  const quietos = centrosTemas(galaxia.temas.length)
+  const d = disponer(galaxia, temaId, mecer(quietos[i], i, reloj.t), quietos[i], reloj, aireDe(zoomRelativo))
+  const r = d.ramas.find((x) => x.id === ramaId)
+  return r ? proyectar(r.centro, reloj.giro, escalaParaCaber(galaxia.temas.length)) : null
+}
+
 /** De un punto de la pantalla al lienzo sin cámara, y al revés. */
 export function deCamara(p: Punto, cam: Camara): Punto {
   return { x: cam.x + (p.x - CX) / cam.z, y: cam.y + (p.y - CY) / cam.z }
@@ -286,6 +299,8 @@ export interface Entrada {
    * soltarla baja a 0 y vuelve a su órbita sin saltos).
    */
   sujetas?: Map<string, Sujeta>
+  /** La rama (subcategoría) en la que se ha entrado: lo demás de su tema se apaga. */
+  focoRama?: string | null
 }
 
 export interface Sujeta {
@@ -414,7 +429,7 @@ function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, 
 /** Lo que brilla una idea hecha, respecto a las demás. */
 export const APAGADA = 0.3
 
-export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomRelativo, sujetas }: Entrada): Escena {
+export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomRelativo, sujetas, focoRama }: Entrada): Escena {
   const { t } = reloj
   const k = escalaParaCaber(galaxia.temas.length)
   const pantalla = (p: Punto): Punto => {
@@ -446,9 +461,10 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
     const gris = p < 0.55
     const color = gris ? '#5d5d66' : galaxia.temas[indice.get(temasValidos[0])!].color
     const hecha = !!idea.hecha
-    const o = (dentro(temasValidos) ? 1 : 0.12) * (brilla(idea.id) ? 1 : 0.15) * (hecha ? APAGADA : 1)
+    const fuera = !!focoRama && rama?.id !== focoRama
+    const o = (dentro(temasValidos) && !fuera ? 1 : 0.12) * (brilla(idea.id) ? 1 : 0.15) * (hecha ? APAGADA : 1)
     ideas.push({ id: idea.id, x, y, color, r: gris ? 3.5 : 4.5, o, gris, hecha, voz: !!idea.audio, fijada: !!idea.fijada, hueco: null, temas: temasValidos, ...(rama ? { rama: rama.id } : {}) })
-    const op = (p >= 1 ? (dentro(temasValidos) && brilla(idea.id) ? 0.3 : 0.04) : 0) * (hecha ? APAGADA : 1)
+    const op = (p >= 1 ? (dentro(temasValidos) && !fuera && brilla(idea.id) ? 0.3 : 0.04) : 0) * (hecha ? APAGADA : 1)
     for (const id of temasValidos) {
       // Las de una rama, unidas al centro de su rama (que a su vez sale del tema).
       const c = rama ? rama.centro : enPantalla.get(id)!
@@ -519,7 +535,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
     const tema = galaxia.temas[indice.get(r.tema)!]
     // Sin subcategoría, la nombra el título corto de su nota con más hilos.
     const nombre = tema.subtemas.find((s) => s.id === r.sub)?.nombre ?? galaxia.titulos?.[r.nucleo] ?? galaxia.ideas.find((i) => i.id === r.nucleo)?.texto.slice(0, 24) ?? tema.nombre
-    return { id: r.id, tema: r.tema, sub: r.sub || null, notas: r.notas, nombre, color: t.color, o: t.o, radio: r.radio, fijo: r.fijo, desde: { x: t.x, y: t.y }, ...r.centro }
+    return { id: r.id, tema: r.tema, sub: r.sub || null, notas: r.notas, nombre, color: t.color, o: t.o * (focoRama && focoRama !== r.id ? 0.3 : 1), radio: r.radio, fijo: r.fijo, desde: { x: t.x, y: t.y }, ...r.centro }
   })
 
   const sol = pantalla({ x: 0, y: 0 })

@@ -17,8 +17,8 @@ import {
   type Sujeta,
   ZOOM_MAX,
   ZOOM_MIN,
-  ZOOM_TEMA,
   anclaTema,
+  anclaRama,
   crearPolvo,
   escena,
   normalizar,
@@ -74,21 +74,6 @@ const CAMARA_RAPIDEZ = 6
 const VIAJE_CAMARA = 1.3
 /** Arranca y frena despacio. */
 const suaveCamara = (p: number): number => (1 - Math.cos(Math.PI * p)) / 2
-/** Lo que tarda un tema en abrirse o cerrarse del todo al pasar el ratón, en segundos (con arranque y frenada suaves). */
-const APERTURA_DURA = 1.4
-/** Lo cerca que tiene que estar el ratón de algo de un tema (su punto o una idea) para abrirlo, en píxeles del lienzo. */
-const APERTURA_ENTRA = 22
-/** Ya abierto, lo que puede alejarse de lo más cercano del tema sin que se cierre. */
-const APERTURA_SIGUE = 36
-const suave = (p: number): number => p * p * (3 - 2 * p)
-/**
- * Cuánto se separan las ideas al abrir un tema, según el zoom: del todo en la
- * galaxia entera y nada desde el zoom de un tema (ahí ya se ven grandes; si se
- * separasen, se escaparían del ratón). Frenar, frenan siempre.
- */
-const separacion = (z: number): number => Math.min(1, Math.max(0, (ZOOM_TEMA - z) / (ZOOM_TEMA - 1)))
-/** Con el ratón encima, las ideas de un tema van a esta fracción de su velocidad. */
-const LENTO = 0.1
 /** Lo que tarda una nota o un hexágono soltado en volver a su órbita, en segundos. */
 const SOLTAR_DURA = 0.45
 /** Lo que se acerca o aleja cada pulsación de + y −. */
@@ -176,6 +161,9 @@ function temaDeNavegacion(idea: Idea, foco: string | null): string | null {
   return foco && idea.temas.includes(foco) ? foco : idea.temas[0]
 }
 
+/** Dentro de una categoría: la rama o el hexágono en el que se ha entrado (el hexágono, con su encuadre). */
+type Subfoco = { tipo: 'rama'; id: string } | { tipo: 'hex'; id: string; ancla: Punto; notas: string[] } | null
+
 export function App(): React.JSX.Element {
   const [galaxia, setGalaxia] = useState<Galaxia>({ ideas: [], temas: [] })
   const [clas, setClas] = useState<EstadoClasificar>({ fase: 'quieto' })
@@ -213,6 +201,8 @@ export function App(): React.JSX.Element {
   const [encendida, setEncendida] = useState<string | null>(null)
   useEffect(() => setEncendida(null), [sel, abierta])
   const [foco, setFoco] = useState<string | null>(null)
+  /** Dentro de la categoría elegida, la subcategoría (rama) o el hexágono en el que se ha entrado. */
+  const [subfoco, setSubfoco] = useState<Subfoco>(null)
   const [consulta, setConsulta] = useState('')
   const [arrastrando, setArrastrando] = useState(false)
   const [, setTic] = useState(0)
@@ -220,10 +210,6 @@ export function App(): React.JSX.Element {
 
   const quieto = useRef(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const reloj = useRef<Reloj>({ ...RELOJ_CERO, fases: {}, abiertos: {} })
-  /** Por tema, por dónde va su apertura (0–1), antes de suavizarla. */
-  const progreso = useRef<Record<string, number>>({})
-  /** Por tema, hacia dónde va su apertura (1 abrirse, 0 cerrarse): no cambia hasta llegar. */
-  const rumbo = useRef<Record<string, number>>({})
   /** Adónde va la cámara: el zoom y lo que se ha movido respecto a su ancla (el tema elegido o el centro). */
   const vista = useRef({ z: 1, ox: 0, oy: 0 })
   /** El tamaño de la ventana manda en la lupa y en el zoom de partida (`vista.z` va respecto a este). */
@@ -257,13 +243,12 @@ export function App(): React.JSX.Element {
   const anterior = useRef<Galaxia | null>(null)
   const ultimaEscena = useRef<Escena | null>(null)
   const puntero = useRef<Punto | null>(null)
-  const encima = useRef<string | null>(null)
   const arrastre = useRef<{ x: number; y: number; ox: number; oy: number; movido: boolean } | null>(null)
   const fugaces = useRef<Fugaz[]>([])
   const lienzo = useRef<SVGSVGElement>(null)
   const buscador = useRef<HTMLInputElement>(null)
-  const estado = useRef({ galaxia, foco })
-  estado.current = { galaxia, foco }
+  const estado = useRef({ galaxia, foco, subfoco })
+  estado.current = { galaxia, foco, subfoco }
 
   const recibir = useCallback((g: Galaxia) => {
     const antes = anterior.current
@@ -393,60 +378,12 @@ export function App(): React.JSX.Element {
   /** El sitio exacto al que apunta la cámara ahora mismo. */
   const objetivo = useCallback((): Camara => {
     const { galaxia: g, foco: f } = estado.current
-    const ancla = (f && anclaTema(g, f, reloj.current)) || { x: CX, y: CY }
+    const s = estado.current.subfoco
+    const ancla = (s?.tipo === 'hex' ? s.ancla : s?.tipo === 'rama' && f ? anclaRama(g, f, s.id, reloj.current, zoomDeAire()) : null) ?? (f ? anclaTema(g, f, reloj.current) : null) ?? { x: CX, y: CY }
     const v = vista.current
     return { z: v.z * zoomBase.current, x: ancla.x + v.ox, y: ancla.y + v.oy }
   }, [])
 
-  /**
-   * El tema que tiene el ratón encima: el que tiene algo suyo (su punto o una
-   * de sus ideas) pegado al ratón.
-   *
-   * Para abrirse cuenta dónde está cada cosa con el tema cerrado, que no se
-   * mueve al abrirlo: si contase dónde está ahora, al abrirse se alejaría del
-   * ratón, se cerraría, volvería y se abriría otra vez (el parpadeo). Ya
-   * abierto, aguanta cerca de su sitio cerrado o del abierto, con algo más de
-   * margen: así se puede ir tras una idea que se ha separado.
-   */
-  const temaBajoPuntero = useCallback((): string | null => {
-    const p = puntero.current
-    const ahora = ultimaEscena.current
-    if (!p || !ahora || arrastre.current?.movido) return null
-    const { galaxia: g, foco: f } = estado.current
-    const cerrada = escena({
-      galaxia: g,
-      reloj: { ...reloj.current, abiertos: {} },
-      foco: f,
-      camara: camara.current,
-      llegadas: {},
-      zoomRelativo: zoomDeAire()
-    })
-    const temasDe = new Map(g.ideas.map((i) => [i.id, i.temas]))
-    /** Lo más cerca que queda el ratón de algo de cada tema, en una escena. */
-    const distancias = (e: Escena): Map<string, number> => {
-      const cerca = new Map<string, number>()
-      const anotar = (tema: string, x: number, y: number): void => {
-        const d = Math.hypot(p.x - x, p.y - y)
-        if (d < (cerca.get(tema) ?? Infinity)) cerca.set(tema, d)
-      }
-      for (const t of e.temas) anotar(t.id, t.x, t.y)
-      for (const n of e.ideas) if (n.hueco === null) for (const t of temasDe.get(n.id) ?? []) anotar(t, n.x, n.y)
-      return cerca
-    }
-    const enCerrada = distancias(cerrada)
-    const enAhora = distancias(ahora)
-    let mejor: string | null = null
-    let dist = Infinity
-    for (const [tema, dc] of enCerrada) {
-      const sigue = encima.current === tema
-      const d = sigue ? Math.min(dc, enAhora.get(tema) ?? Infinity) : dc
-      if (d < (sigue ? APERTURA_SIGUE : APERTURA_ENTRA) && d < dist) {
-        mejor = tema
-        dist = d
-      }
-    }
-    return mejor
-  }, [])
 
   // El reloj de la animación. Con «reducir animaciones» de Windows, todo quieto.
   useEffect(() => {
@@ -464,23 +401,9 @@ export function App(): React.JSX.Element {
         if (id === bajoRaton.current) s.peso = 1
         else if ((s.peso -= dt / SOLTAR_DURA) <= 0) sujetas.current.delete(id)
       }
-      encima.current = temaBajoPuntero()
-      let maximo = 0
-      for (const t of estado.current.galaxia.temas) {
-        // Avanza a ritmo fijo y se suaviza al usarlo: arranca y frena despacio.
-        const antes = progreso.current[t.id] ?? 0
-        // Lo empezado se acaba: solo se cambia de rumbo del todo abierto o del todo cerrado (si no, parpadea).
-        if (antes <= 0 || antes >= 1) rumbo.current[t.id] = encima.current === t.id ? 1 : 0
-        const meta = rumbo.current[t.id] ?? 0
-        const paso = dt / APERTURA_DURA
-        const p = meta > antes ? Math.min(meta, antes + paso) : Math.max(meta, antes - paso)
-        progreso.current[t.id] = p
-        const a = suave(p)
-        r.abiertos[t.id] = a * separacion(camara.current.z / zoomBase.current)
-        r.fases[t.id] = (r.fases[t.id] ?? r.t) + dt * (1 - (1 - LENTO) * a)
-        maximo = Math.max(maximo, a)
-      }
-      r.giro += dt * (1 - (1 - LENTO) * maximo)
+      // Nada se despliega al pasar el ratón (15/12, él: «caótico»); de cerca se abren con el aire.
+      for (const t of estado.current.galaxia.temas) r.fases[t.id] = (r.fases[t.id] ?? r.t) + dt
+      r.giro += dt
       r.t += dt
       const o = objetivo()
       const c = camara.current
@@ -500,19 +423,17 @@ export function App(): React.JSX.Element {
     }
     id = requestAnimationFrame(bucle)
     return () => cancelAnimationFrame(id)
-  }, [objetivo, temaBajoPuntero, repintar])
+  }, [objetivo, repintar])
 
   // Sin animación, la cámara salta y el tema se abre de golpe.
   if (quieto.current) {
     camara.current = objetivo()
-    for (const t of galaxia.temas) {
-      progreso.current[t.id] = encima.current === t.id ? 1 : 0
-      reloj.current.abiertos[t.id] = progreso.current[t.id] * separacion(camara.current.z / zoomBase.current)
-    }
   }
 
-  const resaltar = useMemo(() => coincidencias(galaxia, consulta), [galaxia, consulta])
-  const esc = escena({ galaxia, reloj: reloj.current, foco, camara: camara.current, llegadas: llegadas.current, resaltar, zoomRelativo: zoomDeAire(), sujetas: sujetas.current })
+  const buscadas = useMemo(() => coincidencias(galaxia, consulta), [galaxia, consulta])
+  // Dentro de un hexágono, solo brillan sus notas (como al buscar).
+  const resaltar = subfoco?.tipo === 'hex' ? new Set(subfoco.notas) : buscadas
+  const esc = escena({ galaxia, reloj: reloj.current, foco: subfoco?.tipo === 'hex' ? null : foco, focoRama: subfoco?.tipo === 'rama' ? subfoco.id : null, camara: camara.current, llegadas: llegadas.current, resaltar, zoomRelativo: zoomDeAire(), sujetas: sujetas.current })
   ultimaEscena.current = esc
   for (const i of esc.ideas) if (i.hueco !== null) enFila.current[i.id] = { x: i.x, y: i.y }
   for (const [id, ll] of Object.entries(llegadas.current)) if (reloj.current.t > ll.t0 + VIAJE + 1) delete llegadas.current[id]
@@ -587,10 +508,12 @@ export function App(): React.JSX.Element {
       const propia = !tema || casaNota(n!) === casa
       return { d: curvaFija(sitio, n!, propia ? g : tema.fijo, g, esc.sol, radioSol, `${s.id}|${n!.id}`, 0.06).d, nota: n!.id }
     })
-    const o = foco ? (notas.some((n) => n!.o > 0.5) ? 1 : 0.25) : 1
+    // Dentro de un hexágono, los demás se apagan (salvo los que junta, si es una unión de uniones).
+    const enHex = subfoco?.tipo === 'hex' ? subfoco.id === s.id || !!galaxia.sintesis?.find((x) => x.id === subfoco.id)?.uniones?.includes(s.id) : null
+    const o = enHex !== null ? (enHex ? 1 : 0.2) : foco ? (notas.some((n) => n!.o > 0.5) ? 1 : 0.25) : 1
     // El nombre, al lado del hexágono y hacia fuera del tema: debajo pisaba las notas.
     const fuera: 'izquierda' | 'derecha' | 'abajo' = tema ? (sitio.x >= tema.x ? 'derecha' : 'izquierda') : 'abajo'
-    return [{ id: s.id, titulo: s.titulo, ...sitio, curvas, abierta: abierta === s.id, o, fuera, app: usarClaude && !!s.app && !s.proyecto, proyecto: usarClaude && !!s.proyecto }]
+    return [{ id: s.id, titulo: s.titulo, notas: s.de, ...sitio, curvas, abierta: abierta === s.id, o, fuera, app: usarClaude && !!s.app && !s.proyecto, proyecto: usarClaude && !!s.proyecto }]
   })
   // Las líneas doradas entre uniones que tienen que ver (15/12), con su porqué en medio.
   const hexDe = new Map(sintesisPintadas.map((s) => [s.id, s]))
@@ -624,7 +547,7 @@ export function App(): React.JSX.Element {
           const dy = cy - esc.sol.y
           const l = Math.hypot(dx, dy) || 1
           const sitio = sujetar(s.id, { x: cx + (dx / l) * 90 * lupa, y: cy + (dy / l) * 90 * lupa }, sujetas.current, camara.current)
-          const o = Math.max(...hijas.map((h) => h!.o))
+          const o = subfoco?.tipo === 'hex' && subfoco.id !== s.id ? 0.2 : Math.max(...hijas.map((h) => h!.o))
           return [{ id: s.id, titulo: s.titulo, ...sitio, hijas: hijas.map((h) => ({ x: h!.x, y: h!.y })), abierta: abierta === s.id, o, app: usarClaude && !!s.app && !s.proyecto, proyecto: usarClaude && !!s.proyecto }]
         })
       : []
@@ -704,12 +627,97 @@ export function App(): React.JSX.Element {
       zoomEntrada.current = id ? zoomParaEntrar(id) : ZOOM_ENTRAR
       vista.current = { z: id ? zoomEntrada.current : 1, ox: 0, oy: 0 }
       viajeCamara.current = { desde: { ...camara.current }, t0: performance.now() }
+      // Salir de un hexágono hacia una categoría o la red cierra su panel.
+      if (estado.current.subfoco?.tipo === 'hex') setAbierta(null)
       estado.current.foco = id
+      estado.current.subfoco = null
       setFoco(id)
+      setSubfoco(null)
       repintar()
     },
     [repintar]
   )
+
+  /** Llevar la cámara a un sitio del lienzo sin cámara con un zoom, de viaje. */
+  const viajarA = (z: number, temaId: string | null, sub: Subfoco, ox = 0): void => {
+    vista.current = { z, ox, oy: 0 }
+    viajeCamara.current = { desde: { ...camara.current }, t0: performance.now() }
+    if (estado.current.subfoco?.tipo === 'hex' && sub?.tipo !== 'hex') setAbierta(null)
+    estado.current.foco = temaId
+    estado.current.subfoco = sub
+    setFoco(temaId)
+    setSubfoco(sub)
+    repintar()
+  }
+
+  /**
+   * Entrar en una subcategoría (rama): la cámara la encuadra a ella sola, con
+   * sus notas abiertas, y lo demás de su categoría se apaga (15/12, él).
+   */
+  const enfocarRama = useCallback(
+    (temaId: string, ramaId: string) => {
+      const g = estado.current.galaxia
+      const e = escena({ galaxia: g, reloj: { ...reloj.current, abiertos: {} }, foco: temaId, camara: { x: CX, y: CY, z: 1 }, llegadas: {}, zoomRelativo: ZOOM_ENTRAR })
+      const r = e.ramas.find((x) => x.id === ramaId)
+      if (!r) return enfocar(temaId)
+      const lejos = Math.max(r.radio, ...e.ideas.filter((n) => n.rama === ramaId).map((n) => Math.hypot(n.x - r.x, n.y - r.y))) + 50
+      const z = Math.min(ZOOM_ENTRAR * 1.6, Math.max(1.4, (0.36 * Math.min(ANCHO, ALTO)) / (lejos * zoomBase.current)))
+      zoomEntrada.current = z
+      viajarA(z, temaId, { tipo: 'rama', id: ramaId })
+    },
+    [enfocar] // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
+  /**
+   * Entrar en un hexágono: la cámara encuadra el hexágono y sus notas, aunque
+   * sean de varias categorías (o sus uniones, si es una unión de uniones).
+   */
+  const enfocarHex = (id: string, sitio: Punto, notas: string[], extra: Punto[] = []): void => {
+    const g = estado.current.galaxia
+    // El panel del hexágono ocupa la derecha (420 px y sus márgenes): se encuadra en lo que queda libre.
+    const escala = lienzo.current?.getScreenCTM()?.a || 1
+    const panel = window.innerWidth >= 760 ? 468 / escala : 0
+    const libre = ANCHO - panel
+    const fijos = [sitio, ...extra].map((p) => sinCamara(p, camara.current))
+    let z = ZOOM_ENTRAR
+    let ancla = fijos[0]
+    for (let vuelta = 0; vuelta < 3; vuelta++) {
+      const e = escena({ galaxia: g, reloj: { ...reloj.current, abiertos: {} }, foco: null, camara: { x: CX, y: CY, z: 1 }, llegadas: {}, zoomRelativo: z })
+      const pts = [...fijos, ...e.ideas.filter((n) => notas.includes(n.id)).map((n) => ({ x: n.x, y: n.y }))]
+      const xs = pts.map((p) => p.x)
+      const ys = pts.map((p) => p.y)
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+      ancla = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }
+      const zc = Math.min((0.42 * libre) / ((x1 - x0) / 2 + 90), (0.36 * ALTO) / ((y1 - y0) / 2 + 60))
+      z = Math.min(ZOOM_ENTRAR, Math.max(1, zc / zoomBase.current))
+    }
+    zoomEntrada.current = ZOOM_ENTRAR
+    viajarA(z, estado.current.foco, { tipo: 'hex', id, ancla, notas }, panel / 2 / (z * zoomBase.current))
+  }
+
+  // Al cerrar el hexágono en el que se había entrado (por donde sea), la cámara vuelve a donde estaba.
+  useEffect(() => {
+    const s = estado.current.subfoco
+    if (s?.tipo === 'hex' && abierta !== s.id) enfocar(estado.current.foco)
+  }, [abierta, enfocar])
+
+  /** Pulsar una categoría o una rama: entrar en ella o, si ya se está dentro, subir un nivel. */
+  const pulsarTema = (temaId: string): void => (foco === temaId && !subfoco ? alejar() : enfocar(temaId))
+  const pulsarRama = (temaId: string, ramaId: string): void => (subfoco?.tipo === 'rama' && subfoco.id === ramaId ? alejar() : enfocarRama(temaId, ramaId))
+  /** Si ya se está dentro de esa categoría o rama (para decir «Alejar» en vez de «Acercar»). */
+  const estaDentro = (temaId: string, ramaId?: string): boolean => (ramaId ? subfoco?.tipo === 'rama' && subfoco.id === ramaId : foco === temaId && !subfoco)
+  /** Las notas de una unión de uniones: las de las uniones que junta. */
+  const notasDeCumbre = (id: string): string[] => {
+    const hijas = galaxia.sintesis?.find((x) => x.id === id)?.uniones ?? []
+    return [...new Set((galaxia.sintesis ?? []).filter((x) => hijas.includes(x.id)).flatMap((x) => x.de))]
+  }
+  /** Pulsar un hexágono: entrar en él y abrir su panel; pulsarlo otra vez, salir. */
+  const pulsarHex = (id: string, sitio: Punto, notas: string[], extra: Punto[] = []): void => {
+    setSel(null)
+    if (abierta === id) return setAbierta(null)
+    enfocarHex(id, sitio, notas, extra)
+    setAbierta(id)
+  }
 
   /** Acercar o alejar dejando quieto lo que hay bajo el punto `p` del lienzo. */
   const zoom = useCallback(
@@ -771,16 +779,23 @@ export function App(): React.JSX.Element {
    * calavera en el centro.
    */
   const alejar = useCallback(() => {
-    const { galaxia: g, foco: f } = estado.current
+    const { galaxia: g, foco: f, subfoco: s } = estado.current
     if (sel) {
+      // De la nota, a lo que la contiene: su rama o su categoría (si no se estaba ya dentro).
       const tema = g.ideas.find((i) => i.id === sel)?.temas[0]
+      const rama = ultimaEscena.current?.ideas.find((n) => n.id === sel)?.rama
       setSel(null)
-      if (tema && tema !== f) enfocar(tema)
+      if (tema && !f && !s) {
+        if (rama) enfocarRama(tema, rama)
+        else enfocar(tema)
+      }
       return
     }
+    // Del hexágono, a donde se estaba (el efecto de `abierta` mueve la cámara).
     if (abierta) return setAbierta(null)
+    if (s?.tipo === 'rama') return enfocar(f)
     enfocar(null)
-  }, [sel, abierta, enfocar])
+  }, [sel, abierta, enfocar, enfocarRama])
 
   /** Del ratón a las coordenadas del lienzo de 1280 × 800. */
   const aLienzo = (e: { clientX: number; clientY: number }): Punto | null => {
@@ -813,13 +828,6 @@ export function App(): React.JSX.Element {
         vista.current = { ...vista.current, ox: a.ox - dx / z, oy: a.oy - dy / z }
         viajeCamara.current = null
         if (quieto.current) repintar()
-      }
-    }
-    if (quieto.current) {
-      const t = temaBajoPuntero()
-      if (t !== encima.current) {
-        encima.current = t
-        repintar()
       }
     }
   }
@@ -946,7 +954,7 @@ export function App(): React.JSX.Element {
         else if (abierta) setAbierta(null)
         else if (sel) setSel(null)
         else if (modo === 'lista') setModo('galaxia')
-        else if (estado.current.foco) enfocar(null)
+        else if (estado.current.foco || estado.current.subfoco) alejar()
       } else return
       e.preventDefault()
     }
@@ -1024,6 +1032,7 @@ export function App(): React.JSX.Element {
   }
 
   const temaFoco = galaxia.temas.find((x) => x.id === foco)
+  const ramaFoco = subfoco?.tipo === 'rama' ? esc.ramas.find((r) => r.id === subfoco.id) : undefined
   const sintesisAbierta = abierta ? (galaxia.sintesis?.find((s) => s.id === abierta) ?? null) : null
 
   return (
@@ -1090,9 +1099,9 @@ export function App(): React.JSX.Element {
             className="pinchable"
             role="button"
             tabIndex={0}
-            aria-label={`Acercar a ${r.nombre}`}
-            onClick={() => (foco === r.tema ? alejar() : enfocar(r.tema))}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (foco === r.tema ? alejar() : enfocar(r.tema))}
+            aria-label={estaDentro(r.tema, r.id) ? `Salir de ${r.nombre}` : `Acercar a ${r.nombre}`}
+            onClick={() => pulsarRama(r.tema, r.id)}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarRama(r.tema, r.id)}
             transform={`translate(${r.x.toFixed(1)} ${r.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
             style={{ opacity: r.o, transition: 'opacity .6s ease' }}
           >
@@ -1144,13 +1153,13 @@ export function App(): React.JSX.Element {
             tabIndex={0}
             aria-label={foco === x.id ? 'Volver a toda la red' : `Acercar a ${x.nombre}`}
             aria-haspopup="menu"
-            onClick={() => (foco === x.id ? alejar() : enfocar(x.id))}
+            onClick={() => pulsarTema(x.id)}
             onContextMenu={(e) => {
               e.preventDefault()
               abrirMenuTema(x.id, e.clientX, e.clientY)
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') (foco === x.id ? alejar() : enfocar(x.id))
+              if (e.key === 'Enter' || e.key === ' ') pulsarTema(x.id)
               else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
                 e.preventDefault()
                 const r = e.currentTarget.getBoundingClientRect()
@@ -1206,12 +1215,12 @@ export function App(): React.JSX.Element {
             className="pinchable simbolito"
             role="button"
             tabIndex={0}
-            aria-label={foco === m.tema ? 'Volver a toda la red' : `Acercar a ${m.nombre}`}
+            aria-label={estaDentro(m.tema, m.rama) ? `Salir de ${m.nombre}` : `Acercar a ${m.nombre}`}
             aria-haspopup="menu"
             onClick={(e) => {
               e.stopPropagation()
-              if (foco === m.tema) alejar()
-              else enfocar(m.tema)
+              if (m.rama) pulsarRama(m.tema, m.rama)
+              else pulsarTema(m.tema)
             }}
             onContextMenu={(e) => {
               e.preventDefault()
@@ -1219,8 +1228,8 @@ export function App(): React.JSX.Element {
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
-                if (foco === m.tema) alejar()
-                else enfocar(m.tema)
+                if (m.rama) pulsarRama(m.tema, m.rama)
+                else pulsarTema(m.tema)
               } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
                 e.preventDefault()
                 abrirMenuDesde(e, m.tema, m.rama)
@@ -1322,15 +1331,8 @@ export function App(): React.JSX.Element {
             role="button"
             tabIndex={0}
             aria-label={`Unión de uniones: ${s.titulo}`}
-            onClick={() => {
-              setSel(null)
-              setAbierta(s.abierta ? null : s.id)
-            }}
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter' && e.key !== ' ') return
-              setSel(null)
-              setAbierta(s.abierta ? null : s.id)
-            }}
+            onClick={() => pulsarHex(s.id, s, notasDeCumbre(s.id), s.hijas)}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarHex(s.id, s, notasDeCumbre(s.id), s.hijas)}
             transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
             style={{ opacity: s.o, transition: 'opacity .6s ease' }}
           >
@@ -1359,15 +1361,8 @@ export function App(): React.JSX.Element {
               role="button"
               tabIndex={0}
               aria-label={`Síntesis: ${s.titulo}`}
-              onClick={() => {
-                setSel(null)
-                setAbierta(s.abierta ? null : s.id)
-              }}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter' && e.key !== ' ') return
-                setSel(null)
-                setAbierta(s.abierta ? null : s.id)
-              }}
+              onClick={() => pulsarHex(s.id, s, s.notas)}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarHex(s.id, s, s.notas)}
               transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
               style={{ opacity: s.o, transition: 'opacity .6s ease' }}
             >
@@ -1451,6 +1446,12 @@ export function App(): React.JSX.Element {
             <>
               <span className="barra-sep">/</span>
               <span className="tema-foco">{temaFoco.nombre.toLocaleUpperCase('es-ES')}</span>
+              {ramaFoco && (
+                <>
+                  <span className="barra-sep">/</span>
+                  <span className="tema-foco">{ramaFoco.nombre.toLocaleUpperCase('es-ES')}</span>
+                </>
+              )}
               <button type="button" className="enlace" title="Toda la red" onClick={() => enfocar(null)}>
                 ←<span className="largo"> Toda la red</span>
               </button>
@@ -1571,11 +1572,10 @@ export function App(): React.JSX.Element {
                   autoFocus
                   onClick={() => {
                     setMenuTema(null)
-                    if (foco === tema.id) alejar()
-                    else enfocar(tema.id)
+                    pulsarRama(tema.id, rama.id)
                   }}
                 >
-                  {foco === tema.id ? 'Alejar' : 'Acercar'}
+                  {estaDentro(tema.id, rama.id) ? 'Alejar' : 'Acercar'}
                 </button>
                 <button type="button" role="menuitem" onClick={() => void borrarSubtema(tema.id, rama)}>
                   {rama.sub ? 'Borrar subcategoría' : `Devolver a ${tema.nombre}`}
@@ -1600,11 +1600,10 @@ export function App(): React.JSX.Element {
                   autoFocus
                   onClick={() => {
                     setMenuTema(null)
-                    if (foco === tema.id) alejar()
-                    else enfocar(tema.id)
+                    pulsarTema(tema.id)
                   }}
                 >
-                  {foco === tema.id ? 'Alejar' : 'Acercar'}
+                  {estaDentro(tema.id) ? 'Alejar' : 'Acercar'}
                 </button>
               )}
               <button
