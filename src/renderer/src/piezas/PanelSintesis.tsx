@@ -10,6 +10,8 @@ interface Props {
   usarClaude: boolean
   /** Abrir una de sus notas en la tarjeta. */
   alVer: (id: string) => void
+  /** Abrir una de las uniones de las que sale (en una unión de uniones). */
+  alVerUnion?: (id: string) => void
   /** Con el ratón (o el foco) en una de sus notas: su nodo brilla más en la galaxia; null al salir. */
   alEncender?: (id: string | null) => void
   alCerrar: () => void
@@ -24,7 +26,7 @@ function Linea({ trozos }: { trozos: Trozo[] }): React.JSX.Element {
 }
 
 /** Varias notas unidas en algo mayor: se lee, se edita, se rehace con Claude o se borra. */
-export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alEncender, alCerrar }: Props): React.JSX.Element {
+export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion, alEncender, alCerrar }: Props): React.JSX.Element {
   const [editando, setEditando] = useState(false)
   const [titulo, setTitulo] = useState('')
   const [texto, setTexto] = useState('')
@@ -107,6 +109,9 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alEncender
   // Se puede desarrollar si Claude dice que es una app (y Claude está encendido: es quien la programa).
   const desarrollable = usarClaude && !editando && (sintesis.app || !!sintesis.proyecto)
   const notas = sintesis.de.map((id) => galaxia.ideas.find((i) => i.id === id)).filter((i) => !!i)
+  // Una unión de uniones sale de uniones, no de notas sueltas.
+  const hijas = (sintesis.uniones ?? []).map((id) => galaxia.sintesis?.find((s) => s.id === id)).filter((s) => !!s)
+  const motivos = (galaxia.enlaces ?? []).filter((e) => sintesis.uniones?.includes(e.a) && sintesis.uniones?.includes(e.b))
 
   return (
     <section className={plegada ? 'sintesis plegada' : 'sintesis'} aria-label={`Síntesis: ${sintesis.titulo}`}>
@@ -115,8 +120,14 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alEncender
           <svg width="11" height="12" viewBox="-6 -6.5 12 13" aria-hidden="true">
             <polygon points="0,-6 5.2,-3 5.2,3 0,6 -5.2,3 -5.2,-3" fill="currentColor" />
           </svg>
-          {sintesis.auto ? 'Unido solo' : 'Unido'} de {sintesis.de.length} {sintesis.de.length === 1 ? 'nota' : 'notas'}
-          {sintesis.auto ? ' · sigue a sus notas' : sintesis.desfasada ? ' · se rehace con sus notas de ahora' : ''}
+          {sintesis.uniones ? (
+            <>Une {sintesis.uniones.length} uniones · sigue a sus uniones</>
+          ) : (
+            <>
+              {sintesis.auto ? 'Unido solo' : 'Unido'} de {sintesis.de.length} {sintesis.de.length === 1 ? 'nota' : 'notas'}
+              {sintesis.auto ? ' · sigue a sus notas' : sintesis.desfasada ? ' · se rehace con sus notas de ahora' : ''}
+            </>
+          )}
         </span>
         {!editando && (
           <button
@@ -194,7 +205,27 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alEncender
               )
             )}
           </div>
-          {notas.length > 0 && (
+          {sintesis.uniones && hijas.length > 0 && (
+            <>
+              <h4>Sale de</h4>
+              <div className="de">
+                {hijas.map((u) => (
+                  <button type="button" key={u!.id} className="chip" title={u!.titulo} onClick={() => alVerUnion?.(u!.id)}>
+                    <svg width="10" height="10" viewBox="-6 -6 12 12" aria-hidden="true">
+                      <polygon points="0,-5.6 4.85,-2.8 4.85,2.8 0,5.6 -4.85,2.8 -4.85,-2.8" fill="#f0c674" />
+                    </svg>
+                    <span className="corta">{u!.titulo}</span>
+                  </button>
+                ))}
+              </div>
+              {motivos.length > 0 && (
+                <p className="motivos">
+                  {motivos.map((m) => m.motivo).join(' · ')}
+                </p>
+              )}
+            </>
+          )}
+          {!sintesis.uniones && notas.length > 0 && (
             <>
               <h4>Sale de</h4>
               <div className="de">

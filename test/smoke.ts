@@ -10,9 +10,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Almacen, aArchivo, deArchivo } from '../src/main/almacen'
 import { buscarClaude, clasificar, construirPrompt, interpretar, type Lanzador } from '../src/main/clasificar'
-import { ALTO, ANCHO, CAMARA_NORMAL, ZOOM_TEMA, anclaTema, escena, type Reloj } from '../src/shared/galaxia'
+import { ALTO, ANCHO, CAMARA_NORMAL, ZOOM_TEMA, anclaTema, escena, ramasDe, type Reloj } from '../src/shared/galaxia'
 import { PALETA, aId, colorLibre, leerEtiqueta, nombreLimpio } from '../src/shared/temas'
-import { MAX_GRUPO, objetivoDe, planUniones, planVacio } from '../src/shared/red'
+import { MAX_GRUPO, gruposDeUniones, objetivoDe, planCumbres, planUniones, planVacio } from '../src/shared/red'
 import { avisoDeNovedades } from '../src/shared/novedades'
 import { permisoConcedido } from '../src/main/permisos'
 import { SEGUIR_POR_DEFECTO, aAcelerador, aAtajoCuadro, aTexto, esAtajo } from '../src/shared/atajos'
@@ -25,6 +25,7 @@ import { leerRecordatorio, opcionesAviso, textoAlDia, textoAntes } from '../src/
 import { interpretarParecidas, promptParecidas } from '../src/main/clasificar'
 import { fijadasPrimero } from '../src/shared/galaxia'
 import { bloques, curva, curvaFija, grupos, hilosDe, ramas, sitioJuntoATema, sitioSintesis, trozos, vecinas } from '../src/shared/red'
+import { interpretarEnlaces, promptEnlaces, relacionarUniones, unirUniones } from '../src/main/red'
 import { buscarHilos, expandir, expandirSiDa, interpretarApps, interpretarExpandir, interpretarHilos, interpretarRevision, interpretarTitulos, interpretarUnir, mirarApps, promptApps, promptExpandir, promptHilos, promptTitulos, promptUnir, titular, unir } from '../src/main/red'
 import { AlmacenAjustes } from '../src/main/ajustes'
 import { argumentosClaude, argumentosPara, leerUso, modeloPara, ponerEsfuerzos, ponerModelos } from '../src/main/modelos'
@@ -420,6 +421,105 @@ async function main(): Promise<void> {
     igual(varias, { titulo: 'La red ha crecido', cuerpo: 'Unión nueva: «Diario de cafés»\n2 se pueden desarrollar', abrir: 'union:u1' })
     cierto(avisoDeNovedades([{ tipo: 'union', id: 'n', titulo: 'a'.repeat(100) }])!.cuerpo.length < 80, 'título largo, recortado')
   })
+
+  console.log('Ramificaciones')
+  {
+    const idea = (id: string, sub?: string): Idea => ({ id, texto: id, fecha: '2026-12-01T00:00:00Z', temas: ['t'], subtemas: sub ? { t: sub } : {} })
+    const ids = (r: { sub: string; ideas: Idea[] }[]): string[] => r.map((x) => `${x.sub}:${x.ideas.length}`)
+    await prueba('ramas: solo las subcategorías con cuatro notas o más, y si dejan algo en su categoría', () => {
+      const lista = [...['a1', 'a2', 'a3', 'a4', 'a5'].map((x) => idea(x, 'a')), ...['b1', 'b2', 'b3'].map((x) => idea(x, 'b')), idea('s1'), idea('s2')]
+      igual(ids(ramasDe(lista, 't')), ['a:5'])
+      // Todas de la misma subcategoría: no tiene sentido separarlas.
+      igual(ids(ramasDe(['1', '2', '3', '4'].map((x) => idea(x, 'a')), 't')), [])
+      // Como mucho tres, las más grandes.
+      const muchas = ['a', 'b', 'c', 'd'].flatMap((sub, k) => Array.from({ length: 4 + k }, (_, j) => idea(`${sub}${j}`, sub)))
+      igual(ids(ramasDe([...muchas, idea('x'), idea('y')], 't')), ['d:7', 'c:6', 'b:5'])
+    })
+    await prueba('ramas en la escena: sus notas, alrededor de su rama, y la rama fuera del cúmulo', () => {
+      const g: Galaxia = {
+        ideas: [...['a1', 'a2', 'a3', 'a4'].map((x) => idea(x, 'a')), idea('s1'), idea('s2'), idea('s3')],
+        temas: [{ id: 't', nombre: 'Cocina', color: '#f0a070', subtemas: [{ id: 'a', nombre: 'Panadería' }] }]
+      }
+      const e = escena({ galaxia: g, reloj: { t: 0, giro: 0, fases: {}, abiertos: {} } as Reloj, foco: null, camara: CAMARA_NORMAL, llegadas: {} })
+      igual(e.ramas.map((r) => [r.id, r.nombre]), [['t/a', 'Panadería']])
+      const r = e.ramas[0]
+      const t = e.temas[0]
+      igual(e.ideas.filter((n) => n.rama === 't/a').map((n) => n.id).sort(), ['a1', 'a2', 'a3', 'a4'])
+      const lejos = (n: { x: number; y: number }, c: { x: number; y: number }): number => Math.hypot(n.x - c.x, n.y - c.y)
+      for (const n of e.ideas.filter((x) => x.rama)) cierto(lejos(n, r) < lejos(n, t), `${n.id} más cerca de su tema que de su rama`)
+      cierto(lejos(r, t) > t.radio + r.radio, 'la rama pisa el cúmulo de su tema')
+      // La recta de una nota de la rama va al centro de la rama, no al tema.
+      const l = e.lineas.find((x) => x.idea === 'a1')!
+      igual([Math.round(l.x2), Math.round(l.y2)], [Math.round(r.x), Math.round(r.y)])
+    })
+    const u = (id: string, extra: Partial<Sintesis> = {}): Sintesis => ({ id, titulo: id, texto: 'x', fecha: '2026-12-01T00:00:00Z', de: [`${id}1`, `${id}2`], auto: true, ...extra })
+    const gal = (sintesis: Sintesis[], enlaces: { a: string; b: string }[]): Galaxia => ({ ideas: [], temas: [], sintesis, enlaces: enlaces.map((e) => ({ ...e, motivo: 'm' })) })
+    const nunca = (): boolean => false
+    await prueba('uniones de uniones: salen, siguen a sus líneas doradas y se van', () => {
+      igual(gruposDeUniones(['a', 'b', 'c', 'd'], [{ a: 'a', b: 'b' }, { a: 'b', b: 'c' }]), [['a', 'b', 'c']])
+      igual(planCumbres(gal([u('A'), u('B'), u('C')], [{ a: 'A', b: 'B' }]), nunca), { crear: [['A', 'B']], rehacer: [], iguales: [], retirar: [] })
+      const m = u('M', { uniones: ['A', 'B'], de: ['A1', 'A2', 'B1', 'B2'] })
+      igual(planCumbres(gal([u('A'), u('B'), u('C'), m], [{ a: 'A', b: 'B' }]), nunca).iguales, [{ id: 'M', uniones: ['A', 'B'] }])
+      igual(planCumbres(gal([u('A'), u('B'), u('C'), m], [{ a: 'A', b: 'B' }, { a: 'C', b: 'B' }]), nunca).rehacer, [{ id: 'M', uniones: ['A', 'B', 'C'] }])
+      igual(planCumbres(gal([u('A'), u('B'), m], []), nunca).retirar, ['M'])
+      igual(planCumbres(gal([u('A'), u('B'), m], []).sintesis ? gal([u('A'), u('B'), { ...m, proyecto: { carpeta: 'c', desde: 'x' } }], []) : gal([], []), nunca).retirar, [], 'con proyecto se queda')
+      igual(planCumbres(gal([u('A'), u('B')], [{ a: 'A', b: 'B' }]), () => true).crear, [], 'la borrada no vuelve')
+    })
+    await prueba('las uniones de abajo no siguen a la de arriba (planUniones la deja aparte)', () => {
+      const idea2 = (id: string): Idea => ({ id, texto: id, fecha: '2026-12-01T00:00:00Z', temas: ['t'], subtemas: {} })
+      const g: Galaxia = {
+        ideas: ['a', 'b', 'c', 'd', 'e', 'f'].map(idea2),
+        temas: [],
+        hilos: [{ a: 'a', b: 'b', motivo: 'm' }, { a: 'b', b: 'c', motivo: 'm' }, { a: 'd', b: 'e', motivo: 'm' }, { a: 'e', b: 'f', motivo: 'm' }],
+        sintesis: [u('A', { de: ['a', 'b', 'c'] }), u('D', { de: ['d', 'e', 'f'] }), u('M', { uniones: ['A', 'D'], de: ['a', 'b', 'c', 'd', 'e', 'f'] })]
+      }
+      cierto(planVacio(planUniones(g, nunca)), JSON.stringify(planUniones(g, nunca)))
+    })
+    await prueba('líneas doradas: lo que dice Claude se filtra', () => {
+      const salida = JSON.stringify({ type: 'result', is_error: false, structured_output: { enlaces: [{ a: 'A', b: 'B', motivo: '«Cocinar lo que cultivo».' }, { a: 'B', b: 'A', motivo: 'repetida' }, { a: 'A', b: 'A', motivo: 'ella misma' }, { a: 'A', b: 'Z', motivo: 'no existe' }, { a: 'A', b: 'C', motivo: '' }] } })
+      igual(interpretarEnlaces(salida, [{ id: 'A' }, { id: 'B' }, { id: 'C' }]), [{ a: 'A', b: 'B', motivo: 'Cocinar lo que cultivo' }])
+      cierto(promptEnlaces([{ id: 'A', titulo: 'Huerto', texto: 'x'.repeat(2000) }]).length < 2000, 'el plan va recortado')
+    })
+    await prueba('unir uniones y relacionarlas: lo que se le pide a Claude y lo que se lee', async () => {
+      let visto = ''
+      const falso: Lanzador = async (_exe, _args, e) => {
+        visto = e
+        return JSON.stringify({ type: 'result', is_error: false, structured_output: { titulo: 'Cocina de la huerta', texto: '**Qué es.** Cultivar y cocinar.\n\n**Siguiente paso.** Lista de siembra.', app: true } })
+      }
+      const hecho = await unirUniones([{ titulo: 'Huerto en la terraza', texto: 'plan huerto' }, { titulo: 'Recetario con compra', texto: 'plan recetas' }], ['cocinar lo que cultivo'], carpeta, { rechazadas: [{ titulo: 'Huerta y fogón', texto: 'otra' }] }, falso, 'claude.exe')
+      igual(hecho, { titulo: 'Cocina de la huerta', texto: '**Qué es.** Cultivar y cocinar.\n\n**Siguiente paso.** Lista de siembra.', app: true })
+      for (const t of ['Huerto en la terraza', 'Recetario con compra', 'cocinar lo que cultivo', 'Huerta y fogón']) cierto(visto.includes(t), `el encargo no lleva «${t}»`)
+      let error = ''
+      await unirUniones([{ titulo: 'Sola', texto: 'x' }], [], carpeta, {}, falso, 'claude.exe').catch((e: Error) => (error = e.message))
+      cierto(error.includes('dos uniones'), 'con una sola no se une')
+      const enlaces: Lanzador = async () => JSON.stringify({ type: 'result', is_error: false, structured_output: { enlaces: [{ a: 'A', b: 'B', motivo: 'cocinar lo que cultivo' }] } })
+      igual(await relacionarUniones([{ id: 'A', titulo: 'a', texto: 'x' }, { id: 'B', titulo: 'b', texto: 'y' }], carpeta, enlaces, 'claude.exe'), [{ a: 'A', b: 'B', motivo: 'cocinar lo que cultivo' }])
+    })
+    await prueba('la unión de uniones en el almacén: se guarda, se borra sin frenar a las de abajo', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'brain-cumbre-'))
+      try {
+        const al = new Almacen(dir)
+        const n = ['1', '2', '3', '4'].map((x) => al.guardar(`Nota ${x}`))
+        const A = al.crearSintesis('Huerto', 'plan A', [n[0].id, n[1].id], new Date(), true, false)
+        const B = al.crearSintesis('Recetario', 'plan B', [n[2].id, n[3].id], new Date(), true, true)
+        const f0 = al.firmaUniones([A.id, B.id])
+        al.ponerEnlaces([{ a: A.id, b: B.id, motivo: 'cocinar lo que cultivo' }], f0)
+        const M = al.crearCumbre('Cocina de la huerta', 'plan M', [A.id, B.id], true)
+        const otra = new Almacen(dir)
+        const leida = otra.galaxia().sintesis!.find((s) => s.id === M.id)!
+        igual([leida.uniones, leida.de.length, leida.auto], [[A.id, B.id], 4, true])
+        igual(otra.galaxia().enlaces, [{ a: A.id, b: B.id, motivo: 'cocinar lo que cultivo' }])
+        igual([otra.firmaEnlaces(), otra.firmaCumbre(M.id)], [f0, f0])
+        otra.cambiarSintesis(A.id, 'Huerto', 'plan A cambiado')
+        cierto(otra.firmaUniones([A.id, B.id]) !== f0, 'la firma no cambia con el plan')
+        otra.borrarSintesis(M.id)
+        igual([otra.cumbreDescartada([A.id, B.id]), otra.grupoDescartado([n[0].id, n[1].id])], [true, false])
+        igual(otra.unionesBase().map((s) => s.id).sort(), [A.id, B.id].sort())
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+  }
 
   await prueba('permisos: el micrófono (solo audio) y el portapapeles; lo demás, no', () => {
     cierto(permisoConcedido('clipboard-sanitized-write'), 'Copiar')

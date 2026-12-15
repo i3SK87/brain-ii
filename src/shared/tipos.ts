@@ -84,6 +84,18 @@ export interface Sintesis {
    * cuándo (ISO): si vuelve a cambiar mientras Claude la rehace, sigue marcada.
    */
   desfasada?: string
+  /**
+   * Una unión de uniones (15/12): sale de juntar estas uniones, que se
+   * relacionan entre sí. Sus notas (`de`) son las de todas ellas.
+   */
+  uniones?: string[]
+}
+
+/** Dos uniones que tienen que ver (15/12): una línea dorada entre ellas, con su porqué. */
+export interface EnlaceUnion {
+  a: string
+  b: string
+  motivo: string
 }
 
 /** Una idea que propone Claude al expandir una nota: aún no es una nota. */
@@ -99,6 +111,8 @@ export interface Galaxia {
   /** La red, por encima de la galaxia (pueden faltar en datos viejos). */
   hilos?: Hilo[]
   sintesis?: Sintesis[]
+  /** Las líneas doradas entre uniones que tienen que ver. */
+  enlaces?: EnlaceUnion[]
   /** El título corto de cada nota larga (por id), resumido por Claude: cabe entero, sin «…». */
   titulos?: Record<string, string>
   /** Lo que Claude propone para cada nota (por id), esperando a que se acepte o descarte. */

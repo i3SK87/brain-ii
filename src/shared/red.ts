@@ -244,7 +244,8 @@ export function planUniones(g: Galaxia, descartado: (ids: string[]) => boolean, 
   const plan: PlanUniones = { rehacer: [], retirar: [], crear: [] }
   const existe = new Set(g.ideas.filter((i) => i.texto.trim()).map((i) => i.id))
   const gs = grupos(g).filter((x) => x.length >= MIN_GRUPO)
-  const todas = g.sintesis ?? []
+  // Las uniones de uniones van aparte (planCumbres): no siguen a grupos de notas.
+  const todas = (g.sintesis ?? []).filter((s) => !s.uniones)
   const cogidos = new Set<number>()
   const autos = todas
     .filter((s) => s.auto)
@@ -298,6 +299,78 @@ export function planUniones(g: Galaxia, descartado: (ids: string[]) => boolean, 
 }
 
 export const planVacio = (p: PlanUniones): boolean => p.rehacer.length + p.retirar.length + p.crear.length === 0
+
+/** Las uniones que caben como mucho bajo una unión de uniones: más, y ya no se lee de un vistazo. */
+export const MAX_CUMBRE = 6
+
+/** Los grupos de uniones unidas por líneas doradas (directa o indirectamente), de al menos dos. */
+export function gruposDeUniones(ids: string[], enlaces: { a: string; b: string }[]): string[][] {
+  const padre = new Map(ids.map((id) => [id, id]))
+  const raiz = (x: string): string => {
+    let r = x
+    while (padre.get(r) !== r) r = padre.get(r)!
+    padre.set(x, r)
+    return r
+  }
+  for (const e of enlaces) if (padre.has(e.a) && padre.has(e.b)) padre.set(raiz(e.a), raiz(e.b))
+  const porRaiz = new Map<string, string[]>()
+  for (const id of ids) porRaiz.set(raiz(id), [...(porRaiz.get(raiz(id)) ?? []), id])
+  return [...porRaiz.values()].filter((x) => x.length >= 2).map((x) => x.slice(0, MAX_CUMBRE))
+}
+
+/** Lo que hay que hacer para que las uniones de uniones sigan a sus líneas doradas. */
+export interface PlanCumbres {
+  /** Grupos de uniones sin unión de arriba: una nueva. */
+  crear: string[][]
+  /** Con otras uniones (el grupo ha cambiado). */
+  rehacer: { id: string; uniones: string[] }[]
+  /** Con las mismas uniones: se rehace solo si alguna ha cambiado (lo mira quien la tiene, por su firma). */
+  iguales: { id: string; uniones: string[] }[]
+  /** Su grupo ya no existe o ya tiene otra: a la papelera (con proyecto, se queda). */
+  retirar: string[]
+}
+
+/**
+ * Las uniones de uniones (15/12, él: «ramificaciones»): dos uniones que
+ * tienen que ver quedan unidas por una línea dorada; cada grupo de uniones
+ * así unidas tiene una unión mayor por encima, que sigue a su grupo como las
+ * de abajo siguen a sus notas. Si se borró la de un grupo, no sale otra.
+ */
+export function planCumbres(g: Galaxia, descartada: (uniones: string[]) => boolean): PlanCumbres {
+  const plan: PlanCumbres = { crear: [], rehacer: [], iguales: [], retirar: [] }
+  const todas = g.sintesis ?? []
+  const bases = todas.filter((s) => !s.uniones).map((s) => s.id)
+  const gs = gruposDeUniones(bases, g.enlaces ?? [])
+  const cogidos = new Set<number>()
+  const cumbres = todas
+    .filter((s) => s.uniones)
+    .map((s) => {
+      let grupo = -1
+      let comun = 0
+      gs.forEach((x, i) => {
+        const c = x.filter((id) => s.uniones!.includes(id)).length
+        if (c > comun) {
+          comun = c
+          grupo = i
+        }
+      })
+      return { s, grupo, comun }
+    })
+    .sort((a, b) => b.comun - a.comun)
+  for (const { s, grupo, comun } of cumbres) {
+    if (grupo < 0 || comun === 0 || cogidos.has(grupo)) {
+      if (!s.proyecto) plan.retirar.push(s.id)
+      continue
+    }
+    cogidos.add(grupo)
+    if (mismas(gs[grupo], s.uniones!)) plan.iguales.push({ id: s.id, uniones: gs[grupo] })
+    else plan.rehacer.push({ id: s.id, uniones: gs[grupo] })
+  }
+  gs.forEach((grupo, i) => {
+    if (!cogidos.has(i) && !descartada(grupo)) plan.crear.push(grupo)
+  })
+  return plan
+}
 
 /**
  * Los grupos de notas unidas entre sí por hilos (directa o indirectamente),

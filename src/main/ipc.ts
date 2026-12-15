@@ -15,10 +15,10 @@ import { cancelarConexion, conectarCalendario, desconectarCalendario, estadoCale
 import type { AlmacenAjustes } from './ajustes'
 import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar, Galaxia, Idea, Sintesis } from '@shared/tipos'
-import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, expandir, expandirSiDa, mirarApps, revisarHilos, titular, unir } from './red'
+import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, expandir, expandirSiDa, mirarApps, relacionarUniones, revisarHilos, titular, unir, unirUniones } from './red'
 import { abrirClaude, archivosDelProyecto, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
 import { ordenPorFecha } from '@shared/galaxia'
-import { MIN_GRUPO, hilosDe, planUniones, planVacio } from '@shared/red'
+import { MIN_GRUPO, hilosDe, planCumbres, planUniones, planVacio } from '@shared/red'
 
 /** Notas que expande Claude sola, como mucho, en cada tanda. */
 const MAX_EXPANDIR_SOLAS = 3
@@ -54,6 +54,9 @@ function avisarTodas(canal: string, dato?: unknown): void {
 
 /** Lo que hay que llamar tras guardar una nota por otro camino (la de voz): la clasifica. */
 export type TrasGuardar = () => void
+
+/** Uniones como mucho que se le enseñan a Claude para buscar líneas doradas (las más nuevas). */
+const MAX_RELACIONAR = 40
 
 export function registrarIpc(
   almacen: Almacen,
@@ -205,6 +208,86 @@ export function registrarIpc(
         console.error('[unión nueva]', e)
       }
     }
+    avisos.push(...(await ordenarCumbres()))
+    return avisos
+  }
+
+  /** Lo que se le enseña a Claude de una unión de abajo. */
+  const paraClaude = (s: Sintesis): { id: string; titulo: string; texto: string } => ({ id: s.id, titulo: s.titulo, texto: s.texto })
+  /** Los porqués de las líneas doradas entre estas uniones, para la unión de arriba. */
+  const motivosEntre = (g: Galaxia, uniones: string[]): string[] =>
+    (g.enlaces ?? []).filter((e) => uniones.includes(e.a) && uniones.includes(e.b)).map((e) => e.motivo)
+
+  /** Si las líneas doradas están pensadas con las uniones de ahora (si no, hay que volver a preguntar). */
+  const enlacesAlDia = (): boolean => {
+    const firma = almacen.firmaUniones(almacen.unionesBase().map((s) => s.id))
+    return almacen.firmaEnlaces() === firma || enlacesFallidos === firma
+  }
+  /** Si preguntar por las líneas doradas falla, no se reintenta con las mismas uniones hasta el próximo arranque. */
+  let enlacesFallidos = ''
+
+  /**
+   * Las uniones de uniones (15/12): Claude dice qué uniones tienen que ver
+   * (líneas doradas), y cada grupo así unido tiene una unión mayor por encima,
+   * que sigue a su grupo (planCumbres). Solo se pregunta si las uniones de
+   * abajo han cambiado desde la última vez. Devuelve los avisos.
+   */
+  const ordenarCumbres = async (): Promise<string[]> => {
+    const avisos: string[] = []
+    const bases = almacen.unionesBase().sort((a, b) => (a.fecha < b.fecha ? 1 : -1))
+    const firma = almacen.firmaUniones(bases.map((s) => s.id))
+    if (bases.length < 2) {
+      if (almacen.firmaEnlaces() !== firma) almacen.ponerEnlaces([], firma)
+    } else if (almacen.firmaEnlaces() !== firma) {
+      try {
+        const antes = new Set((almacen.galaxia().enlaces ?? []).map((e) => [e.a, e.b].sort().join('|')))
+        const lista = await relacionarUniones(bases.slice(0, MAX_RELACIONAR).map(paraClaude), carpetaClaude)
+        almacen.ponerEnlaces(lista, firma)
+        const nuevos = lista.filter((e) => !antes.has([e.a, e.b].sort().join('|'))).length
+        if (nuevos > 0) avisos.push(nuevos === 1 ? 'Dos uniones tienen que ver: una línea dorada nueva.' : `${nuevos} líneas doradas nuevas entre uniones.`)
+        cambio()
+      } catch (e) {
+        console.error('[enlaces entre uniones]', e)
+        enlacesFallidos = firma
+        return avisos
+      }
+    }
+    const plan = planCumbres(almacen.galaxia(), (u) => almacen.cumbreDescartada(u))
+    for (const id of plan.retirar) {
+      const s = almacen.galaxia().sintesis?.find((x) => x.id === id)
+      if (!s) continue
+      almacen.retirarUnion(id)
+      avisos.push(`«${s.titulo}» ya no junta uniones: está en la papelera.`)
+      cambio()
+    }
+    const hijas = (g: Galaxia, ids: string[]): Sintesis[] => ids.map((id) => g.sintesis?.find((s) => s.id === id)).filter((s): s is Sintesis => !!s)
+    const aRehacer = [...plan.rehacer, ...plan.iguales.filter((x) => almacen.firmaCumbre(x.id) !== almacen.firmaUniones(x.uniones))]
+    for (const r of aRehacer) {
+      const g = almacen.galaxia()
+      const s = g.sintesis?.find((x) => x.id === r.id)
+      if (!s) continue
+      try {
+        // Rehecha sola conserva su título, como las de abajo.
+        const hecho = await unirUniones(hijas(g, r.uniones), motivosEntre(g, r.uniones), carpetaClaude)
+        almacen.rehacerCumbre(s.id, s.titulo, hecho.texto, r.uniones, hecho.app)
+        avisos.push(`«${s.titulo}» se ha rehecho con ${r.uniones.length} uniones.`)
+        cambio()
+      } catch (e) {
+        console.error('[rehacer unión de uniones]', e)
+      }
+    }
+    for (const grupo of plan.crear) {
+      const g = almacen.galaxia()
+      try {
+        const hecho = await unirUniones(hijas(g, grupo), motivosEntre(g, grupo), carpetaClaude, { rechazadas: almacen.rechazadasCumbre(grupo) })
+        const nueva = almacen.crearCumbre(hecho.titulo, hecho.texto, grupo, hecho.app)
+        novedades.push({ tipo: 'union', id: nueva.id, titulo: nueva.titulo, app: hecho.app === true })
+        avisos.push(`Unión de uniones: «${hecho.titulo}».`)
+        cambio()
+      } catch (e) {
+        console.error('[unión de uniones]', e)
+      }
+    }
     return avisos
   }
 
@@ -292,7 +375,16 @@ export function registrarIpc(
 
   /** Si la red tiene algo que seguir: notas cambiadas por revisar o uniones que no van con sus grupos. */
   const hayQueReajustar = (): boolean =>
-    almacen.hilosPorRevisar().length > 0 || almacen.propuestasPorRevisar().length > 0 || !planVacio(planUniones(almacen.galaxia(), (ids) => almacen.grupoDescartado(ids)))
+    almacen.hilosPorRevisar().length > 0 ||
+    almacen.propuestasPorRevisar().length > 0 ||
+    !planVacio(planUniones(almacen.galaxia(), (ids) => almacen.grupoDescartado(ids))) ||
+    !enlacesAlDia() ||
+    cumbresPorHacer()
+  /** Si alguna unión de uniones tiene que salir, rehacerse o irse. */
+  const cumbresPorHacer = (): boolean => {
+    const p = planCumbres(almacen.galaxia(), (u) => almacen.cumbreDescartada(u))
+    return p.crear.length + p.rehacer.length + p.retirar.length > 0 || p.iguales.some((x) => almacen.firmaCumbre(x.id) !== almacen.firmaUniones(x.uniones))
+  }
 
   /** La red, tras clasificar unas notas: hilos, expandir y unir, todo solo. Devuelve los avisos. */
   const crecer = async (ids: string[]): Promise<string[]> => {
@@ -521,6 +613,14 @@ export function registrarIpc(
     const g = almacen.galaxia()
     const s = g.sintesis?.find((x) => x.id === String(id))
     if (!s) throw new Error('Esa síntesis ya no existe.')
+    if (s.uniones) {
+      const hijas = s.uniones.map((u) => g.sintesis?.find((x) => x.id === u)).filter((x): x is Sintesis => !!x)
+      if (hijas.length < 2) throw new Error('Le quedan menos de dos uniones: no hay nada que unir.')
+      const hecho = await unirUniones(hijas, motivosEntre(g, s.uniones), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasCumbre(s.uniones) })
+      const nueva = almacen.rehacerCumbre(s.id, hecho.titulo, hecho.texto, s.uniones, hecho.app)
+      cambio()
+      return nueva
+    }
     const notas = almacen.notasDe(s.id).filter((i) => i.texto.trim())
     if (notas.length < 2) throw new Error('Le quedan menos de dos notas: no hay nada que unir.')
     const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasPara(s.de) })

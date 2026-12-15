@@ -94,7 +94,7 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
                     <span className="cuerpo">
                       <span className="texto">{s.titulo}</span>
                       <span className="meta">
-                        {s.de.length} notas
+                        {s.uniones ? `une ${s.uniones.length} uniones` : `${s.de.length} notas`}
                         {s.proyecto ? ' · en desarrollo' : s.app ? ' · se puede desarrollar' : ''}
                       </span>
                     </span>

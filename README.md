@@ -16,6 +16,7 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
   - En la tarjeta de una idea, **← →** pasan por las demás de su tema. Al borrarla, sale disparada como una estrella fugaz.
 - Con BRAIN II en la bandeja, avisa con una notificación de lo nuevo en la red: uniones nuevas y las que se pueden desarrollar (un aviso por tanda; pulsarlo abre la unión). Se apaga en Ajustes.
 - La red sigue a tus notas: si editas o reclasificas una, Claude revisa sus hilos (quita los que ya no valen, busca nuevos) y, si tenía ideas propuestas, se las vuelve a pensar. Las uniones (los hexágonos) van con su grupo de notas: se rehacen cuando el grupo crece, se parte, pierde notas o alguna cambia; si se queda sin grupo, a la papelera. Los cúmulos de más de 10 notas tienen la suya, hecha con su núcleo. Ninguna es intocable: también se rehacen las retocadas a mano.
+- La red se ramifica: una subcategoría con cuatro notas o más sale de su categoría como un cúmulo propio, unido por una rama. Las uniones que tienen que ver entre sí se unen con una línea dorada que dice por qué, y varias uniones unidas así forman una unión de uniones: un hexágono más grande por encima, que también se puede desarrollar.
 - Arranca con Windows y vive en la bandeja.
 
 ## Qué hace falta

@@ -130,6 +130,12 @@ function medidas(ancho: number, alto: number): { lupa: number; base: number } {
 /** Lo que se dice abajo: solo mientras clasifica, si falla o si hay algo que contar. */
 /** El color de la red que piensa Claude: las síntesis y las notas elegidas para unir. */
 const ORO = '#f0c674'
+
+/** «MÚSICA» → «Música»: los nombres de las subcategorías, en frase. */
+function enFrase(nombre: string): string {
+  const t = nombre.toLocaleLowerCase('es-ES')
+  return t.charAt(0).toLocaleUpperCase('es-ES') + t.slice(1)
+}
 const HEXAGONO = [0, 60, 120, 180, 240, 300].map((g) => `${(9 * Math.sin((g * Math.PI) / 180)).toFixed(2)},${(-9 * Math.cos((g * Math.PI) / 180)).toFixed(2)}`).join(' ')
 
 function textoEstado(clas: EstadoClasificar): string {
@@ -489,7 +495,9 @@ export function App(): React.JSX.Element {
   // Los hilos no cambian de forma al moverse sus notas (14/12, él: «ondulan
   // constantemente»): el arco lo guían los centros de sus temas, no las notas.
   const temasEnEscena = new Map(esc.temas.map((t) => [t.id, t]))
-  const guia = (n: IdeaEnEscena): Punto => (n.temas.length ? (temasEnEscena.get(n.temas[0])?.fijo ?? n) : n)
+  const ramasEnEscena = new Map(esc.ramas.map((r) => [r.id, r]))
+  // Las de una rama, guiadas por el centro de su rama.
+  const guia = (n: IdeaEnEscena): Punto => (n.rama ? (ramasEnEscena.get(n.rama)?.fijo ?? n) : n.temas.length ? (temasEnEscena.get(n.temas[0])?.fijo ?? n) : n)
   const radioSol = 150 * esc.solEscala
   const hilosPintados = (galaxia.hilos ?? []).flatMap((h) => {
     const a = enEscena.get(h.a)
@@ -506,25 +514,35 @@ export function App(): React.JSX.Element {
   })
   // Lo que no debe tapar una síntesis: las notas y los
   // nombres de los temas (16 px por encima de su centro; 8 px por letra, más o menos).
-  const estorbos: Caja[] = [...esc.ideas, ...esc.temas.map((t) => ({ x: t.x, y: t.y - 16 * lupa, rx: (t.nombre.length * 4.1 + 6) * lupa, ry: 8 * lupa }))]
+  const estorbos: Caja[] = [
+    ...esc.ideas,
+    ...esc.temas.map((t) => ({ x: t.x, y: t.y - 16 * lupa, rx: (t.nombre.length * 4.1 + 6) * lupa, ry: 8 * lupa })),
+    ...esc.ramas.map((r) => ({ x: r.x, y: r.y - 14 * lupa, rx: (r.nombre.length * 3.6 + 6) * lupa, ry: 7 * lupa }))
+  ]
   // Las síntesis, junto al tema de la mayoría de sus notas, por fuera del cúmulo:
   // no saltan ni pisan nada (antes buscaban hueco entre las notas, y daban brincos).
+  // La casa de una nota: su rama, si va en una; si no, su tema.
+  const casaNota = (n: IdeaEnEscena): string | undefined => n.rama ?? n.temas[0]
+  const sitioCasa = (id: string): { x: number; y: number; radio: number; fijo: Punto } | undefined => ramasEnEscena.get(id) ?? temasEnEscena.get(id)
   const casaDe = (s: Sintesis): string | null => {
     const cuenta = new Map<string, number>()
     for (const id of s.de) {
-      const t = enEscena.get(id)?.temas[0]
+      const n = enEscena.get(id)
+      const t = n && casaNota(n)
       if (t) cuenta.set(t, (cuenta.get(t) ?? 0) + 1)
     }
     let mejor: string | null = null
-    for (const t of esc.temas) if ((cuenta.get(t.id) ?? 0) > (mejor ? cuenta.get(mejor)! : 0)) mejor = t.id
+    for (const t of [...esc.ramas.map((r) => r.id), ...esc.temas.map((x) => x.id)]) if ((cuenta.get(t) ?? 0) > (mejor ? cuenta.get(mejor)! : 0)) mejor = t
     return mejor
   }
-  const listaSintesis = [...(galaxia.sintesis ?? [])].sort((x, y) => (x.fecha < y.fecha ? -1 : x.fecha > y.fecha ? 1 : x.id < y.id ? -1 : 1))
+  const listaSintesis = [...(galaxia.sintesis ?? [])]
+    .filter((s) => !s.uniones)
+    .sort((x, y) => (x.fecha < y.fecha ? -1 : x.fecha > y.fecha ? 1 : x.id < y.id ? -1 : 1))
   const casas = new Map(listaSintesis.map((s) => [s.id, casaDe(s)]))
   const sintesisPintadas = listaSintesis.flatMap((s) => {
     const notas = s.de.map((id) => enEscena.get(id)).filter((n) => !!n)
     const casa = casas.get(s.id)
-    const tema = casa ? temasEnEscena.get(casa) : undefined
+    const tema = casa ? sitioCasa(casa) : undefined
     let sitio: Punto
     if (tema) {
       const mismas = listaSintesis.filter((x) => casas.get(x.id) === casa)
@@ -536,7 +554,7 @@ export function App(): React.JSX.Element {
     // otro tema, guiadas por los dos temas, como los hilos.
     const curvas = notas.map((n) => {
       const g = guia(n!)
-      const propia = !tema || n!.temas[0] === casa
+      const propia = !tema || casaNota(n!) === casa
       return { d: curvaFija(sitio, n!, propia ? g : tema.fijo, g, esc.sol, radioSol, `${s.id}|${n!.id}`, 0.06).d, nota: n!.id }
     })
     const o = foco ? (notas.some((n) => n!.o > 0.5) ? 1 : 0.25) : 1
@@ -544,6 +562,42 @@ export function App(): React.JSX.Element {
     const fuera: 'izquierda' | 'derecha' | 'abajo' = tema ? (sitio.x >= tema.x ? 'derecha' : 'izquierda') : 'abajo'
     return [{ id: s.id, titulo: s.titulo, ...sitio, curvas, abierta: abierta === s.id, o, fuera, app: usarClaude && !!s.app && !s.proyecto, proyecto: usarClaude && !!s.proyecto }]
   })
+  // Las líneas doradas entre uniones que tienen que ver (15/12), con su porqué en medio.
+  const hexDe = new Map(sintesisPintadas.map((s) => [s.id, s]))
+  const cumbres = (galaxia.sintesis ?? []).filter((s) => s.uniones)
+  const enlacesPintados =
+    modo === 'galaxia'
+      ? (galaxia.enlaces ?? []).flatMap((e) => {
+          const a = hexDe.get(e.a)
+          const b = hexDe.get(e.b)
+          if (!a || !b) return []
+          const suyo = abierta === e.a || abierta === e.b || cumbres.some((c) => c.id === abierta && c.uniones!.includes(e.a) && c.uniones!.includes(e.b))
+          const op = suyo ? 0.95 : abierta || sel ? 0.08 : 0.55 * Math.min(a.o, b.o)
+          // El porqué, en medio y un poco hacia la calavera: por fuera va la unión de arriba.
+          const mx = (a.x + b.x) / 2
+          const my = (a.y + b.y) / 2
+          const l = Math.hypot(esc.sol.x - mx, esc.sol.y - my) || 1
+          const tx = mx + ((esc.sol.x - mx) / l) * 14 * lupa
+          const ty = my + ((esc.sol.y - my) / l) * 14 * lupa
+          return [{ clave: `${e.a}|${e.b}`, x1: a.x, y1: a.y, x2: b.x, y2: b.y, tx, ty, motivo: e.motivo, op, suyo }]
+        })
+      : []
+  // Las uniones de uniones: más grandes, por fuera de las suyas, unidas a ellas con puntos dorados.
+  const cumbresPintadas =
+    modo === 'galaxia'
+      ? cumbres.flatMap((s) => {
+          const hijas = s.uniones!.map((id) => hexDe.get(id)).filter((h) => !!h)
+          if (hijas.length < 2) return []
+          const cx = hijas.reduce((t, h) => t + h!.x, 0) / hijas.length
+          const cy = hijas.reduce((t, h) => t + h!.y, 0) / hijas.length
+          const dx = cx - esc.sol.x
+          const dy = cy - esc.sol.y
+          const l = Math.hypot(dx, dy) || 1
+          const sitio = { x: cx + (dx / l) * 90 * lupa, y: cy + (dy / l) * 90 * lupa }
+          const o = Math.max(...hijas.map((h) => h!.o))
+          return [{ id: s.id, titulo: s.titulo, ...sitio, hijas: hijas.map((h) => ({ x: h!.x, y: h!.y })), abierta: abierta === s.id, o, app: usarClaude && !!s.app && !s.proyecto, proyecto: usarClaude && !!s.proyecto }]
+        })
+      : []
   // Lo que propone Claude brota de su nota: con la nota abierta, con sus textos;
   // si no, solo unos puntitos tenues que dicen «aquí hay ideas esperando».
   const propuestasSel = sel ? (galaxia.propuestas?.[sel] ?? []) : []
@@ -637,7 +691,7 @@ export function App(): React.JSX.Element {
       const x0 = r.left + (r.width - ANCHO * esc) / 2
       let izq = Infinity
       let der = -Infinity
-      svg.querySelectorAll('.rotulo-tema:not(.hueco), .rotulo-sintesis, circle.punto').forEach((el) => {
+      svg.querySelectorAll('.rotulo-tema:not(.hueco), .rotulo-subtema, .rotulo-sintesis, circle.punto').forEach((el) => {
         const b = el.getBoundingClientRect()
         if (!b.width) return
         izq = Math.min(izq, (b.left - x0) / esc)
@@ -918,6 +972,39 @@ export function App(): React.JSX.Element {
           <image href={calavera} x={-80} y={-82} width={160} height={163} style={{ mixBlendMode: 'screen' }} />
         </g>
 
+        {/* Las ramas: de cada categoría a sus subcategorías con bastantes notas (15/12). */}
+        {esc.ramas.map((r) => {
+          const mx = (r.desde.x + r.x) / 2 + (r.desde.y - r.y) * 0.12
+          const my = (r.desde.y + r.y) / 2 + (r.x - r.desde.x) * 0.12
+          return (
+            <path
+              key={r.id}
+              d={`M${r.desde.x.toFixed(1)} ${r.desde.y.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${r.x.toFixed(1)} ${r.y.toFixed(1)}`}
+              fill="none"
+              stroke={r.color}
+              strokeWidth={1.5}
+              aria-hidden="true"
+              style={{ strokeOpacity: (abierta || sel ? 0.12 : 0.5) * r.o, transition: 'stroke-opacity .6s ease' }}
+            />
+          )
+        })}
+        {esc.ramas.map((r) => (
+          <g
+            key={r.id}
+            className="pinchable"
+            role="button"
+            tabIndex={0}
+            aria-label={`Acercar a ${r.nombre}`}
+            onClick={() => enfocar(foco === r.tema ? null : r.tema)}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && enfocar(foco === r.tema ? null : r.tema)}
+            transform={`translate(${r.x.toFixed(1)} ${r.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
+            style={{ opacity: r.o, transition: 'opacity .6s ease' }}
+          >
+            <circle r={22} fill="#ffffff" fillOpacity={0} />
+            <circle r={2.4} fill={r.color} fillOpacity={0.6} />
+          </g>
+        ))}
+
         {esc.lineas.map((l, i) => (
           <line key={i} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={l.color} strokeWidth="1" style={{ strokeOpacity: abierta || (sel && l.idea !== sel) ? l.op * 0.12 : l.op, transition: 'stroke-opacity .6s ease' }} />
         ))}
@@ -1032,6 +1119,19 @@ export function App(): React.JSX.Element {
               {x.nombre.toLocaleUpperCase('es-ES')}
             </text>
           ))}
+          {esc.ramas.map((r) => (
+            <text
+              key={r.id}
+              transform={`translate(${r.x.toFixed(1)} ${r.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
+              y={-14}
+              fill={r.color}
+              textAnchor="middle"
+              className="rotulo-subtema"
+              style={{ opacity: r.o, transition: 'opacity .6s ease' }}
+            >
+              {enFrase(r.nombre)}
+            </text>
+          ))}
         </g>
         {/* Ideas esperando en otras notas: puntitos tenues alrededor. */}
         {brotes.map((b) => (
@@ -1054,6 +1154,71 @@ export function App(): React.JSX.Element {
             ))}
           </g>
         )}
+        {/* Las líneas doradas entre uniones, y las de cada unión de uniones a las suyas. */}
+        {cumbresPintadas.map((c) =>
+          c.hijas.map((h, k) => (
+            <line
+              key={`${c.id}-${k}`}
+              x1={c.x}
+              y1={c.y}
+              x2={h.x}
+              y2={h.y}
+              stroke={ORO}
+              strokeWidth={2}
+              strokeDasharray="0 5"
+              strokeLinecap="round"
+              aria-hidden="true"
+              style={{ strokeOpacity: c.abierta ? 0.9 : abierta || sel ? 0.06 : 0.45 * c.o, transition: 'stroke-opacity .4s ease' }}
+            />
+          ))
+        )}
+        {enlacesPintados.map((e) => (
+          <g key={e.clave} aria-hidden="true" style={{ opacity: e.op, transition: 'opacity .4s ease' }}>
+            <line x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke={ORO} strokeWidth={1.5} />
+            <text
+              transform={`translate(${e.tx.toFixed(1)} ${e.ty.toFixed(1)}) scale(${lupa.toFixed(3)})`}
+              y={3}
+              textAnchor="middle"
+              className="rotulo-enlace"
+            >
+              {acortar(e.motivo, 30)}
+            </text>
+          </g>
+        ))}
+        {cumbresPintadas.map((s) => (
+          <g
+            key={s.id}
+            className="pinchable"
+            role="button"
+            tabIndex={0}
+            aria-label={`Unión de uniones: ${s.titulo}`}
+            onClick={() => {
+              setSel(null)
+              setAbierta(s.abierta ? null : s.id)
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' && e.key !== ' ') return
+              setSel(null)
+              setAbierta(s.abierta ? null : s.id)
+            }}
+            transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
+            style={{ opacity: s.o, transition: 'opacity .6s ease' }}
+          >
+            <circle r={34} fill={ORO} fillOpacity={s.abierta ? 0.2 : 0.12} />
+            <circle r={24} fill="none" stroke={ORO} strokeOpacity={0.6} strokeWidth={1.2} strokeDasharray="3 4" />
+            <polygon points={HEXAGONO} fill={ORO} transform={s.abierta ? 'scale(1.75)' : 'scale(1.5)'} />
+            {s.proyecto && <circle className="anillo-proyecto" r={30} fill="none" stroke={ORO} strokeOpacity={0.75} strokeWidth={1.3} strokeDasharray="4 4" />}
+            {s.app && (
+              <g className="marca-app" transform="translate(22 -22)" aria-hidden="true">
+                <rect x={-11} y={-7} width={22} height={14} rx={4} fill="#0b0b0d" stroke={ORO} strokeOpacity={0.7} />
+                <path d="M-4.5 -2.6 l-3 2.6 3 2.6 M4.5 -2.6 l3 2.6 -3 2.6 M1.3 -4 l-2.6 8" strokeWidth={1.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              </g>
+            )}
+            <text y={44} textAnchor="middle" className="rotulo-sintesis rotulo-cumbre">
+              {acortar(s.titulo, 26).toLocaleUpperCase('es-ES')}
+            </text>
+          </g>
+        ))}
         {/* Las síntesis: un hexágono dorado entre las notas de las que salen. */}
         {modo === 'galaxia' &&
           sintesisPintadas.map((s) => (
@@ -1353,6 +1518,7 @@ export function App(): React.JSX.Element {
             setAbierta(null)
             setSel(id)
           }}
+          alVerUnion={(id) => setAbierta(id)}
           alEncender={setEncendida}
           alCerrar={() => setAbierta(null)}
         />

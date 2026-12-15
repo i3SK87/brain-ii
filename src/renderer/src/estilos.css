@@ -550,3 +550,8 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 /* Las uniones en la lista y en el buscador: su hexágono dorado en lugar del punto. */
 .lista .punto-hex { flex: none; display: flex; width: 10px; margin: 3px -1px 0 -1px; }
 .resultados li .hexagono { flex: 0 0 10px; margin: 0 -2px; }
+.sintesis .motivos { margin: 8px 0 0; font: 400 11px var(--mono); color: #c9a95e; }
+/* Las ramas de subcategoría y las líneas doradas entre uniones (15/12). */
+.rotulo-subtema { font: 500 10px var(--mono); letter-spacing: .04em; fill-opacity: .8; paint-order: stroke; stroke: #0b0b0d; stroke-width: 4px; stroke-linejoin: round; }
+.rotulo-enlace { font: 400 9.5px var(--mono); fill: #f0c674; fill-opacity: .85; paint-order: stroke; stroke: #0b0b0d; stroke-width: 4px; stroke-linejoin: round; }
+.rotulo-cumbre { font-size: 11.5px; }
