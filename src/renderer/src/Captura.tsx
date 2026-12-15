@@ -22,7 +22,8 @@ const comparable = (s: string): string => normalizar(s).replace(/\s*\/\s*/g, '/'
 
 /**
  * El cuadro de apuntar: escribes, Ctrl+Enter (o el botón Guardar) guarda y se
- * va; Esc (o Cerrar) se va sin guardar. Si la nota empieza por «#», salen las
+ * va; Mayús+Enter guarda y se queda abierto, vacío, para apuntar otra (15/12,
+ * él: varias seguidas sin repetir el atajo); Esc (o Cerrar) se va sin guardar. Si la nota empieza por «#», salen las
  * categorías que ya hay para elegir una: «#Tema#» o «#Tema/Subtema#».
  */
 export function Captura(): React.JSX.Element {
@@ -36,6 +37,9 @@ export function Captura(): React.JSX.Element {
   /** Esc esconde la lista hasta que se vuelva a escribir. */
   const [sinLista, setSinLista] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** Recién guardada con Mayús+Enter: el pie lo dice un momento. */
+  const [guardada, setGuardada] = useState(false)
+  const quitarGuardada = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   /** El atajo de la nota de voz, para enseñarlo junto al micrófono. */
   const [atajoVoz, setAtajoVoz] = useState('')
   const campo = useRef<HTMLTextAreaElement>(null)
@@ -128,7 +132,7 @@ export function Captura(): React.JSX.Element {
   const elegido = opciones.some((o) => o.clave === antes) ? antes : null
   const aviso = recordatorio === null ? buscarAviso(texto) : null
 
-  const guardar = async (): Promise<void> => {
+  const guardar = async (seguir = false): Promise<void> => {
     if (!texto.trim()) return
     try {
       await window.brain.ideas.guardar(texto, elegido ?? 'ninguno')
@@ -136,6 +140,14 @@ export function Captura(): React.JSX.Element {
       setAntes(null)
       setCursor(0)
       setError(null)
+      setSinLista(false)
+      if (seguir) {
+        setGuardada(true)
+        clearTimeout(quitarGuardada.current)
+        quitarGuardada.current = setTimeout(() => setGuardada(false), 1800)
+        campo.current?.focus()
+        return
+      }
       await window.brain.captura.cerrar()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -176,6 +188,11 @@ export function Captura(): React.JSX.Element {
     if (e.key === 'Enter' && e.ctrlKey) {
       e.preventDefault()
       await guardar()
+      return
+    }
+    if (e.key === 'Enter' && e.shiftKey) {
+      e.preventDefault()
+      await guardar(true)
     }
   }
 
@@ -262,6 +279,10 @@ export function Captura(): React.JSX.Element {
       <div className="pie">
         {error ? (
           <span className="error">{error}</span>
+        ) : guardada && !texto ? (
+          <span className="guardada" role="status">
+            Guardada ✓
+          </span>
         ) : aviso ? (
           <span className="aviso-nota" title="Te avisará ese día">
             <Campana />
@@ -282,7 +303,7 @@ export function Captura(): React.JSX.Element {
           <button type="button" className="cerrar" title="Cerrar sin guardar (Esc)" onClick={() => void cerrar()}>
             Cerrar <kbd>Esc</kbd>
           </button>
-          <button type="button" className="guardar" disabled={!texto.trim()} title="Guardar (Ctrl+Enter)" onClick={() => void guardar()}>
+          <button type="button" className="guardar" disabled={!texto.trim()} title="Guardar (Ctrl+Enter) · Mayús+Enter guarda y deja apuntar otra" onClick={() => void guardar()}>
             Guardar <kbd>Ctrl+↵</kbd>
           </button>
         </div>

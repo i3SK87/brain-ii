@@ -171,6 +171,7 @@ body.captura { background: transparent; }
 .cuadro .pie .teclas span { display: flex; align-items: center; gap: 6px; }
 .cuadro .pie kbd { padding: 2px 6px; }
 .cuadro .pie .error { color: var(--aviso); }
+.cuadro .pie .guardada { margin-right: 14px; color: #6fd08c; white-space: nowrap; }
 /* El botón cabe en el pie sin hacerlo más alto: el cuadro mide lo que dice CAJA en captura.ts. */
 .cuadro .guardar { height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; background: var(--texto); color: var(--fondo); border: 0; border-radius: 7px; font: 600 11px var(--mono); cursor: pointer; }
 .cuadro .guardar kbd { background: rgba(0, 0, 0, .12); border-color: transparent; color: inherit; }
