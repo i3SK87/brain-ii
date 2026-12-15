@@ -14,6 +14,8 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
   - La rueda acerca y aleja; arrastrando, te mueves.
   - Los botones de la derecha (o **+**, **−** y **0**) acercan, alejan y encuadran.
   - **Ctrl+F** busca temas e ideas.
+  - Clic derecho en un nodo o un hexágono: Acercar (o Alejar) y Borrar, como en las categorías.
+  - El panel de un hexágono enseña sus nodos por categoría, las uniones con las que está conectado (con el porqué) y la unión de uniones de la que forma parte; pulsar una lleva a ella.
   - El botón de la lista enseña las categorías, cerradas, y las uniones. Al pulsar una categoría se despliegan sus nodos; al buscar, se abren solas las que tienen algo que coincide.
   - Dentro de una categoría, la tarjeta de abajo a la derecha enseña sus nodos: primero los de la categoría y luego cada subcategoría con los suyos. Dentro de una subcategoría, solo los suyos. Pulsar uno lo abre.
   - En la tarjeta de una idea, **← →** pasan por las demás de su tema. Al borrarla, sale disparada como una estrella fugaz.

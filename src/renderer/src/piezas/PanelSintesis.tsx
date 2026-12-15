@@ -10,11 +10,16 @@ interface Props {
   usarClaude: boolean
   /** Abrir una de sus notas en la tarjeta. */
   alVer: (id: string) => void
-  /** Abrir una de las uniones de las que sale (en una unión de uniones). */
+  /** Abrir otra unión: de las que sale, con las que está conectada o de la que forma parte. */
   alVerUnion?: (id: string) => void
   /** Con el ratón (o el foco) en una de sus notas: su nodo brilla más en la galaxia; null al salir. */
   alEncender?: (id: string | null) => void
   alCerrar: () => void
+}
+
+function enFrase(nombre: string): string {
+  const t = nombre.toLocaleLowerCase('es-ES')
+  return t.charAt(0).toLocaleUpperCase('es-ES') + t.slice(1)
 }
 
 function Linea({ trozos }: { trozos: Trozo[] }): React.JSX.Element {
@@ -112,6 +117,32 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
   // Una unión de uniones sale de uniones, no de notas sueltas.
   const hijas = (sintesis.uniones ?? []).map((id) => galaxia.sintesis?.find((s) => s.id === id)).filter((s) => !!s)
   const motivos = (galaxia.enlaces ?? []).filter((e) => sintesis.uniones?.includes(e.a) && sintesis.uniones?.includes(e.b))
+  // Sus nodos, por categoría (15/12, él: «una mera lista y ya»).
+  const porCategoria = (() => {
+    const grupos = new Map<string, { nombre: string; color: string; nodos: typeof notas }>()
+    for (const n of notas) {
+      const t = galaxia.temas.find((x) => x.id === n!.temas[0])
+      const clave = t?.id ?? ''
+      if (!grupos.has(clave)) grupos.set(clave, { nombre: t ? enFrase(t.nombre) : 'Sin clasificar', color: t?.color ?? '#5d5d66', nodos: [] })
+      grupos.get(clave)!.nodos.push(n)
+    }
+    return [...grupos.values()]
+  })()
+  // Los otros hexágonos conectados: los de sus líneas doradas (con el porqué) y la unión de uniones de la que forma parte.
+  const conectadas = (galaxia.enlaces ?? [])
+    .filter((e) => e.a === sintesis.id || e.b === sintesis.id)
+    .map((e) => ({ union: galaxia.sintesis?.find((x) => x.id === (e.a === sintesis.id ? e.b : e.a)), motivo: e.motivo }))
+    .filter((x) => !!x.union)
+  const encima = (galaxia.sintesis ?? []).filter((x) => x.uniones?.includes(sintesis.id))
+  const chipUnion = (u: { id: string; titulo: string }, motivo?: string): React.JSX.Element => (
+    <button type="button" key={u.id} className="chip union" title={u.titulo} onClick={() => alVerUnion?.(u.id)}>
+      <svg width="10" height="10" viewBox="-6 -6 12 12" aria-hidden="true">
+        <polygon points="0,-5.6 4.85,-2.8 4.85,2.8 0,5.6 -4.85,2.8 -4.85,-2.8" fill="#f0c674" />
+      </svg>
+      <span className="corta">{u.titulo}</span>
+      {motivo && <span className="motivo">{motivo}</span>}
+    </button>
+  )
 
   return (
     <section className={plegada ? 'sintesis plegada' : 'sintesis'} aria-label={`Síntesis: ${sintesis.titulo}`}>
@@ -228,17 +259,33 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
           {!sintesis.uniones && notas.length > 0 && (
             <>
               <h4>Sale de</h4>
-              <div className="de">
-                {notas.map((n) => {
-                  const tema = galaxia.temas.find((t) => t.id === n!.temas[0])
-                  return (
+              {porCategoria.map((g) => (
+                <div className="de" key={g.nombre}>
+                  <span className="de-cat">
+                    <i style={{ background: g.color }} />
+                    {g.nombre}
+                    <span className="cuenta">{g.nodos.length}</span>
+                  </span>
+                  {g.nodos.map((n) => (
                     <button type="button" key={n!.id} className="chip" title={n!.texto} onClick={() => alVer(n!.id)} onMouseEnter={() => alEncender?.(n!.id)} onMouseLeave={() => alEncender?.(null)} onFocus={() => alEncender?.(n!.id)} onBlur={() => alEncender?.(null)}>
-                      <i style={{ background: tema?.color ?? '#5d5d66' }} />
+                      <i style={{ background: g.color }} />
                       <span className="corta">{galaxia.titulos?.[n!.id] ?? n!.texto}</span>
                     </button>
-                  )
-                })}
-              </div>
+                  ))}
+                </div>
+              ))}
+            </>
+          )}
+          {conectadas.length > 0 && (
+            <>
+              <h4>Conectada con</h4>
+              <div className="de">{conectadas.map((c) => chipUnion(c.union!, c.motivo))}</div>
+            </>
+          )}
+          {encima.length > 0 && (
+            <>
+              <h4>Forma parte de</h4>
+              <div className="de">{encima.map((u) => chipUnion(u))}</div>
             </>
           )}
         </>

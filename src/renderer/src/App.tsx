@@ -209,7 +209,8 @@ export function App(): React.JSX.Element {
   const cerrarPapelera = useCallback(() => setPapelera(false), [])
   /** El menú del clic derecho en una categoría: dónde sale y si ya se pulsó «Borrar» una vez. */
   /** El menú de una categoría o, con `rama`, el de una de sus ramas. */
-  const [menuTema, setMenuTema] = useState<{ id: string; x: number; y: number; confirmar: boolean; rama?: string } | null>(null)
+  /** El menú del clic derecho: de una categoría, de una rama o (con `cosa`) de un nodo o un hexágono (15/12, él: «acercar y borrar como lo demás»). */
+  const [menuTema, setMenuTema] = useState<{ id: string; x: number; y: number; confirmar: boolean; rama?: string; cosa?: { tipo: 'nodo' | 'hex'; abrir: () => void } } | null>(null)
   const [errorMenu, setErrorMenu] = useState<string | null>(null)
   const menu = useRef<HTMLDivElement>(null)
   const [sel, setSel] = useState<string | null>(null)
@@ -1053,6 +1054,13 @@ export function App(): React.JSX.Element {
     setErrorMenu(null)
     setMenuTema({ id, x: Math.min(x, window.innerWidth - 280), y: Math.min(y, window.innerHeight - 150), confirmar: false, ...(rama ? { rama } : {}) })
   }
+  /** El clic derecho en un nodo o un hexágono: su menú, con Acercar y Borrar. */
+  const abrirMenuCosa = (e: React.MouseEvent, tipo: 'nodo' | 'hex', id: string, abrir: () => void): void => {
+    e.preventDefault()
+    e.stopPropagation()
+    setErrorMenu(null)
+    setMenuTema({ id, x: Math.min(e.clientX, window.innerWidth - 280), y: Math.min(e.clientY, window.innerHeight - 150), confirmar: false, cosa: { tipo, abrir } })
+  }
   /** El simbolito del centro de una categoría o rama: abre su menú junto a él. */
   const abrirMenuDesde = (e: React.MouseEvent | React.KeyboardEvent, id: string, rama?: string): void => {
     e.stopPropagation()
@@ -1261,6 +1269,7 @@ export function App(): React.JSX.Element {
             aria-label={galaxia.ideas.find((x) => x.id === n.id)?.texto || 'Nodo de voz'}
             transform={`translate(${n.x.toFixed(1)} ${n.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
             onClick={() => pulsarNota(n.id)}
+            onContextMenu={(e) => abrirMenuCosa(e, 'nodo', n.id, () => elegirIdea(n.id))}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarNota(n.id)}
             style={{ opacity: encendida === n.id ? 1 : n.o, transition: 'opacity .6s ease' }}
           >
@@ -1406,6 +1415,7 @@ export function App(): React.JSX.Element {
             tabIndex={0}
             aria-label={`Unión de uniones: ${s.titulo}`}
             onClick={() => pulsarHex(s.id, s, notasDeCumbre(s.id), s.hijas)}
+            onContextMenu={(e) => abrirMenuCosa(e, 'hex', s.id, () => pulsarHex(s.id, s, notasDeCumbre(s.id), s.hijas))}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarHex(s.id, s, notasDeCumbre(s.id), s.hijas)}
             transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
             style={{ opacity: s.o, transition: 'opacity .6s ease' }}
@@ -1436,6 +1446,7 @@ export function App(): React.JSX.Element {
               tabIndex={0}
               aria-label={`Síntesis: ${s.titulo}`}
               onClick={() => pulsarHex(s.id, s, s.notas)}
+              onContextMenu={(e) => abrirMenuCosa(e, 'hex', s.id, () => pulsarHex(s.id, s, s.notas))}
               onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarHex(s.id, s, s.notas)}
               transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
               style={{ opacity: s.o, transition: 'opacity .6s ease' }}
@@ -1631,6 +1642,58 @@ export function App(): React.JSX.Element {
 
       {menuTema &&
         (() => {
+          if (menuTema.cosa) {
+            const { tipo, abrir } = menuTema.cosa
+            const idea = tipo === 'nodo' ? galaxia.ideas.find((i) => i.id === menuTema.id) : undefined
+            const union = tipo === 'hex' ? galaxia.sintesis?.find((x) => x.id === menuTema.id) : undefined
+            if (!idea && !union) return null
+            const titulo = idea ? (galaxia.titulos?.[idea.id] ?? (idea.texto || 'Nodo de voz')) : union!.titulo
+            const color = idea ? (galaxia.temas.find((t) => t.id === idea.temas[0])?.color ?? '#b8b8c0') : ORO
+            const dentro = idea ? sel === idea.id : abierta === union!.id
+            const borrar = async (): Promise<void> => {
+              try {
+                if (idea) await borrarIdea(idea.id)
+                else {
+                  await window.brain.red.borrarSintesis(union!.id)
+                  if (abierta === union!.id) setAbierta(null)
+                }
+                setMenuTema(null)
+              } catch (e) {
+                setErrorMenu(e instanceof Error ? e.message : String(e))
+              }
+            }
+            return (
+              <div className="menu-tema" ref={menu} role="menu" aria-label={idea ? `Nodo ${titulo}` : `Unión ${titulo}`} style={{ left: menuTema.x, top: menuTema.y }}>
+                <div className="menu-titulo" style={{ color }}>
+                  {acortar(titulo, 30).toLocaleUpperCase('es-ES')}
+                </div>
+                {!menuTema.confirmar && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    autoFocus
+                    onClick={() => {
+                      setMenuTema(null)
+                      if (dentro) alejar()
+                      else abrir()
+                    }}
+                  >
+                    {dentro ? 'Alejar' : 'Acercar'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  autoFocus={menuTema.confirmar}
+                  className={menuTema.confirmar ? 'peligro' : undefined}
+                  onClick={() => (menuTema.confirmar ? void borrar() : setMenuTema({ ...menuTema, confirmar: true }))}
+                >
+                  {menuTema.confirmar ? '¿Seguro? Va a la papelera' : idea ? 'Borrar nodo' : 'Borrar unión'}
+                </button>
+                {errorMenu && <div className="menu-nota aviso">{errorMenu}</div>}
+              </div>
+            )
+          }
           const tema = galaxia.temas.find((t) => t.id === menuTema.id)
           if (!tema) return null
           if (menuTema.rama) {
@@ -1765,7 +1828,14 @@ export function App(): React.JSX.Element {
             setAbierta(null)
             setSel(id)
           }}
-          alVerUnion={(id) => setAbierta(id)}
+          alVerUnion={(id) => {
+            // Como pulsar su hexágono: la cámara va a él y se abre su panel.
+            const h = sintesisPintadas.find((x) => x.id === id)
+            const c = cumbresPintadas.find((x) => x.id === id)
+            if (h) pulsarHex(id, h, h.notas)
+            else if (c) pulsarHex(id, c, notasDeCumbre(id), c.hijas)
+            else setAbierta(id)
+          }}
           alEncender={setEncendida}
           alCerrar={() => setAbierta(null)}
         />
