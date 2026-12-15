@@ -236,6 +236,8 @@ export function App(): React.JSX.Element {
   const reloj = useRef<Reloj>({ ...RELOJ_CERO, fases: {}, abiertos: {} })
   /** Adónde va la cámara: el zoom y lo que se ha movido respecto a su ancla (el tema elegido o el centro). */
   const vista = useRef({ z: 1, ox: 0, oy: 0 })
+  /** Dónde se estaba al entrar en un hexágono: al salir se vuelve justo ahí (15/12, él). */
+  const antesDelHex = useRef<{ foco: string | null; subfoco: Subfoco; vista: { z: number; ox: number; oy: number }; ze: number } | null>(null)
   /** El tamaño de la ventana manda en la lupa y en el zoom de partida (`vista.z` va respecto a este). */
   const [{ lupa, base }, setMedidas] = useState(() => medidas(window.innerWidth, window.innerHeight))
   /** Lo más que se puede acercar la red entera sin que un rótulo se salga por los lados (en ventanas estrechas). */
@@ -711,6 +713,7 @@ export function App(): React.JSX.Element {
     const ys = pts.map((p) => p.y)
     const ancla = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 }
     const z = zoomQueLlena(ancla, [...pts, ...fijos.map((p) => ({ ...p, r: 30 }))], libre)
+    if (estado.current.subfoco?.tipo !== 'hex') antesDelHex.current = { foco: estado.current.foco, subfoco: estado.current.subfoco, vista: { ...vista.current }, ze: zoomEntrada.current }
     zoomEntrada.current = z
     viajarA(z, estado.current.foco, { tipo: 'hex', id, ancla, notas }, panel / 2 / (z * zoomBase.current))
   }
@@ -718,7 +721,14 @@ export function App(): React.JSX.Element {
   // Al cerrar el hexágono en el que se había entrado (por donde sea), la cámara vuelve a donde estaba.
   useEffect(() => {
     const s = estado.current.subfoco
-    if (s?.tipo === 'hex' && abierta !== s.id) enfocar(estado.current.foco)
+    if (s?.tipo !== 'hex' || abierta === s.id) return
+    const a = antesDelHex.current
+    antesDelHex.current = null
+    if (!a) return enfocar(estado.current.foco)
+    // Justo donde se estaba antes de entrar: el mismo nivel, el mismo zoom y el mismo encuadre.
+    zoomEntrada.current = a.ze
+    viajarA(a.vista.z, a.foco, a.subfoco, a.vista.ox)
+    vista.current = { ...a.vista }
   }, [abierta, enfocar])
 
   /** Pulsar una categoría o una rama: entrar en ella o, si ya se está dentro, subir un nivel. */
