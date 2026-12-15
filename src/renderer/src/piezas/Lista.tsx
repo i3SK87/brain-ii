@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { Galaxia, Idea, Sintesis } from '@shared/tipos'
 import { normalizar, ordenPorFecha } from '@shared/galaxia'
 import { Campana, Chincheta } from './Iconos'
@@ -41,14 +41,21 @@ interface Props {
   alElegirUnion: (id: string) => void
 }
 
+/** El hueco de las notas sin categoría, al final de la lista. */
+const SIN = '__sin__'
+
 /**
- * Todas las notas en una lista, de la más nueva a la más vieja, por días; las
- * fijadas, arriba; y encima de todo, las uniones (15/12). Pulsar una la abre
- * en la tarjeta (o en su panel), como en la galaxia.
+ * La lista (15/12, él): arriba las categorías, cerradas, y debajo las uniones;
+ * pulsar una categoría despliega sus notas (fijadas primero, luego de la más nueva a la
+ * más vieja), que si no es todo muy largo. Al buscar, se abren solas las que
+ * tienen algo que coincide. Pulsar una nota o una unión la abre en la tarjeta
+ * (o en su panel), como en la red.
  */
 export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion }: Props): React.JSX.Element {
   const temas = useMemo(() => new Map(galaxia.temas.map((t) => [t.id, t])), [galaxia])
-  const grupos = useMemo(() => {
+  const [abiertas, setAbiertas] = useState<Set<string>>(() => new Set())
+  const buscando = consulta.trim() !== ''
+  const categorias = useMemo(() => {
     const q = normalizar(consulta.trim())
     const coincide = (i: Idea): boolean =>
       !q ||
@@ -58,16 +65,13 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
         const s = t?.subtemas.find((x) => x.id === i.subtemas[id])
         return !!t && (normalizar(t.nombre).includes(q) || (!!s && normalizar(s.nombre).includes(q)))
       })
-    const ideas = galaxia.ideas.filter(coincide).sort((a, b) => -ordenPorFecha(a, b))
-    const fuera: Array<{ nombre: string; ideas: Idea[] }> = []
-    const fijadas = ideas.filter((i) => i.fijada)
-    if (fijadas.length > 0) fuera.push({ nombre: 'Fijadas', ideas: fijadas })
-    for (const i of ideas.filter((x) => !x.fijada)) {
-      const nombre = nombreDia(i.fecha)
-      const ultimo = fuera.at(-1)
-      if (ultimo && ultimo.nombre === nombre) ultimo.ideas.push(i)
-      else fuera.push({ nombre, ideas: [i] })
-    }
+    const orden = (a: Idea, b: Idea): number => (a.fijada === b.fijada ? -ordenPorFecha(a, b) : a.fijada ? -1 : 1)
+    const fuera = galaxia.temas
+      .map((t) => ({ id: t.id, nombre: enFrase(t.nombre), color: t.color, ideas: galaxia.ideas.filter((i) => i.temas.includes(t.id) && coincide(i)).sort(orden) }))
+      .filter((c) => c.ideas.length > 0)
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+    const sueltas = galaxia.ideas.filter((i) => !i.temas.some((id) => temas.has(id)) && coincide(i)).sort(orden)
+    if (sueltas.length > 0) fuera.push({ id: SIN, nombre: 'Sin clasificar', color: '#5d5d66', ideas: sueltas })
     return fuera
   }, [galaxia, consulta, temas])
 
@@ -78,9 +82,87 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
       .sort((a, b) => (a.fecha < b.fecha ? 1 : -1))
   }, [galaxia, consulta])
 
+  const alternar = (id: string): void =>
+    setAbiertas((a) => {
+      const n = new Set(a)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
+
   return (
-    <div className="lista" role="region" aria-label="Todas las notas">
+    <div className="lista" role="region" aria-label="Categorías y uniones">
       <div className="lista-dentro">
+        {categorias.length === 0 && uniones.length === 0 && <p className="nada">{buscando ? `Nada con «${consulta.trim()}»` : 'Aún no hay notas.'}</p>}
+        {categorias.length > 0 && (
+          <section>
+            <h2>Categorías</h2>
+            <ul>
+              {categorias.map((c) => {
+                const desplegada = buscando || abiertas.has(c.id)
+                return (
+                  <li key={c.id}>
+                    <button type="button" className="categoria" aria-expanded={desplegada} onClick={() => alternar(c.id)}>
+                      <i className="punto" style={{ background: c.color }} />
+                      <span className="cuerpo">
+                        <span className="texto">{c.nombre}</span>
+                      </span>
+                      <span className="meta cuenta">{c.ideas.length}</span>
+                      <svg className={desplegada ? 'flecha abierta' : 'flecha'} width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                        <path d="M3.5 2 6.5 5 3.5 8" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </button>
+                    {desplegada && (
+                      <ul className="notas-de">
+                        {c.ideas.map((i) => {
+                          const suyos = i.temas.map((id) => temas.get(id)).filter((t) => !!t)
+                          const otras = suyos.filter((t) => t.id !== c.id)
+                          const pendienteAviso = i.aviso && !i.avisada
+                          return (
+                            <li key={i.id}>
+                              <button type="button" className={[sel === i.id ? 'elegida' : '', i.hecha ? 'hecha' : ''].join(' ').trim() || undefined} onClick={() => alElegir(i.id)}>
+                                <i className="punto" style={{ background: suyos[0]?.color ?? '#5d5d66' }} />
+                                <span className="cuerpo">
+                                  <span className={i.texto ? 'texto' : 'texto vacio'}>{i.texto || `Nota de voz · ${minutos(i.duracion ?? 0)}`}</span>
+                                  <span className="meta">
+                                    {nombreDia(i.fecha)} · {hora(i.fecha)}
+                                    {otras.length > 0 ? ` · también en ${otras.map((t) => enFrase(t.nombre)).join(', ')}` : ''}
+                                  </span>
+                                </span>
+                                <span className="marcas">
+                                  {i.audio && (
+                                    <svg width="12" height="11" viewBox="0 0 12 11" aria-label="Nota de voz">
+                                      <path d="M1 5.5h0M3.5 3v5M6 1v9M8.5 3.5v4M11 5v1" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                                    </svg>
+                                  )}
+                                  {pendienteAviso && (
+                                    <span aria-label="Con aviso" title="Con aviso">
+                                      <Campana />
+                                    </span>
+                                  )}
+                                  {i.fijada && (
+                                    <span className="estrella" aria-label="Fijada">
+                                      <Chincheta llena tam={12} />
+                                    </span>
+                                  )}
+                                  {i.hecha && (
+                                    <svg className="check" width="11" height="11" viewBox="0 0 11 11" aria-label="Hecha">
+                                      <path d="M2 5.7 4.3 8 9 3.2" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                                    </svg>
+                                  )}
+                                </span>
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
         {uniones.length > 0 && (
           <section>
             <h2>Uniones</h2>
@@ -104,55 +186,6 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
             </ul>
           </section>
         )}
-        {grupos.length === 0 && uniones.length === 0 && <p className="nada">{consulta.trim() ? `Nada con «${consulta.trim()}»` : 'Aún no hay notas.'}</p>}
-        {grupos.map((g) => (
-          <section key={g.nombre}>
-            <h2>{g.nombre}</h2>
-            <ul>
-              {g.ideas.map((i) => {
-                const suyos = i.temas.map((id) => temas.get(id)).filter((t) => !!t)
-                const pendienteAviso = i.aviso && !i.avisada
-                return (
-                  <li key={i.id}>
-                    <button type="button" className={[sel === i.id ? 'elegida' : '', i.hecha ? 'hecha' : ''].join(' ').trim() || undefined} onClick={() => alElegir(i.id)}>
-                      <i className="punto" style={{ background: suyos[0]?.color ?? '#5d5d66' }} />
-                      <span className="cuerpo">
-                        <span className={i.texto ? 'texto' : 'texto vacio'}>{i.texto || `Nota de voz · ${minutos(i.duracion ?? 0)}`}</span>
-                        <span className="meta">
-                          {g.nombre === 'Fijadas' ? `${nombreDia(i.fecha)} · ` : ''}
-                          {hora(i.fecha)}
-                          {suyos.length > 0 ? ` · ${suyos.map((t) => enFrase(t.nombre)).join(', ')}` : ' · sin clasificar'}
-                        </span>
-                      </span>
-                      <span className="marcas">
-                        {i.audio && (
-                          <svg width="12" height="11" viewBox="0 0 12 11" aria-label="Nota de voz">
-                            <path d="M1 5.5h0M3.5 3v5M6 1v9M8.5 3.5v4M11 5v1" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-                          </svg>
-                        )}
-                        {pendienteAviso && (
-                          <span aria-label="Con aviso" title="Con aviso">
-                            <Campana />
-                          </span>
-                        )}
-                        {i.fijada && (
-                          <span className="estrella" aria-label="Fijada">
-                            <Chincheta llena tam={12} />
-                          </span>
-                        )}
-                        {i.hecha && (
-                          <svg className="check" width="11" height="11" viewBox="0 0 11 11" aria-label="Hecha">
-                            <path d="M2 5.7 4.3 8 9 3.2" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
-                        )}
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-        ))}
       </div>
     </div>
   )

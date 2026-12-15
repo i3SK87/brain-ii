@@ -1512,7 +1512,7 @@ export function App(): React.JSX.Element {
             type="button"
             className={modo === 'lista' ? 'rueda abierta' : 'rueda'}
             title={modo === 'lista' ? 'Ver la red' : 'Ver la lista'}
-            aria-label={modo === 'lista' ? 'Ver la red' : 'Ver todas las notas en una lista'}
+            aria-label={modo === 'lista' ? 'Ver la red' : 'Ver las categorías y las uniones en una lista'}
             aria-pressed={modo === 'lista'}
             onClick={() => setModo((v) => (v === 'lista' ? 'galaxia' : 'lista'))}
           >

@@ -1,7 +1,7 @@
 {
   "name": "brain-ii",
   "productName": "BRAIN II",
-  "version": "0.39.5",
+  "version": "0.39.6",
   "description": "Ideas al vuelo con Ctrl+Shift+N (o de voz), ordenadas en una galaxia",
   "author": "okli2",
   "private": true,

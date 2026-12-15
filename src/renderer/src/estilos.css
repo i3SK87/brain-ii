@@ -293,6 +293,12 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .lista .marcas { flex: none; display: flex; align-items: center; gap: 8px; margin-top: 3px; color: var(--claro); }
 .lista .marcas .estrella { color: #f0c674; display: inline-flex; }
 .lista .marcas .check { color: #6fd08c; }
+.lista li button.categoria { align-items: center; }
+.lista li button.categoria .punto { margin-top: 0; }
+.lista .cuenta { flex: none; }
+.lista .flecha { flex: none; color: var(--apagado); }
+.lista .flecha.abierta { transform: rotate(90deg); }
+.lista .notas-de { margin: 0 0 6px 18px; padding-left: 4px; border-left: 1px solid var(--borde); }
 .lista .nada { margin: 40px 0; text-align: center; font: 400 12px var(--mono); color: var(--apagado); }
 .zoom[hidden] { display: none; }
 
