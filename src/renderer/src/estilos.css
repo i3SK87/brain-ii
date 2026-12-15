@@ -526,3 +526,19 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .menu-tema button.peligro { color: var(--aviso); }
 .menu-tema .menu-nota { padding: 4px 8px 4px; font-size: 11px; line-height: 1.45; color: var(--apagado); }
 .menu-tema .menu-nota.aviso { color: var(--aviso); }
+/* La bandejita del cuadro de apuntar (15/12, él): arriba lo de siempre, debajo lo menos usado.
+   Abierta, la nota pierde alto para que el cuadro no crezca. */
+.cuadro .pie .estado { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cuadro .mas { flex: none; width: 22px; height: 22px; display: grid; place-items: center; margin-left: -8px; padding: 0; background: transparent; color: var(--apagado); border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
+.cuadro .mas:hover { color: var(--texto); border-color: var(--borde); }
+.cuadro .mas:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
+.cuadro .mas svg { transition: transform .15s ease-out; }
+.cuadro .mas.abierta svg { transform: rotate(180deg); }
+.cuadro .mas-opciones { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 16px 10px 24px; font: 400 11px var(--mono); color: var(--apagado); }
+.cuadro .mas-opciones .seguir { height: 24px; display: flex; align-items: center; gap: 8px; padding: 0 5px 0 10px; background: transparent; color: var(--claro); border: 1px solid var(--borde); border-radius: 7px; font: 600 11px var(--mono); cursor: pointer; }
+.cuadro .mas-opciones .seguir:hover:not(:disabled) { color: var(--texto); border-color: #4a4a52; }
+.cuadro .mas-opciones .seguir:disabled { color: var(--apagado); cursor: default; }
+.cuadro .mas-opciones .seguir:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
+.cuadro .mas-opciones kbd { padding: 1px 5px; }
+.cuadro textarea.con-mas { height: 98px; }
+.cuadro textarea.con-recordatorio.con-mas { height: 60px; }
