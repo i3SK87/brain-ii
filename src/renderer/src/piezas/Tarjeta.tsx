@@ -39,6 +39,8 @@ interface Props {
   alVer: (id: string) => void
   /** Con el ratón (o el foco) en una nota unida: su nodo brilla más en la galaxia; null al salir. */
   alEncender?: (id: string | null) => void
+  /** En la vista de lista no hay nodos: se pulsa una nota. */
+  enLista?: boolean
   /** La red: sus hilos y lo que propone Claude al expandirla. */
   red: {
     hilos: Array<{ otra: Idea; motivo: string; color: string }>
@@ -57,7 +59,7 @@ interface Props {
 const HILOS_VISIBLES = 4
 
 /** La tarjeta de abajo a la derecha: la idea elegida, con Editar y Borrar. */
-export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, red }: Props): React.JSX.Element | null {
+export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, enLista, red }: Props): React.JSX.Element | null {
   /** Enseñar todos los hilos, no solo los primeros. */
   const [todos, setTodos] = useState(false)
   /** Aceptando una propuesta: no se puede pulsar otra a la vez. */
@@ -98,7 +100,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
     if (!hayIdeas) return null
     return (
       <div className="tarjeta vacia">
-        <span className="pista">Pulsa un nodo para leerlo</span>
+        <span className="pista">{enLista ? 'Pulsa una nota para leerla' : 'Pulsa un nodo para leerlo'}</span>
       </div>
     )
   }

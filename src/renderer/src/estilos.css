@@ -29,7 +29,8 @@ body { margin: 0; background: var(--fondo); color: var(--texto); font-family: va
 .pinchable { cursor: pointer; }
 .pinchable:focus { outline: none; }
 .pinchable:focus-visible circle.punto { stroke: var(--texto); stroke-width: 1; }
-.rotulo-tema { font: 600 11px var(--mono); letter-spacing: .14em; }
+.rotulo-tema { font: 600 11px var(--mono); letter-spacing: .14em; paint-order: stroke; stroke: #0b0b0d; stroke-width: 4px; stroke-linejoin: round; }
+.rotulo-tema.hueco { stroke: none; }
 .galaxia > svg { cursor: grab; touch-action: none; }
 .galaxia > svg.arrastrando, .galaxia > svg.arrastrando .pinchable { cursor: grabbing; }
 
@@ -460,7 +461,13 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .ajustes .elegir-modelo { flex: none; height: 28px; padding: 0 8px; background: #1a1a1f; border: 1px solid var(--borde); border-radius: 7px; color: var(--texto); font: 400 11px var(--mono); cursor: pointer; }
 .ajustes .elegir-modelo:hover { border-color: #4a4a52; }
 .ajustes .elegir-modelo:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
-@media (max-width: 760px) { .medidor-uso { display: none; } }
+/* Estrecha: solo la franja de 5 horas, en cifra; y muy estrecha, nada (está en Ajustes). */
+@media (max-width: 760px) {
+  .medidor-uso { padding: 0 10px; }
+  .medidor-uso .franja + .franja, .medidor-uso .barra-uso { display: none; }
+  .medidor-uso .franja { grid-template-columns: auto auto; gap: 6px; }
+}
+@media (max-width: 380px) { .medidor-uso { display: none; } }
 /* La bienvenida: lo que hace falta para que la red crezca sola, y los pasos para instalar Claude Code. */
 .fondo-bienvenida { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; background: rgba(5, 5, 7, .72); }
 .bienvenida { width: min(600px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 26px 28px 22px; background: var(--panel); border: 1px solid #34343c; border-radius: 14px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 80px rgba(0, 0, 0, .6); user-select: text; }

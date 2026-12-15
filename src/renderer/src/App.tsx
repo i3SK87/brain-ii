@@ -215,8 +215,10 @@ export function App(): React.JSX.Element {
   const vista = useRef({ z: 1, ox: 0, oy: 0 })
   /** El tamaño de la ventana manda en la lupa y en el zoom de partida (`vista.z` va respecto a este). */
   const [{ lupa, base }, setMedidas] = useState(() => medidas(window.innerWidth, window.innerHeight))
+  /** Lo más que se puede acercar la red entera sin que un rótulo se salga por los lados (en ventanas estrechas). */
+  const [tope, setTope] = useState(Infinity)
   const zoomBase = useRef(base)
-  zoomBase.current = base
+  zoomBase.current = Math.max(0.6, Math.min(base, tope))
   const camara = useRef<Camara>(CAMARA_NORMAL)
   /** Si la cámara va de camino a un tema (o fuera de él): desde dónde y desde cuándo. */
   const viajeCamara = useRef<{ desde: Camara; t0: number } | null>(null)
@@ -609,6 +611,41 @@ export function App(): React.JSX.Element {
     [objetivo, repintar]
   )
 
+  // Con la red entera a la vista, si un rótulo se sale por los lados (ventanas estrechas), se aleja lo
+  // justo. Se mide al cambiar la red o la ventana, en unas pocas pasadas: los rótulos no encogen con el zoom.
+  useEffect(() => {
+    if (modo !== 'galaxia' || foco) return
+    let vueltas = 0
+    let reloj = 0
+    const medir = (): void => {
+      const svg = lienzo.current
+      const v = vista.current
+      if (!svg || estado.current.foco || v.z !== 1 || v.ox !== 0 || v.oy !== 0) return
+      if (viajeCamara.current) {
+        reloj = window.setTimeout(medir, 400)
+        return
+      }
+      const r = svg.getBoundingClientRect()
+      const esc = Math.min(r.width / ANCHO, r.height / ALTO)
+      const x0 = r.left + (r.width - ANCHO * esc) / 2
+      let izq = Infinity
+      let der = -Infinity
+      svg.querySelectorAll('.rotulo-tema:not(.hueco), .rotulo-sintesis, circle.punto').forEach((el) => {
+        const b = el.getBoundingClientRect()
+        if (!b.width) return
+        izq = Math.min(izq, (b.left - x0) / esc)
+        der = Math.max(der, (b.right - x0) / esc)
+      })
+      if (!Number.isFinite(izq)) return
+      const f = (ANCHO / 2 - 16 / esc) / Math.max(CX - izq, der - CX)
+      const z = camara.current.z
+      if (f < 0.99 || (f > 1.04 && z < base)) setTope(z * f)
+      if (++vueltas < 3) reloj = window.setTimeout(medir, 900)
+    }
+    reloj = window.setTimeout(medir, 700)
+    return () => window.clearTimeout(reloj)
+  }, [galaxia, base, lupa, modo, foco])
+
   /** Encuadrar: vuelta a la galaxia entera, también desde dentro de un tema (lo sale). */
   const encuadrar = useCallback(() => enfocar(null), [enfocar])
 
@@ -936,7 +973,8 @@ export function App(): React.JSX.Element {
             <g transform={`translate(${x.x.toFixed(1)} ${x.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}>
               <circle r={30} fill="#ffffff" fillOpacity={0} />
               <circle r={3} fill={x.color} fillOpacity={0.6} />
-              <text y={-16} fill={x.color} textAnchor="middle" className="rotulo-tema">
+              {/* Invisible: para que el nombre se siga pudiendo pulsar; el que se ve va encima de las notas. */}
+              <text y={-16} fill="transparent" textAnchor="middle" className="rotulo-tema hueco" aria-hidden="true">
                 {x.nombre.toLocaleUpperCase('es-ES')}
               </text>
             </g>
@@ -972,6 +1010,22 @@ export function App(): React.JSX.Element {
             {sel === n.id && <circle r={9} fill="none" stroke="#e6e6ea" strokeWidth={1.2} />}
           </g>
         ))}
+        {/* Los nombres de los temas, encima de sus notas: que ninguna los tape al girar. */}
+        <g aria-hidden="true" style={{ pointerEvents: 'none' }}>
+          {esc.temas.map((x) => (
+            <text
+              key={x.id}
+              transform={`translate(${x.x.toFixed(1)} ${x.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
+              y={-16}
+              fill={x.color}
+              textAnchor="middle"
+              className="rotulo-tema"
+              style={{ opacity: x.o, transition: 'opacity .6s ease' }}
+            >
+              {x.nombre.toLocaleUpperCase('es-ES')}
+            </text>
+          ))}
+        </g>
         {/* Ideas esperando en otras notas: puntitos tenues alrededor. */}
         {brotes.map((b) => (
           <circle key={b.clave} cx={b.x} cy={b.y} r={1.8 * lupa} fill={b.color} style={{ opacity: 0.55 * Math.min(1, b.o) }} aria-hidden="true" />
@@ -1291,6 +1345,7 @@ export function App(): React.JSX.Element {
           parecida={parecida}
           alVer={setSel}
           alEncender={setEncendida}
+          enLista={modo === 'lista'}
           red={{
             hilos: ideaSel
               ? hilosDe(galaxia, ideaSel.id).map((h) => {
