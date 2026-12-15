@@ -2,7 +2,10 @@
  * Traerse la versión nueva sin salir de BRAIN II, como GG, BONK y CLAC.
  *
  * 20 segundos después de abrir se mira si en las releases de
- * `github.com/i3SK87/brain-ii` hay una más nueva. Si la hay, sale un botón en la
+ * `github.com/i3SK87/brain-ii` hay una más nueva. Solo al arrancar (al abrirla o
+ * al entrar en Windows): lo eligió él (15/12). Como al entrar en Windows arranca
+ * escondida en la bandeja, si la hay sale además una notificación de Windows;
+ * pulsarla abre BRAIN II con el botón. Si la hay, sale un botón en la
  * cabecera, y **la descarga no empieza hasta que se pulsa**. Bajada, otro botón
  * reinicia; si no se pulsa, se instala sola al salir.
  *
@@ -34,7 +37,7 @@ function legible(error: unknown): string {
   return 'No se ha podido actualizar.'
 }
 
-export function iniciarActualizaciones(notificar: (e: EstadoActualizacion) => void): void {
+export function iniciarActualizaciones(notificar: (e: EstadoActualizacion) => void, alHaberNueva: (version: string) => void = () => {}): void {
   avisar = notificar
   // Sin empaquetar no hay nada que actualizar ni «app-update.yml» que leer. En Linux
   // solo se actualiza sola el AppImage: el .deb se actualiza bajando el nuevo.
@@ -44,7 +47,10 @@ export function iniciarActualizaciones(notificar: (e: EstadoActualizacion) => vo
   autoUpdater.autoInstallOnAppQuit = true
 
   autoUpdater.on('update-not-available', () => poner({ fase: 'ociosa', version: null, porcentaje: 0, mensaje: null }))
-  autoUpdater.on('update-available', (info) => poner({ fase: 'disponible', version: info.version, porcentaje: 0, mensaje: null }))
+  autoUpdater.on('update-available', (info) => {
+    poner({ fase: 'disponible', version: info.version, porcentaje: 0, mensaje: null })
+    alHaberNueva(info.version)
+  })
   autoUpdater.on('download-progress', (p) => poner({ fase: 'descargando', porcentaje: Math.min(100, Math.round(p.percent)) }))
   autoUpdater.on('update-downloaded', (info) => poner({ fase: 'lista', version: info.version, porcentaje: 100, mensaje: null }))
   autoUpdater.on('error', (error) => {

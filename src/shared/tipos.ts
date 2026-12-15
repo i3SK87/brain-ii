@@ -113,6 +113,8 @@ export interface Galaxia {
   sintesis?: Sintesis[]
   /** Las líneas doradas entre uniones que tienen que ver. */
   enlaces?: EnlaceUnion[]
+  /** Las ramas devueltas a su categoría a mano: las notas de cada una, separadas por comas y en orden. */
+  fundidas?: string[]
   /** El título corto de cada nota larga (por id), resumido por Claude: cabe entero, sin «…». */
   titulos?: Record<string, string>
   /** Lo que Claude propone para cada nota (por id), esperando a que se acepte o descarte. */

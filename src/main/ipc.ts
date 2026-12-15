@@ -727,6 +727,10 @@ export function registrarIpc(
     trasGuardar()
     return n
   })
+  manejar('temas:borrarSubtema', (temaId: string, subId: string | null, notas: string[]) => {
+    almacen.borrarSubtema(String(temaId), subId ? String(subId) : null, Array.isArray(notas) ? notas.map(String) : [])
+    cambio()
+  })
   manejar('papelera:ver', () => almacen.verPapelera())
   manejar('papelera:recuperar', (ids: string[]) => {
     const vueltas = almacen.recuperar(Array.isArray(ids) ? ids.map(String) : [])

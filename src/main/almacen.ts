@@ -259,6 +259,9 @@ export class Almacen {
   private readonly rutaDescartadas: string
   private enlaces: Enlaces = { firma: '', enlaces: [], cumbres: {} }
   private readonly rutaEnlaces: string
+  /** Las ramas devueltas a su categoría (ver `Galaxia.fundidas`). */
+  private fundidas: string[] = []
+  private readonly rutaFundidas: string
   /**
    * Lo que la red tiene pendiente de una nota que ha cambiado: revisar sus
    * hilos (al editarla o reclasificarla) y volver a pensar sus propuestas (si
@@ -283,6 +286,7 @@ export class Almacen {
     this.rutaDescartadas = join(raiz, 'uniones-descartadas.json')
     this.rutaPorRevisar = join(raiz, 'red-por-revisar.json')
     this.rutaEnlaces = join(raiz, 'enlaces.json')
+    this.rutaFundidas = join(raiz, 'ramas-fundidas.json')
     this.rutaTitulos = join(raiz, 'titulos.json')
     this.carpetaPapelera = join(raiz, 'papelera')
     this.rutaPapelera = join(raiz, 'papelera.json')
@@ -363,6 +367,8 @@ export class Almacen {
         ? [{ ...(typeof x.id === 'string' ? { id: x.id } : {}), de: x.de.map(String), titulo: String(x.titulo ?? ''), texto: String(x.texto ?? ''), ...(Array.isArray(x.uniones) ? { uniones: x.uniones.map(String) } : {}) }]
         : []
     })
+    const fu = leerJson<unknown>(this.rutaFundidas, [])
+    this.fundidas = Array.isArray(fu) ? fu.filter((x): x is string => typeof x === 'string') : []
     const en = leerJson<Partial<Enlaces>>(this.rutaEnlaces, {})
     this.enlaces = {
       firma: typeof en.firma === 'string' ? en.firma : '',
@@ -404,6 +410,7 @@ export class Almacen {
       hilos: this.hilos,
       sintesis: [...this.sintesis.values()],
       enlaces: this.enlacesVivos(),
+      fundidas: [...this.fundidas],
       propuestas: Object.fromEntries(this.propuestas),
       titulos: Object.fromEntries([...this.titulos].filter(([id, t]) => this.ideas.get(id)?.texto === t.de).map(([id, t]) => [id, t.titulo]))
     })
@@ -1067,6 +1074,33 @@ export class Almacen {
     this.quitarTemasVacios()
     this.alCambiarNota()
     return n
+  }
+
+  /**
+   * Borrar una subcategoría desde su rama (15/12, él: opción a): sus notas se
+   * quedan en la categoría, solo pierden la subcategoría, y la rama vuelve a la
+   * categoría. Si sus notas cambian (entra o sale alguna de la línea), puede
+   * volver a salir: es otra rama. Sin subcategoría (`subId` null), solo vuelve.
+   */
+  borrarSubtema(temaId: string, subId: string | null, notasRama: string[]): void {
+    const tema = this.temas.find((t) => t.id === temaId)
+    if (!tema) throw new Error('Esa categoría ya no existe.')
+    if (subId) {
+      for (const idea of [...this.ideas.values()]) {
+        if (idea.subtemas[temaId] !== subId) continue
+        const nueva: Idea = { ...idea, subtemas: { ...idea.subtemas } }
+        delete nueva.subtemas[temaId]
+        this.escribirIdea(nueva)
+      }
+      this.temas = this.temas.map((t) => (t.id === temaId ? { ...t, subtemas: t.subtemas.filter((s) => s.id !== subId) } : t))
+      this.guardarTemas()
+    }
+    const clave = [...notasRama].sort().join(',')
+    if (clave && !this.fundidas.includes(clave)) {
+      // Solo las de notas que siguen: las viejas no se acumulan.
+      this.fundidas = [...this.fundidas.filter((f) => f.split(',').every((id) => this.ideas.has(id))), clave]
+      escribir(this.rutaFundidas, JSON.stringify(this.fundidas, null, 2) + '\n')
+    }
   }
 
   /** Lo que hay en la papelera, lo último borrado primero. */

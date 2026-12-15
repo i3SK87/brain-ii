@@ -43,13 +43,12 @@ const RADIO_CUMULO = 100
 const APERTURA = 1.1
 /** Lo más cerca del centro que puede quedar una idea de dos temas. */
 const MEDIO_MINIMO = 220
-/** Las notas que necesita una subcategoría para salir en rama (15/12); y las que tienen que quedar en su categoría. */
-export const RAMA_MINIMA = 4
-const RAMA_RESTO = 2
-/** Ramas como mucho por categoría: las de más notas. */
-const RAMAS_POR_TEMA = 3
-/** Hacia dónde sale cada rama, respecto a «hacia fuera» de la red (por fuera quedan las uniones). */
-const RAMA_ANGULOS = [0.85, -0.85, 1.75]
+/** Hacia dónde sale cada rama, respecto a «hacia fuera» de la red (por fuera quedan las uniones): a un lado y a otro, abriéndose. */
+const RAMA_ANGULOS = [0.85, -0.85, 1.6, -1.6, 2.35, -2.35]
+/** Cuánto se abren las notas de cada grupo con el zoom (15/12, él: «que los nodos se sientan más espaciados»): nada de lejos, casi el doble al entrar en un tema. */
+export function aireDe(zoom: number): number {
+  return 1 + 0.9 * Math.min(1, Math.max(0, (zoom - 1) / (ZOOM_ENTRAR - 1)))
+}
 
 export const ZOOM_TEMA = 2.4
 /** El zoom al entrar en un tema (15/12, él: «quiero que haya más zoom»; antes, ZOOM_TEMA). */
@@ -86,6 +85,8 @@ export interface Reloj {
   fases: Record<string, number>
   /** Cuánto está abierto cada tema, de 0 a 1. */
   abiertos: Record<string, number>
+  /** El reloj del vaivén de los temas: se para con el ratón encima de un nodo (sin él, `t`). */
+  mov?: number
 }
 
 export const RELOJ_CERO: Reloj = { t: 0, giro: 0, fases: {}, abiertos: {} }
@@ -125,9 +126,13 @@ export interface IdeaEnEscena extends Punto {
 
 /** Una subcategoría con bastantes notas, separada de su categoría como un cúmulo propio (15/12). */
 export interface RamaEnEscena extends Punto {
-  /** «tema/subtema». */
+  /** «tema/la nota más antigua de la rama». */
   id: string
   tema: string
+  /** La subcategoría que la nombra (null si la nombra el título de una nota). */
+  sub: string | null
+  /** Sus notas: al devolverla a su categoría, se recuerda por ellas. */
+  notas: string[]
   nombre: string
   color: string
   o: number
@@ -258,7 +263,7 @@ export function anclaTema(galaxia: Galaxia, id: string, reloj: Reloj): Punto | n
   const i = galaxia.temas.findIndex((x) => x.id === id)
   if (i < 0) return null
   const c = centrosTemas(galaxia.temas.length)[i]
-  return proyectar(mecer(c, i, reloj.t), reloj.giro, escalaParaCaber(galaxia.temas.length))
+  return proyectar(mecer(c, i, reloj.mov ?? reloj.t), reloj.giro, escalaParaCaber(galaxia.temas.length))
 }
 
 /** De un punto de la pantalla al lienzo sin cámara, y al revés. */
@@ -275,6 +280,8 @@ export interface Entrada {
   llegadas: Record<string, Llegada>
   /** Si hay búsqueda, las ideas que coinciden; las demás se apagan. */
   resaltar?: Set<string> | null
+  /** El zoom respecto a la vista normal (la ventana tiene el suyo de base): abre las notas de cerca. */
+  zoomRelativo?: number
 }
 
 /**
@@ -284,24 +291,59 @@ export interface Entrada {
 interface Dispuestas {
   ideas: { idea: Idea; p: Punto; rama?: string }[]
   alcance: number
-  ramas: { id: string; sub: string; centro: Punto; fijo: Punto; alcance: number }[]
+  ramas: { id: string; sub: string; nucleo: string; notas: string[]; centro: Punto; fijo: Punto; alcance: number }[]
 }
 
-/** Las subcategorías de un tema que salen en rama, con sus notas: las de más notas, si dejan algo en el tema. */
-export function ramasDe(suyas: Idea[], temaId: string): { sub: string; ideas: Idea[] }[] {
-  const porSub = new Map<string, Idea[]>()
-  for (const i of suyas) {
-    const s = i.subtemas[temaId]
-    if (s) porSub.set(s, [...(porSub.get(s) ?? []), i])
+export interface RamaDe {
+  /** «tema/la nota más antigua de la rama»: no cambia mientras siga esa nota. */
+  id: string
+  /** La subcategoría que más se repite entre sus notas ('' si ninguna tiene). */
+  sub: string
+  /** La nota con más hilos: su título nombra la rama si no hay subcategoría. */
+  nucleo: string
+  ideas: Idea[]
+}
+
+/**
+ * Las ramas de una categoría, sin números fijos (15/12, él: «definir es
+ * limitar»): «líneas que no se tocan». Cada grupo de notas unidas por hilos es
+ * una línea de pensamiento; si la categoría tiene dos o más que no se tocan,
+ * salen en rama, y las sueltas (sin hilos) se quedan en la categoría. Sin
+ * sueltas, la línea mayor se queda como categoría. Las devueltas a mano
+ * (`fundidas`) se quedan dentro.
+ */
+export function ramasDe(suyas: Idea[], temaId: string, hilos: { a: string; b: string }[] = [], fundidas: string[] = []): RamaDe[] {
+  const ids = new Set(suyas.map((i) => i.id))
+  const padre = new Map([...ids].map((id) => [id, id]))
+  const raiz = (x: string): string => {
+    while (padre.get(x) !== x) x = padre.get(x)!
+    return x
   }
-  const fuera: { sub: string; ideas: Idea[] }[] = []
-  let quedan = suyas.length
-  for (const [sub, ideas] of [...porSub].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1))) {
-    if (ideas.length < RAMA_MINIMA || fuera.length >= RAMAS_POR_TEMA || quedan - ideas.length < RAMA_RESTO) continue
-    fuera.push({ sub, ideas })
-    quedan -= ideas.length
+  const grado = new Map<string, number>()
+  for (const h of hilos) {
+    if (!ids.has(h.a) || !ids.has(h.b) || h.a === h.b) continue
+    padre.set(raiz(h.a), raiz(h.b))
+    grado.set(h.a, (grado.get(h.a) ?? 0) + 1)
+    grado.set(h.b, (grado.get(h.b) ?? 0) + 1)
   }
-  return fuera
+  const grupos = new Map<string, Idea[]>()
+  for (const i of suyas) grupos.set(raiz(i.id), [...(grupos.get(raiz(i.id)) ?? []), i])
+  const fuera = new Set(fundidas)
+  const clave = (g: Idea[]): string => g.map((i) => i.id).sort().join(',')
+  const lineas = [...grupos.values()]
+    .filter((g) => g.length >= 2 && !fuera.has(clave(g)))
+    .map((g) => [...g].sort((a, b) => (a.id < b.id ? -1 : 1)))
+    .sort((a, b) => b.length - a.length || (a[0].id < b[0].id ? -1 : 1))
+  if (lineas.length < 2) return []
+  const enLinea = lineas.reduce((n, l) => n + l.length, 0)
+  const salen = enLinea === suyas.length ? lineas.slice(1) : lineas
+  return salen.map((l) => {
+    const cuenta = new Map<string, number>()
+    for (const i of l) if (i.subtemas[temaId]) cuenta.set(i.subtemas[temaId], (cuenta.get(i.subtemas[temaId]) ?? 0) + 1)
+    const sub = [...cuenta].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0] ?? ''
+    const nucleo = [...l].sort((a, b) => (grado.get(b.id) ?? 0) - (grado.get(a.id) ?? 0) || (a.id < b.id ? -1 : 1))[0].id
+    return { id: `${temaId}/${l[0].id}`, sub, nucleo, ideas: l }
+  })
 }
 
 /** `n` ideas en anillos alrededor de `centro`, girando con la fase de su tema. */
@@ -319,15 +361,15 @@ function enAnillos(lista: Idea[], centro: Punto, r0: number, paso: number, fase:
   return { ideas, alcance: (an.at(-1)?.r ?? 0) * abre + 8 }
 }
 
-function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, reloj: Reloj): Dispuestas {
+function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, reloj: Reloj, aire: number): Dispuestas {
   const validos = new Set(galaxia.temas.map((x) => x.id))
   const suyas = [...galaxia.ideas].sort(ordenPorFecha).filter((i) => {
     const v = i.temas.filter((id) => validos.has(id))
     return v.length === 1 && v[0] === temaId
   })
-  const fase = reloj.fases[temaId] ?? reloj.t
-  const abre = 1 + APERTURA * (reloj.abiertos[temaId] ?? 0)
-  const enRama = ramasDe(suyas, temaId)
+  const fase = reloj.fases[temaId] ?? reloj.mov ?? reloj.t
+  const abre = (1 + APERTURA * (reloj.abiertos[temaId] ?? 0)) * aire
+  const enRama = ramasDe(suyas, temaId, galaxia.hilos ?? [], galaxia.fundidas ?? [])
   const aparte = new Set(enRama.flatMap((r) => r.ideas.map((i) => i.id)))
   const centro = enAnillos(suyas.filter((i) => !aparte.has(i.id)), base, 42, 20, fase, abre)
   const alcance = Math.max(30, centro.alcance)
@@ -336,14 +378,15 @@ function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, 
   // Hacia fuera de la red, desde su tema: las ramas salen a los lados; por fuera del todo, las uniones.
   const fuera = Math.atan2(quieto.y, quieto.x)
   enRama.forEach((r, k) => {
-    const id = `${temaId}/${r.sub}`
     const suAlcance = Math.max(22, (anillos(r.ideas.length, 32, 20).at(-1)?.r ?? 0) * abre + 8)
-    const d = alcance + 34 + suAlcance
-    const a = fuera + RAMA_ANGULOS[k]
+    // Pasadas las seis direcciones, otra vuelta más lejos.
+    const vuelta = Math.floor(k / RAMA_ANGULOS.length)
+    const d = alcance + 48 * aire + suAlcance + vuelta * (2 * suAlcance + 40)
+    const a = fuera + RAMA_ANGULOS[k % RAMA_ANGULOS.length] + vuelta * 0.4
     const c = { x: base.x + Math.cos(a) * d, y: base.y + Math.sin(a) * d }
-    const puestas = enAnillos(r.ideas, c, 32, 20, fase, abre, id)
+    const puestas = enAnillos(r.ideas, c, 32, 20, fase, abre, r.id)
     ideas.push(...puestas.ideas)
-    ramas.push({ id, sub: r.sub, centro: c, fijo: { x: quieto.x + Math.cos(a) * d, y: quieto.y + Math.sin(a) * d }, alcance: suAlcance })
+    ramas.push({ id: r.id, sub: r.sub, nucleo: r.nucleo, notas: r.ideas.map((i) => i.id), centro: c, fijo: { x: quieto.x + Math.cos(a) * d, y: quieto.y + Math.sin(a) * d }, alcance: suAlcance })
   })
   return { ideas, alcance, ramas }
 }
@@ -351,7 +394,7 @@ function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, 
 /** Lo que brilla una idea hecha, respecto a las demás. */
 export const APAGADA = 0.3
 
-export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Entrada): Escena {
+export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomRelativo }: Entrada): Escena {
   const { t } = reloj
   const k = escalaParaCaber(galaxia.temas.length)
   const pantalla = (p: Punto): Punto => {
@@ -362,7 +405,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
 
   const indice = new Map(galaxia.temas.map((x, i) => [x.id, i]))
   const quietos = centrosTemas(galaxia.temas.length)
-  const centros = quietos.map((c, j) => mecer(c, j, t))
+  const centros = quietos.map((c, j) => mecer(c, j, reloj.mov ?? t))
   const enPlano = new Map(galaxia.temas.map((x, j) => [x.id, centros[j]]))
   const enPantalla = new Map(galaxia.temas.map((x, j) => [x.id, pantalla(centros[j])]))
   const dentro = (temas: string[]): boolean => !foco || temas.includes(foco)
@@ -371,7 +414,8 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
   const ideas: IdeaEnEscena[] = []
   const lineas: Linea[] = []
   const radioTema = new Map<string, number>()
-  const ramasPuestas: { id: string; tema: string; sub: string; centro: Punto; fijo: Punto; radio: number }[] = []
+  const ramasPuestas: { id: string; tema: string; sub: string; nucleo: string; notas: string[]; centro: Punto; fijo: Punto; radio: number }[] = []
+  const aire = aireDe(zoomRelativo ?? camara.z)
 
   /** Una idea en su órbita, unida a sus temas: la pone en escena, con su viaje si acaba de clasificarse. */
   const colocar = (idea: Idea, temasValidos: string[], orbita: Punto, rama?: { id: string; centro: Punto }): void => {
@@ -397,11 +441,11 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
   const ordenadas = [...galaxia.ideas].sort(ordenPorFecha)
   const validosDe = (i: Idea): string[] => i.temas.filter((id) => indice.has(id))
   for (const tema of galaxia.temas) {
-    const d = disponer(galaxia, tema.id, enPlano.get(tema.id)!, quietos[indice.get(tema.id)!], reloj)
+    const d = disponer(galaxia, tema.id, enPlano.get(tema.id)!, quietos[indice.get(tema.id)!], reloj, aire)
     const centros = new Map(d.ramas.map((r) => [r.id, pantalla(r.centro)]))
     for (const { idea, p, rama } of d.ideas) colocar(idea, [tema.id], pantalla(p), rama ? { id: rama, centro: centros.get(rama)! } : undefined)
     radioTema.set(tema.id, d.alcance * aPantalla)
-    for (const r of d.ramas) ramasPuestas.push({ id: r.id, tema: tema.id, sub: r.sub, centro: centros.get(r.id)!, fijo: pantalla(r.fijo), radio: r.alcance * aPantalla })
+    for (const r of d.ramas) ramasPuestas.push({ id: r.id, tema: tema.id, sub: r.sub, nucleo: r.nucleo, notas: r.notas, centro: centros.get(r.id)!, fijo: pantalla(r.fijo), radio: r.alcance * aPantalla })
   }
 
   // Las de dos temas, entre los dos.
@@ -420,7 +464,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
     const abre = 1 + APERTURA * Math.max(...v.map((id) => reloj.abiertos[id] ?? 0))
     const r0 = 22 + (mixtas % 2) * 8
     const r = r0 * abre
-    const a = mixtas * 2.399 + (reloj.fases[v[0]] ?? t) * GIRO_CUMULO
+    const a = mixtas * 2.399 + (reloj.fases[v[0]] ?? reloj.mov ?? t) * GIRO_CUMULO
     mixtas++
     colocar(idea, v, pantalla({ x: base.x + Math.cos(a) * r, y: base.y + Math.sin(a) * r }))
   }
@@ -454,7 +498,9 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar }: Ent
   const ramas: RamaEnEscena[] = ramasPuestas.map((r) => {
     const t = temas.find((x) => x.id === r.tema)!
     const tema = galaxia.temas[indice.get(r.tema)!]
-    return { id: r.id, tema: r.tema, nombre: tema.subtemas.find((s) => s.id === r.sub)?.nombre ?? r.sub, color: t.color, o: t.o, radio: r.radio, fijo: r.fijo, desde: { x: t.x, y: t.y }, ...r.centro }
+    // Sin subcategoría, la nombra el título corto de su nota con más hilos.
+    const nombre = tema.subtemas.find((s) => s.id === r.sub)?.nombre ?? galaxia.titulos?.[r.nucleo] ?? galaxia.ideas.find((i) => i.id === r.nucleo)?.texto.slice(0, 24) ?? tema.nombre
+    return { id: r.id, tema: r.tema, sub: r.sub || null, notas: r.notas, nombre, color: t.color, o: t.o, radio: r.radio, fijo: r.fijo, desde: { x: t.x, y: t.y }, ...r.centro }
   })
 
   const sol = pantalla({ x: 0, y: 0 })

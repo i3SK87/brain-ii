@@ -47,7 +47,9 @@ const api = {
   },
   temas: {
     /** Borra la categoría: sus notas van a la papelera (las que están en otra, se quedan). Devuelve cuántas. */
-    borrar: (id: string) => llamar<number>('temas:borrar', id)
+    borrar: (id: string) => llamar<number>('temas:borrar', id),
+    /** Desde una rama: sus notas pierden esa subcategoría (null: ninguna) y la rama vuelve a la categoría. */
+    borrarSubtema: (temaId: string, subId: string | null, notas: string[]) => llamar<void>('temas:borrarSubtema', temaId, subId, notas)
   },
   papelera: {
     ver: () => llamar<EnPapelera[]>('papelera:ver'),

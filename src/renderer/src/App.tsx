@@ -24,6 +24,7 @@ import {
   type Camara,
   type Escena,
   type IdeaEnEscena,
+  type RamaEnEscena,
   type Llegada,
   type Punto,
   type Reloj
@@ -189,7 +190,8 @@ export function App(): React.JSX.Element {
   const [papelera, setPapelera] = useState(false)
   const cerrarPapelera = useCallback(() => setPapelera(false), [])
   /** El menú del clic derecho en una categoría: dónde sale y si ya se pulsó «Borrar» una vez. */
-  const [menuTema, setMenuTema] = useState<{ id: string; x: number; y: number; confirmar: boolean } | null>(null)
+  /** El menú de una categoría o, con `rama`, el de una de sus ramas. */
+  const [menuTema, setMenuTema] = useState<{ id: string; x: number; y: number; confirmar: boolean; rama?: string } | null>(null)
   const [errorMenu, setErrorMenu] = useState<string | null>(null)
   const menu = useRef<HTMLDivElement>(null)
   const [sel, setSel] = useState<string | null>(null)
@@ -223,8 +225,21 @@ export function App(): React.JSX.Element {
   const [{ lupa, base }, setMedidas] = useState(() => medidas(window.innerWidth, window.innerHeight))
   /** Lo más que se puede acercar la red entera sin que un rótulo se salga por los lados (en ventanas estrechas). */
   const [tope, setTope] = useState(Infinity)
+  /** Si el ratón está encima de un nodo: la red se para. */
+  const sobreNodo = useRef(false)
   const zoomBase = useRef(base)
   zoomBase.current = Math.max(0.6, Math.min(base, tope))
+  /** El zoom al que se entra en el tema elegido (menos que ZOOM_ENTRAR si sus ramas no caben). */
+  const zoomEntrada = useRef(ZOOM_ENTRAR)
+  /**
+   * El zoom con el que se abren las notas: llegar al tema elegido cuenta como
+   * ZOOM_ENTRAR aunque se haya entrado con menos, así se abren del todo.
+   */
+  const zoomDeAire = (): number => {
+    const r = camara.current.z / zoomBase.current
+    const ze = zoomEntrada.current
+    return ze > 1.01 && ze < ZOOM_ENTRAR ? 1 + ((r - 1) * (ZOOM_ENTRAR - 1)) / (ze - 1) : r
+  }
   const camara = useRef<Camara>(CAMARA_NORMAL)
   /** Si la cámara va de camino a un tema (o fuera de él): desde dónde y desde cuándo. */
   const viajeCamara = useRef<{ desde: Camara; t0: number } | null>(null)
@@ -395,7 +410,8 @@ export function App(): React.JSX.Element {
       reloj: { ...reloj.current, abiertos: {} },
       foco: f,
       camara: camara.current,
-      llegadas: {}
+      llegadas: {},
+      zoomRelativo: zoomDeAire()
     })
     const temasDe = new Map(g.ideas.map((i) => [i.id, i.temas]))
     /** Lo más cerca que queda el ratón de algo de cada tema, en una escena. */
@@ -435,6 +451,12 @@ export function App(): React.JSX.Element {
       const dt = Math.min(0.1, (ahora - ultimo) / 1000)
       ultimo = ahora
       const r = reloj.current
+      // Con el ratón encima de un nodo, todo quieto: ni gira, ni se mece, ni se abre (15/12, él).
+      if (sobreNodo.current) {
+        r.t += dt
+        r.mov ??= r.t
+      } else {
+      r.mov = (r.mov ?? r.t) + dt
       encima.current = temaBajoPuntero()
       let maximo = 0
       for (const t of estado.current.galaxia.temas) {
@@ -453,6 +475,7 @@ export function App(): React.JSX.Element {
       }
       r.giro += dt * (1 - (1 - LENTO) * maximo)
       r.t += dt
+      }
       const o = objetivo()
       const c = camara.current
       const v = viajeCamara.current
@@ -483,7 +506,7 @@ export function App(): React.JSX.Element {
   }
 
   const resaltar = useMemo(() => coincidencias(galaxia, consulta), [galaxia, consulta])
-  const esc = escena({ galaxia, reloj: reloj.current, foco, camara: camara.current, llegadas: llegadas.current, resaltar })
+  const esc = escena({ galaxia, reloj: reloj.current, foco, camara: camara.current, llegadas: llegadas.current, resaltar, zoomRelativo: zoomDeAire() })
   ultimaEscena.current = esc
   for (const i of esc.ideas) if (i.hueco !== null) enFila.current[i.id] = { x: i.x, y: i.y }
   for (const [id, ll] of Object.entries(llegadas.current)) if (reloj.current.t > ll.t0 + VIAJE + 1) delete llegadas.current[id]
@@ -644,10 +667,34 @@ export function App(): React.JSX.Element {
     await window.brain.ideas.borrar(id)
   }
 
+  /**
+   * Cuánto acercarse al entrar en un tema: ZOOM_ENTRAR, o menos si así no
+   * caben el tema y sus ramas (con las notas ya abiertas de cerca).
+   */
+  const zoomParaEntrar = (id: string): number => {
+    const g = estado.current.galaxia
+    const ancla = anclaTema(g, id, reloj.current)
+    if (!ancla) return ZOOM_ENTRAR
+    let z = ZOOM_ENTRAR
+    for (let vuelta = 0; vuelta < 3; vuelta++) {
+      const e = escena({ galaxia: g, reloj: { ...reloj.current, abiertos: {} }, foco: id, camara: { z: z * zoomBase.current, x: ancla.x, y: ancla.y }, llegadas: {}, zoomRelativo: ZOOM_ENTRAR })
+      const t = e.temas.find((x) => x.id === id)
+      if (!t) return z
+      const suyas = e.ideas.filter((n) => n.temas.length === 1 && n.temas[0] === id)
+      // Lo más lejos del centro: sus notas, sus ramas y, por fuera, sitio para los hexágonos.
+      const lejos = Math.max(t.radio, ...suyas.map((n) => Math.hypot(n.x - t.x, n.y - t.y) + 50), ...e.ramas.filter((r) => r.tema === id).map((r) => Math.hypot(r.x - t.x, r.y - t.y) + r.radio + 50))
+      const cabe = 0.38 * Math.min(ANCHO, ALTO)
+      if (lejos <= cabe) return z
+      z = Math.max(1.4, z * (cabe / lejos))
+    }
+    return z
+  }
+
   /** Elegir un tema: la cámara va hacia él y se acerca. Sin tema, vuelve a toda la galaxia. */
   const enfocar = useCallback(
     (id: string | null) => {
-      vista.current = { z: id ? ZOOM_ENTRAR : 1, ox: 0, oy: 0 }
+      zoomEntrada.current = id ? zoomParaEntrar(id) : ZOOM_ENTRAR
+      vista.current = { z: id ? zoomEntrada.current : 1, ox: 0, oy: 0 }
       viajeCamara.current = { desde: { ...camara.current }, t0: performance.now() }
       estado.current.foco = id
       setFoco(id)
@@ -721,6 +768,9 @@ export function App(): React.JSX.Element {
   const alMover = (e: React.PointerEvent<SVGSVGElement>): void => {
     const p = aLienzo(e)
     puntero.current = p
+    // Encima de cualquier nodo (nota, hexágono, categoría, rama o su simbolito): la red se para.
+    const nodo = (e.target as Element).closest?.('.pinchable')
+    sobreNodo.current = !arrastre.current?.movido && !!nodo && nodo.getAttribute('aria-label') !== 'Encuadrar toda la red'
     const a = arrastre.current
     if (a && p) {
       const dx = p.x - a.x
@@ -901,9 +951,23 @@ export function App(): React.JSX.Element {
     }
   }, [menuTema !== null]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const abrirMenuTema = (id: string, x: number, y: number): void => {
+  const abrirMenuTema = (id: string, x: number, y: number, rama?: string): void => {
     setErrorMenu(null)
-    setMenuTema({ id, x: Math.min(x, window.innerWidth - 280), y: Math.min(y, window.innerHeight - 120), confirmar: false })
+    setMenuTema({ id, x: Math.min(x, window.innerWidth - 280), y: Math.min(y, window.innerHeight - 150), confirmar: false, ...(rama ? { rama } : {}) })
+  }
+  /** El simbolito del centro de una categoría o rama: abre su menú junto a él. */
+  const abrirMenuDesde = (e: React.MouseEvent | React.KeyboardEvent, id: string, rama?: string): void => {
+    e.stopPropagation()
+    const r = (e.currentTarget as Element).getBoundingClientRect()
+    abrirMenuTema(id, r.right + 6, r.top + r.height / 2, rama)
+  }
+  const borrarSubtema = async (temaId: string, rama: RamaEnEscena): Promise<void> => {
+    try {
+      await window.brain.temas.borrarSubtema(temaId, rama.sub, rama.notas)
+      setMenuTema(null)
+    } catch (e) {
+      setErrorMenu(e instanceof Error ? e.message : String(e))
+    }
   }
 
   const borrarTema = async (id: string): Promise<void> => {
@@ -946,7 +1010,10 @@ export function App(): React.JSX.Element {
         onPointerDown={alPulsar}
         onPointerUp={alSoltar}
         onPointerCancel={alSoltar}
-        onPointerLeave={() => (puntero.current = null)}
+        onPointerLeave={() => {
+          puntero.current = null
+          sobreNodo.current = false
+        }}
         onWheel={alRodar}
       >
         <g aria-hidden="true" transform={esc.polvo}>
@@ -1001,7 +1068,6 @@ export function App(): React.JSX.Element {
             style={{ opacity: r.o, transition: 'opacity .6s ease' }}
           >
             <circle r={22} fill="#ffffff" fillOpacity={0} />
-            <circle r={2.4} fill={r.color} fillOpacity={0.6} />
           </g>
         ))}
 
@@ -1066,7 +1132,6 @@ export function App(): React.JSX.Element {
           >
             <g transform={`translate(${x.x.toFixed(1)} ${x.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}>
               <circle r={30} fill="#ffffff" fillOpacity={0} />
-              <circle r={3} fill={x.color} fillOpacity={0.6} />
               {/* Invisible: para que el nombre se siga pudiendo pulsar; el que se ve va encima de las notas. */}
               <text y={-16} fill="transparent" textAnchor="middle" className="rotulo-tema hueco" aria-hidden="true">
                 {x.nombre.toLocaleUpperCase('es-ES')}
@@ -1102,6 +1167,26 @@ export function App(): React.JSX.Element {
               style={{ animation: n.hecha ? undefined : `tw 4.5s ease-in-out ${((i * 0.7) % 4.5).toFixed(1)}s infinite`, transition: 'fill 1s ease' }}
             />
             {sel === n.id && <circle r={9} fill="none" stroke="#e6e6ea" strokeWidth={1.2} />}
+          </g>
+        ))}
+        {/* El simbolito del centro de cada categoría y rama, donde se cruzan sus líneas: abre su menú (15/12, idea suya). */}
+        {[...esc.temas.map((x) => ({ clave: x.id, tema: x.id, rama: undefined as string | undefined, nombre: x.nombre, color: x.color, x: x.x, y: x.y, o: x.o, r: 9 })), ...esc.ramas.map((r) => ({ clave: r.id, tema: r.tema, rama: r.id, nombre: r.nombre, color: r.color, x: r.x, y: r.y, o: r.o, r: 8 }))].map((m) => (
+          <g
+            key={`menu-${m.clave}`}
+            className="pinchable simbolito"
+            role="button"
+            tabIndex={0}
+            aria-label={`Opciones de ${m.nombre}`}
+            aria-haspopup="menu"
+            onClick={(e) => abrirMenuDesde(e, m.tema, m.rama)}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && abrirMenuDesde(e, m.tema, m.rama)}
+            transform={`translate(${m.x.toFixed(1)} ${m.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
+            style={{ opacity: m.o, transition: 'opacity .6s ease' }}
+          >
+            <circle r={m.r} fill="#0b0b0d" stroke={m.color} strokeOpacity={0.7} />
+            <circle cx={-3.2} r={1.2} fill={m.color} />
+            <circle r={1.2} fill={m.color} />
+            <circle cx={3.2} r={1.2} fill={m.color} />
           </g>
         ))}
         {/* Los nombres de los temas, encima de sus notas: que ninguna los tape al girar. */}
@@ -1426,6 +1511,33 @@ export function App(): React.JSX.Element {
         (() => {
           const tema = galaxia.temas.find((t) => t.id === menuTema.id)
           if (!tema) return null
+          if (menuTema.rama) {
+            const rama = esc.ramas.find((r) => r.id === menuTema.rama)
+            if (!rama) return null
+            return (
+              <div className="menu-tema" ref={menu} role="menu" aria-label={`Rama ${rama.nombre}`} style={{ left: menuTema.x, top: menuTema.y }}>
+                <div className="menu-titulo" style={{ color: tema.color }}>
+                  {rama.nombre.toLocaleUpperCase('es-ES')} <span className="menu-de">· en {tema.nombre}</span>
+                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  autoFocus
+                  onClick={() => {
+                    setMenuTema(null)
+                    enfocar(tema.id)
+                  }}
+                >
+                  Acercar
+                </button>
+                <button type="button" role="menuitem" onClick={() => void borrarSubtema(tema.id, rama)}>
+                  {rama.sub ? 'Borrar subcategoría' : `Devolver a ${tema.nombre}`}
+                </button>
+                <div className="menu-nota">{rama.sub ? `Sus notas se quedan en ${tema.nombre}, sin esta subcategoría.` : `Sus notas vuelven al centro de ${tema.nombre}.`}</div>
+                {errorMenu && <div className="menu-nota aviso">{errorMenu}</div>}
+              </div>
+            )
+          }
           const suyas = galaxia.ideas.filter((i) => i.temas.includes(tema.id))
           const solo = suyas.filter((i) => i.temas.length === 1).length
           const compartidas = suyas.length - solo
@@ -1434,10 +1546,23 @@ export function App(): React.JSX.Element {
               <div className="menu-titulo" style={{ color: tema.color }}>
                 {tema.nombre.toLocaleUpperCase('es-ES')}
               </div>
+              {!menuTema.confirmar && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  autoFocus
+                  onClick={() => {
+                    setMenuTema(null)
+                    enfocar(tema.id)
+                  }}
+                >
+                  Acercar
+                </button>
+              )}
               <button
                 type="button"
                 role="menuitem"
-                autoFocus
+                autoFocus={menuTema.confirmar}
                 className={menuTema.confirmar ? 'peligro' : undefined}
                 onClick={() => (menuTema.confirmar ? void borrarTema(tema.id) : setMenuTema({ ...menuTema, confirmar: true }))}
               >

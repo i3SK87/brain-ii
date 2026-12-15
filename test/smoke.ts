@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Almacen, aArchivo, deArchivo } from '../src/main/almacen'
 import { buscarClaude, clasificar, construirPrompt, interpretar, type Lanzador } from '../src/main/clasificar'
-import { ALTO, ANCHO, CAMARA_NORMAL, ZOOM_TEMA, anclaTema, escena, ramasDe, type Reloj } from '../src/shared/galaxia'
+import { ALTO, ANCHO, CAMARA_NORMAL, ZOOM_ENTRAR, ZOOM_TEMA, aireDe, anclaTema, escena, ramasDe, type Reloj } from '../src/shared/galaxia'
 import { PALETA, aId, colorLibre, leerEtiqueta, nombreLimpio } from '../src/shared/temas'
 import { MAX_GRUPO, gruposDeUniones, objetivoDe, planCumbres, planUniones, planVacio } from '../src/shared/red'
 import { avisoDeNovedades } from '../src/shared/novedades'
@@ -425,32 +425,76 @@ async function main(): Promise<void> {
   console.log('Ramificaciones')
   {
     const idea = (id: string, sub?: string): Idea => ({ id, texto: id, fecha: '2026-12-01T00:00:00Z', temas: ['t'], subtemas: sub ? { t: sub } : {} })
-    const ids = (r: { sub: string; ideas: Idea[] }[]): string[] => r.map((x) => `${x.sub}:${x.ideas.length}`)
-    await prueba('ramas: solo las subcategorías con cuatro notas o más, y si dejan algo en su categoría', () => {
-      const lista = [...['a1', 'a2', 'a3', 'a4', 'a5'].map((x) => idea(x, 'a')), ...['b1', 'b2', 'b3'].map((x) => idea(x, 'b')), idea('s1'), idea('s2')]
-      igual(ids(ramasDe(lista, 't')), ['a:5'])
-      // Todas de la misma subcategoría: no tiene sentido separarlas.
-      igual(ids(ramasDe(['1', '2', '3', '4'].map((x) => idea(x, 'a')), 't')), [])
-      // Como mucho tres, las más grandes.
-      const muchas = ['a', 'b', 'c', 'd'].flatMap((sub, k) => Array.from({ length: 4 + k }, (_, j) => idea(`${sub}${j}`, sub)))
-      igual(ids(ramasDe([...muchas, idea('x'), idea('y')], 't')), ['d:7', 'c:6', 'b:5'])
+    const ids = (r: { sub: string; ideas: Idea[] }[]): string[] => r.map((x) => `${x.sub}:${x.ideas.map((i) => i.id).join('+')}`)
+    const h = (a: string, b: string): { a: string; b: string } => ({ a, b })
+    await prueba('ramas sin números: salen las líneas de hilos que no se tocan; las sueltas se quedan', () => {
+      // Dos líneas (pan y planificación) y una suelta: salen las dos.
+      const lista = [idea('p1', 'pan'), idea('p2', 'pan'), idea('p3', 'pan'), idea('l1', 'plan'), idea('l2', 'plan'), idea('s1')]
+      const hilos = [h('p1', 'p2'), h('p2', 'p3'), h('l1', 'l2')]
+      igual(ids(ramasDe(lista, 't', hilos)), ['pan:p1+p2+p3', 'plan:l1+l2'])
+      // Una sola línea: la categoría es esa línea, no hay rama.
+      igual(ids(ramasDe(lista, 't', [h('p1', 'p2'), h('p2', 'p3')])), [])
+      // Sin sueltas, la línea mayor se queda como categoría.
+      igual(ids(ramasDe(lista.slice(0, 5), 't', hilos)), ['plan:l1+l2'])
+      // Un hilo entre las dos las junta en una: ya no hay ramas.
+      igual(ids(ramasDe(lista, 't', [...hilos, h('p3', 'l1')])), [])
+      // Dos notas de pan sin hilos no son rama, aunque compartan subcategoría.
+      igual(ids(ramasDe([idea('a', 'pan'), idea('b', 'pan'), idea('c'), idea('d')], 't', [h('c', 'd')])), [])
+      // La devuelta a mano se queda dentro, y deja de contar como línea.
+      igual(ids(ramasDe(lista, 't', hilos, ['l1,l2'])), [])
+      // Nombre: la subcategoría que más se repite; sin ninguna, '' (la nombra su nota con más hilos).
+      const sin = ramasDe([idea('x1'), idea('x2'), idea('x3'), idea('y1'), idea('y2'), idea('z')], 't', [h('x1', 'x2'), h('x2', 'x3'), h('y1', 'y2')])
+      igual(sin.map((r) => [r.sub, r.nucleo]), [['', 'x2'], ['', 'y1']])
     })
     await prueba('ramas en la escena: sus notas, alrededor de su rama, y la rama fuera del cúmulo', () => {
       const g: Galaxia = {
-        ideas: [...['a1', 'a2', 'a3', 'a4'].map((x) => idea(x, 'a')), idea('s1'), idea('s2'), idea('s3')],
-        temas: [{ id: 't', nombre: 'Cocina', color: '#f0a070', subtemas: [{ id: 'a', nombre: 'Panadería' }] }]
+        ideas: [...['a1', 'a2', 'a3', 'a4'].map((x) => idea(x, 'a')), idea('b1', 'b'), idea('b2', 'b'), idea('s1'), idea('s2')],
+        temas: [{ id: 't', nombre: 'Cocina', color: '#f0a070', subtemas: [{ id: 'a', nombre: 'Panadería' }, { id: 'b', nombre: 'Compra' }] }],
+        hilos: [{ a: 'a1', b: 'a2', motivo: 'm' }, { a: 'a2', b: 'a3', motivo: 'm' }, { a: 'a3', b: 'a4', motivo: 'm' }, { a: 'b1', b: 'b2', motivo: 'm' }]
       }
       const e = escena({ galaxia: g, reloj: { t: 0, giro: 0, fases: {}, abiertos: {} } as Reloj, foco: null, camara: CAMARA_NORMAL, llegadas: {} })
-      igual(e.ramas.map((r) => [r.id, r.nombre]), [['t/a', 'Panadería']])
+      igual(e.ramas.map((r) => [r.id, r.nombre, r.sub]), [['t/a1', 'Panadería', 'a'], ['t/b1', 'Compra', 'b']])
       const r = e.ramas[0]
       const t = e.temas[0]
-      igual(e.ideas.filter((n) => n.rama === 't/a').map((n) => n.id).sort(), ['a1', 'a2', 'a3', 'a4'])
+      igual(e.ideas.filter((n) => n.rama === 't/a1').map((n) => n.id).sort(), ['a1', 'a2', 'a3', 'a4'])
       const lejos = (n: { x: number; y: number }, c: { x: number; y: number }): number => Math.hypot(n.x - c.x, n.y - c.y)
-      for (const n of e.ideas.filter((x) => x.rama)) cierto(lejos(n, r) < lejos(n, t), `${n.id} más cerca de su tema que de su rama`)
+      for (const n of e.ideas.filter((x) => x.rama === 't/a1')) cierto(lejos(n, r) < lejos(n, t), `${n.id} más cerca de su tema que de su rama`)
       cierto(lejos(r, t) > t.radio + r.radio, 'la rama pisa el cúmulo de su tema')
+      cierto(lejos(e.ramas[0], e.ramas[1]) > e.ramas[0].radio + e.ramas[1].radio, 'las dos ramas se pisan')
       // La recta de una nota de la rama va al centro de la rama, no al tema.
       const l = e.lineas.find((x) => x.idea === 'a1')!
       igual([Math.round(l.x2), Math.round(l.y2)], [Math.round(r.x), Math.round(r.y)])
+    })
+    await prueba('de cerca, las notas de cada grupo se abren', () => {
+      igual([aireDe(0.5), aireDe(1), aireDe(ZOOM_ENTRAR)], [1, 1, 1.9])
+      const g: Galaxia = { ideas: ['a', 'b', 'c', 'd', 'e'].map((x) => idea(x)), temas: [{ id: 't', nombre: 'Cocina', color: '#f0a070', subtemas: [] }] }
+      const radio = (z: number): number => {
+        const e = escena({ galaxia: g, reloj: { t: 0, giro: 0, fases: {}, abiertos: {} } as Reloj, foco: null, camara: { ...CAMARA_NORMAL, z }, llegadas: {} })
+        const c = e.temas[0]
+        return Math.max(...e.ideas.map((n) => Math.hypot(n.x - c.x, n.y - c.y))) / z
+      }
+      cierto(radio(ZOOM_ENTRAR) > radio(1) * 1.8, `no se abren: ${radio(1)} → ${radio(ZOOM_ENTRAR)}`)
+    })
+    await prueba('borrar una subcategoría desde su rama: las notas se quedan y la rama vuelve', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'brain-subtema-'))
+      try {
+        const al = new Almacen(dir)
+        const n = ['#Cocina/Pan# uno', '#Cocina/Pan# dos', '#Cocina/Compra# tres', '#Cocina/Compra# cuatro', '#Cocina# cinco'].map((x) => al.guardar(x))
+        al.ponerHilos([{ a: n[0].id, b: n[1].id, motivo: 'm' }, { a: n[2].id, b: n[3].id, motivo: 'm' }])
+        const cocina = al.galaxia().temas[0]
+        const pan = cocina.subtemas.find((x) => x.nombre === 'Pan')!
+        al.borrarSubtema(cocina.id, pan.id, [n[1].id, n[0].id])
+        const g = new Almacen(dir).galaxia()
+        igual(g.ideas.length, 5, 'ninguna nota se va')
+        igual(g.ideas.filter((i) => i.temas[0] === cocina.id).length, 5, 'siguen en Cocina')
+        igual(g.ideas.filter((i) => i.subtemas[cocina.id] === pan.id).length, 0, 'sin la subcategoría')
+        igual(g.temas[0].subtemas.map((x) => x.nombre), ['Compra'])
+        igual(g.fundidas, [[n[0].id, n[1].id].sort().join(',')])
+        const suyas = g.ideas.filter((i) => i.temas[0] === cocina.id)
+        igual(ramasDe(suyas, cocina.id, g.hilos, g.fundidas).length, 0, 'pan vuelve y compra se queda sola: sin ramas')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
     })
     const u = (id: string, extra: Partial<Sintesis> = {}): Sintesis => ({ id, titulo: id, texto: 'x', fecha: '2026-12-01T00:00:00Z', de: [`${id}1`, `${id}2`], auto: true, ...extra })
     const gal = (sintesis: Sintesis[], enlaces: { a: string; b: string }[]): Galaxia => ({ ideas: [], temas: [], sintesis, enlaces: enlaces.map((e) => ({ ...e, motivo: 'm' })) })

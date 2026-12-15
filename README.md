@@ -14,9 +14,10 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
   - Los botones de la derecha (o **+**, **−** y **0**) acercan, alejan y encuadran.
   - **Ctrl+F** busca temas e ideas.
   - En la tarjeta de una idea, **← →** pasan por las demás de su tema. Al borrarla, sale disparada como una estrella fugaz.
+- Al arrancar mira si hay versión nueva; como suele arrancar escondida en la bandeja, avisa con una notificación de Windows.
 - Con BRAIN II en la bandeja, avisa con una notificación de lo nuevo en la red: uniones nuevas y las que se pueden desarrollar (un aviso por tanda; pulsarlo abre la unión). Se apaga en Ajustes.
 - La red sigue a tus notas: si editas o reclasificas una, Claude revisa sus hilos (quita los que ya no valen, busca nuevos) y, si tenía ideas propuestas, se las vuelve a pensar. Las uniones (los hexágonos) van con su grupo de notas: se rehacen cuando el grupo crece, se parte, pierde notas o alguna cambia; si se queda sin grupo, a la papelera. Los cúmulos de más de 10 notas tienen la suya, hecha con su núcleo. Ninguna es intocable: también se rehacen las retocadas a mano.
-- La red se ramifica: una subcategoría con cuatro notas o más sale de su categoría como un cúmulo propio, unido por una rama. Las uniones que tienen que ver entre sí se unen con una línea dorada que dice por qué, y varias uniones unidas así forman una unión de uniones: un hexágono más grande por encima, que también se puede desarrollar.
+- La red se ramifica, sin números fijos: dentro de una categoría, cada grupo de notas unidas por hilos es una línea de pensamiento; si hay dos o más que no se tocan, salen como cúmulos propios unidos por una rama, y las notas sueltas se quedan en la categoría. Al acercarte, las notas de cada grupo se abren. En el centro de cada categoría y rama, un circulito con tres puntos abre su menú (Acercar, Borrar; borrar una subcategoría deja sus notas en la categoría). Las uniones que tienen que ver entre sí se unen con una línea dorada que dice por qué, y varias uniones unidas así forman una unión de uniones: un hexágono más grande por encima, que también se puede desarrollar.
 - Arranca con Windows y vive en la bandeja.
 
 ## Qué hace falta

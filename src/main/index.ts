@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, Tray, session, shell } from 'electron'
+import { app, BrowserWindow, Menu, Notification, Tray, session, shell } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { Almacen } from './almacen'
@@ -18,6 +18,8 @@ const FONDO = '#0b0b0d'
 const NOMBRE = 'BRAIN II'
 // En Linux no hay .ico: la ventana, la bandeja y los avisos van con el PNG.
 const rutaIcono = join(__dirname, process.platform === 'win32' ? '../../resources/icon.ico' : '../../resources/icon.png')
+/** Que la notificación de la versión nueva no se pierda mientras sigue en pantalla. */
+let avisoVersion: Notification | null = null
 
 let ventana: BrowserWindow | null = null
 /** La nota que abrir cuando la galaxia acabe de cargar (de un aviso pulsado con ella cerrada). */
@@ -174,7 +176,18 @@ if (!app.requestSingleInstanceLock()) {
     crearBandeja()
     // Escondida, la galaxia no se crea hasta que se abre: no gasta en la bandeja.
     if (!arrancaEscondida) crearVentana()
-    iniciarActualizaciones((e) => ventana?.webContents.send('actualizacion:cambio', e))
+    iniciarActualizaciones(
+      (e) => ventana?.webContents.send('actualizacion:cambio', e),
+      // Arrancada en la bandeja, el botón de la ventana no se ve: una notificación lo dice.
+      (version) => {
+        if (!Notification.isSupported() || (ventana && !ventana.isDestroyed() && ventana.isVisible())) return
+        const n = new Notification({ title: 'BRAIN II', body: `Hay una versión nueva, la ${version}. Pulsa para abrirla y actualizar.`, ...(existsSync(rutaIcono) ? { icon: rutaIcono } : {}) })
+        avisoVersion = n
+        n.on('click', () => mostrar())
+        n.on('close', () => (avisoVersion = avisoVersion === n ? null : avisoVersion))
+        n.show()
+      }
+    )
     iniciarAvisos(almacen, rutaIcono, abrirNota, () => !!ventana && !ventana.isDestroyed() && ventana.isVisible() && ventana.isFocused())
     // Los recordatorios, también en Google Calendar (si está conectado).
     iniciarCalendario(datos, almacen, (e) => {
