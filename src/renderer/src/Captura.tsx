@@ -40,6 +40,9 @@ export function Captura(): React.JSX.Element {
   /** Recién guardada con Mayús+Enter: el pie lo dice un momento. */
   const [guardada, setGuardada] = useState(false)
   const quitarGuardada = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  /** Esc con texto escrito pide un segundo Esc para descartarlo (15/12, él). */
+  const [descartar, setDescartar] = useState(false)
+  const quitarDescartar = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   /** La bandejita de abajo, con lo menos usado (15/12, él). Se recuerda abierta o cerrada. */
   const [mas, setMas] = useState(() => localStorage.getItem('captura:mas') === '1')
   const alternarMas = (): void => {
@@ -118,6 +121,11 @@ export function Captura(): React.JSX.Element {
   const desde = Math.max(0, Math.min(elegida - VISIBLES + 1, sugerencias.length - VISIBLES))
 
   const cambiar = (valor: string, pos: number): void => {
+    // Seguir escribiendo deja el aviso de descartar (también lo pegado o dictado).
+    if (descartar) {
+      clearTimeout(quitarDescartar.current)
+      setDescartar(false)
+    }
     setTexto(valor)
     setCursor(pos)
     setActiva(0)
@@ -171,6 +179,8 @@ export function Captura(): React.JSX.Element {
   }
 
   const cerrar = async (): Promise<void> => {
+    clearTimeout(quitarDescartar.current)
+    setDescartar(false)
     setTexto('')
     setCursor(0)
     setError(null)
@@ -198,8 +208,19 @@ export function Captura(): React.JSX.Element {
     }
     if (e.key === 'Escape') {
       e.preventDefault()
+      if (texto.trim() && !descartar) {
+        setDescartar(true)
+        clearTimeout(quitarDescartar.current)
+        quitarDescartar.current = setTimeout(() => setDescartar(false), 3000)
+        return
+      }
       await cerrar()
       return
+    }
+    // Cualquier otra tecla deja el aviso de descartar.
+    if (descartar) {
+      clearTimeout(quitarDescartar.current)
+      setDescartar(false)
     }
     if (e.key === 'Enter' && e.ctrlKey) {
       e.preventDefault()
@@ -330,9 +351,20 @@ export function Captura(): React.JSX.Element {
             </svg>
             {atajoVoz && <kbd>{atajoVoz}</kbd>}
           </button>
-          <button type="button" className="cerrar" title="Cerrar sin guardar (Esc)" onClick={() => void cerrar()}>
-            Cerrar <kbd>Esc</kbd>
+          {/* Tras un Esc con texto escrito, el botón pregunta (15/12, él): el segundo Esc, o el clic, descarta. */}
+          <button
+            type="button"
+            className={descartar ? 'cerrar descartar' : 'cerrar'}
+            title={descartar ? 'Descartar lo escrito (Esc)' : 'Cerrar sin guardar (Esc)'}
+            onClick={() => void cerrar()}
+          >
+            {descartar ? '¿Descartar?' : 'Cerrar'} <kbd>Esc</kbd>
           </button>
+          {descartar && (
+            <span className="solo-lector" role="status">
+              Pulsa Esc otra vez para descartar lo escrito
+            </span>
+          )}
           <button type="button" className="guardar" disabled={!texto.trim()} title="Guardar (Ctrl+Enter)" onClick={() => void guardar()}>
             Guardar <kbd>Ctrl+↵</kbd>
           </button>

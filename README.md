@@ -2,7 +2,7 @@
 
 Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una galaxia.
 
-- **Ctrl+Mayús+N** (Ctrl+Shift+N), estés donde estés (también con la app en la bandeja): sale un cuadro, escribes la idea, **Ctrl+Enter** la guarda, **Mayús+Enter** (o «Guardar y apuntar otra», en la bandejita de la flecha de abajo a la izquierda) la guarda y deja el cuadro abierto para apuntar otra (se cambia en Ajustes › Atajos), y **Esc** lo cierra sin guardar. El atajo se cambia pulsándolo abajo a la izquierda de la galaxia. También se abre con el botón «+ Apuntar» de arriba o desde el menú de la bandeja.
+- **Ctrl+Mayús+N** (Ctrl+Shift+N), estés donde estés (también con la app en la bandeja): sale un cuadro, escribes la idea, **Ctrl+Enter** la guarda, **Mayús+Enter** (o «Guardar y apuntar otra», en la bandejita de la flecha de abajo a la izquierda) la guarda y deja el cuadro abierto para apuntar otra (se cambia en Ajustes › Atajos), y **Esc** lo cierra sin guardar (con algo escrito, pide un segundo Esc para descartarlo). El atajo se cambia pulsándolo abajo a la izquierda de la galaxia. También se abre con el botón «+ Apuntar» de arriba o desde el menú de la bandeja.
 - Como mucho **140 caracteres** por idea, como un tuit del Twitter original, con contador.
 - Corrector en español: subraya lo mal escrito, y el clic derecho da las sugerencias y «Añadir al diccionario».
 - Cada idea es un archivo `.md` en `%APPDATA%\BRAIN II\ideas`.
@@ -14,7 +14,7 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
   - Los botones de la derecha (o **+**, **−** y **0**) acercan, alejan y encuadran.
   - **Ctrl+F** busca temas e ideas.
   - En la tarjeta de una idea, **← →** pasan por las demás de su tema. Al borrarla, sale disparada como una estrella fugaz.
-- Con BRAIN II en la bandeja, avisa con una notificación de lo nuevo en la red: uniones nuevas, las que se pueden desarrollar e ideas que propone Claude (un aviso por tanda; pulsarlo abre lo que dice). Se apaga en Ajustes.
+- Con BRAIN II en la bandeja, avisa con una notificación de lo nuevo en la red: uniones nuevas y las que se pueden desarrollar (un aviso por tanda; pulsarlo abre la unión). Se apaga en Ajustes.
 - La red sigue a tus notas: si editas o reclasificas una, Claude revisa sus hilos (quita los que ya no valen, busca nuevos) y, si tenía ideas propuestas, se las vuelve a pensar. Las uniones (los hexágonos) van con su grupo de notas: se rehacen cuando el grupo crece, se parte, pierde notas o alguna cambia; si se queda sin grupo, a la papelera. Los cúmulos de más de 10 notas tienen la suya, hecha con su núcleo. Ninguna es intocable: también se rehacen las retocadas a mano.
 - Arranca con Windows y vive en la bandeja.
 

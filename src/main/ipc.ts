@@ -153,7 +153,6 @@ export function registrarIpc(
       })
       if (lista.length === 0) continue
       almacen.ponerPropuestas(idea.id, lista)
-      novedades.push({ tipo: 'ideas', id: idea.id, titulo: idea.texto, cuantas: lista.length })
       n++
       cambio()
     }
@@ -184,8 +183,9 @@ export function registrarIpc(
       if (!s || notas.length < 2) continue
       try {
         const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(r.de) })
-        almacen.rehacerSintesis(s.id, hecho.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, s.desfasada)
-        avisos.push(`«${hecho.titulo}» se ha rehecho con ${notas.length} notas.`)
+        // Rehecha sola, conserva su título (15/12): solo cambia el plan. Con «Rehacer» a mano sí puede cambiar.
+        almacen.rehacerSintesis(s.id, s.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, s.desfasada)
+        avisos.push(`«${s.titulo}» se ha rehecho con ${notas.length} notas.`)
         cambio()
       } catch (e) {
         console.error('[rehacer unión]', e)
@@ -631,8 +631,9 @@ export function registrarIpc(
   manejar('papelera:recuperar', (ids: string[]) => {
     const vueltas = almacen.recuperar(Array.isArray(ids) ? ids.map(String) : [])
     cambio()
-    // Una que vuelve sin categoría (la suya ya no estaba) se clasifica otra vez.
-    if (vueltas.ideas.some((i) => i.temas.length === 0)) empezar()
+    // Una que vuelve sin categoría (la suya ya no estaba) se clasifica otra vez; y la
+    // red se reajusta con lo que vuelve (sus uniones la recogen, o sale una nueva).
+    if (vueltas.ideas.length > 0) trasGuardar()
     if (vueltas.sinNotas > 0 && vueltas.ideas.length + vueltas.uniones === 0)
       throw new Error('A esa unión le quedan menos de dos notas: recupera antes sus notas.')
     return vueltas.ideas.length + vueltas.uniones

@@ -174,7 +174,7 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Pro
                   role="switch"
                   aria-checked={avisarRed}
                   aria-labelledby="avisar-red"
-                  title="Uniones nuevas, las que se pueden desarrollar e ideas que propone Claude"
+                  title="Uniones nuevas y las que se pueden desarrollar"
                   className={avisarRed ? 'interruptor si' : 'interruptor'}
                   onClick={() => window.brain.ajustes.ponerAvisarRed(!avisarRed).then(setAvisarRed, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))}
                 />

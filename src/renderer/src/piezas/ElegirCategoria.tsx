@@ -1,9 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Tema } from '@shared/tipos'
 import { normalizar } from '@shared/galaxia'
 
-/** Las filas que se ven a la vez; con las flechas se llega a las demás. */
-const VISIBLES = 5
 
 interface Opcion {
   tema: string
@@ -31,6 +29,8 @@ interface Props {
 export function ElegirCategoria({ temas, alElegir, alCerrar }: Props): React.JSX.Element {
   const [consulta, setConsulta] = useState('')
   const [activa, setActiva] = useState(0)
+  /** La lista enseña cinco filas y baja con la rueda (15/12); con las flechas, la elegida se queda a la vista. */
+  const lista = useRef<HTMLUListElement>(null)
 
   const opciones = useMemo<Opcion[]>(() => {
     const q = comparable(consulta.trim())
@@ -47,7 +47,9 @@ export function ElegirCategoria({ temas, alElegir, alCerrar }: Props): React.JSX
   }, [consulta, temas])
 
   const elegida = Math.min(activa, Math.max(0, opciones.length - 1))
-  const desde = Math.max(0, Math.min(elegida - VISIBLES + 1, opciones.length - VISIBLES))
+  useEffect(() => {
+    lista.current?.querySelector(`#opcion-${elegida}`)?.scrollIntoView({ block: 'nearest' })
+  }, [elegida])
   const elegir = (o: Opcion): void => alElegir(o.tema, o.subtema)
 
   return (
@@ -82,9 +84,8 @@ export function ElegirCategoria({ temas, alElegir, alCerrar }: Props): React.JSX
         }}
       />
       {opciones.length > 0 && (
-        <ul id="opciones-categoria" className="categorias" role="listbox" aria-label="Categorías">
-          {opciones.slice(desde, desde + VISIBLES).map((o, k) => {
-            const i = desde + k
+        <ul ref={lista} id="opciones-categoria" className="categorias" role="listbox" aria-label="Categorías">
+          {opciones.map((o, i) => {
             return (
               <li
                 key={`${o.nueva ? '+' : ''}${o.tema}/${o.subtema}`}

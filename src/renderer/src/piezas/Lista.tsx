@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
-import type { Galaxia, Idea } from '@shared/tipos'
+import type { Galaxia, Idea, Sintesis } from '@shared/tipos'
 import { normalizar, ordenPorFecha } from '@shared/galaxia'
 import { Campana, Chincheta } from './Iconos'
+import { Hexagono } from './Hexagono'
 
 function enFrase(nombre: string): string {
   const t = nombre.toLocaleLowerCase('es-ES')
@@ -34,14 +35,18 @@ interface Props {
   /** Lo que hay escrito en el buscador: la lista se queda con lo que coincide. */
   consulta: string
   sel: string | null
+  /** La unión con su panel abierto. */
+  abierta: string | null
   alElegir: (id: string) => void
+  alElegirUnion: (id: string) => void
 }
 
 /**
  * Todas las notas en una lista, de la más nueva a la más vieja, por días; las
- * fijadas, arriba. Pulsar una la abre en la tarjeta, como en la galaxia.
+ * fijadas, arriba; y encima de todo, las uniones (15/12). Pulsar una la abre
+ * en la tarjeta (o en su panel), como en la galaxia.
  */
-export function Lista({ galaxia, consulta, sel, alElegir }: Props): React.JSX.Element {
+export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion }: Props): React.JSX.Element {
   const temas = useMemo(() => new Map(galaxia.temas.map((t) => [t.id, t])), [galaxia])
   const grupos = useMemo(() => {
     const q = normalizar(consulta.trim())
@@ -66,10 +71,40 @@ export function Lista({ galaxia, consulta, sel, alElegir }: Props): React.JSX.El
     return fuera
   }, [galaxia, consulta, temas])
 
+  const uniones = useMemo<Sintesis[]>(() => {
+    const q = normalizar(consulta.trim())
+    return (galaxia.sintesis ?? [])
+      .filter((s) => !q || normalizar(s.titulo).includes(q) || normalizar(s.texto).includes(q))
+      .sort((a, b) => (a.fecha < b.fecha ? 1 : -1))
+  }, [galaxia, consulta])
+
   return (
     <div className="lista" role="region" aria-label="Todas las notas">
       <div className="lista-dentro">
-        {grupos.length === 0 && <p className="nada">{consulta.trim() ? `Nada con «${consulta.trim()}»` : 'Aún no hay notas.'}</p>}
+        {uniones.length > 0 && (
+          <section>
+            <h2>Uniones</h2>
+            <ul>
+              {uniones.map((s) => (
+                <li key={s.id}>
+                  <button type="button" className={abierta === s.id ? 'elegida' : undefined} onClick={() => alElegirUnion(s.id)}>
+                    <span className="punto-hex">
+                      <Hexagono />
+                    </span>
+                    <span className="cuerpo">
+                      <span className="texto">{s.titulo}</span>
+                      <span className="meta">
+                        {s.de.length} notas
+                        {s.proyecto ? ' · en desarrollo' : s.app ? ' · se puede desarrollar' : ''}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {grupos.length === 0 && uniones.length === 0 && <p className="nada">{consulta.trim() ? `Nada con «${consulta.trim()}»` : 'Aún no hay notas.'}</p>}
         {grupos.map((g) => (
           <section key={g.nombre}>
             <h2>{g.nombre}</h2>

@@ -14,6 +14,7 @@ import { ALTO, ANCHO, CAMARA_NORMAL, ZOOM_TEMA, anclaTema, escena, type Reloj } 
 import { PALETA, aId, colorLibre, leerEtiqueta, nombreLimpio } from '../src/shared/temas'
 import { MAX_GRUPO, objetivoDe, planUniones, planVacio } from '../src/shared/red'
 import { avisoDeNovedades } from '../src/shared/novedades'
+import { permisoConcedido } from '../src/main/permisos'
 import { SEGUIR_POR_DEFECTO, aAcelerador, aAtajoCuadro, aTexto, esAtajo } from '../src/shared/atajos'
 import { aWav, haySonido, limpiarTranscripcion, recortarNota, vigilarSilencio } from '../src/shared/voz'
 import { interpretarNota, promptAcortar, promptResumen, resumir } from '../src/main/resumir'
@@ -405,23 +406,27 @@ async function main(): Promise<void> {
     ponerEsfuerzos({ pensar: 'high' })
   })
 
-  await prueba('avisos de la red: uno por tanda, con lo grande y las ideas', () => {
+  await prueba('avisos de la red: uno por tanda, solo uniones nuevas y desarrollos', () => {
     igual(avisoDeNovedades([]), null)
     igual(avisoDeNovedades([{ tipo: 'union', id: 'u', titulo: 'Diario de cafés' }]), { titulo: 'Unión nueva', cuerpo: '«Diario de cafés»', abrir: 'union:u' })
     igual(avisoDeNovedades([{ tipo: 'union', id: 'u', titulo: 'Diario de cafés', app: true }])!.titulo, 'Unión nueva · se puede desarrollar')
     igual(avisoDeNovedades([{ tipo: 'app', id: 'u', titulo: 'Diario' }]), { titulo: 'Se puede desarrollar', cuerpo: '«Diario»', abrir: 'union:u' })
-    igual(avisoDeNovedades([{ tipo: 'ideas', id: 'n', titulo: 'Arreglar   la bici', cuantas: 3 }]), { titulo: 'Ideas nuevas', cuerpo: '3 ideas para «Arreglar la bici»', abrir: 'n' })
-    igual(avisoDeNovedades([{ tipo: 'ideas', id: 'n', titulo: 'x', cuantas: 1 }])!.cuerpo, 'Una idea para «x»')
-    // Varias: un aviso, y abre la unión antes que la nota. Lo repetido cuenta una vez.
+    // Varias: un aviso, y abre la unión nueva antes que la que ya había. Lo repetido cuenta una vez.
     const varias = avisoDeNovedades([
-      { tipo: 'ideas', id: 'n1', titulo: 'Bici' },
-      { tipo: 'ideas', id: 'n2', titulo: 'Pan' },
-      { tipo: 'ideas', id: 'n2', titulo: 'Pan' },
+      { tipo: 'app', id: 'u0', titulo: 'Huerto' },
       { tipo: 'union', id: 'u1', titulo: 'Diario de cafés', app: true },
       { tipo: 'app', id: 'u1', titulo: 'Diario de cafés' }
     ])!
-    igual(varias, { titulo: 'La red ha crecido', cuerpo: 'Unión nueva: «Diario de cafés»\nUna se puede desarrollar\nIdeas para 2 notas', abrir: 'union:u1' })
-    cierto(avisoDeNovedades([{ tipo: 'ideas', id: 'n', titulo: 'a'.repeat(100) }])!.cuerpo.length < 80, 'texto largo, recortado')
+    igual(varias, { titulo: 'La red ha crecido', cuerpo: 'Unión nueva: «Diario de cafés»\n2 se pueden desarrollar', abrir: 'union:u1' })
+    cierto(avisoDeNovedades([{ tipo: 'union', id: 'n', titulo: 'a'.repeat(100) }])!.cuerpo.length < 80, 'título largo, recortado')
+  })
+
+  await prueba('permisos: el micrófono (solo audio) y el portapapeles; lo demás, no', () => {
+    cierto(permisoConcedido('clipboard-sanitized-write'), 'Copiar')
+    cierto(permisoConcedido('media', ['audio']), 'micrófono')
+    cierto(!permisoConcedido('media', ['audio', 'video']), 'cámara')
+    cierto(!permisoConcedido('media', []), 'sin decir qué')
+    cierto(!permisoConcedido('notifications') && !permisoConcedido('geolocation') && !permisoConcedido('clipboard-read'), 'lo demás')
   })
 
   await prueba('guardar y apuntar otra: su atajo, con Mayús pero sin tapar letras', () => {
@@ -599,7 +604,7 @@ async function main(): Promise<void> {
     const nada = 0.002
     /** Pasa una secuencia de [volumen, ms que dura] cada 100 ms y dice en qué ms paró (o null). */
     const cuandoPara = (tramos: Array<[number, number]>): number | null => {
-      const v = vigilarSilencio(3000)
+      const v = vigilarSilencio(3000, 8000)
       let t = 0
       for (const [rms, dura] of tramos)
         for (let i = 0; i < dura; i += 100, t += 100) if (v(rms, t)) return t
@@ -607,7 +612,11 @@ async function main(): Promise<void> {
     }
     await prueba('tras hablar, tres segundos callado lo para', () => igual(cuandoPara([[nada, 1000], [voz, 2000], [nada, 5000]]), 6000))
     await prueba('las pausas cortas al hablar no lo paran', () => igual(cuandoPara([[voz, 1500], [nada, 2000], [voz, 1500], [nada, 2500]]), null))
-    await prueba('sin haber hablado no para (ni con un golpe suelto)', () => igual(cuandoPara([[nada, 4000], [voz, 100], [nada, 6000]]), null))
+    await prueba('sin oír nada, a los ocho segundos para (un golpe suelto no cuenta)', () => {
+      igual(cuandoPara([[nada, 4000], [voz, 100], [nada, 6000]]), 8000)
+      igual(cuandoPara([[nada, 7900]]), null)
+    })
+    await prueba('si empieza a hablar antes de los ocho, sigue hasta callarse', () => igual(cuandoPara([[nada, 6000], [voz, 4000], [nada, 5000]]), 13000))
   }
 
   console.log('Notas de voz, sin audio')

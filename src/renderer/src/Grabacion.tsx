@@ -17,7 +17,7 @@ interface EnCurso {
 
 /**
  * Escucha el volumen del micrófono cada 100 ms: tras hablar y quedarse
- * callado unos segundos, para la grabación como el botón Parar.
+ * callado unos segundos (o sin oír nada en los primeros ocho), para la grabación como el botón Parar.
  */
 function escucharSilencio(pista: MediaStream, alCallar: () => void): EnCurso['oido'] {
   const ctx = new AudioContext()

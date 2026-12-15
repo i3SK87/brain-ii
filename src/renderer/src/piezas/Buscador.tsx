@@ -1,15 +1,17 @@
 import { useMemo, useState, type Ref } from 'react'
 import type { Galaxia } from '@shared/tipos'
 import { normalizar } from '@shared/galaxia'
+import { Hexagono } from './Hexagono'
 
 const MAX_IDEAS = 8
 
 interface Resultado {
   clave: string
-  tipo: 'tema' | 'idea'
+  tipo: 'tema' | 'union' | 'idea'
   /** El tema al que lleva (o el de la idea). */
   tema: string | null
   idea: string | null
+  union?: string
   texto: string
   detalle: string
   color: string
@@ -22,6 +24,7 @@ interface Props {
   alCambiar: (q: string) => void
   alElegirTema: (id: string) => void
   alElegirIdea: (id: string) => void
+  alElegirUnion: (id: string) => void
 }
 
 function minutos(segundos: number): string {
@@ -39,7 +42,7 @@ function recorte(texto: string, q: string): string {
 }
 
 /** El buscador de la barra de arriba: temas, subtemas e ideas. Mientras se escribe, la galaxia apaga lo que no coincide. */
-export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alElegirIdea }: Props): React.JSX.Element {
+export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alElegirIdea, alElegirUnion }: Props): React.JSX.Element {
   const [abierto, setAbierto] = useState(false)
   const [activo, setActivo] = useState(0)
 
@@ -56,6 +59,10 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
         if (normalizar(s.nombre).includes(q))
           fuera.push({ clave: `s:${t.id}/${s.id}`, tipo: 'tema', tema: t.id, idea: null, texto: `${t.nombre} › ${s.nombre}`, detalle: `${cuantas(t.id, s.id)}`, color: t.color })
     }
+    // Las uniones (15/12): por su título o por su plan; se abre su panel.
+    for (const s of galaxia.sintesis ?? [])
+      if (normalizar(s.titulo).includes(q) || normalizar(s.texto).includes(q))
+        fuera.push({ clave: `u:${s.id}`, tipo: 'union', tema: null, idea: null, union: s.id, texto: s.titulo, detalle: `${s.de.length}`, color: '' })
     const colores = new Map(galaxia.temas.map((t) => [t.id, t.color]))
     // Las notas de voz salen también por su categoría (las de solo audio no tienen texto en el que buscar).
     const porCategoria = (i: Galaxia['ideas'][number]): boolean =>
@@ -85,11 +92,13 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
   const elegir = (r: Resultado | undefined): void => {
     if (!r) return
     setAbierto(false)
-    if (r.idea) alElegirIdea(r.idea)
+    if (r.union) alElegirUnion(r.union)
+    else if (r.idea) alElegirIdea(r.idea)
     else if (r.tema) alElegirTema(r.tema)
   }
 
   const temas = resultados.filter((r) => r.tipo === 'tema')
+  const uniones = resultados.filter((r) => r.tipo === 'union')
   const ideas = resultados.filter((r) => r.tipo === 'idea')
   const fila = (r: Resultado): React.JSX.Element => {
     const i = resultados.indexOf(r)
@@ -107,7 +116,7 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
           elegir(r)
         }}
       >
-        <i style={{ background: r.color }} />
+        {r.tipo === 'union' ? <Hexagono /> : <i style={{ background: r.color }} />}
         <span className="texto">{r.texto}</span>
         {r.detalle && <span className="detalle">{r.detalle}</span>}
       </li>
@@ -165,6 +174,12 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
             <>
               <p className="grupo">Temas</p>
               <ul>{temas.map(fila)}</ul>
+            </>
+          )}
+          {uniones.length > 0 && (
+            <>
+              <p className="grupo">Uniones</p>
+              <ul>{uniones.map(fila)}</ul>
             </>
           )}
           {ideas.length > 0 && (

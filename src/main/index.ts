@@ -12,6 +12,7 @@ import { iniciarCalendario, pedirSincronizacion } from './calendario'
 import { menuDeTexto, prepararCorrector } from './ortografia'
 import { aTexto } from '@shared/atajos'
 import { arrancarConElSistema } from './arranque'
+import { permisoConcedido } from './permisos'
 
 const FONDO = '#0b0b0d'
 const NOMBRE = 'BRAIN II'
@@ -140,10 +141,11 @@ if (!app.requestSingleInstanceLock()) {
       porAbrir = null
       return id
     })
-    // El micrófono, solo audio y solo para las páginas propias (todas son locales).
+    // El micrófono (solo audio) y escribir en el portapapeles (los botones de Copiar),
+    // solo para las páginas propias (todas son locales). Lo demás, no.
     session.defaultSession.setPermissionRequestHandler((_wc, permiso, responder, detalles) => {
       const tipos = 'mediaTypes' in detalles ? (detalles.mediaTypes ?? []) : []
-      responder(permiso === 'media' && tipos.length > 0 && tipos.every((t) => t === 'audio'))
+      responder(permisoConcedido(permiso, tipos))
     })
 
     if (app.isPackaged) arrancarConElSistema(EN_BANDEJA)

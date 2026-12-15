@@ -386,6 +386,29 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
                 </button>
               </div>
             ))}
+          {/* Las acciones de las ideas, en su caja (15/12): el pie se queda con Borrar, Hecha y Editar. */}
+          <div className="propone-acciones">
+            {red.usarClaude && (
+              <button type="button" className="enlace" disabled={red.ramas.cargando || aceptando} onClick={red.alOtras}>
+                Otras ideas
+              </button>
+            )}
+            <button
+              type="button"
+              className="enlace"
+              disabled={red.ramas.cargando || aceptando || red.ramas.propuestas.length === 0}
+              onClick={async () => {
+                setAceptando(true)
+                await red.alAceptarTodas()
+                setAceptando(false)
+              }}
+            >
+              Aceptar todas
+            </button>
+            <button type="button" className="enlace" disabled={red.ramas.cargando || aceptando} onClick={red.alCerrarRamas}>
+              Descartarlas
+            </button>
+          </div>
         </div>
       )}
       {cambiando !== null ? (
@@ -439,29 +462,6 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
             </button>
             <button type="button" className="enlace" onClick={() => void guardar()}>
               Guardar
-            </button>
-          </>
-        ) : red.ramas ? (
-          <>
-            {red.usarClaude && (
-              <button type="button" className="enlace" disabled={red.ramas.cargando || aceptando} onClick={red.alOtras}>
-                Otras ideas
-              </button>
-            )}
-            <button
-              type="button"
-              className="enlace"
-              disabled={red.ramas.cargando || aceptando || red.ramas.propuestas.length === 0}
-              onClick={async () => {
-                setAceptando(true)
-                await red.alAceptarTodas()
-                setAceptando(false)
-              }}
-            >
-              Aceptar todas
-            </button>
-            <button type="button" className="enlace" disabled={red.ramas.cargando || aceptando} onClick={red.alCerrarRamas}>
-              Descartarlas
             </button>
           </>
         ) : (

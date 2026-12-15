@@ -94,6 +94,8 @@ export function recortarNota(texto: string, max = MAX_TEXTO): string {
 
 /** Callado este tiempo después de hablar, la grabación se para sola. */
 export const SILENCIO_PARA_MS = 3000
+/** Sin haber dicho nada en este tiempo desde que empieza, también se para (15/12): se abrió sin querer o el micrófono no capta. */
+export const SIN_VOZ_PARA_MS = 8000
 /** Lo que hay que hablar (en total) para que cuente: un golpe o una tos no. */
 const VOZ_MINIMA_MS = 300
 /** El mismo umbral que `haySonido`: un 1,5 % del volumen máximo. */
@@ -101,22 +103,24 @@ const UMBRAL = 500 / 32768
 
 /**
  * El vigilante del silencio: se le pasa el volumen (RMS, de 0 a 1) cada poco
- * rato con la hora, y dice si hay que parar. Solo para tras haber hablado: si
- * aún no se ha dicho nada, espera (no corta antes de empezar).
+ * rato con la hora, y dice si hay que parar: tras hablar y callarse `silencio`
+ * ms; o, si en `sinVoz` ms desde el principio no se ha dicho nada, también.
  */
-export function vigilarSilencio(silencio = SILENCIO_PARA_MS): (rms: number, ms: number) => boolean {
+export function vigilarSilencio(silencio = SILENCIO_PARA_MS, sinVoz = SIN_VOZ_PARA_MS): (rms: number, ms: number) => boolean {
   let hablado = 0
   let antes: number | null = null
+  let desde: number | null = null
   let calladoDesde: number | null = null
   return (rms, ms) => {
     const paso = antes === null ? 0 : Math.min(500, ms - antes)
     antes = ms
+    desde ??= ms
     if (rms > UMBRAL) {
       hablado += paso
       calladoDesde = null
       return false
     }
-    if (hablado < VOZ_MINIMA_MS) return false
+    if (hablado < VOZ_MINIMA_MS) return ms - desde >= sinVoz
     calladoDesde ??= ms
     return ms - calladoDesde >= silencio
   }

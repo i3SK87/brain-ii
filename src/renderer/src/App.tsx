@@ -1234,6 +1234,11 @@ export function App(): React.JSX.Element {
               setConsulta('')
               elegirIdea(id)
             }}
+            alElegirUnion={(id) => {
+              setConsulta('')
+              setSel(null)
+              setAbierta(id)
+            }}
           />
         </div>
       </header>
@@ -1308,7 +1313,20 @@ export function App(): React.JSX.Element {
         )}
       </div>
 
-      {modo === 'lista' && <Lista galaxia={galaxia} consulta={consulta} sel={sel} alElegir={setSel} />}
+      {modo === 'lista' && <Lista
+          galaxia={galaxia}
+          consulta={consulta}
+          sel={sel}
+          abierta={abierta}
+          alElegir={(id) => {
+            setAbierta(null)
+            setSel(id)
+          }}
+          alElegirUnion={(id) => {
+            setSel(null)
+            setAbierta(id)
+          }}
+        />}
 
       <div className="zoom" role="group" aria-label="Zoom" hidden={modo === 'lista'}>
         <button type="button" title="Acercar (+)" aria-label="Acercar" onClick={() => zoom(PASO_ZOOM)}>
