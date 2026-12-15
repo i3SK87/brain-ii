@@ -93,7 +93,7 @@ export interface Galaxia {
   titulos?: Record<string, string>
   /** Lo que Claude propone para cada nota (por id), esperando a que se acepte o descarte. */
   propuestas?: Record<string, Propuesta[]>
-  /** Cuántos grupos tienen su unión borrada (Claude no los vuelve a unir hasta «Revisar uniones»). */
+  /** Cuántos grupos de notas tienen su unión borrada y siguen formando grupo: «Pensar otra unión» les busca otra distinta. */
   descartadas?: number
 }
 
@@ -115,6 +115,8 @@ export interface EnPapelera {
   audio?: string
   /** Si decía cuándo (cita de un recordatorio o aviso de una nota): para leer su texto desde hoy. */
   evento?: string
+  /** Si es una unión (un hexágono) y no una nota: sus notas al borrarla. «texto» es su título. */
+  union?: { de: string[] }
 }
 
 export type EstadoClasificar =

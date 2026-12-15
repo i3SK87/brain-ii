@@ -1155,10 +1155,10 @@ export function App(): React.JSX.Element {
           <button
             type="button"
             className="enlace revisar"
-            title="Claude vuelve a mirar las notas cuyas uniones borraste, y las une otra vez si siguen formando grupo"
-            onClick={() => window.brain.red.revisarUniones().catch((e: unknown) => setClas({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))}
+            title="Claude busca una unión distinta con las notas que quedan, sin repetir las que borraste"
+            onClick={() => window.brain.red.pensarOtras().catch((e: unknown) => setClas({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))}
           >
-            Revisar uniones · {galaxia.descartadas === 1 ? '1 borrada' : `${galaxia.descartadas} borradas`}
+            {galaxia.descartadas === 1 ? 'Pensar otra unión' : `Pensar otras uniones · ${galaxia.descartadas}`}
           </button>
         )}
         {usarClaude && textoEstado(clas) ? (

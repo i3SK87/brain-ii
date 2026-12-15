@@ -14,16 +14,12 @@ import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar, Galaxia, Idea } from '@shared/tipos'
 import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, expandir, expandirSiDa, titular, unir } from './red'
 import { ordenPorFecha } from '@shared/galaxia'
-import { grupos, hilosDe } from '@shared/red'
+import { MAX_GRUPO, MIN_GRUPO, grupos, hilosDe } from '@shared/red'
 
 /** Notas que expande Claude sola, como mucho, en cada tanda. */
 const MAX_EXPANDIR_SOLAS = 3
 /** Textos por llamada al resumir títulos (las notas de antes se ponen al día en varias vueltas). */
 const MAX_TITULAR = 60
-/** Un grupo de notas unidas por hilos se une solo a partir de estas notas… */
-const MIN_GRUPO = 3
-/** …y hasta estas: más allá ya no es una cosa sino media galaxia. */
-const MAX_GRUPO = 10
 
 /** Lo que tiene apuntado cerca una nota: lo unido por hilos y lo de su mismo tema (lo más nuevo). */
 function cercaDe(g: Galaxia, idea: Idea): Idea[] {
@@ -146,10 +142,11 @@ export function registrarIpc(
    * Los grupos de notas unidas por hilos (de 3 a 10) se unen
    * solos en una síntesis, y la síntesis se rehace cuando el grupo crece. No se
    * toca lo que tiene una síntesis hecha a mano, ni una automática retocada a
-   * mano, ni un grupo cuya síntesis automática se borró (hasta que crezca).
-   * Devuelve los avisos.
+   * mano, ni un grupo cuya unión se borró (hasta que crezca), salvo con
+   * «otras»: entonces Claude le busca otra distinta. Siempre sabe qué uniones
+   * de esas notas se borraron, para no repetirlas. Devuelve los avisos.
    */
-  const unirSolas = async (): Promise<string[]> => {
+  const unirSolas = async (otras = false): Promise<string[]> => {
     const avisos: string[] = []
     for (const grupo of grupos(almacen.galaxia())) {
       if (grupo.length < MIN_GRUPO || grupo.length > MAX_GRUPO) continue
@@ -158,17 +155,18 @@ export function registrarIpc(
       if (tocan.some((s) => !s.auto)) continue
       const auto = tocan[0]
       if (auto && (auto.editada || grupo.every((id) => auto.de.includes(id)))) continue
-      if (!auto && almacen.grupoDescartado(grupo)) continue
+      const descartado = !auto && almacen.grupoDescartado(grupo)
+      if (descartado && !otras) continue
       const notas = grupo.map((id) => g.ideas.find((i) => i.id === id)!).filter((i) => i.texto.trim())
       if (notas.length < MIN_GRUPO) continue
       try {
-        const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude)
+        const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(grupo) })
         if (auto) {
           almacen.rehacerSintesis(auto.id, hecho.titulo, hecho.texto, notas.map((i) => i.id))
           avisos.push(`«${hecho.titulo}» se ha rehecho con ${notas.length} notas.`)
         } else {
           almacen.crearSintesis(hecho.titulo, hecho.texto, notas.map((i) => i.id), new Date(), true)
-          avisos.push(`Unión nueva: «${hecho.titulo}».`)
+          avisos.push(descartado ? `Otra unión: «${hecho.titulo}».` : `Unión nueva: «${hecho.titulo}».`)
         }
         cambio()
       } catch (e) {
@@ -400,7 +398,7 @@ export function registrarIpc(
     if (!s) throw new Error('Esa síntesis ya no existe.')
     const notas = almacen.notasDe(s.id).filter((i) => i.texto.trim())
     if (notas.length < 2) throw new Error('Le quedan menos de dos notas: no hay nada que unir.')
-    const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { titulo: s.titulo, texto: s.texto })
+    const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasPara(s.de) })
     const nueva = almacen.rehacerSintesis(s.id, hecho.titulo, hecho.texto)
     cambio()
     return nueva
@@ -415,17 +413,16 @@ export function registrarIpc(
     cambio()
   })
   /**
-   * «Revisar uniones»: Claude vuelve a mirar los grupos cuya unión se borró
-   * (y los que aún no tienen), y los une si siguen formando grupo.
+   * «Pensar otra unión»: a los grupos cuya unión se borró, Claude les busca
+   * otra distinta con las notas que quedan (lo de la papelera no cuenta),
+   * sabiendo cuáles no convencieron.
    */
-  manejar('red:revisarUniones', () => {
+  manejar('red:pensarOtras', () => {
     conClaude()
     if (estado.fase === 'clasificando') throw new Error('Espera a que Claude acabe lo que está haciendo.')
-    almacen.olvidarDescartadas()
-    cambio()
-    poner({ fase: 'clasificando', cuantas: 0, que: 'Revisando uniones…' })
+    poner({ fase: 'clasificando', cuantas: 0, que: 'Pensando otra unión…' })
     void (async () => {
-      const avisos = await unirSolas()
+      const avisos = await unirSolas(true)
       // Las uniones nuevas, con su título corto (si no, salen cortadas con «…»).
       poner({ fase: 'clasificando', cuantas: 0, que: 'Resumiendo títulos…' })
       await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
@@ -446,8 +443,10 @@ export function registrarIpc(
     const vueltas = almacen.recuperar(Array.isArray(ids) ? ids.map(String) : [])
     cambio()
     // Una que vuelve sin categoría (la suya ya no estaba) se clasifica otra vez.
-    if (vueltas.some((i) => i.temas.length === 0)) empezar()
-    return vueltas.length
+    if (vueltas.ideas.some((i) => i.temas.length === 0)) empezar()
+    if (vueltas.sinNotas > 0 && vueltas.ideas.length + vueltas.uniones === 0)
+      throw new Error('A esa unión le quedan menos de dos notas: recupera antes sus notas.')
+    return vueltas.ideas.length + vueltas.uniones
   })
   // Lo que lleva 24 h en la papelera se va del todo.
   const vaciarPapelera = (): void => {

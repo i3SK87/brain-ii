@@ -26,17 +26,18 @@
  * La red va aparte: los hilos entre notas en `hilos.json`; cada síntesis
  * (varias notas unidas en algo mayor) en `uniones/<id>.md`, con su título y
  * de qué notas sale en la cabecera; lo que Claude propone para cada nota, en
- * `propuestas.json`; y los grupos cuya síntesis automática se borró (para no
- * volver a hacerla mientras no crezcan), en `uniones-descartadas.json`.
+ * `propuestas.json`; y las uniones que borró (de qué notas salían y qué decían),
+ * en `uniones-descartadas.json`: Claude no vuelve a unir esas notas solo, y
+ * cuando se le pide otra unión sabe qué no le convenció.
  *
- * Lo borrado va a `papelera/` (el archivo tal cual) con su ficha en
- * `papelera.json`, y se va del todo a las 24 h.
+ * Lo borrado (notas y uniones) va a `papelera/` (el archivo tal cual) con su
+ * ficha en `papelera.json`, y se va del todo a las 24 h.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { HORAS_PAPELERA, MAX_TEXTO, type Asignacion, type Cambio, type EnPapelera, type Galaxia, type Hilo, type Idea, type Propuesta, type Sintesis, type Subtema, type Tema } from '@shared/tipos'
-import { mismoHilo } from '@shared/red'
+import { MAX_GRUPO, MIN_GRUPO, grupos, mismoHilo } from '@shared/red'
 import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@shared/temas'
 import { buscarAviso } from '@shared/avisos'
 import { ANTES_POR_DEFECTO, TEMA_RECORDATORIOS, avisosPara, cuandoEs, leerRecordatorio, textoAlDia, type Antes } from '@shared/recordatorios'
@@ -207,6 +208,15 @@ function limpiarTexto(texto: string): string {
   return t
 }
 
+/** Una unión borrada: de qué notas salía y qué decía (las de antes, solo sus notas). */
+interface Descartada {
+  /** La unión, para dejar de tenerla por rechazada si se recupera. */
+  id?: string
+  de: string[]
+  titulo?: string
+  texto?: string
+}
+
 export class Almacen {
   private readonly carpeta: string
   private readonly rutaTemas: string
@@ -217,7 +227,7 @@ export class Almacen {
   private hilos: Hilo[] = []
   private sintesis = new Map<string, Sintesis>()
   private propuestas = new Map<string, Propuesta[]>()
-  private descartadas: string[][] = []
+  private descartadas: Descartada[] = []
   /** Títulos cortos de las notas largas, con el texto del que salieron: si la nota cambia, se rehacen. */
   private titulos = new Map<string, { titulo: string; de: string }>()
   private readonly rutaTitulos: string
@@ -310,7 +320,12 @@ export class Almacen {
         const buenas = lista.filter((p) => p && typeof p.texto === 'string' && p.texto.trim()).map((p) => ({ texto: p.texto, motivo: String(p.motivo ?? '') }))
         if (buenas.length) this.propuestas.set(id, buenas)
       }
-    this.descartadas = leerJson<string[][]>(this.rutaDescartadas, []).filter((g) => Array.isArray(g))
+    // Antes solo se guardaban sus notas (una lista de ids por unión borrada).
+    this.descartadas = leerJson<unknown[]>(this.rutaDescartadas, []).flatMap((d): Descartada[] => {
+      if (Array.isArray(d)) return [{ de: d.map(String) }]
+      const x = d as Partial<Descartada> | null
+      return x && Array.isArray(x.de) ? [{ ...(typeof x.id === 'string' ? { id: x.id } : {}), de: x.de.map(String), titulo: String(x.titulo ?? ''), texto: String(x.texto ?? '') }] : []
+    })
     this.papelera = leerJson<EnPapelera[]>(this.rutaPapelera, []).filter(
       (e) => e && typeof e.id === 'string' && !this.ideas.has(e.id) && existsSync(join(this.carpetaPapelera, `${e.id}.md`))
     )
@@ -332,7 +347,7 @@ export class Almacen {
 
   /** Todo lo que se ve. El texto de las notas que dicen cuándo, con el día dicho desde hoy («mañana» → «hoy»). */
   galaxia(ahora = new Date()): Galaxia {
-    return structuredClone({
+    const g: Galaxia = structuredClone({
       ideas: [...this.ideas.values()].map((i) => {
         const cuando = cuandoEs(i)
         return cuando ? { ...i, texto: textoAlDia(i.texto, new Date(cuando), ahora) } : i
@@ -341,9 +356,25 @@ export class Almacen {
       hilos: this.hilos,
       sintesis: [...this.sintesis.values()],
       propuestas: Object.fromEntries(this.propuestas),
-      titulos: Object.fromEntries([...this.titulos].filter(([id, t]) => this.ideas.get(id)?.texto === t.de).map(([id, t]) => [id, t.titulo])),
-      descartadas: this.descartadas.length
+      titulos: Object.fromEntries([...this.titulos].filter(([id, t]) => this.ideas.get(id)?.texto === t.de).map(([id, t]) => [id, t.titulo]))
     })
+    g.descartadas = this.sinUnion(g).length
+    return g
+  }
+
+  /**
+   * Los grupos de notas cuya unión se borró, que siguen formando grupo (con lo
+   * que queda, sin lo que está en la papelera) y no tienen otra: a los que
+   * «Pensar otra unión» les busca una distinta.
+   */
+  sinUnion(g: Galaxia = this.galaxia()): string[][] {
+    return grupos(g).filter(
+      (grupo) =>
+        grupo.length >= MIN_GRUPO &&
+        grupo.length <= MAX_GRUPO &&
+        this.grupoDescartado(grupo) &&
+        !(g.sintesis ?? []).some((s) => s.de.some((id) => grupo.includes(id)))
+    )
   }
 
   /** Las notas largas sin título corto (o con uno de un texto que ya cambió). */
@@ -482,7 +513,12 @@ export class Almacen {
 
   /** Si un grupo de notas ya tuvo una síntesis automática que se borró (y no ha crecido desde entonces). */
   grupoDescartado(ids: string[]): boolean {
-    return this.descartadas.some((d) => ids.every((id) => d.includes(id)))
+    return this.descartadas.some((d) => ids.every((id) => d.de.includes(id)))
+  }
+
+  /** Las uniones borradas que tocaban estas notas (las que tienen texto): para que Claude no las repita. */
+  rechazadasPara(ids: string[]): { titulo: string; texto: string }[] {
+    return this.descartadas.filter((d) => d.titulo && d.de.some((id) => ids.includes(id))).map((d) => ({ titulo: d.titulo!, texto: d.texto ?? '' }))
   }
 
   /** Las notas de una síntesis que aún existen. */
@@ -492,23 +528,32 @@ export class Almacen {
     return s.de.map((x) => this.ideas.get(x)).filter((i): i is Idea => !!i).map((i) => structuredClone(i))
   }
 
-  /** «Revisar uniones»: Claude puede volver a unir los grupos cuya unión se borró. Devuelve cuántos había. */
-  olvidarDescartadas(): number {
-    const n = this.descartadas.length
-    this.descartadas = []
-    if (n > 0) escribir(this.rutaDescartadas, '[]\n')
-    return n
+  /**
+   * Una unión borrada va a la papelera y queda como rechazada: Claude no vuelve
+   * a unir esas notas solo (mientras el grupo no crezca), y cuando se le pide
+   * otra, sabe qué no convenció. Si se recupera, deja de estar rechazada.
+   */
+  borrarSintesis(id: string, ahora = new Date()): void {
+    const s = this.sintesis.get(id)
+    if (!s) return
+    this.unionAPapelera(s, s.de, ahora)
+    this.descartadas.push({ id: s.id, de: s.de, titulo: s.titulo, texto: s.texto })
+    this.guardarDescartadas()
   }
 
-  /** Una automática borrada no vuelve mientras su grupo no crezca. */
-  borrarSintesis(id: string): void {
-    const s = this.sintesis.get(id)
-    rmSync(join(this.carpetaUniones, `${id}.md`), { force: true })
-    this.sintesis.delete(id)
-    if (s?.auto) {
-      this.descartadas.push(s.de)
-      escribir(this.rutaDescartadas, JSON.stringify(this.descartadas) + '\n')
-    }
+  private guardarDescartadas(): void {
+    escribir(this.rutaDescartadas, JSON.stringify(this.descartadas) + '\n')
+  }
+
+  /** Mueve una unión a la papelera, con las notas de las que salía (las de antes de borrar su categoría, si fue eso). */
+  private unionAPapelera(s: Sintesis, de: string[], ahora: Date, categoria?: string): void {
+    mkdirSync(this.carpetaPapelera, { recursive: true })
+    escribir(join(this.carpetaPapelera, `${s.id}.md`), sintesisAArchivo({ ...s, de }))
+    rmSync(join(this.carpetaUniones, `${s.id}.md`), { force: true })
+    this.sintesis.delete(s.id)
+    this.papelera = this.papelera.filter((e) => e.id !== s.id)
+    this.papelera.push({ id: s.id, texto: s.titulo, borrada: ahora.toISOString(), ...(categoria ? { categoria } : {}), temas: [], hilos: [], union: { de } })
+    this.guardarPapelera()
   }
 
   private guardarPropuestas(): void {
@@ -769,6 +814,7 @@ export class Almacen {
     if (!tema) throw new Error('Esa categoría ya no existe.')
     const suyas = new Set([...this.sintesis.values()].filter((s) => this.casaDe(s) === temaId).map((s) => s.id))
     const tocadas = new Set([...this.sintesis.values()].filter((s) => s.de.some((id) => this.ideas.get(id)?.temas.includes(temaId))).map((s) => s.id))
+    const deAntes = new Map([...this.sintesis.values()].map((s) => [s.id, s.de]))
     let n = 0
     for (const idea of [...this.ideas.values()]) {
       if (!idea.temas.includes(temaId)) continue
@@ -783,8 +829,8 @@ export class Almacen {
     }
     for (const s of [...this.sintesis.values()]) {
       if (!suyas.has(s.id) && !(tocadas.has(s.id) && s.de.length < 2)) continue
-      rmSync(join(this.carpetaUniones, `${s.id}.md`), { force: true })
-      this.sintesis.delete(s.id)
+      // A la papelera con su categoría: vuelve con «Recuperar todo». No cuenta como rechazada.
+      this.unionAPapelera(s, deAntes.get(s.id) ?? s.de, ahora, tema.nombre)
     }
     this.temas = this.temas.filter((t) => t.id !== temaId)
     this.guardarTemas()
@@ -801,16 +847,17 @@ export class Almacen {
   }
 
   /**
-   * Sacar notas de la papelera: vuelven a sus categorías (que se crean otra
-   * vez si ya no están, con su color si sigue libre) y a sus hilos con las
-   * notas que siguen ahí. Devuelve las recuperadas.
+   * Sacar cosas de la papelera. Las notas vuelven a sus categorías (que se
+   * crean otra vez si ya no están, con su color si sigue libre) y a sus hilos
+   * con las notas que siguen ahí. Las uniones, después (así cuentan las notas
+   * recuperadas a la vez), si les quedan al menos dos notas; si no, se quedan.
    */
-  recuperar(ids: string[]): Idea[] {
+  recuperar(ids: string[]): { ideas: Idea[]; uniones: number; sinNotas: number } {
     const salida: Idea[] = []
     const hilosVuelta: Hilo[] = []
     for (const id of ids) {
       const e = this.papelera.find((x) => x.id === id)
-      if (!e) continue
+      if (!e || e.union) continue
       const ruta = join(this.carpetaPapelera, `${id}.md`)
       if (!existsSync(ruta)) {
         this.papelera = this.papelera.filter((x) => x.id !== id)
@@ -846,8 +893,35 @@ export class Almacen {
     }
     if (hilos) this.guardarHilos()
     this.guardarTemas()
+    let uniones = 0
+    let sinNotas = 0
+    let descartadas = false
+    for (const id of ids) {
+      const e = this.papelera.find((x) => x.id === id)
+      if (!e?.union) continue
+      const ruta = join(this.carpetaPapelera, `${id}.md`)
+      const s = existsSync(ruta) ? sintesisDeArchivo(id, readFileSync(ruta, 'utf8')) : null
+      if (!s || this.sintesis.has(id)) {
+        this.papelera = this.papelera.filter((x) => x.id !== id)
+        continue
+      }
+      const de = e.union.de.filter((x) => this.ideas.has(x))
+      if (de.length < 2) {
+        sinNotas++
+        continue
+      }
+      this.escribirSintesis({ ...s, de })
+      rmSync(ruta, { force: true })
+      this.papelera = this.papelera.filter((x) => x.id !== id)
+      // Recuperada: ya no está rechazada.
+      const antes = this.descartadas.length
+      this.descartadas = this.descartadas.filter((d) => d.id !== id)
+      if (this.descartadas.length !== antes) descartadas = true
+      uniones++
+    }
+    if (descartadas) this.guardarDescartadas()
     this.guardarPapelera()
-    return salida
+    return { ideas: salida, uniones, sinNotas }
   }
 
   /** Lo que lleva 24 h en la papelera se va del todo. Devuelve cuántas notas se han ido. */

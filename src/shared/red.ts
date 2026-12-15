@@ -185,6 +185,11 @@ export function sitioSintesis(puntos: Punto[], sol: Punto, otras: Caja[] = [], a
 }
 
 /** Las notas que se proponen al empezar a unir desde una: ella y las de sus hilos. */
+/** Un grupo de notas unidas por hilos se une solo a partir de estas notas… */
+export const MIN_GRUPO = 3
+/** …y hasta estas: más allá ya no es una cosa sino media galaxia. */
+export const MAX_GRUPO = 10
+
 /**
  * Los grupos de notas unidas entre sí por hilos (directa o indirectamente),
  * de al menos dos. Cada grupo, en el orden de las notas en la galaxia.

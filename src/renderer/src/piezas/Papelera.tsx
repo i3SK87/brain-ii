@@ -9,13 +9,14 @@ function queda(borrada: string, ahora: number): string {
   return min >= 60 ? `quedan ${Math.floor(min / 60)} h` : `quedan ${min} min`
 }
 
-/** Las notas de una categoría borrada van juntas; las borradas sueltas, aparte. */
-function agrupar(lista: EnPapelera[]): Array<{ categoria: string | null; notas: EnPapelera[] }> {
-  const grupos: Array<{ categoria: string | null; notas: EnPapelera[] }> = []
+/** Lo de una categoría borrada va junto (sus uniones, las últimas); las notas y las uniones borradas sueltas, aparte. */
+function agrupar(lista: EnPapelera[]): Array<{ categoria: string | null; uniones?: boolean; notas: EnPapelera[] }> {
+  const grupos: Array<{ categoria: string | null; uniones?: boolean; notas: EnPapelera[] }> = []
   const sueltas: EnPapelera[] = []
-  for (const e of lista) {
+  const uniones: EnPapelera[] = []
+  for (const e of [...lista.filter((x) => !x.union), ...lista.filter((x) => x.union)]) {
     if (!e.categoria) {
-      sueltas.push(e)
+      ;(e.union ? uniones : sueltas).push(e)
       continue
     }
     // La misma categoría borrada a la vez: un grupo (si se borró dos veces, dos grupos).
@@ -24,6 +25,7 @@ function agrupar(lista: EnPapelera[]): Array<{ categoria: string | null; notas: 
     else grupos.push({ categoria: e.categoria, notas: [e] })
   }
   if (sueltas.length > 0) grupos.push({ categoria: null, notas: sueltas })
+  if (uniones.length > 0) grupos.push({ categoria: null, uniones: true, notas: uniones })
   return grupos
 }
 
@@ -79,11 +81,13 @@ export function Papelera({ alCerrar }: Props): React.JSX.Element {
           ×
         </button>
       </h2>
-      <div className="nota">Lo que borras espera aquí {HORAS_PAPELERA} h, por si lo quieres recuperar. Luego se va del todo.</div>
+      <div className="nota">
+        Lo que borras espera aquí {HORAS_PAPELERA} h, por si lo quieres recuperar; mientras tanto no cuenta en la red. Luego se va del todo.
+      </div>
       {lista && lista.length === 0 && <div className="vacia">Vacía.</div>}
       {lista &&
         agrupar(lista).map((g) => (
-          <section key={g.categoria ? `${g.categoria}-${g.notas[0].borrada}` : 'sueltas'}>
+          <section key={g.categoria ? `${g.categoria}-${g.notas[0].borrada}` : g.uniones ? 'uniones' : 'sueltas'}>
             {g.categoria ? (
               <div className="fila">
                 <h3>Categoría «{g.categoria}»</h3>
@@ -94,11 +98,16 @@ export function Papelera({ alCerrar }: Props): React.JSX.Element {
                 )}
               </div>
             ) : (
-              <h3>Notas</h3>
+              <h3>{g.uniones ? 'Uniones' : 'Notas'}</h3>
             )}
             <ul>
               {g.notas.map((n) => (
                 <li key={n.id}>
+                  {n.union && (
+                    <svg className="hexagono-borrado" width="10" height="10" viewBox="-5 -5 10 10" role="img" aria-label="Unión">
+                      <polygon points="0,-4.6 4,-2.3 4,2.3 0,4.6 -4,2.3 -4,-2.3" />
+                    </svg>
+                  )}
                   <span className="texto-borrado" title={n.texto}>
                     {n.texto || 'Nota de voz'}
                   </span>

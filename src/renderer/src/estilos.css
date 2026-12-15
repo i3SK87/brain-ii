@@ -419,6 +419,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .papelera li { display: flex; align-items: baseline; gap: 8px; }
 .papelera .texto-borrado { flex: 1; min-width: 0; line-height: 1.45; color: var(--texto); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .papelera .queda { flex: none; font-size: 10.5px; color: var(--apagado); }
+.papelera .hexagono-borrado { flex: none; align-self: center; fill: #f0c674; fill-opacity: .85; }
 
 /* El menú del clic derecho en una categoría. */
 .menu-tema { position: fixed; z-index: 8; min-width: 200px; max-width: 270px; padding: 6px; background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; box-shadow: 0 14px 30px rgba(0, 0, 0, .55); font: 400 12px var(--mono); }

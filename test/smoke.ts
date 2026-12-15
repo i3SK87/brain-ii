@@ -895,7 +895,10 @@ async function red(): Promise<void> {
   await prueba('unir pide orden, preguntas y un siguiente paso, y sin inventar datos', async () => {
     const p = promptUnir([{ id: 'a', texto: 'Quitar el alicatado', tema: 'Obras' }, { id: 'b', texto: 'Cambiar el grifo' }])
     cierto(p.includes('**Por decidir.**') && p.includes('**Siguiente paso.**') && p.includes('No te inventes'), 'faltan reglas')
-    cierto(promptUnir(nuevas, { titulo: 'Antes', texto: 'v1' }).includes('otra distinta'), 'rehacer no pide otra versión')
+    cierto(promptUnir(nuevas, { anterior: { titulo: 'Antes', texto: 'v1' } }).includes('otra distinta'), 'rehacer no pide otra versión')
+    const conRechazo = promptUnir(nuevas, { rechazadas: [{ titulo: 'Reforma exprés', texto: 'Todo en un fin de semana' }] })
+    cierto(conRechazo.includes('no le convencieron') && conRechazo.includes('Reforma exprés'), 'no dice qué uniones se borraron')
+    cierto(!promptUnir(nuevas).includes('no le convencieron'), 'sin rechazadas no las menciona')
     const falso: Lanzador = async () => JSON.stringify({ is_error: false, structured_output: { titulo: ' «Reforma de la casa» ', texto: '**Orden.** Cocina.\r\n' } })
     igual(await unir([...nuevas, ...guardadas], join(carpeta, 'claude'), undefined, falso, 'claude.exe'), { titulo: 'Reforma de la casa', texto: '**Orden.** Cocina.' })
     await lanza(() => unir(nuevas, join(carpeta, 'claude'), undefined, falso, 'claude.exe'), /al menos dos/)
@@ -989,6 +992,33 @@ async function red(): Promise<void> {
     a.borrarSintesis(s.id)
     const b = new Almacen(r5)
     igual([b.grupoDescartado([x.id, y.id, z.id]), b.grupoDescartado([x.id, y.id, z.id, w.id]), b.grupoDescartado([x.id, y.id, a.guardar('Cinco').id])], [true, true, false])
+  })
+  await prueba('una unión borrada va a la papelera, Claude sabe que no convenció y no la repesca; recuperada, vuelve', () => {
+    const r6 = join(carpeta, 'red-otra')
+    const a = new Almacen(r6)
+    const [x, y, z] = ['Huerto', 'Compost', 'Riego'].map((t) => a.guardar(t))
+    a.ponerHilos([{ a: x.id, b: y.id, motivo: 'm' }, { a: y.id, b: z.id, motivo: 'm' }])
+    const s = a.crearSintesis('Huerto urbano', 'Plan del huerto', [x.id, y.id, z.id], new Date(), true)
+    igual(a.galaxia().descartadas, 0, 'con su unión, nada pendiente')
+    a.borrarSintesis(s.id, new Date('2026-12-15T10:00:00Z'))
+    igual(a.galaxia().sintesis!.length, 0, 'fuera de la red')
+    igual(a.verPapelera().map((e) => [e.id, e.texto, !!e.union]), [[s.id, 'Huerto urbano', true]], 'en la papelera')
+    igual(a.galaxia().descartadas, 1, 'su grupo espera otra unión')
+    igual(a.rechazadasPara([x.id]), [{ titulo: 'Huerto urbano', texto: 'Plan del huerto' }], 'lo que no convenció, para no repetirlo')
+    // Lo que queda sin lo de la papelera: con una nota menos ya no es grupo.
+    const b = new Almacen(r6)
+    igual([b.galaxia().descartadas, b.rechazadasPara([z.id]).length], [1, 1], 'y al volver a abrir')
+    b.borrar(z.id)
+    igual(b.galaxia().descartadas, 0, 'dos notas no son grupo')
+    b.recuperar([z.id])
+    // Recuperar la unión: vuelve a la red y deja de estar rechazada.
+    igual(b.recuperar([s.id]), { ideas: [], uniones: 1, sinNotas: 0 })
+    const g = b.galaxia()
+    igual([g.sintesis!.map((u) => [u.id, u.de.length]), g.descartadas, b.rechazadasPara([x.id]).length, b.verPapelera().length], [[[s.id, 3]], 0, 0, 0])
+    // Las de antes (solo una lista de notas) se siguen leyendo.
+    writeFileSync(join(r6, 'uniones-descartadas.json'), JSON.stringify([[x.id, y.id, z.id]]))
+    const c = new Almacen(r6)
+    igual([c.grupoDescartado([x.id, y.id, z.id]), c.rechazadasPara([x.id]).length], [true, 0])
   })
   await prueba('los grupos: notas unidas por hilos, directa o indirectamente', () => {
     const ideas = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, texto: id, fecha: '2026-12-01T00:00:00.000Z', temas: [], subtemas: {} }))
@@ -1098,25 +1128,28 @@ async function red(): Promise<void> {
       const g = al.galaxia()
       igual(g.sintesis!.map((x) => x.id), [japon.id], 'el hexágono de Cocina, fuera')
       cierto(!existsSync(join(dir, 'uniones', `${reposteria.id}.md`)), 'y su archivo')
+      const enPapelera = al.verPapelera().find((e) => e.id === reposteria.id)
+      igual([enPapelera?.texto, enPapelera?.categoria, enPapelera?.union?.de], ['Repostería', 'Cocina', [uno.id, dos.id]], 'el hexágono, a la papelera con su categoría y sus notas')
+      igual(g.descartadas, 0, 'borrar una categoría no cuenta como unión rechazada')
       igual(g.temas.some((t) => t.id === cocina), false, 'la categoría, fuera')
       igual(g.ideas.find((i) => i.id === mixta.id)?.temas.map((t) => g.temas.find((x) => x.id === t)?.nombre), ['Viajes'], 'la mixta, en su otra categoría')
-      igual(al.verPapelera().filter((e) => e.categoria === 'Cocina').length, 2, 'agrupadas por su categoría')
+      igual(al.verPapelera().filter((e) => e.categoria === 'Cocina' && !e.union).length, 2, 'agrupadas por su categoría')
       // Recuperar: vuelve su categoría (con su subtema) y su hilo si la otra nota está.
-      igual(al.recuperar([tres.id, uno.id]).length, 2)
+      igual(al.recuperar([tres.id, uno.id]).ideas.length, 2)
       const g2 = al.galaxia()
       const tarta = g2.ideas.find((i) => i.id === uno.id)!
       const tCocina = g2.temas.find((t) => t.nombre === 'Cocina')!
       igual(tarta.temas, [tCocina.id], 'su categoría, creada otra vez')
       igual(tCocina.subtemas.find((s) => s.id === tarta.subtemas[tCocina.id])?.nombre, 'Postres', 'y su subtema')
       cierto(g2.hilos!.some((h) => [h.a, h.b].includes(uno.id) && [h.a, h.b].includes(tres.id)), 'su hilo vuelve')
-      igual(al.verPapelera().map((e) => e.id), [dos.id])
+      // El hexágono, solo con una de sus notas: se queda en la papelera.
+      igual(al.recuperar([reposteria.id]), { ideas: [], uniones: 0, sinNotas: 1 })
+      igual(al.verPapelera().map((e) => e.id).sort(), [dos.id, reposteria.id].sort())
       // Lo que no ha cumplido 24 h se queda; lo que sí, se va del todo.
       igual(al.vaciarCaducadas(new Date('2026-12-16T09:59:00Z')), 0)
-      igual(al.vaciarCaducadas(new Date('2026-12-16T10:00:00Z')), 1)
+      igual(al.vaciarCaducadas(new Date('2026-12-16T10:00:00Z')), 2)
       igual(existsSync(join(dir, 'papelera', `${dos.id}.md`)), false, 'borrada del todo')
       igual(new Almacen(dir).verPapelera().length, 0, 'y al volver a abrir')
-      // Revisar uniones: olvida los grupos descartados.
-      igual(al.olvidarDescartadas(), 0)
       // Un recordatorio de ayer se da por hecho; el de hoy, no; una nota normal, tampoco.
       const dia = new Date(2026, 11, 15, 10)
       const ayer = al.guardar('Recordatorio cita ayer a las 19:00', dia)
