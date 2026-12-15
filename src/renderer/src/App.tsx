@@ -12,6 +12,8 @@ import {
   RELOJ_CERO,
   VIAJE,
   ZOOM_ENTRAR,
+  PX,
+  PY,
   sinCamara,
   sujetar,
   type Sujeta,
@@ -599,26 +601,26 @@ export function App(): React.JSX.Element {
   }
 
   /**
-   * Cuánto acercarse al entrar en un tema: ZOOM_ENTRAR, o menos si así no
-   * caben el tema y sus ramas (con las notas ya abiertas de cerca).
+   * El zoom que llena la pantalla con lo que hay alrededor de `centro` (15/12,
+   * él: «quiero el zoom a full»): todo cabe a lo ancho (`libre`, sin el panel)
+   * y a lo alto, con sitio para los rótulos, hasta el zoom máximo. Se mide en
+   * el plano (la red va tumbada), así que no cambia mientras gira.
    */
+  const zoomQueLlena = (centro: Punto, pts: { x: number; y: number; r?: number }[], libre: number = ANCHO): number => {
+    let d = 24
+    for (const p of pts) d = Math.max(d, Math.hypot(p.x - centro.x, ((p.y - centro.y) * PX) / PY) + (p.r ?? 0) + 16)
+    const z = Math.min((libre / 2 - 110) / d, (ALTO / 2 - 100) / ((d * PY) / PX))
+    return Math.min(ZOOM_MAX, Math.max(1, z / zoomBase.current))
+  }
+
+  /** Cuánto acercarse al entrar en un tema: que llene la pantalla, con sus notas y sus ramas. */
   const zoomParaEntrar = (id: string): number => {
     const g = estado.current.galaxia
-    const ancla = anclaTema(g, id, reloj.current)
-    if (!ancla) return ZOOM_ENTRAR
-    let z = ZOOM_ENTRAR
-    for (let vuelta = 0; vuelta < 3; vuelta++) {
-      const e = escena({ galaxia: g, reloj: { ...reloj.current, abiertos: {} }, foco: id, camara: { z: z * zoomBase.current, x: ancla.x, y: ancla.y }, llegadas: {}, zoomRelativo: ZOOM_ENTRAR })
-      const t = e.temas.find((x) => x.id === id)
-      if (!t) return z
-      const suyas = e.ideas.filter((n) => n.temas.length === 1 && n.temas[0] === id)
-      // Lo más lejos del centro: sus notas, sus ramas y, por fuera, sitio para los hexágonos.
-      const lejos = Math.max(t.radio, ...suyas.map((n) => Math.hypot(n.x - t.x, n.y - t.y) + 50), ...e.ramas.filter((r) => r.tema === id).map((r) => Math.hypot(r.x - t.x, r.y - t.y) + r.radio + 50))
-      const cabe = 0.38 * Math.min(ANCHO, ALTO)
-      if (lejos <= cabe) return z
-      z = Math.max(1.4, z * (cabe / lejos))
-    }
-    return z
+    const e = escena({ galaxia: g, reloj: { ...reloj.current, abiertos: {} }, foco: id, camara: { x: CX, y: CY, z: 1 }, llegadas: {} })
+    const t = e.temas.find((x) => x.id === id)
+    if (!t) return ZOOM_ENTRAR
+    const suyas = e.ideas.filter((n) => n.temas.length === 1 && n.temas[0] === id)
+    return zoomQueLlena(t, [...suyas, ...e.ramas.filter((r) => r.tema === id).map((r) => ({ x: r.x, y: r.y, r: r.radio }))])
   }
 
   /** Elegir un tema: la cámara va hacia él y se acerca. Sin tema, vuelve a toda la galaxia. */
@@ -660,8 +662,7 @@ export function App(): React.JSX.Element {
       const e = escena({ galaxia: g, reloj: { ...reloj.current, abiertos: {} }, foco: temaId, camara: { x: CX, y: CY, z: 1 }, llegadas: {}, zoomRelativo: ZOOM_ENTRAR })
       const r = e.ramas.find((x) => x.id === ramaId)
       if (!r) return enfocar(temaId)
-      const lejos = Math.max(r.radio, ...e.ideas.filter((n) => n.rama === ramaId).map((n) => Math.hypot(n.x - r.x, n.y - r.y))) + 50
-      const z = Math.min(ZOOM_ENTRAR * 1.6, Math.max(1.4, (0.36 * Math.min(ANCHO, ALTO)) / (lejos * zoomBase.current)))
+      const z = zoomQueLlena(r, [{ x: r.x, y: r.y, r: r.radio }, ...e.ideas.filter((n) => n.rama === ramaId)])
       zoomEntrada.current = z
       viajarA(z, temaId, { tipo: 'rama', id: ramaId })
     },
@@ -679,19 +680,13 @@ export function App(): React.JSX.Element {
     const panel = window.innerWidth >= 760 ? 468 / escala : 0
     const libre = ANCHO - panel
     const fijos = [sitio, ...extra].map((p) => sinCamara(p, camara.current))
-    let z = ZOOM_ENTRAR
-    let ancla = fijos[0]
-    for (let vuelta = 0; vuelta < 3; vuelta++) {
-      const e = escena({ galaxia: g, reloj: { ...reloj.current, abiertos: {} }, foco: null, camara: { x: CX, y: CY, z: 1 }, llegadas: {}, zoomRelativo: z })
-      const pts = [...fijos, ...e.ideas.filter((n) => notas.includes(n.id)).map((n) => ({ x: n.x, y: n.y }))]
-      const xs = pts.map((p) => p.x)
-      const ys = pts.map((p) => p.y)
-      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
-      ancla = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }
-      const zc = Math.min((0.42 * libre) / ((x1 - x0) / 2 + 90), (0.36 * ALTO) / ((y1 - y0) / 2 + 60))
-      z = Math.min(ZOOM_ENTRAR, Math.max(1, zc / zoomBase.current))
-    }
-    zoomEntrada.current = ZOOM_ENTRAR
+    const e = escena({ galaxia: g, reloj: { ...reloj.current, abiertos: {} }, foco: null, camara: { x: CX, y: CY, z: 1 }, llegadas: {} })
+    const pts = [...fijos, ...e.ideas.filter((n) => notas.includes(n.id)).map((n) => ({ x: n.x, y: n.y }))]
+    const xs = pts.map((p) => p.x)
+    const ys = pts.map((p) => p.y)
+    const ancla = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 }
+    const z = zoomQueLlena(ancla, [...pts, ...fijos.map((p) => ({ ...p, r: 30 }))], libre)
+    zoomEntrada.current = z
     viajarA(z, estado.current.foco, { tipo: 'hex', id, ancla, notas }, panel / 2 / (z * zoomBase.current))
   }
 
