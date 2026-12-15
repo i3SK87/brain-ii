@@ -9,6 +9,7 @@
  * las ideas va por la entrada estándar, no en la línea de órdenes.
  */
 import { spawn } from 'node:child_process'
+import { argumentosClaude, avisarUso, modeloPara } from './modelos'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import type { Asignacion, Cambio, Clasificacion, Idea, Tema } from '@shared/tipos'
@@ -100,8 +101,9 @@ export function construirPrompt(temas: Tema[], ideas: Idea[]): string {
 export function leerSalida(salida: string, queHacia = 'clasificar las ideas'): Record<string, unknown> | undefined {
   let json: Record<string, unknown>
   try {
-    // Por si algo escribe delante, se coge el último objeto JSON de la salida.
-    const ultima = salida.trim().split('\n').filter((l) => l.trim().startsWith('{')).pop() ?? salida
+    // En stream-json, la línea del resultado; si no, el último objeto JSON (por si algo escribe delante).
+    const lineas = salida.trim().split('\n').filter((l) => l.trim().startsWith('{'))
+    const ultima = lineas.filter((l) => l.includes('"type":"result"')).pop() ?? lineas.pop() ?? salida
     json = JSON.parse(ultima) as Record<string, unknown>
   } catch {
     throw new Error('Claude Code ha contestado algo que no se entiende.')
@@ -132,6 +134,8 @@ export function interpretar(salida: string): Clasificacion {
 }
 
 export function errorLegible(texto: string, queHacia = 'clasificar las ideas'): string {
+  if (/usage credits|extra usage|requires .*credits/i.test(texto)) return 'Ese modelo no entra en tu plan: necesita créditos de uso aparte. Elige otro en Ajustes.'
+  if (/model/i.test(texto) && /not (available|found|supported)|no access|invalid model/i.test(texto)) return 'Tu plan no incluye ese modelo. Elige otro en Ajustes.'
   if (/limit|usage/i.test(texto) && /reach|exceed|hit/i.test(texto)) return 'Has llegado al límite de uso de Claude. Prueba cuando se reinicie.'
   if (/login|log in|auth|credential|api key/i.test(texto)) return 'Claude Code no tiene la sesión iniciada. Abre «claude» en la terminal y entra.'
   if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|network|connection/i.test(texto)) return 'Sin conexión con Claude.'
@@ -192,6 +196,7 @@ export const lanzarClaude: Lanzador = (exe, args, entrada, cwd) =>
     })
     hijo.on('close', (codigo) => {
       clearTimeout(reloj)
+      avisarUso(out)
       if (out.trim()) return resolve(out)
       reject(new Error(errorLegible(err || `código ${codigo}`, 'contestar')))
     })
@@ -206,18 +211,7 @@ export async function clasificar(temas: Tema[], ideas: Idea[], cwd: string, lanz
   if (ideas.length === 0) return { asignaciones: [], cambios: [] }
   if (!exe) throw new Error('No encuentro Claude Code en este equipo.')
   mkdirSync(cwd, { recursive: true })
-  const args = [
-    '-p',
-    '--model',
-    MODELO,
-    '--tools',
-    '',
-    '--json-schema',
-    JSON.stringify(ESQUEMA),
-    '--output-format',
-    'json',
-    '--no-session-persistence'
-  ]
+  const args = argumentosClaude(modeloPara('ordenar'), ESQUEMA)
   const salida = await lanzar(exe, args, construirPrompt(temas, ideas), cwd)
   return interpretar(salida)
 }
@@ -280,6 +274,6 @@ export async function buscarParecidas(nuevas: Idea[], existentes: Idea[], cwd: s
   if (nuevas.length === 0 || existentes.length === 0) return []
   if (!exe) throw new Error('No encuentro Claude Code en este equipo.')
   mkdirSync(cwd, { recursive: true })
-  const args = ['-p', '--model', MODELO, '--tools', '', '--json-schema', JSON.stringify(ESQUEMA_PARECIDAS), '--output-format', 'json', '--no-session-persistence']
+  const args = argumentosClaude(modeloPara('ordenar'), ESQUEMA_PARECIDAS)
   return interpretarParecidas(await lanzar(exe, args, promptParecidas(nuevas, existentes), cwd), nuevas, existentes)
 }

@@ -441,6 +441,26 @@ body.grabacion { background: transparent; display: flex; justify-content: center
   body:has(.sintesis:not(.plegada)) .clasificar { left: calc(50vw - 140px); }
   body:has(.sintesis:not(.plegada)) .clasificar .estado { max-width: min(420px, calc(100vw - 680px)); }
 }
+/* El uso de Claude: el medidor de arriba y sus barras, y los modelos en los ajustes. */
+.medidor-uso { flex: none; height: 36px; padding: 0 12px; display: flex; flex-direction: column; justify-content: center; gap: 4px; background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; cursor: pointer; font: 400 10px var(--mono); color: var(--apagado); }
+.medidor-uso:hover { border-color: #4a4a52; }
+.medidor-uso:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
+.medidor-uso .franja { display: grid; grid-template-columns: 24px 56px 30px; align-items: center; gap: 6px; line-height: 1; }
+.medidor-uso .etiqueta { text-align: left; }
+.medidor-uso .cifra { text-align: right; color: var(--claro); }
+.barra-uso { display: block; height: 4px; border-radius: 2px; background: #24242a; overflow: hidden; }
+.barra-uso i { display: block; height: 100%; border-radius: 2px; background: var(--claro); transition: width .6s ease; }
+.barra-uso.alto i { background: var(--aviso); }
+.cifra.alto, .medidor-uso .cifra.alto { color: var(--aviso); }
+.ajustes .uso-fila + .uso-fila { margin-top: 10px; }
+.ajustes .uso-fila .barra-uso { margin-top: 6px; }
+.ajustes .uso-fila .cifra { color: var(--texto); }
+.ajustes .modelo-fila + .modelo-fila { margin-top: 12px; }
+.ajustes .nota.conlleva { color: var(--claro); }
+.ajustes .elegir-modelo { flex: none; height: 28px; padding: 0 8px; background: #1a1a1f; border: 1px solid var(--borde); border-radius: 7px; color: var(--texto); font: 400 11px var(--mono); cursor: pointer; }
+.ajustes .elegir-modelo:hover { border-color: #4a4a52; }
+.ajustes .elegir-modelo:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
+@media (max-width: 760px) { .medidor-uso { display: none; } }
 /* La bienvenida: lo que hace falta para que la red crezca sola, y los pasos para instalar Claude Code. */
 .fondo-bienvenida { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; background: rgba(5, 5, 7, .72); }
 .bienvenida { width: min(600px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 26px 28px 22px; background: var(--panel); border: 1px solid #34343c; border-radius: 14px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 80px rgba(0, 0, 0, .6); user-select: text; }

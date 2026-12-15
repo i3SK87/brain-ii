@@ -6,7 +6,7 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
 - Como mucho **140 caracteres** por idea, como un tuit del Twitter original, con contador.
 - Corrector en español: subraya lo mal escrito, y el clic derecho da las sugerencias y «Añadir al diccionario».
 - Cada idea es un archivo `.md` en `%APPDATA%\BRAIN II\ideas`.
-- **Clasificar** manda las ideas pendientes a Claude Code, todas a la vez, y este las agrupa en temas y subtemas. Usa la sesión de Claude Code que ya tengas iniciada en el equipo, sin API de pago. El modelo es Haiku; se cambia en `MODELO`, en `src/main/clasificar.ts`.
+- **Clasificar** manda las ideas pendientes a Claude Code, todas a la vez, y este las agrupa en temas y subtemas. Usa la sesión de Claude Code que ya tengas iniciada en el equipo, sin API de pago. Los modelos se eligen en Ajustes: uno para ordenar (Haiku por defecto) y otro para pensar (Sonnet), con lo que gasta cada uno. Arriba se ve lo que lleva gastado tu cuenta de Claude en la franja de 5 horas y en la semana.
 - En la galaxia:
   - Un clic en un tema te acerca a él.
   - Con el ratón encima de un tema, sus ideas se separan y van más despacio.

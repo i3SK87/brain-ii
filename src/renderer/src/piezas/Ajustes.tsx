@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { EstadoCalendario } from '@shared/tipos'
 import { usarAtajo } from './Atajo'
+import { SeccionModelos, SeccionUso } from './Uso'
 
 /**
  * Los recordatorios en Google Calendar: conectar, esperar el permiso o cómo va.
@@ -184,6 +185,12 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Pro
           </>
         )}
       </section>
+      {usarClaude && claude?.encontrado && claude.sesion && (
+        <>
+          <SeccionUso />
+          <SeccionModelos />
+        </>
+      )}
       <section>
         <h3>Atajos</h3>
         <FilaAtajo cual="nota" nombre="Nueva nota" />

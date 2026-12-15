@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Almacen } from './almacen'
 import { MAX_POR_TEMA, buscarClaude, buscarParecidas, clasificar } from './clasificar'
+import { alLeerUso, esModelo, ponerModelos } from './modelos'
 import { descargarActualizacion, estadoActualizacion, instalarActualizacion } from './actualizaciones'
 import { atajoNota, esconderCaptura, mostrarCaptura } from './captura'
 import { alternarVoz, atajoVoz, cerrarAviso, elegirAvisoVoz, estadoVoz, falloVoz, recibirAudio } from './voz'
@@ -69,6 +70,16 @@ export function registrarIpc(
     avisarTodas('clasificar:cambio', e)
   }
   const cambio = (): void => avisarTodas('galaxia:cambio')
+
+  // Los modelos elegidos, y el uso de la cuenta que cuenta cada llamada: se guarda y se avisa.
+  ponerModelos({ ordenar: ajustes.get().modeloOrdenar, pensar: ajustes.get().modeloPensar })
+  alLeerUso((u) => {
+    const antes = ajustes.get().uso
+    // Lo que no trae esta llamada se queda como estaba.
+    const uso = { ...antes, ...u }
+    ajustes.poner({ uso })
+    avisarTodas('claude:uso', uso)
+  })
 
   /**
    * Tras clasificar: mira si alguna de las recién clasificadas repite una nota
@@ -569,6 +580,16 @@ export function registrarIpc(
   })
 
   manejar('ajustes:bienvenidaVista', () => ajustes.get().bienvenidaVista)
+  manejar('ajustes:modelos', () => ({ ordenar: ajustes.get().modeloOrdenar, pensar: ajustes.get().modeloPensar }))
+  manejar('ajustes:ponerModelo', (tarea: string, modelo: string) => {
+    if (!esModelo(modelo) || (tarea !== 'ordenar' && tarea !== 'pensar')) throw new Error('Ese modelo no existe.')
+    ajustes.poner(tarea === 'ordenar' ? { modeloOrdenar: modelo } : { modeloPensar: modelo })
+    ponerModelos({ [tarea]: modelo })
+    // Si el error era del modelo de antes, se reintenta con el nuevo.
+    if (estado.fase === 'error') empezar()
+    return { ordenar: ajustes.get().modeloOrdenar, pensar: ajustes.get().modeloPensar }
+  })
+  manejar('claude:uso', () => ajustes.get().uso ?? null)
   manejar('ajustes:verBienvenida', () => ajustes.poner({ bienvenidaVista: true }))
   manejar('ajustes:usarClaude', () => ajustes.get().usarClaude)
   manejar('ajustes:ponerUsarClaude', (si: boolean) => {

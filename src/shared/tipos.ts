@@ -170,3 +170,34 @@ export interface EstadoCalendario {
   /** Mientras se espera el permiso: el enlace de Google, por si el navegador no se abrió. */
   enlace: string | null
 }
+
+/** Los modelos de Claude que se pueden elegir, por su alias en Claude Code. */
+export type Modelo = 'haiku' | 'sonnet' | 'opus' | 'fable'
+/** Para qué: ordenar (clasificar, títulos, parecidas, hilos, ver si es app) o pensar (ideas nuevas, uniones, notas de voz). */
+export type Tarea = 'ordenar' | 'pensar'
+export const MODELOS_POR_DEFECTO: Record<Tarea, Modelo> = { ordenar: 'haiku', pensar: 'sonnet' }
+
+/**
+ * Lo que conlleva cada modelo. `veces` es cuánto gasta frente a Haiku, por lo
+ * que cuesta cada token en la API (Haiku 0,10/0,50 $, Sonnet 2/10, Opus 4/20 y
+ * Fable 8/40 por millón): la suscripción lo descuenta más o menos igual.
+ */
+export const MODELOS: { id: Modelo; nombre: string; veces: number; nota: string }[] = [
+  { id: 'haiku', nombre: 'Haiku', veces: 1, nota: 'Rápido y el que menos gasta. Para ordenar va sobrado.' },
+  { id: 'sonnet', nombre: 'Sonnet', veces: 20, nota: 'Piensa mejor. Gasta unas 20 veces lo que Haiku.' },
+  { id: 'opus', nombre: 'Opus', veces: 40, nota: 'Más fino todavía. Gasta unas 40 veces lo que Haiku y tarda más.' },
+  { id: 'fable', nombre: 'Fable', veces: 80, nota: 'El más capaz. Gasta unas 80 veces lo que Haiku y en muchos planes no entra en la suscripción: tira de créditos de uso, que se pagan aparte.' }
+]
+
+/** Una franja de uso de la cuenta de Claude: cuánto va gastado (0–1) y cuándo se renueva (ms). */
+export interface Ventana {
+  uso: number
+  renueva: number
+}
+/** Lo que lleva gastado la cuenta, tal como lo cuenta Claude Code en cada llamada (todo lo de la cuenta, no solo BRAIN II). */
+export interface Uso {
+  cincoHoras?: Ventana
+  semanal?: Ventana
+  /** Cuándo se supo (ms). */
+  visto: number
+}

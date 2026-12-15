@@ -6,6 +6,7 @@
  * sin guardar la sesión y con un esquema que obliga a contestar `{ nota }`.
  * La transcripción va por la entrada estándar y no se guarda en ningún sitio.
  */
+import { argumentosClaude, modeloPara } from './modelos'
 import { mkdirSync } from 'node:fs'
 import { MAX_TEXTO } from '@shared/tipos'
 import { recortarNota } from '@shared/voz'
@@ -73,7 +74,7 @@ export function interpretarNota(salida: string): string {
 export async function resumir(transcripcion: string, cwd: string, lanzar: Lanzador = lanzarClaude, exe = buscarClaude()): Promise<string> {
   if (!exe) throw new Error('No encuentro Claude Code en este equipo.')
   mkdirSync(cwd, { recursive: true })
-  const args = ['-p', '--model', MODELO_RESUMEN, '--tools', '', '--json-schema', JSON.stringify(ESQUEMA_NOTA), '--output-format', 'json', '--no-session-persistence']
+  const args = argumentosClaude(modeloPara('pensar'), ESQUEMA_NOTA)
   const nota = interpretarNota(await lanzar(exe, args, promptResumen(transcripcion), cwd))
   if (nota.length <= MAX_TEXTO) return nota
   const corta = interpretarNota(await lanzar(exe, args, promptAcortar(nota), cwd))

@@ -24,6 +24,8 @@ import { fijadasPrimero } from '../src/shared/galaxia'
 import { bloques, curva, curvaFija, grupos, hilosDe, ramas, sitioJuntoATema, sitioSintesis, trozos, vecinas } from '../src/shared/red'
 import { buscarHilos, expandir, expandirSiDa, interpretarApps, interpretarExpandir, interpretarHilos, interpretarTitulos, interpretarUnir, mirarApps, promptApps, promptExpandir, promptHilos, promptTitulos, promptUnir, titular, unir } from '../src/main/red'
 import { AlmacenAjustes } from '../src/main/ajustes'
+import { argumentosClaude, leerUso, modeloPara, ponerModelos } from '../src/main/modelos'
+import { errorLegible, leerSalida } from '../src/main/clasificar'
 import { PRIMER_ENCARGO, abrirClaude, archivosDelProyecto, argumentosTerminal, carpetaPropuesta, nombreDeCarpeta, prepararProyecto } from '../src/main/desarrollar'
 import { sintesisAArchivo, sintesisDeArchivo } from '../src/main/almacen'
 import { cambiosPendientes, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
@@ -960,6 +962,51 @@ async function red(): Promise<void> {
     igual(lanzados, ['wt.exe 6 true', 'C:\\claude.exe 1 true'])
     await lanza(() => abrirClaude(dir, null, true, async () => undefined), /No encuentro Claude Code/)
   })
+  await prueba('modelos: cada tarea con el suyo, en las llamadas y guardado en los ajustes', async () => {
+    const args = argumentosClaude('haiku', { type: 'object' })
+    cierto(args.includes('--strict-mcp-config'), 'sin los conectores del usuario')
+    igual(args[args.indexOf('--output-format') + 1], 'stream-json')
+    cierto(args.includes('--verbose'), 'stream-json en -p pide --verbose')
+    igual([modeloPara('ordenar'), modeloPara('pensar')], ['haiku', 'sonnet'], 'por defecto')
+    const vistos: string[] = []
+    const falso: Lanzador = async (_e, a) => {
+      vistos.push(a[a.indexOf('--model') + 1])
+      return JSON.stringify({ type: 'result', is_error: false, structured_output: { titulo: 'T', texto: 'X', app: false, propuestas: [] } })
+    }
+    ponerModelos({ ordenar: 'opus', pensar: 'fable' })
+    await titular([{ id: 'a', texto: 'una nota bastante larga para que haga falta un título corto' }], carpeta, falso, 'claude.exe').catch(() => undefined)
+    await unir([{ id: 'a', texto: 'uno' }, { id: 'b', texto: 'dos' }, { id: 'c', texto: 'tres' }], carpeta, {}, falso, 'claude.exe').catch(() => undefined)
+    igual(vistos, ['opus', 'fable'], 'ordenar y pensar, cada uno el suyo')
+    ponerModelos({ ordenar: 'nada' as never })
+    igual(modeloPara('ordenar'), 'opus', 'un modelo que no existe no cambia nada')
+    ponerModelos({ ordenar: 'haiku', pensar: 'sonnet' })
+    const dir = join(carpeta, 'ajustes-modelos')
+    mkdirSync(dir, { recursive: true })
+    new AlmacenAjustes(dir).poner({ modeloPensar: 'opus' })
+    igual([new AlmacenAjustes(dir).get().modeloOrdenar, new AlmacenAjustes(dir).get().modeloPensar], ['haiku', 'opus'])
+    writeFileSync(join(dir, 'ajustes.json'), JSON.stringify({ modeloOrdenar: 'gpt', modeloPensar: 7 }))
+    igual([new AlmacenAjustes(dir).get().modeloOrdenar, new AlmacenAjustes(dir).get().modeloPensar], ['haiku', 'sonnet'], 'basura en el archivo: los de siempre')
+  })
+
+  await prueba('uso: se lee del aviso de stream-json, y el resultado sigue saliendo', () => {
+    const salida = [
+      JSON.stringify({ type: 'system', subtype: 'init' }),
+      JSON.stringify({ type: 'assistant', message: {} }),
+      JSON.stringify({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', rateLimitType: 'five_hour', unifiedWindows: { five_hour: { utilization: 0.71, resetsAt: 1797332400 }, seven_day: { utilization: 0.45, resetsAt: 1797850800 } } } }),
+      JSON.stringify({ type: 'result', is_error: false, structured_output: { n: 42 } })
+    ].join('\n')
+    igual(leerUso(salida, 5), { visto: 5, cincoHoras: { uso: 0.71, renueva: 1797332400000 }, semanal: { uso: 0.45, renueva: 1797850800000 } })
+    igual(leerSalida(salida), { n: 42 }, 'la línea del resultado, aunque no sea la última con llaves')
+    const sola = JSON.stringify({ type: 'rate_limit_event', rate_limit_info: { rateLimitType: 'seven_day', utilization: 1.4, resetsAt: 10 } })
+    igual(leerUso(sola, 1), { visto: 1, semanal: { uso: 1, renueva: 10000 } }, 'sin unifiedWindows, la que diga; nunca más del 100 %')
+    igual(leerUso(JSON.stringify({ type: 'result' }) + '\n{roto', 1), null, 'sin aviso, nada')
+  })
+
+  await prueba('un modelo que el plan no incluye se explica, sin decir «límite»', () => {
+    igual(errorLegible('Fable 5.2 requires usage credits. Switch to another model'), 'Ese modelo no entra en tu plan: necesita créditos de uso aparte. Elige otro en Ajustes.')
+    igual(errorLegible("You've hit your usage limit"), 'Has llegado al límite de uso de Claude. Prueba cuando se reinicie.')
+  })
+
   await prueba('la bienvenida sale una vez: lo recuerdan los ajustes, también los de antes', () => {
     const dir = join(carpeta, 'ajustes-bienvenida')
     mkdirSync(dir, { recursive: true })

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { EnPapelera, EstadoActualizacion, EstadoCalendario, EstadoClasificar, Galaxia, Idea, Propuesta, Sintesis } from '@shared/tipos'
+import type { EnPapelera, EstadoActualizacion, EstadoCalendario, EstadoClasificar, Galaxia, Idea, Modelo, Propuesta, Sintesis, Tarea, Uso } from '@shared/tipos'
 import type { EstadoVoz } from '@shared/voz'
 
 type CualAtajo = 'nota' | 'voz'
@@ -116,12 +116,17 @@ const api = {
     alCambiarUsarClaude: (fn: (si: boolean) => void) => escuchar('ajustes:usarClaude', fn),
     ocultarHechas: () => llamar<boolean>('ajustes:ocultarHechas'),
     ponerOcultarHechas: (si: boolean) => llamar<boolean>('ajustes:ponerOcultarHechas', si),
-    alCambiarOcultarHechas: (fn: (si: boolean) => void) => escuchar('ajustes:ocultarHechas', fn)
+    alCambiarOcultarHechas: (fn: (si: boolean) => void) => escuchar('ajustes:ocultarHechas', fn),
+    modelos: () => llamar<Record<Tarea, Modelo>>('ajustes:modelos'),
+    ponerModelo: (tarea: Tarea, modelo: Modelo) => llamar<Record<Tarea, Modelo>>('ajustes:ponerModelo', tarea, modelo)
   },
   /** Abre un enlace web en el navegador. */
   abrirEnlace: (url: string) => llamar<void>('enlace:abrir', url),
   claude: {
-    estado: () => llamar<{ encontrado: boolean; sesion: boolean }>('claude:estado')
+    estado: () => llamar<{ encontrado: boolean; sesion: boolean }>('claude:estado'),
+    /** Lo que lleva gastado la cuenta (franja de 5 h y semana), según la última llamada. */
+    uso: () => llamar<Uso | null>('claude:uso'),
+    alCambiarUso: (fn: (u: Uso) => void) => escuchar('claude:uso', fn)
   },
   notas: {
     abrirCarpeta: () => llamar<void>('notas:abrirCarpeta')

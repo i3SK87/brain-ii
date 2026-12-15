@@ -33,6 +33,7 @@ import { Ajustes } from './piezas/Ajustes'
 import { Papelera } from './piezas/Papelera'
 import { Consejos } from './piezas/Consejos'
 import { Bienvenida, type EstadoClaude } from './piezas/Bienvenida'
+import { MedidorUso } from './piezas/Uso'
 import { Lista } from './piezas/Lista'
 import { sinHechas } from '@shared/vista'
 import { Atajo } from './piezas/Atajo'
@@ -1101,6 +1102,14 @@ export function App(): React.JSX.Element {
         </div>
         <div className="acciones">
           <Actualizacion />
+          {usarClaude && claudeListo && (
+            <MedidorUso
+              alAbrir={() => {
+                setPapelera(false)
+                setAjustes(true)
+              }}
+            />
+          )}
           <button
             type="button"
             className={modo === 'lista' ? 'rueda abierta' : 'rueda'}

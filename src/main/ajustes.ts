@@ -5,6 +5,8 @@
  */
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { MODELOS_POR_DEFECTO, type Modelo, type Uso } from '@shared/tipos'
+import { esModelo } from './modelos'
 
 export interface Ajustes {
   /** En formato de Electron: «Control+Shift+N». */
@@ -17,9 +19,14 @@ export interface Ajustes {
   ocultarHechas: boolean
   /** Ya se vio la bienvenida (el tutorial para instalar Claude Code): no vuelve a salir sola. */
   bienvenidaVista: boolean
+  /** El modelo para ordenar (clasificar, títulos, parecidas, hilos) y el de pensar (ideas, uniones, voz). */
+  modeloOrdenar: Modelo
+  modeloPensar: Modelo
+  /** Lo último que contó Claude Code del uso de la cuenta. */
+  uso?: Uso
 }
 
-export const POR_DEFECTO: Ajustes = { atajo: 'Control+Shift+N', atajoVoz: 'Control+Shift+G', usarClaude: true, ocultarHechas: false, bienvenidaVista: false }
+export const POR_DEFECTO: Ajustes = { atajo: 'Control+Shift+N', atajoVoz: 'Control+Shift+G', usarClaude: true, ocultarHechas: false, bienvenidaVista: false, modeloOrdenar: MODELOS_POR_DEFECTO.ordenar, modeloPensar: MODELOS_POR_DEFECTO.pensar }
 
 export class AlmacenAjustes {
   private readonly ruta: string
@@ -36,6 +43,9 @@ export class AlmacenAjustes {
         if (typeof leidos.usarClaude === 'boolean') this.ajustes.usarClaude = leidos.usarClaude
         if (typeof leidos.ocultarHechas === 'boolean') this.ajustes.ocultarHechas = leidos.ocultarHechas
         if (typeof leidos.bienvenidaVista === 'boolean') this.ajustes.bienvenidaVista = leidos.bienvenidaVista
+        if (esModelo(leidos.modeloOrdenar)) this.ajustes.modeloOrdenar = leidos.modeloOrdenar
+        if (esModelo(leidos.modeloPensar)) this.ajustes.modeloPensar = leidos.modeloPensar
+        if (leidos.uso && typeof leidos.uso.visto === 'number') this.ajustes.uso = leidos.uso
       } catch (e) {
         console.error('[ajustes] ajustes.json roto; se usan los de siempre', e)
       }
