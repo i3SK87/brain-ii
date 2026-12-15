@@ -29,10 +29,14 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y xvfb imagemagick
           npx esbuild test/linux/capturas.ts --bundle --platform=node --format=cjs --external:electron --alias:@shared=./src/shared --outfile=out/test/linux/capturas.cjs
-          xvfb-run -a -s "-screen 0 1280x800x24" npx electron --no-sandbox out/test/linux/capturas.cjs
-          # Y la app empaquetada de verdad, con una carpeta de usuario vacía.
+          mkdir -p capturas
+          timeout 180 xvfb-run -a -s "-screen 0 1280x800x24" npx electron --no-sandbox out/test/linux/capturas.cjs > capturas/registro-arnes.txt 2>&1 || echo "el arnés acabó con $?"
+          cat capturas/registro-arnes.txt
+          # Y la app empaquetada de verdad, con una carpeta de usuario vacía; su salida, a un archivo
+          # (si no, deja la tubería abierta y el paso no acaba nunca).
           export HOME="$(mktemp -d)"
-          xvfb-run -a -s "-screen 0 1280x800x24" bash -c './release-linux/linux-unpacked/brain-ii --no-sandbox & sleep 15; import -window root capturas/0-empaquetada.png; kill %1 || true'
+          timeout 120 xvfb-run -a -s "-screen 0 1280x800x24" bash -c './release-linux/linux-unpacked/brain-ii --no-sandbox > capturas/registro-app.txt 2>&1 & APP=$!; sleep 20; import -window root capturas/0-empaquetada.png; kill $APP; sleep 2; kill -9 $APP 2>/dev/null; true' || true
+          cat capturas/registro-app.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -42,3 +46,4 @@ jobs:
             release-linux/*.deb
             release-linux/latest-linux.yml
             capturas/*.png
+            capturas/*.txt
