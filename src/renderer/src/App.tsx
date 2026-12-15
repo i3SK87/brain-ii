@@ -78,6 +78,26 @@ const VIAJE_CAMARA = 1.3
 const suaveCamara = (p: number): number => (1 - Math.cos(Math.PI * p)) / 2
 /** Lo que tarda una nota o un hexágono soltado en volver a su órbita, en segundos. */
 const SOLTAR_DURA = 0.45
+
+/**
+ * Los grupos (categorías) que se paran con el ratón encima de un nodo: los de
+ * la nota, o los de las notas de un hexágono (y de sus uniones, si es una
+ * unión de uniones).
+ */
+function gruposDe(g: Galaxia, id: string | null): Set<string> {
+  const fuera = new Set<string>()
+  if (!id) return fuera
+  const temasDe = (nota: string): void => g.ideas.find((i) => i.id === nota)?.temas.forEach((t) => fuera.add(t))
+  const union = (u: string): void => {
+    const s = g.sintesis?.find((x) => x.id === u)
+    if (!s) return
+    s.de.forEach(temasDe)
+    s.uniones?.forEach(union)
+  }
+  temasDe(id)
+  union(id)
+  return fuera
+}
 /** Lo que se acerca o aleja cada pulsación de + y −. */
 const PASO_ZOOM = 1.4
 /** Lo que tarda en irse el aviso de los temas juntados o renombrados, en ms. */
@@ -403,9 +423,12 @@ export function App(): React.JSX.Element {
         if (id === bajoRaton.current) s.peso = 1
         else if ((s.peso -= dt / SOLTAR_DURA) <= 0) sujetas.current.delete(id)
       }
-      // Nada se despliega al pasar el ratón (15/12, él: «caótico»); de cerca se abren con el aire.
-      for (const t of estado.current.galaxia.temas) r.fases[t.id] = (r.fases[t.id] ?? r.t) + dt
-      r.giro += dt
+      // Con el ratón encima de una nota o un hexágono se para su grupo entero (15/12,
+      // él): así no se estira ninguna línea ni hay nada que vuelva a su sitio.
+      const parados = gruposDe(estado.current.galaxia, bajoRaton.current)
+      for (const t of estado.current.galaxia.temas) if (!parados.has(t.id)) r.fases[t.id] = (r.fases[t.id] ?? r.t) + dt
+      // El giro lento de toda la red también lo movería: se espera mientras tanto.
+      if (!bajoRaton.current) r.giro += dt
       r.t += dt
       const o = objetivo()
       const c = camara.current
@@ -803,13 +826,9 @@ export function App(): React.JSX.Element {
   const alMover = (e: React.PointerEvent<SVGSVGElement>): void => {
     const p = aLienzo(e)
     puntero.current = p
-    // Encima de una nota o un hexágono: ese se queda quieto (las categorías y ramas, no).
-    const nodo = arrastre.current?.movido ? null : ((e.target as Element).closest?.('[data-nodo]')?.getAttribute('data-nodo') ?? null)
-    if (nodo !== bajoRaton.current) {
-      bajoRaton.current = nodo
-      const aqui = nodo ? sitiosNodos.current.get(nodo) : undefined
-      if (nodo && aqui && !sujetas.current.has(nodo)) sujetas.current.set(nodo, { p: sinCamara(aqui, camara.current), peso: 1 })
-    }
+    // Encima de una nota o un hexágono: se para su grupo entero (ver gruposDe), no
+    // se clava el nodo en la pantalla (15/12, él: la línea se estiraba y volvía deslizándose).
+    bajoRaton.current = arrastre.current?.movido ? null : ((e.target as Element).closest?.('[data-nodo]')?.getAttribute('data-nodo') ?? null)
     const a = arrastre.current
     if (a && p) {
       const dx = p.x - a.x
