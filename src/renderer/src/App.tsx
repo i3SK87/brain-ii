@@ -1440,7 +1440,8 @@ export function App(): React.JSX.Element {
                 </linearGradient>
               </defs>
               <line x1={hx - f.dx * cola} y1={hy - f.dy * cola} x2={hx} y2={hy} stroke={`url(#fugaz-${f.id})`} strokeWidth={2} strokeLinecap="round" />
-              <circle cx={f.x} cy={f.y} r={6 + 22 * (1 - destello)} fill={f.color} fillOpacity={0.25 * destello} />
+              {/* El destello no crece (15/12, él: nada de extender): se apaga en su sitio. */}
+              <circle cx={f.x} cy={f.y} r={14} fill={f.color} fillOpacity={0.25 * destello} />
               <circle cx={hx} cy={hy} r={10} fill={f.color} fillOpacity={0.15} />
               <circle cx={hx} cy={hy} r={2.6} fill="#ffffff" />
             </g>
