@@ -222,6 +222,8 @@ export class Almacen {
   private readonly rutaDescartadas: string
   /** Mientras se aplica una clasificación: los nombres de antes de juntar o renombrar, y adónde llevan. */
   private alias: { nombre: string; id: string }[] = []
+  /** Se llama cada vez que se escribe o se borra una nota (para el calendario de Google). */
+  alCambiarNota: () => void = () => {}
 
   constructor(raiz: string) {
     this.carpeta = join(raiz, 'ideas')
@@ -712,6 +714,7 @@ export class Almacen {
     for (const s of [...this.sintesis.values()]) if (s.de.includes(id)) this.escribirSintesis({ ...s, de: s.de.filter((x) => x !== id) })
     if (this.propuestas.delete(id)) this.guardarPropuestas()
     this.quitarTemasVacios()
+    this.alCambiarNota()
   }
 
   /**
@@ -867,5 +870,6 @@ export class Almacen {
   private escribirIdea(idea: Idea): void {
     escribir(join(this.carpeta, `${idea.id}.md`), aArchivo(idea))
     this.ideas.set(idea.id, idea)
+    this.alCambiarNota()
   }
 }

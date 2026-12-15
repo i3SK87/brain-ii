@@ -1,0 +1,127 @@
+import type { Idea } from './tipos'
+
+/**
+ * Los recordatorios, como eventos de Google Calendar.
+ *
+ * Es para que el móvil avise aunque el PC esté apagado: los avisos los dispara
+ * Google, así que basta con que los eventos estén allí con sus recordatorios.
+ * Cada evento empieza a la hora del recordatorio y lleva los mismos avisos que
+ * se eligieron en BRAIN II (1 día antes, 1 hora antes, los dos o ninguno).
+ *
+ * Aquí está lo que no habla con nadie; la red está en `src/main/calendario.ts`.
+ * Calcado de BONK y GG.
+ */
+
+const DURACION_MIN = 30
+
+/** Marca los eventos como de BRAIN II, para no tocar nunca uno que no sea suyo. */
+export const MARCA = 'brain'
+
+export interface EventoDeCalendario {
+  id: string
+  summary: string
+  description: string
+  start: { dateTime: string; timeZone: string }
+  end: { dateTime: string; timeZone: string }
+  /** No ocupa la agenda. */
+  transparency: 'transparent'
+  reminders: { useDefault: false; overrides: Array<{ method: 'popup'; minutes: number }> }
+  extendedProperties: { private: { brain: string; firma: string } }
+}
+
+/**
+ * El id del evento, sacado de la nota: la misma nota es siempre el mismo
+ * evento, aunque cambie de hora. Google pide de 5 a 1024 caracteres, de la «a»
+ * a la «v» en minúscula y cifras.
+ */
+export function idDeEvento(idNota: string): string {
+  const plano = idNota.toLowerCase().replace(/-/g, '')
+  const valido = /^[0-9a-v]+$/.test(plano) ? plano : [...new TextEncoder().encode(idNota)].map((b) => b.toString(16).padStart(2, '0')).join('')
+  return `${MARCA}${valido}`
+}
+
+/** Un resumen de lo que importa del evento: decide si hay que volver a subirlo. */
+function firmaDe(partes: string[]): string {
+  let h = 5381
+  const texto = partes.join('\u0001')
+  for (let i = 0; i < texto.length; i++) h = ((h * 33) ^ texto.charCodeAt(i)) >>> 0
+  return h.toString(36)
+}
+
+/**
+ * Los avisos que le quedan, en minutos antes del evento. Los que ya saltaron
+ * en el PC se caen de la lista; da igual, en Google también han pasado.
+ */
+export function minutosDeAviso(idea: Pick<Idea, 'evento' | 'aviso' | 'avisoLuego' | 'avisada'>): number[] {
+  if (!idea.evento || idea.avisada) return []
+  const evento = Date.parse(idea.evento)
+  return [idea.aviso, idea.avisoLuego]
+    .filter((a): a is string => !!a)
+    .map((a) => Math.round((evento - Date.parse(a)) / 60_000))
+    .filter((m) => m >= 0 && m <= 40_320)
+    .sort((a, b) => b - a)
+}
+
+export function eventoDeRecordatorio(idea: Idea, zona: string): EventoDeCalendario {
+  const summary = idea.texto.trim() || 'Recordatorio'
+  const description = 'Recordatorio de BRAIN II.\n\nLo pone BRAIN II: si lo borras o lo marcas como hecho, el evento se va solo.'
+  const inicio = new Date(idea.evento!)
+  const fin = new Date(inicio.getTime() + DURACION_MIN * 60_000)
+  const minutos = minutosDeAviso(idea)
+  return {
+    id: idDeEvento(idea.id),
+    summary,
+    description,
+    start: { dateTime: inicio.toISOString(), timeZone: zona },
+    end: { dateTime: fin.toISOString(), timeZone: zona },
+    transparency: 'transparent',
+    reminders: { useDefault: false, overrides: minutos.map((m) => ({ method: 'popup' as const, minutes: m })) },
+    extendedProperties: {
+      private: { brain: '1', firma: firmaDe([summary, description, inicio.toISOString(), fin.toISOString(), zona, minutos.join(',')]) }
+    }
+  }
+}
+
+/**
+ * Lo que tiene que haber en el calendario: los recordatorios con fecha que aún
+ * no han llegado y no están hechos. Las notas que solo avisan (sin empezar por
+ * «Recordatorio») no suben.
+ */
+export function eventosDeseados(ideas: readonly Idea[], ahora: Date, zona: string): EventoDeCalendario[] {
+  return ideas
+    .filter((i) => i.evento && !i.hecha && !Number.isNaN(Date.parse(i.evento)) && Date.parse(i.evento) >= ahora.getTime())
+    .map((i) => eventoDeRecordatorio(i, zona))
+}
+
+/** Lo que hay en Google: su id, su firma (null si no es de BRAIN II) y cuándo empieza. */
+export interface EventoSubido {
+  id: string
+  firma: string | null
+  inicio: number
+}
+
+export interface Cambios {
+  crear: EventoDeCalendario[]
+  cambiar: EventoDeCalendario[]
+  borrar: string[]
+}
+
+/**
+ * Qué hay que tocar para que el calendario diga lo que dice BRAIN II. Solo se
+ * borra lo que aún no ha empezado y solo lo que lleva la marca de BRAIN II: lo
+ * apuntado a mano en ese calendario no se toca, y lo pasado se queda de
+ * historia.
+ */
+export function cambiosPendientes(deseados: EventoDeCalendario[], subidos: EventoSubido[], ahora: Date): Cambios {
+  const porId = new Map(subidos.map((e) => [e.id, e]))
+  const quedan = new Set(deseados.map((e) => e.id))
+  const crear: EventoDeCalendario[] = []
+  const cambiar: EventoDeCalendario[] = []
+  for (const evento of deseados) {
+    const subido = porId.get(evento.id)
+    if (!subido) crear.push(evento)
+    else if (subido.firma !== evento.extendedProperties.private.firma) cambiar.push(evento)
+  }
+  const borrar = subidos.filter((e) => e.firma != null && e.inicio >= ahora.getTime() && !quedan.has(e.id)).map((e) => e.id)
+  return { crear, cambiar, borrar }
+}

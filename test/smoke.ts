@@ -24,6 +24,7 @@ import { fijadasPrimero } from '../src/shared/galaxia'
 import { bloques, curva, curvaFija, grupos, hilosDe, ramas, sitioJuntoATema, sitioSintesis, trozos, vecinas } from '../src/shared/red'
 import { buscarHilos, expandir, expandirSiDa, interpretarExpandir, interpretarHilos, interpretarTitulos, interpretarUnir, promptExpandir, promptHilos, promptTitulos, promptUnir, titular, unir } from '../src/main/red'
 import { sintesisAArchivo, sintesisDeArchivo } from '../src/main/almacen'
+import { cambiosPendientes, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
 
 let fallos = 0
 let pruebas = 0
@@ -1010,6 +1011,41 @@ async function red(): Promise<void> {
     cierto(/recado simple/.test(entrada) && /lista vacía/.test(entrada), 'el prompt explica cuándo no expandir')
     lanza(() => interpretarExpandir(vacio), /nada nuevo/)
     cierto(!/recado simple/.test(promptExpandir({ id: 'n', texto: 'x' }, [], [])), 'a mano, siempre propone')
+  })
+
+  await prueba('calendario: los recordatorios como eventos de Google', () => {
+    const ahora = new Date('2026-12-15T10:00:00Z')
+    const evento = '2026-12-17T17:30:00.000Z'
+    const base = { fecha: ahora.toISOString(), temas: [], subtemas: {} }
+    const ideas: Idea[] = [
+      { ...base, id: '20261215-100000-6a6b', texto: 'Dentista', evento, aviso: '2026-12-16T17:30:00.000Z', avisoLuego: '2026-12-17T16:30:00.000Z' },
+      { ...base, id: '20261215-100001-aaaa', texto: 'Sin aviso', evento },
+      { ...base, id: '20261215-100002-bbbb', texto: 'Hecho', evento, hecha: true },
+      { ...base, id: '20261215-100003-cccc', texto: 'Pasado', evento: '2026-12-14T10:00:00.000Z' },
+      { ...base, id: '20261215-100004-dddd', texto: 'Solo avisa, no es recordatorio', aviso: evento }
+    ]
+    const deseados = eventosDeseados(ideas, ahora, 'Europe/Madrid')
+    igual(deseados.map((e) => e.summary), ['Dentista', 'Sin aviso'], 'solo los recordatorios por venir y sin hacer')
+    igual(deseados[0].id, 'brain202612151000006a6b', 'id de la nota, sin guiones')
+    cierto(/^[0-9a-v]{5,1024}$/.test(deseados[0].id) && /^[0-9a-v]+$/.test(idDeEvento('Nota rara_ñ')), 'ids que acepta Google')
+    igual(deseados[0].reminders.overrides.map((o) => o.minutes), [1440, 60], 'los dos avisos')
+    igual(deseados[1].reminders.overrides.length, 0, 'sin elegir, sin aviso')
+    igual(deseados[0].start.dateTime, evento, 'empieza a la hora del recordatorio')
+    igual(minutosDeAviso({ evento, aviso: '2026-12-17T16:30:00.000Z', avisada: true }), [], 'ya avisado, nada')
+    const mismo = eventosDeseados(ideas, ahora, 'Europe/Madrid')[0].extendedProperties.private.firma
+    igual(mismo, deseados[0].extendedProperties.private.firma, 'firma estable')
+    const subidos = [
+      { id: deseados[0].id, firma: deseados[0].extendedProperties.private.firma, inicio: Date.parse(evento) },
+      { id: deseados[1].id, firma: 'vieja', inicio: Date.parse(evento) },
+      { id: 'brainborrada', firma: 'x', inicio: Date.parse(evento) },
+      { id: 'brainpasada', firma: 'x', inicio: Date.parse('2026-12-14T10:00:00Z') },
+      { id: 'amano', firma: null, inicio: Date.parse(evento) }
+    ]
+    const c = cambiosPendientes(deseados, subidos, ahora)
+    igual(c.crear.length, 0, 'nada que crear')
+    igual(c.cambiar.map((e) => e.id), [deseados[1].id], 'cambia el de firma vieja')
+    igual(c.borrar, ['brainborrada'], 'borra solo lo suyo y por venir')
+    igual(cambiosPendientes(deseados, [], ahora).crear.length, 2, 'crea los que faltan')
   })
 }
 

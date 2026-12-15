@@ -1,5 +1,85 @@
 import { useEffect, useRef, useState } from 'react'
+import type { EstadoCalendario } from '@shared/tipos'
 import { usarAtajo } from './Atajo'
+
+/**
+ * Los recordatorios en Google Calendar: conectar, esperar el permiso o cómo va.
+ * Sin las credenciales de Google Cloud en la carpeta de datos, no sale.
+ */
+function SeccionCalendario(): React.JSX.Element | null {
+  const [estado, setEstado] = useState<EstadoCalendario | null>(null)
+  const [copiado, setCopiado] = useState(false)
+
+  useEffect(() => {
+    const dejar = window.brain.calendario.alCambiar(setEstado)
+    window.brain.calendario.estado().then(setEstado, () => undefined)
+    return dejar
+  }, [])
+
+  useEffect(() => setCopiado(false), [estado?.enlace])
+
+  if (!estado || estado.fase === 'sin-credenciales') return null
+  const c = window.brain.calendario
+  const recordatorios = `${estado.eventos} ${estado.eventos === 1 ? 'recordatorio' : 'recordatorios'}`
+
+  return (
+    <section>
+      <h3>Google Calendar</h3>
+      {estado.fase === 'desconectado' && (
+        <>
+          <div className="fila">
+            <b>Recordatorios en el móvil</b>
+            <button type="button" className="boton-sec" onClick={() => void c.conectar().then(setEstado)}>
+              Conectar
+            </button>
+          </div>
+          <div className="nota">Copia los recordatorios a un calendario «BRAIN II» de tu Google, con los mismos avisos, para que el móvil avise aunque el PC esté apagado.</div>
+        </>
+      )}
+      {estado.fase === 'conectando' && (
+        <>
+          <div className="estado-claude" role="status">
+            <i style={{ background: 'var(--aviso)' }} />
+            Esperando el permiso en el navegador…
+          </div>
+          <div className="fila">
+            {estado.enlace ? (
+              <button type="button" className="boton-sec" onClick={() => void navigator.clipboard.writeText(estado.enlace!).then(() => setCopiado(true))}>
+                {copiado ? 'Enlace copiado' : 'Copiar el enlace'}
+              </button>
+            ) : (
+              <span />
+            )}
+            <button type="button" className="boton-sec" onClick={() => void c.cancelar().then(setEstado)}>
+              Cancelar
+            </button>
+          </div>
+        </>
+      )}
+      {(estado.fase === 'al-dia' || estado.fase === 'sincronizando') && (
+        <div className="estado-claude">
+          <i style={{ background: '#6fd08c' }} />
+          {estado.fase === 'sincronizando' ? 'Conectado · poniéndolo al día…' : `Conectado · ${recordatorios} por venir`}
+        </div>
+      )}
+      {estado.fase === 'error' && (
+        <>
+          <div className="fila">
+            <span className="estado-claude">
+              <i style={{ background: 'var(--aviso)' }} />
+              No se ha podido copiar
+            </span>
+            <button type="button" className="boton-sec" onClick={() => void c.sincronizar().then(setEstado)}>
+              Reintentar
+            </button>
+          </div>
+          {estado.mensaje && <div className="nota aviso">{estado.mensaje}</div>}
+        </>
+      )}
+      {estado.fase === 'desconectado' && estado.mensaje && <div className="nota aviso">{estado.mensaje}</div>}
+    </section>
+  )
+}
 
 /** Un atajo en el panel: su nombre, la combinación y «Cambiar». */
 function FilaAtajo({ cual, nombre }: { cual: 'nota' | 'voz'; nombre: string }): React.JSX.Element {
@@ -30,8 +110,8 @@ interface Props {
 
 /**
  * El panel de ajustes, bajo la rueda de arriba a la derecha: usar Claude o no
- * (y si está listo), los dos atajos, la carpeta de las notas y ocultar las
- * hechas.
+ * (y si está listo), los dos atajos, la carpeta de las notas, ocultar las
+ * hechas y los recordatorios en Google Calendar.
  */
 export function Ajustes({ usarClaude, ocultarHechas, alCerrar }: Props): React.JSX.Element {
   const [claude, setClaude] = useState<{ encontrado: boolean; sesion: boolean } | null>(null)
@@ -122,6 +202,7 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar }: Props): React.J
           />
         </div>
       </section>
+      <SeccionCalendario />
       {error && <div className="nota aviso">{error}</div>}
     </div>
   )

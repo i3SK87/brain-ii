@@ -8,6 +8,7 @@ import { atajoNota, cerrarCaptura, crearCaptura, fijarPrincipal, mostrarCaptura 
 import { atajoVoz, cerrarVoz, crearVoz } from './voz'
 import { AlmacenAjustes } from './ajustes'
 import { iniciarAvisos } from './avisos'
+import { iniciarCalendario, pedirSincronizacion } from './calendario'
 import { menuDeTexto, prepararCorrector } from './ortografia'
 import { aTexto } from '@shared/atajos'
 
@@ -168,6 +169,11 @@ if (!app.requestSingleInstanceLock()) {
     if (!arrancaEscondida) crearVentana()
     iniciarActualizaciones((e) => ventana?.webContents.send('actualizacion:cambio', e))
     iniciarAvisos(almacen, rutaIcono, abrirNota)
+    // Los recordatorios, también en Google Calendar (si está conectado).
+    iniciarCalendario(datos, almacen, (e) => {
+      for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('calendario:cambio', e)
+    })
+    almacen.alCambiarNota = pedirSincronizacion
     // Sin botón de Clasificar: lo que se quedara sin clasificar (un fallo, sin conexión) se reintenta al arrancar.
     trasGuardar()
   })

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { EstadoActualizacion, EstadoClasificar, Galaxia, Idea, Propuesta, Sintesis } from '@shared/tipos'
+import type { EstadoActualizacion, EstadoCalendario, EstadoClasificar, Galaxia, Idea, Propuesta, Sintesis } from '@shared/tipos'
 import type { EstadoVoz } from '@shared/voz'
 
 type CualAtajo = 'nota' | 'voz'
@@ -110,6 +110,15 @@ const api = {
   },
   notas: {
     abrirCarpeta: () => llamar<void>('notas:abrirCarpeta')
+  },
+  /** Los recordatorios en Google Calendar. */
+  calendario: {
+    estado: () => llamar<EstadoCalendario>('calendario:estado'),
+    conectar: () => llamar<EstadoCalendario>('calendario:conectar'),
+    cancelar: () => llamar<EstadoCalendario>('calendario:cancelar'),
+    sincronizar: () => llamar<EstadoCalendario>('calendario:sincronizar'),
+    desconectar: () => llamar<EstadoCalendario>('calendario:desconectar'),
+    alCambiar: (fn: (e: EstadoCalendario) => void) => escuchar('calendario:cambio', fn)
   },
   actualizacion: {
     estado: () => llamar<EstadoActualizacion>('actualizacion:estado'),

@@ -131,3 +131,14 @@ export interface Clasificacion {
 
 /** Como mucho, lo que cabía en un tuit del Twitter original. */
 export const MAX_TEXTO = 140
+
+/** Cómo va la copia de los recordatorios en Google Calendar. */
+export interface EstadoCalendario {
+  /** «sin-credenciales»: falta `google-oauth.json` en la carpeta de datos. */
+  fase: 'sin-credenciales' | 'desconectado' | 'conectando' | 'sincronizando' | 'al-dia' | 'error'
+  /** Cuántos recordatorios hay en el calendario. */
+  eventos: number
+  mensaje: string | null
+  /** Mientras se espera el permiso: el enlace de Google, por si el navegador no se abrió. */
+  enlace: string | null
+}
