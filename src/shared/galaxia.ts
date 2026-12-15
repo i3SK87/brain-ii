@@ -85,8 +85,6 @@ export interface Reloj {
   fases: Record<string, number>
   /** Cuánto está abierto cada tema, de 0 a 1. */
   abiertos: Record<string, number>
-  /** El reloj del vaivén de los temas: se para con el ratón encima de un nodo (sin él, `t`). */
-  mov?: number
 }
 
 export const RELOJ_CERO: Reloj = { t: 0, giro: 0, fases: {}, abiertos: {} }
@@ -263,7 +261,7 @@ export function anclaTema(galaxia: Galaxia, id: string, reloj: Reloj): Punto | n
   const i = galaxia.temas.findIndex((x) => x.id === id)
   if (i < 0) return null
   const c = centrosTemas(galaxia.temas.length)[i]
-  return proyectar(mecer(c, i, reloj.mov ?? reloj.t), reloj.giro, escalaParaCaber(galaxia.temas.length))
+  return proyectar(mecer(c, i, reloj.t), reloj.giro, escalaParaCaber(galaxia.temas.length))
 }
 
 /** De un punto de la pantalla al lienzo sin cámara, y al revés. */
@@ -282,6 +280,28 @@ export interface Entrada {
   resaltar?: Set<string> | null
   /** El zoom respecto a la vista normal (la ventana tiene el suyo de base): abre las notas de cerca. */
   zoomRelativo?: number
+  /**
+   * Las notas sujetas por el ratón (15/12, él: solo se para la que tiene
+   * debajo): su sitio en el plano sin cámara y cuánto pesa (1, quieta; al
+   * soltarla baja a 0 y vuelve a su órbita sin saltos).
+   */
+  sujetas?: Map<string, Sujeta>
+}
+
+export interface Sujeta {
+  p: Punto
+  peso: number
+}
+
+/** De la pantalla al plano sin cámara (donde se guarda lo sujeto), y al revés. */
+export function sinCamara(p: Punto, cam: Camara): Punto {
+  return { x: cam.x + (p.x - CX) / cam.z, y: cam.y + (p.y - CY) / cam.z }
+}
+export function sujetar(id: string, p: Punto, sujetas: Map<string, Sujeta> | undefined, cam: Camara): Punto {
+  const s = sujetas?.get(id)
+  if (!s) return p
+  const q = { x: CX + (s.p.x - cam.x) * cam.z, y: CY + (s.p.y - cam.y) * cam.z }
+  return { x: p.x + (q.x - p.x) * s.peso, y: p.y + (q.y - p.y) * s.peso }
 }
 
 /**
@@ -367,7 +387,7 @@ function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, 
     const v = i.temas.filter((id) => validos.has(id))
     return v.length === 1 && v[0] === temaId
   })
-  const fase = reloj.fases[temaId] ?? reloj.mov ?? reloj.t
+  const fase = reloj.fases[temaId] ?? reloj.t
   const abre = (1 + APERTURA * (reloj.abiertos[temaId] ?? 0)) * aire
   const enRama = ramasDe(suyas, temaId, galaxia.hilos ?? [], galaxia.fundidas ?? [])
   const aparte = new Set(enRama.flatMap((r) => r.ideas.map((i) => i.id)))
@@ -394,7 +414,7 @@ function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, 
 /** Lo que brilla una idea hecha, respecto a las demás. */
 export const APAGADA = 0.3
 
-export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomRelativo }: Entrada): Escena {
+export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomRelativo, sujetas }: Entrada): Escena {
   const { t } = reloj
   const k = escalaParaCaber(galaxia.temas.length)
   const pantalla = (p: Punto): Punto => {
@@ -405,7 +425,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
 
   const indice = new Map(galaxia.temas.map((x, i) => [x.id, i]))
   const quietos = centrosTemas(galaxia.temas.length)
-  const centros = quietos.map((c, j) => mecer(c, j, reloj.mov ?? t))
+  const centros = quietos.map((c, j) => mecer(c, j, t))
   const enPlano = new Map(galaxia.temas.map((x, j) => [x.id, centros[j]]))
   const enPantalla = new Map(galaxia.temas.map((x, j) => [x.id, pantalla(centros[j])]))
   const dentro = (temas: string[]): boolean => !foco || temas.includes(foco)
@@ -422,8 +442,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
     const ll = llegadas[idea.id]
     const p = ll ? limitar((t - ll.t0) / VIAJE) : 1
     const e = ease(p)
-    const x = ll ? ll.x + (orbita.x - ll.x) * e : orbita.x
-    const y = ll ? ll.y + (orbita.y - ll.y) * e : orbita.y
+    const { x, y } = sujetar(idea.id, ll ? { x: ll.x + (orbita.x - ll.x) * e, y: ll.y + (orbita.y - ll.y) * e } : orbita, sujetas, camara)
     const gris = p < 0.55
     const color = gris ? '#5d5d66' : galaxia.temas[indice.get(temasValidos[0])!].color
     const hecha = !!idea.hecha
@@ -464,7 +483,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
     const abre = 1 + APERTURA * Math.max(...v.map((id) => reloj.abiertos[id] ?? 0))
     const r0 = 22 + (mixtas % 2) * 8
     const r = r0 * abre
-    const a = mixtas * 2.399 + (reloj.fases[v[0]] ?? reloj.mov ?? t) * GIRO_CUMULO
+    const a = mixtas * 2.399 + (reloj.fases[v[0]] ?? t) * GIRO_CUMULO
     mixtas++
     colocar(idea, v, pantalla({ x: base.x + Math.cos(a) * r, y: base.y + Math.sin(a) * r }))
   }

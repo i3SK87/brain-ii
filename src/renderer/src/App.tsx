@@ -12,6 +12,9 @@ import {
   RELOJ_CERO,
   VIAJE,
   ZOOM_ENTRAR,
+  sinCamara,
+  sujetar,
+  type Sujeta,
   ZOOM_MAX,
   ZOOM_MIN,
   ZOOM_TEMA,
@@ -86,6 +89,8 @@ const suave = (p: number): number => p * p * (3 - 2 * p)
 const separacion = (z: number): number => Math.min(1, Math.max(0, (ZOOM_TEMA - z) / (ZOOM_TEMA - 1)))
 /** Con el ratón encima, las ideas de un tema van a esta fracción de su velocidad. */
 const LENTO = 0.1
+/** Lo que tarda una nota o un hexágono soltado en volver a su órbita, en segundos. */
+const SOLTAR_DURA = 0.45
 /** Lo que se acerca o aleja cada pulsación de + y −. */
 const PASO_ZOOM = 1.4
 /** Lo que tarda en irse el aviso de los temas juntados o renombrados, en ms. */
@@ -225,8 +230,11 @@ export function App(): React.JSX.Element {
   const [{ lupa, base }, setMedidas] = useState(() => medidas(window.innerWidth, window.innerHeight))
   /** Lo más que se puede acercar la red entera sin que un rótulo se salga por los lados (en ventanas estrechas). */
   const [tope, setTope] = useState(Infinity)
-  /** Si el ratón está encima de un nodo: la red se para. */
-  const sobreNodo = useRef(false)
+  /** La nota o el hexágono que tiene el ratón encima, y lo sujeto (quieto o volviendo). */
+  const bajoRaton = useRef<string | null>(null)
+  const sujetas = useRef(new Map<string, Sujeta>())
+  /** Dónde se pintó cada nota y cada hexágono en el último fotograma, para sujetarlo justo ahí. */
+  const sitiosNodos = useRef(new Map<string, Punto>())
   const zoomBase = useRef(base)
   zoomBase.current = Math.max(0.6, Math.min(base, tope))
   /** El zoom al que se entra en el tema elegido (menos que ZOOM_ENTRAR si sus ramas no caben). */
@@ -451,12 +459,11 @@ export function App(): React.JSX.Element {
       const dt = Math.min(0.1, (ahora - ultimo) / 1000)
       ultimo = ahora
       const r = reloj.current
-      // Con el ratón encima de un nodo, todo quieto: ni gira, ni se mece, ni se abre (15/12, él).
-      if (sobreNodo.current) {
-        r.t += dt
-        r.mov ??= r.t
-      } else {
-      r.mov = (r.mov ?? r.t) + dt
+      // Lo sujeto por el ratón: quieto; lo que se suelta vuelve a su órbita poco a poco.
+      for (const [id, s] of sujetas.current) {
+        if (id === bajoRaton.current) s.peso = 1
+        else if ((s.peso -= dt / SOLTAR_DURA) <= 0) sujetas.current.delete(id)
+      }
       encima.current = temaBajoPuntero()
       let maximo = 0
       for (const t of estado.current.galaxia.temas) {
@@ -475,7 +482,6 @@ export function App(): React.JSX.Element {
       }
       r.giro += dt * (1 - (1 - LENTO) * maximo)
       r.t += dt
-      }
       const o = objetivo()
       const c = camara.current
       const v = viajeCamara.current
@@ -506,7 +512,7 @@ export function App(): React.JSX.Element {
   }
 
   const resaltar = useMemo(() => coincidencias(galaxia, consulta), [galaxia, consulta])
-  const esc = escena({ galaxia, reloj: reloj.current, foco, camara: camara.current, llegadas: llegadas.current, resaltar, zoomRelativo: zoomDeAire() })
+  const esc = escena({ galaxia, reloj: reloj.current, foco, camara: camara.current, llegadas: llegadas.current, resaltar, zoomRelativo: zoomDeAire(), sujetas: sujetas.current })
   ultimaEscena.current = esc
   for (const i of esc.ideas) if (i.hueco !== null) enFila.current[i.id] = { x: i.x, y: i.y }
   for (const [id, ll] of Object.entries(llegadas.current)) if (reloj.current.t > ll.t0 + VIAJE + 1) delete llegadas.current[id]
@@ -575,6 +581,7 @@ export function App(): React.JSX.Element {
     }
     // Sus líneas, de puntos dorados: las de su tema, casi rectas; las que van a
     // otro tema, guiadas por los dos temas, como los hilos.
+    sitio = sujetar(s.id, sitio, sujetas.current, camara.current)
     const curvas = notas.map((n) => {
       const g = guia(n!)
       const propia = !tema || casaNota(n!) === casa
@@ -616,11 +623,12 @@ export function App(): React.JSX.Element {
           const dx = cx - esc.sol.x
           const dy = cy - esc.sol.y
           const l = Math.hypot(dx, dy) || 1
-          const sitio = { x: cx + (dx / l) * 90 * lupa, y: cy + (dy / l) * 90 * lupa }
+          const sitio = sujetar(s.id, { x: cx + (dx / l) * 90 * lupa, y: cy + (dy / l) * 90 * lupa }, sujetas.current, camara.current)
           const o = Math.max(...hijas.map((h) => h!.o))
           return [{ id: s.id, titulo: s.titulo, ...sitio, hijas: hijas.map((h) => ({ x: h!.x, y: h!.y })), abierta: abierta === s.id, o, app: usarClaude && !!s.app && !s.proyecto, proyecto: usarClaude && !!s.proyecto }]
         })
       : []
+  sitiosNodos.current = new Map<string, Punto>([...esc.ideas.map((n): [string, Punto] => [n.id, { x: n.x, y: n.y }]), ...sintesisPintadas.map((s): [string, Punto] => [s.id, { x: s.x, y: s.y }]), ...cumbresPintadas.map((s): [string, Punto] => [s.id, { x: s.x, y: s.y }])])
   // Lo que propone Claude brota de su nota: con la nota abierta, con sus textos;
   // si no, solo unos puntitos tenues que dicen «aquí hay ideas esperando».
   const propuestasSel = sel ? (galaxia.propuestas?.[sel] ?? []) : []
@@ -785,9 +793,13 @@ export function App(): React.JSX.Element {
   const alMover = (e: React.PointerEvent<SVGSVGElement>): void => {
     const p = aLienzo(e)
     puntero.current = p
-    // Encima de cualquier nodo (nota, hexágono, categoría, rama o su simbolito): la red se para.
-    const nodo = (e.target as Element).closest?.('.pinchable')
-    sobreNodo.current = !arrastre.current?.movido && !!nodo && nodo.getAttribute('aria-label') !== 'Encuadrar toda la red'
+    // Encima de una nota o un hexágono: ese se queda quieto (las categorías y ramas, no).
+    const nodo = arrastre.current?.movido ? null : ((e.target as Element).closest?.('[data-nodo]')?.getAttribute('data-nodo') ?? null)
+    if (nodo !== bajoRaton.current) {
+      bajoRaton.current = nodo
+      const aqui = nodo ? sitiosNodos.current.get(nodo) : undefined
+      if (nodo && aqui && !sujetas.current.has(nodo)) sujetas.current.set(nodo, { p: sinCamara(aqui, camara.current), peso: 1 })
+    }
     const a = arrastre.current
     if (a && p) {
       const dx = p.x - a.x
@@ -1029,7 +1041,7 @@ export function App(): React.JSX.Element {
         onPointerCancel={alSoltar}
         onPointerLeave={() => {
           puntero.current = null
-          sobreNodo.current = false
+          bajoRaton.current = null
         }}
         onWheel={alRodar}
       >
@@ -1161,6 +1173,7 @@ export function App(): React.JSX.Element {
           <g
             key={n.id}
             className="pinchable"
+            data-nodo={n.id}
             role="button"
             tabIndex={0}
             aria-label={galaxia.ideas.find((x) => x.id === n.id)?.texto || 'Nota de voz'}
@@ -1305,6 +1318,7 @@ export function App(): React.JSX.Element {
           <g
             key={s.id}
             className="pinchable"
+            data-nodo={s.id}
             role="button"
             tabIndex={0}
             aria-label={`Unión de uniones: ${s.titulo}`}
@@ -1341,6 +1355,7 @@ export function App(): React.JSX.Element {
             <g
               key={s.id}
               className="pinchable"
+              data-nodo={s.id}
               role="button"
               tabIndex={0}
               aria-label={`Síntesis: ${s.titulo}`}
