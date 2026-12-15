@@ -20,6 +20,7 @@ const TODOS: Array<{ texto: string; claude?: boolean }> = [
   { texto: 'En Ajustes puedes conectar Google Calendar para que el móvil te avise de los recordatorios y las notas con fecha.' },
   { texto: 'Los recordatorios se dan por hechos solos al día siguiente de la cita.' },
   { texto: 'Los hexágonos dorados son notas que Claude ha unido en algo mayor. Púlsalos para leerlo.', claude: true },
+  { texto: 'Un hexágono con «</>» es una app: DESARROLLAR, en su panel, abre Claude Code en una carpeta nueva para programarla.', claude: true },
   { texto: 'Si un hexágono no te convence, bórralo: va a la papelera y «Pensar otra unión», aquí abajo, le pide a Claude otra distinta con las notas que quedan.', claude: true },
   { texto: 'Los puntitos tenues alrededor de una nota son ideas que propone Claude. Ábrela para verlas.', claude: true }
 ]

@@ -1,0 +1,129 @@
+/**
+ * «Desarrollar» (APPCEPTION, 15/12): una unión que es una app se convierte en
+ * un proyecto. Se crea su carpeta en `Projects` con el plan y sus notas, y se
+ * abre el terminal con Claude Code dentro, con un primer encargo: empezar por
+ * lo que queda por decidir. Lo pulsa siempre él; nada arranca solo.
+ *
+ * En la carpeta quedan:
+ * - `CLAUDE.md`: de dónde sale y cómo trabajar (solo al crearla: luego es suya).
+ * - `brain-ii/plan.md` y `brain-ii/notas.md`: el plan y las notas, que se ponen
+ *   al día cada vez que se abre el proyecto desde BRAIN II.
+ */
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { isAbsolute, join, resolve } from 'node:path'
+
+/** Dónde van el plan y las notas dentro del proyecto. */
+export const CARPETA_BRAIN = 'brain-ii'
+
+/** El primer encargo. Sin «;»: Windows Terminal lo tomaría por otra orden. */
+export const PRIMER_ENCARGO =
+  'Desarrolla el proyecto de brain-ii/plan.md a partir de sus notas en brain-ii/notas.md. Empieza por lo que queda por decidir.'
+
+/** «Diario de cafés» → `diario-de-cafes`. */
+export function nombreDeCarpeta(titulo: string): string {
+  const base = titulo
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+    .replace(/-+$/, '')
+  return base || 'proyecto'
+}
+
+/** La carpeta que se propone: en `Projects`, con un número detrás si ya hay una con ese nombre. */
+export function carpetaPropuesta(titulo: string, raiz = join(homedir(), 'Projects'), existe: (ruta: string) => boolean = existsSync): string {
+  const base = nombreDeCarpeta(titulo)
+  for (let n = 1; ; n++) {
+    const c = join(raiz, n === 1 ? base : `${base}-${n}`)
+    if (!existe(c)) return c
+  }
+}
+
+export interface NotaDelProyecto {
+  texto: string
+  tema?: string
+  /** Con qué otras notas de la unión está cosida, y por qué. */
+  hilos: { con: string; motivo: string }[]
+}
+
+export function archivosDelProyecto(titulo: string, plan: string, notas: NotaDelProyecto[]): { claude: string; plan: string; notas: string } {
+  const claude = [
+    `# ${titulo}`,
+    '',
+    `Este proyecto nace de BRAIN II, la app de ideas: varias notas se unieron en «${titulo}» y se pulsó «Desarrollar».`,
+    '',
+    `- \`${CARPETA_BRAIN}/plan.md\`: el plan que salió al unirlas (orden, lo que queda por decidir y el siguiente paso).`,
+    `- \`${CARPETA_BRAIN}/notas.md\`: las notas de las que sale. BRAIN II las pone al día cada vez que se abre el proyecto desde allí.`,
+    '',
+    '## Cómo trabajar',
+    '',
+    '- En español de España.',
+    '- Antes de programar, pregunta lo que el plan deja «por decidir» y espera la respuesta. Propón y espera: no construyas lo que no se ha pedido.',
+    '- Empieza por el «siguiente paso» del plan, pequeño, y enséñalo antes de seguir.',
+    '- No crees repositorios, no publiques nada ni subas nada a internet sin que te lo pidan.',
+    ''
+  ].join('\n')
+  const lineas = [`# Notas de «${titulo}»`, '']
+  for (const n of notas) {
+    lineas.push(`- ${n.texto.replace(/\s*\n\s*/g, ' ')}${n.tema ? ` _(${n.tema})_` : ''}`)
+    for (const h of n.hilos) lineas.push(`  - unida a «${h.con.replace(/\s*\n\s*/g, ' ')}»${h.motivo ? `: ${h.motivo}` : ''}`)
+  }
+  return { claude, plan: `# ${titulo}\n\n${plan.trim()}\n`, notas: lineas.join('\n') + '\n' }
+}
+
+/**
+ * Escribe la carpeta. Nueva: no puede existir con cosas dentro. Ya hecha: solo
+ * se ponen al día el plan y las notas (el `CLAUDE.md` es suyo desde entonces).
+ */
+export function prepararProyecto(carpeta: string, archivos: ReturnType<typeof archivosDelProyecto>, nueva: boolean): string {
+  const ruta = carpeta.trim()
+  if (!ruta || !isAbsolute(ruta)) throw new Error('La carpeta tiene que ser una ruta entera, como C:\\Users\\…\\Projects\\mi-app.')
+  const limpia = resolve(ruta)
+  if (nueva && existsSync(limpia) && readdirSync(limpia).length > 0) throw new Error('Esa carpeta ya existe y tiene cosas dentro: elige otra.')
+  if (!nueva && !existsSync(limpia)) throw new Error('La carpeta del proyecto ya no está.')
+  mkdirSync(join(limpia, CARPETA_BRAIN), { recursive: true })
+  if (nueva || !existsSync(join(limpia, 'CLAUDE.md'))) writeFileSync(join(limpia, 'CLAUDE.md'), archivos.claude, 'utf8')
+  writeFileSync(join(limpia, CARPETA_BRAIN, 'plan.md'), archivos.plan, 'utf8')
+  writeFileSync(join(limpia, CARPETA_BRAIN, 'notas.md'), archivos.notas, 'utf8')
+  return limpia
+}
+
+/** Lo que se le pasa a Claude Code: el primer encargo, o seguir con la última conversación. */
+export function argumentosClaude(primera: boolean): string[] {
+  return primera ? [PRIMER_ENCARGO] : ['--continue']
+}
+
+/** Windows Terminal, en una ventana nueva y en la carpeta del proyecto. */
+export function argumentosTerminal(carpeta: string, exe: string, primera: boolean): string[] {
+  return ['-w', 'new', '-d', carpeta, exe, ...argumentosClaude(primera)]
+}
+
+type Arrancar = (programa: string, args: string[], cwd: string) => Promise<void>
+
+/** Lanza un programa suelto, con su propia ventana; falla si no existe. */
+const arrancar: Arrancar = (programa, args, cwd) =>
+  new Promise((bien, mal) => {
+    const hijo = spawn(programa, args, { cwd, detached: true, stdio: 'ignore', windowsHide: false })
+    hijo.once('error', mal)
+    hijo.once('spawn', () => {
+      hijo.unref()
+      bien()
+    })
+  })
+
+/**
+ * Abre Claude Code en la carpeta: en Windows Terminal y, si no está, en una
+ * consola propia (que Windows 11 abre también en el terminal predeterminado).
+ */
+export async function abrirClaude(carpeta: string, exe: string | null, primera: boolean, lanzar: Arrancar = arrancar): Promise<void> {
+  if (!exe) throw new Error('No encuentro Claude Code en este equipo.')
+  try {
+    await lanzar('wt.exe', argumentosTerminal(carpeta, exe, primera), carpeta)
+  } catch {
+    await lanzar(exe, argumentosClaude(primera), carpeta)
+  }
+}

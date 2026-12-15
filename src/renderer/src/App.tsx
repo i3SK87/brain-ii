@@ -520,7 +520,7 @@ export function App(): React.JSX.Element {
     const o = foco ? (notas.some((n) => n!.o > 0.5) ? 1 : 0.25) : 1
     // El nombre, al lado del hexágono y hacia fuera del tema: debajo pisaba las notas.
     const fuera: 'izquierda' | 'derecha' | 'abajo' = tema ? (sitio.x >= tema.x ? 'derecha' : 'izquierda') : 'abajo'
-    return [{ id: s.id, titulo: s.titulo, ...sitio, curvas, abierta: abierta === s.id, o, fuera }]
+    return [{ id: s.id, titulo: s.titulo, ...sitio, curvas, abierta: abierta === s.id, o, fuera, app: usarClaude && !!s.app && !s.proyecto, proyecto: usarClaude && !!s.proyecto }]
   })
   // Lo que propone Claude brota de su nota: con la nota abierta, con sus textos;
   // si no, solo unos puntitos tenues que dicen «aquí hay ideas esperando».
@@ -971,6 +971,14 @@ export function App(): React.JSX.Element {
             >
               <circle r={22} fill={ORO} fillOpacity={s.abierta ? 0.18 : 0.1} />
               <polygon points={HEXAGONO} fill={ORO} transform={s.abierta ? 'scale(1.2)' : undefined} />
+              {/* Una app que se puede desarrollar lleva su «</>»; una con proyecto, un anillo que gira. */}
+              {s.proyecto && <circle className="anillo-proyecto" r={16} fill="none" stroke={ORO} strokeOpacity={0.75} strokeWidth={1.3} strokeDasharray="4 4" />}
+              {s.app && (
+                <g className="marca-app" transform="translate(15 -15)" aria-hidden="true">
+                  <rect x={-11} y={-7} width={22} height={14} rx={4} fill="#0b0b0d" stroke={ORO} strokeOpacity={0.7} />
+                  <path d="M-4.5 -2.6 l-3 2.6 3 2.6 M4.5 -2.6 l3 2.6 -3 2.6 M1.3 -4 l-2.6 8" strokeWidth={1.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                </g>
+              )}
               <text
                 x={s.fuera === 'derecha' ? 17 : s.fuera === 'izquierda' ? -17 : 0}
                 y={s.fuera === 'abajo' ? 26 : 4}

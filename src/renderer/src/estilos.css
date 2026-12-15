@@ -368,6 +368,38 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .titulo-editar:focus, .sintesis .texto-editar:focus { outline: none; border-color: #4a4a52; }
 .sintesis .error { font: 400 11px var(--mono); color: var(--aviso); }
 .sintesis .pie { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin: 0 -8px -6px 0; }
+/* «Desarrollar» (APPCEPTION): la unión que es una app, su botón y el cuadro de antes de empezar. */
+.sintesis .se-puede { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px; border-radius: 999px; background: rgba(240, 198, 116, .1); border: 1px solid rgba(240, 198, 116, .45); color: #f0c674; font: 500 10.5px var(--mono); letter-spacing: .06em; }
+.sintesis .desarrollo { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.sintesis .pista { text-align: center; font: 400 10.5px/1.45 var(--mono); color: var(--apagado); overflow-wrap: anywhere; }
+.boton-desarrollar { height: 44px; display: flex; align-items: center; justify-content: center; gap: 10px; background: #f0c674; color: #17140c; border: 0; border-radius: 9px; font: 700 13px var(--mono); letter-spacing: .16em; cursor: pointer; transition: background .2s ease; }
+.boton-desarrollar:hover { background: #f5d38f; }
+.boton-desarrollar:focus-visible, .abrir-proyecto:focus-visible, .desarrollar button:focus-visible { outline: 1px solid var(--texto); outline-offset: 2px; }
+.abrir-proyecto { height: 40px; background: none; border: 1px solid rgba(240, 198, 116, .55); border-radius: 8px; color: #f0c674; font: 600 12px var(--mono); letter-spacing: .08em; cursor: pointer; }
+.abrir-proyecto:hover { background: rgba(240, 198, 116, .08); }
+.abrir-proyecto:disabled, .desarrollar button:disabled { opacity: .55; cursor: default; }
+.fondo-desarrollar { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(5, 5, 7, .6); }
+.desarrollar { width: min(540px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 24px 26px 22px; background: var(--panel); border: 1px solid #34343c; border-radius: 14px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 80px rgba(0, 0, 0, .6); user-select: text; }
+.desarrollar .marca { display: flex; align-items: center; gap: 10px; color: #f0c674; font: 500 11px var(--mono); letter-spacing: .14em; }
+.desarrollar h2 { margin: 0; font: 600 20px/1.3 var(--mono); }
+.desarrollar .campo { display: flex; flex-direction: column; gap: 6px; }
+.desarrollar label, .desarrollar .etiqueta { font: 500 10.5px var(--mono); letter-spacing: .1em; color: var(--apagado); }
+.desarrollar input { height: 38px; box-sizing: border-box; padding: 0 12px; background: var(--fondo); border: 1px solid var(--borde-fuerte); border-radius: 8px; color: var(--texto); font: 400 12px var(--mono); outline: none; }
+.desarrollar input:focus { border-color: #4a4a52; }
+.desarrollar .recibe { display: flex; flex-direction: column; gap: 8px; }
+.desarrollar .punto { position: relative; padding-left: 22px; font: 400 12px/1.5 var(--mono); color: #c9c9d0; }
+.desarrollar .punto::before { content: ''; position: absolute; left: 3px; top: 5px; width: 8px; height: 4px; border-left: 1.6px solid #6fd08c; border-bottom: 1.6px solid #6fd08c; transform: rotate(-45deg); }
+.desarrollar .primero { padding: 12px 14px; background: rgba(240, 198, 116, .07); border: 1px solid rgba(240, 198, 116, .25); border-radius: 9px; font: 400 12px/1.55 var(--mono); color: #d8d2c2; }
+.desarrollar .primero b { color: #f0c674; font-weight: 600; }
+.desarrollar .nota.aviso { font: 400 11.5px/1.5 var(--mono); color: var(--aviso); }
+.desarrollar .botones { display: flex; justify-content: flex-end; gap: 10px; padding-top: 4px; }
+.desarrollar .cancelar { height: 40px; padding: 0 18px; background: none; border: 1px solid var(--borde-fuerte); border-radius: 8px; color: #c9c9d0; font: 500 12.5px var(--mono); cursor: pointer; }
+.desarrollar .empezar { height: 40px; padding: 0 20px; background: #f0c674; border: 0; border-radius: 8px; color: #17140c; font: 700 12.5px var(--mono); letter-spacing: .08em; cursor: pointer; }
+/* En la red: la marca «</>» de las que se pueden desarrollar, y el anillo que gira de las que ya tienen proyecto. */
+.marca-app path { stroke: #f0c674; }
+.anillo-proyecto { animation: girar-proyecto 14s linear infinite; }
+@keyframes girar-proyecto { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .anillo-proyecto { animation: none; } }
 
 /* Ventana estrecha (una zona lateral de FancyZones): márgenes de 12, el
    buscador se queda en una lupa hasta que se usa, la tarjeta ocupa el ancho

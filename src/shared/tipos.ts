@@ -74,6 +74,10 @@ export interface Sintesis {
   auto?: boolean
   /** Retocada a mano: ya no se rehace sola (para no pisar lo escrito). */
   editada?: boolean
+  /** Si lo que sale es algo que se puede programar (una app, una web, un juego…), según Claude. Sin decir: aún no se sabe. */
+  app?: boolean
+  /** Su proyecto, si se pulsó «Desarrollar»: la carpeta y desde cuándo (ISO). */
+  proyecto?: { carpeta: string; desde: string }
 }
 
 /** Una idea que propone Claude al expandir una nota: aún no es una nota. */

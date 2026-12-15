@@ -1,5 +1,5 @@
 import { BrowserWindow, ipcMain, shell } from 'electron'
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Almacen } from './almacen'
@@ -11,8 +11,9 @@ import { esAntes, type Antes } from '@shared/recordatorios'
 import { cancelarConexion, conectarCalendario, desconectarCalendario, estadoCalendario, sincronizarCalendario } from './calendario'
 import type { AlmacenAjustes } from './ajustes'
 import type { AtajoGlobal } from './atajo'
-import type { EstadoClasificar, Galaxia, Idea } from '@shared/tipos'
-import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, expandir, expandirSiDa, titular, unir } from './red'
+import type { EstadoClasificar, Galaxia, Idea, Sintesis } from '@shared/tipos'
+import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, expandir, expandirSiDa, mirarApps, titular, unir } from './red'
+import { abrirClaude, archivosDelProyecto, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
 import { ordenPorFecha } from '@shared/galaxia'
 import { MAX_GRUPO, MIN_GRUPO, grupos, hilosDe } from '@shared/red'
 
@@ -162,10 +163,10 @@ export function registrarIpc(
       try {
         const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(grupo) })
         if (auto) {
-          almacen.rehacerSintesis(auto.id, hecho.titulo, hecho.texto, notas.map((i) => i.id))
+          almacen.rehacerSintesis(auto.id, hecho.titulo, hecho.texto, notas.map((i) => i.id), hecho.app)
           avisos.push(`«${hecho.titulo}» se ha rehecho con ${notas.length} notas.`)
         } else {
-          almacen.crearSintesis(hecho.titulo, hecho.texto, notas.map((i) => i.id), new Date(), true)
+          almacen.crearSintesis(hecho.titulo, hecho.texto, notas.map((i) => i.id), new Date(), true, hecho.app)
           avisos.push(descartado ? `Otra unión: «${hecho.titulo}».` : `Unión nueva: «${hecho.titulo}».`)
         }
         cambio()
@@ -180,8 +181,25 @@ export function registrarIpc(
    * Los títulos cortos: de las notas largas sin él (o cuyo texto cambió) y de las
    * síntesis cuyo título no cabe. Una sola llamada, como mucho MAX_TITULAR textos.
    */
-  const hayQueTitular = (): boolean => almacen.porTitular().length > 0 || almacen.sintesisPorTitular().length > 0
+  const hayQueTitular = (): boolean =>
+    almacen.porTitular().length > 0 || almacen.sintesisPorTitular().length > 0 || (!appsFallido && almacen.porMarcarApp().length > 0)
+  /** Las uniones de antes de la 0.28.0: si se pueden desarrollar. Si falla, no se reintenta hasta el próximo arranque. */
+  let appsFallido = false
+  const mirarAppsSolas = async (): Promise<void> => {
+    const lista = almacen.porMarcarApp().slice(0, MAX_TITULAR)
+    if (lista.length === 0) return
+    const hecho = await mirarApps(lista.map((s) => ({ id: s.id, titulo: s.titulo, texto: s.texto })), carpetaClaude)
+    if (almacen.marcarApps(hecho) > 0) cambio()
+  }
+  /** Los títulos y, de paso, qué uniones se pueden desarrollar. */
   const titularSolas = async (): Promise<void> => {
+    await titularYa()
+    await mirarAppsSolas().catch((e: unknown) => {
+      appsFallido = true
+      console.error('[apps]', e)
+    })
+  }
+  const titularYa = async (): Promise<void> => {
     const textos = [
       ...almacen.sintesisPorTitular().map((x) => ({ id: `s:${x.id}`, texto: x.titulo })),
       ...almacen.porTitular().map((i) => ({ id: i.id, texto: i.texto }))
@@ -399,7 +417,7 @@ export function registrarIpc(
     const notas = almacen.notasDe(s.id).filter((i) => i.texto.trim())
     if (notas.length < 2) throw new Error('Le quedan menos de dos notas: no hay nada que unir.')
     const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasPara(s.de) })
-    const nueva = almacen.rehacerSintesis(s.id, hecho.titulo, hecho.texto)
+    const nueva = almacen.rehacerSintesis(s.id, hecho.titulo, hecho.texto, undefined, hecho.app)
     cambio()
     return nueva
   })
@@ -430,6 +448,68 @@ export function registrarIpc(
     })()
       .then((avisos) => poner({ fase: 'quieto', aviso: avisos.length > 0 ? avisos.join(' ') : 'Ninguna unión nueva: esas notas ya no forman grupo.' }))
       .catch((e: unknown) => poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))
+  })
+
+  // «Desarrollar» (APPCEPTION): una unión que es una app pasa a ser un proyecto con Claude Code.
+  const unionDe = (id: string): Sintesis => {
+    const s = almacen.galaxia().sintesis?.find((x) => x.id === String(id))
+    if (!s) throw new Error('Esa unión ya no existe.')
+    return s
+  }
+  /** Sus notas, con su categoría y los hilos entre ellas, para `brain-ii/notas.md`. */
+  const notasDelProyecto = (s: Sintesis): NotaDelProyecto[] => {
+    const g = almacen.galaxia()
+    const nombre = (id: string): string => {
+      const i = g.ideas.find((x) => x.id === id)
+      return g.titulos?.[id] ?? (i?.texto ?? '').slice(0, 80)
+    }
+    return s.de
+      .map((id) => g.ideas.find((i) => i.id === id))
+      .filter((i): i is Idea => !!i && !!i.texto.trim())
+      .map((i) => ({
+        texto: i.texto,
+        tema: g.temas.find((t) => t.id === i.temas[0])?.nombre,
+        hilos: (g.hilos ?? [])
+          .filter((h) => (h.a === i.id && s.de.includes(h.b)) || (h.b === i.id && s.de.includes(h.a)))
+          .map((h) => ({ con: nombre(h.a === i.id ? h.b : h.a), motivo: h.motivo }))
+      }))
+  }
+  const archivosDe = (s: Sintesis): ReturnType<typeof archivosDelProyecto> => archivosDelProyecto(s.titulo, s.texto, notasDelProyecto(s))
+  /** Si Claude Code ya tuvo una conversación en esa carpeta (las guarda en `~/.claude/projects/<ruta con guiones>`). */
+  const haySesion = (carpeta: string): boolean => {
+    const dir = join(homedir(), '.claude', 'projects', carpeta.replace(/[^a-zA-Z0-9]/g, '-'))
+    try {
+      return readdirSync(dir).some((f) => f.endsWith('.jsonl'))
+    } catch {
+      return false
+    }
+  }
+  manejar('red:carpetaProyecto', (id: string) => carpetaPropuesta(unionDe(id).titulo))
+  manejar('red:desarrollar', async (id: string, carpeta: string) => {
+    conClaude()
+    const s = unionDe(id)
+    if (s.proyecto) throw new Error('Esta unión ya tiene su proyecto.')
+    const ruta = prepararProyecto(String(carpeta ?? ''), archivosDe(s), true)
+    almacen.ponerProyecto(s.id, ruta)
+    cambio()
+    try {
+      await abrirClaude(ruta, buscarClaude(), true)
+    } catch (e) {
+      throw new Error(`La carpeta está creada, pero no he podido abrir Claude Code: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  })
+  manejar('red:abrirProyecto', async (id: string) => {
+    conClaude()
+    const s = unionDe(id)
+    if (!s.proyecto) throw new Error('Esta unión aún no tiene proyecto.')
+    if (!existsSync(s.proyecto.carpeta)) {
+      almacen.quitarProyecto(s.id)
+      cambio()
+      throw new Error('Su carpeta ya no está: la unión vuelve a poder desarrollarse.')
+    }
+    // El plan y las notas, al día; y sigue la última conversación si la hubo.
+    prepararProyecto(s.proyecto.carpeta, archivosDe(s), false)
+    await abrirClaude(s.proyecto.carpeta, buscarClaude(), !haySesion(s.proyecto.carpeta))
   })
 
   // La papelera: borrar categorías enteras, ver lo borrado y recuperarlo.

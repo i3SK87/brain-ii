@@ -40,7 +40,10 @@ const api = {
     rehacer: (id: string) => llamar<Sintesis>('red:rehacer', id),
     cambiarSintesis: (id: string, titulo: string, texto: string) => llamar<Sintesis>('red:cambiarSintesis', id, titulo, texto),
     borrarSintesis: (id: string) => llamar<void>('red:borrarSintesis', id),
-    pensarOtras: () => llamar<void>('red:pensarOtras')
+    pensarOtras: () => llamar<void>('red:pensarOtras'),
+    carpetaProyecto: (id: string) => llamar<string>('red:carpetaProyecto', id),
+    desarrollar: (id: string, carpeta: string) => llamar<void>('red:desarrollar', id, carpeta),
+    abrirProyecto: (id: string) => llamar<void>('red:abrirProyecto', id)
   },
   temas: {
     /** Borra la categoría: sus notas van a la papelera (las que están en otra, se quedan). Devuelve cuántas. */

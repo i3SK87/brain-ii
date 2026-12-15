@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Galaxia, Sintesis } from '@shared/tipos'
 import { bloques, type Trozo } from '@shared/red'
+import { Desarrollar, IconoCodigo } from './Desarrollar'
 
 interface Props {
   sintesis: Sintesis
@@ -32,6 +34,9 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alEncender
   const [error, setError] = useState<string | null>(null)
   /** Replegado: solo la cabecera y el título (14/12, él: «poder replegar este menú, no solo cerrarlo»). */
   const [plegada, setPlegada] = useState(false)
+  /** El cuadro de «Desarrollar», abierto. */
+  const [desarrollando, setDesarrollando] = useState(false)
+  const [abriendo, setAbriendo] = useState(false)
   const campo = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -39,6 +44,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alEncender
     setConfirmar(false)
     setError(null)
     setPlegada(false)
+    setDesarrollando(false)
   }, [sintesis.id])
 
   useEffect(() => {
@@ -92,6 +98,14 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alEncender
       setCopiada(true)
     })
 
+  const abrirProyecto = async (): Promise<void> => {
+    setAbriendo(true)
+    await hacer(() => window.brain.red.abrirProyecto(sintesis.id))
+    setAbriendo(false)
+  }
+
+  // Se puede desarrollar si Claude dice que es una app (y Claude está encendido: es quien la programa).
+  const desarrollable = usarClaude && !editando && (sintesis.app || !!sintesis.proyecto)
   const notas = sintesis.de.map((id) => galaxia.ideas.find((i) => i.id === id)).filter((i) => !!i)
 
   return (
@@ -155,6 +169,14 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alEncender
           <h2 className="titulo" onClick={plegada ? () => setPlegada(false) : undefined}>
             {sintesis.titulo}
           </h2>
+          {desarrollable && (
+            <div className="se-puede">
+              <IconoCodigo ancho={14} />
+              {sintesis.proyecto
+                ? `EN DESARROLLO · DESDE EL ${new Date(sintesis.proyecto.desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'numeric' })}`
+                : 'SE PUEDE DESARROLLAR'}
+            </div>
+          )}
           <div className={rehaciendo ? 'cuerpo rehaciendo' : 'cuerpo'}>
             {bloques(sintesis.texto).map((b, i) =>
               b.tipo === 'parrafo' ? (
@@ -228,6 +250,24 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alEncender
           </>
         )}
       </div>
+      {desarrollable &&
+        (sintesis.proyecto ? (
+          <div className="desarrollo">
+            <button type="button" className="abrir-proyecto" disabled={abriendo} title={sintesis.proyecto.carpeta} onClick={() => void abrirProyecto()}>
+              {abriendo ? 'Abriendo…' : 'Abrir el proyecto'}
+            </button>
+            <span className="pista">Sigue con Claude Code donde lo dejaste, en {sintesis.proyecto.carpeta}</span>
+          </div>
+        ) : (
+          <div className="desarrollo">
+            <button type="button" className="boton-desarrollar" onClick={() => setDesarrollando(true)}>
+              <IconoCodigo />
+              DESARROLLAR
+            </button>
+            <span className="pista">Abre Claude Code en una carpeta nueva con este plan</span>
+          </div>
+        ))}
+      {desarrollando && createPortal(<Desarrollar sintesis={sintesis} alCerrar={() => setDesarrollando(false)} />, document.body)}
     </section>
   )
 }

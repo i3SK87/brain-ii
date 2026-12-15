@@ -139,7 +139,11 @@ export const MAX_TITULO_CORTO = 24
 export const MAX_SINTESIS = 4000
 
 export function sintesisAArchivo(s: Sintesis): string {
-  const marcas = (s.auto ? 'auto: sí\n' : '') + (s.editada ? 'editada: sí\n' : '')
+  const marcas =
+    (s.auto ? 'auto: sí\n' : '') +
+    (s.editada ? 'editada: sí\n' : '') +
+    (s.app !== undefined ? `app: ${s.app ? 'sí' : 'no'}\n` : '') +
+    (s.proyecto ? `proyecto: ${s.proyecto.carpeta}\nproyecto-desde: ${s.proyecto.desde}\n` : '')
   return `---\nfecha: ${s.fecha}\ntitulo: ${s.titulo.replace(/\n/g, ' ')}\nde: ${s.de.join(', ')}\n${marcas}---\n${s.texto}\n`
 }
 
@@ -157,7 +161,11 @@ export function sintesisDeArchivo(id: string, contenido: string): Sintesis | nul
     if (clave === 'de') s.de = valor.split(',').map((x) => x.trim()).filter((x) => /^[\w-]+$/.test(x))
     if (clave === 'auto' && valor === 'sí') s.auto = true
     if (clave === 'editada' && valor === 'sí') s.editada = true
+    if (clave === 'app' && (valor === 'sí' || valor === 'no')) s.app = valor === 'sí'
+    if (clave === 'proyecto' && valor) s.proyecto = { carpeta: valor, desde: s.proyecto?.desde ?? new Date(0).toISOString() }
+    if (clave === 'proyecto-desde' && !Number.isNaN(Date.parse(valor))) s.proyecto = { carpeta: s.proyecto?.carpeta ?? '', desde: valor }
   }
+  if (s.proyecto && !s.proyecto.carpeta) delete s.proyecto
   return s.titulo || s.texto ? s : null
 }
 
@@ -483,10 +491,17 @@ export class Almacen {
     return idea
   }
 
-  crearSintesis(titulo: string, texto: string, de: string[], ahora = new Date(), auto = false): Sintesis {
+  crearSintesis(titulo: string, texto: string, de: string[], ahora = new Date(), auto = false, app?: boolean): Sintesis {
     const suyas = [...new Set(de)].filter((id) => this.ideas.has(id))
     if (suyas.length < 2) throw new Error('Para unir hacen falta al menos dos notas.')
-    const s: Sintesis = { id: nuevoId(ahora), ...limpiarSintesis(titulo, texto), fecha: ahora.toISOString(), de: suyas, ...(auto ? { auto: true } : {}) }
+    const s: Sintesis = {
+      id: nuevoId(ahora),
+      ...limpiarSintesis(titulo, texto),
+      fecha: ahora.toISOString(),
+      de: suyas,
+      ...(auto ? { auto: true } : {}),
+      ...(app !== undefined ? { app } : {})
+    }
     this.escribirSintesis(s)
     return structuredClone(s)
   }
@@ -501,14 +516,50 @@ export class Almacen {
   }
 
   /** Rehecha por Claude (a petición o porque su grupo ha crecido), quizá con más notas. */
-  rehacerSintesis(id: string, titulo: string, texto: string, de?: string[]): Sintesis {
+  rehacerSintesis(id: string, titulo: string, texto: string, de?: string[], app?: boolean): Sintesis {
     const s = this.sintesis.get(id)
     if (!s) throw new Error('Esa síntesis ya no existe.')
     const suyas = de ? [...new Set(de)].filter((x) => this.ideas.has(x)) : s.de
-    const nueva: Sintesis = { ...s, ...limpiarSintesis(titulo, texto), de: suyas }
+    // Una que ya tiene proyecto sigue siéndolo aunque Claude ahora diga que no.
+    const nueva: Sintesis = { ...s, ...limpiarSintesis(titulo, texto), de: suyas, ...(app !== undefined ? { app: app || !!s.proyecto } : {}) }
     delete nueva.editada
     this.escribirSintesis(nueva)
     return structuredClone(nueva)
+  }
+
+  /** Las uniones de las que aún no se sabe si son algo que se puede programar (las de antes de la 0.28.0). */
+  porMarcarApp(): Sintesis[] {
+    return [...this.sintesis.values()].filter((s) => s.app === undefined).map((s) => structuredClone(s))
+  }
+
+  /** Lo que dice Claude de cada una: si se puede desarrollar. */
+  marcarApps(lista: { id: string; app: boolean }[]): number {
+    let n = 0
+    for (const { id, app } of lista) {
+      const s = this.sintesis.get(id)
+      if (!s || s.app !== undefined) continue
+      this.escribirSintesis({ ...s, app })
+      n++
+    }
+    return n
+  }
+
+  /** «Desarrollar»: la unión ya tiene su proyecto en esta carpeta. */
+  ponerProyecto(id: string, carpeta: string, ahora = new Date()): Sintesis {
+    const s = this.sintesis.get(id)
+    if (!s) throw new Error('Esa unión ya no existe.')
+    const nueva: Sintesis = { ...s, app: true, proyecto: { carpeta, desde: ahora.toISOString() } }
+    this.escribirSintesis(nueva)
+    return structuredClone(nueva)
+  }
+
+  /** Su carpeta ya no está: vuelve a poder desarrollarse. */
+  quitarProyecto(id: string): void {
+    const s = this.sintesis.get(id)
+    if (!s?.proyecto) return
+    const nueva = { ...s }
+    delete nueva.proyecto
+    this.escribirSintesis(nueva)
   }
 
   /** Si un grupo de notas ya tuvo una síntesis automática que se borró (y no ha crecido desde entonces). */

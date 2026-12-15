@@ -22,7 +22,8 @@ import { leerRecordatorio, opcionesAviso, textoAlDia, textoAntes } from '../src/
 import { interpretarParecidas, promptParecidas } from '../src/main/clasificar'
 import { fijadasPrimero } from '../src/shared/galaxia'
 import { bloques, curva, curvaFija, grupos, hilosDe, ramas, sitioJuntoATema, sitioSintesis, trozos, vecinas } from '../src/shared/red'
-import { buscarHilos, expandir, expandirSiDa, interpretarExpandir, interpretarHilos, interpretarTitulos, interpretarUnir, promptExpandir, promptHilos, promptTitulos, promptUnir, titular, unir } from '../src/main/red'
+import { buscarHilos, expandir, expandirSiDa, interpretarApps, interpretarExpandir, interpretarHilos, interpretarTitulos, interpretarUnir, mirarApps, promptApps, promptExpandir, promptHilos, promptTitulos, promptUnir, titular, unir } from '../src/main/red'
+import { PRIMER_ENCARGO, abrirClaude, archivosDelProyecto, argumentosTerminal, carpetaPropuesta, nombreDeCarpeta, prepararProyecto } from '../src/main/desarrollar'
 import { sintesisAArchivo, sintesisDeArchivo } from '../src/main/almacen'
 import { cambiosPendientes, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
 
@@ -900,9 +901,63 @@ async function red(): Promise<void> {
     cierto(conRechazo.includes('no le convencieron') && conRechazo.includes('Reforma exprés'), 'no dice qué uniones se borraron')
     cierto(!promptUnir(nuevas).includes('no le convencieron'), 'sin rechazadas no las menciona')
     const falso: Lanzador = async () => JSON.stringify({ is_error: false, structured_output: { titulo: ' «Reforma de la casa» ', texto: '**Orden.** Cocina.\r\n' } })
-    igual(await unir([...nuevas, ...guardadas], join(carpeta, 'claude'), undefined, falso, 'claude.exe'), { titulo: 'Reforma de la casa', texto: '**Orden.** Cocina.' })
+    igual(await unir([...nuevas, ...guardadas], join(carpeta, 'claude'), undefined, falso, 'claude.exe'), { titulo: 'Reforma de la casa', texto: '**Orden.** Cocina.', app: false })
+    cierto(p.includes('«app»: true solo si') && p.includes('un viaje'), 'no pide decir si es una app')
+    igual(interpretarUnir(JSON.stringify({ is_error: false, structured_output: { titulo: 'Diario de cafés', texto: 'x', app: true } })).app, true)
     await lanza(() => unir(nuevas, join(carpeta, 'claude'), undefined, falso, 'claude.exe'), /al menos dos/)
     await lanza(() => interpretarUnir(JSON.stringify({ is_error: false, structured_output: { titulo: '', texto: 'x' } })), /no ha devuelto/)
+  })
+  await prueba('APPCEPTION: qué uniones se pueden desarrollar, y su proyecto', async () => {
+    // Las uniones de antes: Claude dice sí o no, solo de las que existen y una vez.
+    const uniones = [{ id: 'u1', titulo: 'Diario de cafés', texto: 'Una app' }, { id: 'u2', titulo: 'Viaje a Japón', texto: 'Un viaje' }]
+    cierto(promptApps(uniones).includes('Diario de cafés') && promptApps(uniones).includes('«app»: true solo si'), 'el encargo de mirar apps')
+    const salida = JSON.stringify({ is_error: false, structured_output: { uniones: [{ id: 'u1', app: true }, { id: 'u2', app: false }, { id: 'u1', app: false }, { id: 'otra', app: true }, { id: 'u3', app: 'sí' }] } })
+    igual(interpretarApps(salida, uniones), [{ id: 'u1', app: true }, { id: 'u2', app: false }])
+    igual(await mirarApps([], join(carpeta, 'claude')), [], 'sin uniones no llama')
+    // En el almacén: se guarda, se lee y se marca una vez; el proyecto, con su carpeta (con «:»).
+    const a = new Almacen(join(carpeta, 'appception'))
+    const [x, y] = ['Apuntar cafés', 'Puntuar acidez'].map((t) => a.guardar(t))
+    const vieja = a.crearSintesis('Diario de cafés', 'Plan', [x.id, y.id])
+    const nueva = a.crearSintesis('Otra', 'Plan', [x.id, y.id], new Date(), true, false)
+    igual(a.porMarcarApp().map((s) => s.id), [vieja.id], 'solo la que no lo dice')
+    igual(a.marcarApps([{ id: vieja.id, app: true }, { id: nueva.id, app: true }]), 1, 'la que ya lo decía no cambia')
+    const conProyecto = a.ponerProyecto(vieja.id, 'C:\\Users\\yo\\Projects\\diario-de-cafes', new Date('2026-12-15T10:00:00Z'))
+    const leida = new Almacen(join(carpeta, 'appception')).galaxia().sintesis!.find((s) => s.id === vieja.id)!
+    igual([leida.app, leida.proyecto], [true, { carpeta: 'C:\\Users\\yo\\Projects\\diario-de-cafes', desde: '2026-12-15T10:00:00.000Z' }])
+    igual(sintesisDeArchivo(conProyecto.id, sintesisAArchivo(conProyecto)), conProyecto, 'el archivo va y vuelve igual')
+    igual(a.rehacerSintesis(vieja.id, 'Diario de cafés', 'Otro plan', undefined, false).app, true, 'con proyecto sigue siendo app')
+    a.quitarProyecto(vieja.id)
+    igual(a.galaxia().sintesis!.find((s) => s.id === vieja.id)!.proyecto, undefined)
+    // La carpeta: en Projects, sin tildes, y con número si ya existe.
+    igual(nombreDeCarpeta('Diario de cafés'), 'diario-de-cafes')
+    igual(nombreDeCarpeta('¿¡!?'), 'proyecto')
+    const raiz = join(carpeta, 'Projects')
+    igual(carpetaPropuesta('Diario de cafés', raiz, (r) => r === join(raiz, 'diario-de-cafes')), join(raiz, 'diario-de-cafes-2'))
+    // Los archivos: CLAUDE.md con las reglas; el plan y las notas con sus hilos.
+    const archivos = archivosDelProyecto('Diario de cafés', '**Orden.** Ficha.', [{ texto: 'Apuntar cafés', tema: 'Café', hilos: [{ con: 'Puntuar acidez', motivo: 'la ficha' }] }])
+    cierto(archivos.claude.includes('español de España') && archivos.claude.includes('No crees repositorios') && archivos.claude.includes('brain-ii/plan.md'), 'faltan reglas en CLAUDE.md')
+    igual(archivos.notas, '# Notas de «Diario de cafés»\n\n- Apuntar cafés _(Café)_\n  - unida a «Puntuar acidez»: la ficha\n')
+    igual(archivos.plan, '# Diario de cafés\n\n**Orden.** Ficha.\n')
+    const dir = join(raiz, 'diario-de-cafes')
+    lanza(() => prepararProyecto('Projects\\relativa', archivos, true), /ruta entera/)
+    igual(prepararProyecto(dir, archivos, true), dir)
+    cierto(existsSync(join(dir, 'CLAUDE.md')) && existsSync(join(dir, 'brain-ii', 'notas.md')), 'no ha escrito la carpeta')
+    lanza(() => prepararProyecto(dir, archivos, true), /ya existe y tiene cosas/)
+    writeFileSync(join(dir, 'CLAUDE.md'), 'mío')
+    prepararProyecto(dir, { ...archivos, plan: 'nuevo' }, false)
+    igual([readFileSync(join(dir, 'CLAUDE.md'), 'utf8'), readFileSync(join(dir, 'brain-ii', 'plan.md'), 'utf8')], ['mío', 'nuevo'], 'al abrir: el plan al día y su CLAUDE.md intacto')
+    lanza(() => prepararProyecto(join(raiz, 'no-esta'), archivos, false), /ya no está/)
+    // El terminal: Windows Terminal en la carpeta; si no está, Claude Code en su propia consola.
+    cierto(!PRIMER_ENCARGO.includes(';'), 'un «;» partiría la orden de Windows Terminal')
+    igual(argumentosTerminal(dir, 'C:\\claude.exe', true), ['-w', 'new', '-d', dir, 'C:\\claude.exe', PRIMER_ENCARGO])
+    igual(argumentosTerminal(dir, 'C:\\claude.exe', false).slice(-1), ['--continue'])
+    const lanzados: string[] = []
+    await abrirClaude(dir, 'C:\\claude.exe', true, async (programa, args, cwd) => {
+      lanzados.push(`${programa} ${args.length} ${cwd === dir}`)
+      if (programa === 'wt.exe') throw new Error('ENOENT')
+    })
+    igual(lanzados, ['wt.exe 6 true', 'C:\\claude.exe 1 true'])
+    await lanza(() => abrirClaude(dir, null, true, async () => undefined), /No encuentro Claude Code/)
   })
   await prueba('los títulos cortos caben enteros: sin «…» y cortados por palabra si Claude se pasa', async () => {
     cierto(promptTitulos([{ id: 'a', texto: 'x' }]).includes('24 caracteres'), 'el prompt no dice el límite')
