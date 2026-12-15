@@ -125,7 +125,7 @@ kbd { font: 400 inherit var(--mono); border: 1px solid var(--borde-fuerte); bord
 
 /* Pasar de una idea a otra de su tema */
 .tarjeta .cabeza { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; }
-.tarjeta .pasar { display: flex; align-items: center; gap: 2px; font: 400 11px var(--mono); color: var(--apagado); }
+.tarjeta .pasar { flex: none; white-space: nowrap; display: flex; align-items: center; gap: 2px; font: 400 11px var(--mono); color: var(--apagado); }
 .tarjeta .cabeza .fecha { margin-right: auto; }
 .tarjeta .copiar { margin-right: -6px; }
 .tarjeta .flecha { width: 22px; height: 22px; display: grid; place-items: center; background: none; border: 0; border-radius: 5px; color: var(--claro); font: 400 15px var(--mono); cursor: pointer; padding: 0; }
@@ -136,7 +136,7 @@ button.chip { background: none; border: 0; padding: 2px 4px; margin: -2px -4px; 
 button.chip:hover:not(:disabled) { background: #1c1c21; color: var(--texto); }
 button.chip:focus-visible { outline: 1px solid var(--claro); }
 button.chip:disabled { cursor: default; }
-.tarjeta .fecha .hecha { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; color: #6fd08c; vertical-align: -1px; animation: pop .45s ease-out; }
+.tarjeta .fecha .hecha { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; color: #6fd08c; vertical-align: -1px; animation: pop .45s ease-out; }
 .check-hecha { transform-box: fill-box; transform-origin: center; animation: pop .45s ease-out; }
 /* El nodo de una nota unida con el ratón encima en la tarjeta: se enciende y late. */
 .encendida { animation: encender .25s ease-out, late 1.6s ease-in-out .25s infinite; transform-box: fill-box; transform-origin: center; }

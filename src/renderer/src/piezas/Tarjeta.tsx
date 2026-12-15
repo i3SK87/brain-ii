@@ -215,19 +215,19 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
               <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true">
                 <path d="M2 5.7 4.3 8 9 3.2" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              Hecha
+              Hecho
             </span>
           )}
         </span>
         {total > 1 && !editando && (
           <div className="pasar">
-            <button type="button" className="flecha" aria-label="Idea anterior del tema (←)" title="Anterior (←)" onClick={() => alPasar(-1)}>
+            <button type="button" className="flecha" aria-label="Nodo anterior de la categoría (←)" title="Anterior (←)" onClick={() => alPasar(-1)}>
               ‹
             </button>
             <span>
               {posicion + 1} / {total}
             </span>
-            <button type="button" className="flecha" aria-label="Idea siguiente del tema (→)" title="Siguiente (→)" onClick={() => alPasar(1)}>
+            <button type="button" className="flecha" aria-label="Nodo siguiente de la categoría (→)" title="Siguiente (→)" onClick={() => alPasar(1)}>
               ›
             </button>
           </div>
