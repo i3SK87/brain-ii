@@ -109,6 +109,9 @@ const api = {
   },
   ajustes: {
     usarClaude: () => llamar<boolean>('ajustes:usarClaude'),
+    /** Si ya se vio la bienvenida con el tutorial de Claude Code. */
+    bienvenidaVista: () => llamar<boolean>('ajustes:bienvenidaVista'),
+    verBienvenida: () => llamar<void>('ajustes:verBienvenida'),
     ponerUsarClaude: (si: boolean) => llamar<boolean>('ajustes:ponerUsarClaude', si),
     alCambiarUsarClaude: (fn: (si: boolean) => void) => escuchar('ajustes:usarClaude', fn),
     ocultarHechas: () => llamar<boolean>('ajustes:ocultarHechas'),

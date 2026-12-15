@@ -568,6 +568,8 @@ export function registrarIpc(
     return !!si
   })
 
+  manejar('ajustes:bienvenidaVista', () => ajustes.get().bienvenidaVista)
+  manejar('ajustes:verBienvenida', () => ajustes.poner({ bienvenidaVista: true }))
   manejar('ajustes:usarClaude', () => ajustes.get().usarClaude)
   manejar('ajustes:ponerUsarClaude', (si: boolean) => {
     ajustes.poner({ usarClaude: !!si })

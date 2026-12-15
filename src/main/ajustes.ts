@@ -15,9 +15,11 @@ export interface Ajustes {
   usarClaude: boolean
   /** Las notas hechas, fuera de la galaxia. */
   ocultarHechas: boolean
+  /** Ya se vio la bienvenida (el tutorial para instalar Claude Code): no vuelve a salir sola. */
+  bienvenidaVista: boolean
 }
 
-export const POR_DEFECTO: Ajustes = { atajo: 'Control+Shift+N', atajoVoz: 'Control+Shift+G', usarClaude: true, ocultarHechas: false }
+export const POR_DEFECTO: Ajustes = { atajo: 'Control+Shift+N', atajoVoz: 'Control+Shift+G', usarClaude: true, ocultarHechas: false, bienvenidaVista: false }
 
 export class AlmacenAjustes {
   private readonly ruta: string
@@ -33,6 +35,7 @@ export class AlmacenAjustes {
         if (typeof leidos.atajoVoz === 'string' && leidos.atajoVoz) this.ajustes.atajoVoz = leidos.atajoVoz
         if (typeof leidos.usarClaude === 'boolean') this.ajustes.usarClaude = leidos.usarClaude
         if (typeof leidos.ocultarHechas === 'boolean') this.ajustes.ocultarHechas = leidos.ocultarHechas
+        if (typeof leidos.bienvenidaVista === 'boolean') this.ajustes.bienvenidaVista = leidos.bienvenidaVista
       } catch (e) {
         console.error('[ajustes] ajustes.json roto; se usan los de siempre', e)
       }

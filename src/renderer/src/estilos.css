@@ -441,6 +441,37 @@ body.grabacion { background: transparent; display: flex; justify-content: center
   body:has(.sintesis:not(.plegada)) .clasificar { left: calc(50vw - 140px); }
   body:has(.sintesis:not(.plegada)) .clasificar .estado { max-width: min(420px, calc(100vw - 680px)); }
 }
+/* La bienvenida: lo que hace falta para que la red crezca sola, y los pasos para instalar Claude Code. */
+.fondo-bienvenida { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; background: rgba(5, 5, 7, .72); }
+.bienvenida { width: min(600px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 26px 28px 22px; background: var(--panel); border: 1px solid #34343c; border-radius: 14px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 80px rgba(0, 0, 0, .6); user-select: text; }
+.bienvenida .marca { font: 600 11px var(--mono); letter-spacing: .16em; color: var(--apagado); }
+.bienvenida h2 { margin: -6px 0 0; font: 600 21px/1.3 var(--mono); }
+.bienvenida .intro { margin: 0; font: 400 12.5px/1.6 var(--mono); color: #c9c9d0; }
+.bienvenida .intro b { color: var(--texto); font-weight: 600; }
+.bienvenida .pasos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.bienvenida .paso { display: flex; gap: 12px; }
+.bienvenida .numero { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--borde-fuerte); font: 600 11px var(--mono); color: var(--claro); transition: background .4s ease, border-color .4s ease, color .4s ease; }
+.bienvenida .paso.hecho .numero { background: rgba(111, 208, 140, .14); border-color: #6fd08c; color: #6fd08c; }
+.bienvenida .cuerpo-paso { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding-top: 3px; font: 400 12px/1.55 var(--mono); color: #c9c9d0; }
+.bienvenida .cuerpo-paso b { font-weight: 600; font-size: 13px; color: var(--texto); }
+.bienvenida .paso.hecho .cuerpo-paso b { color: #6fd08c; }
+.bienvenida .pista-paso { font-size: 11px; color: var(--apagado); }
+.bienvenida .orden { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; background: var(--fondo); border: 1px solid var(--borde-fuerte); border-radius: 8px; }
+.bienvenida .orden code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: 500 12px var(--mono); color: #f0c674; }
+.bienvenida .copiar-orden { flex: none; height: 28px; padding: 0 12px; background: #1c1c21; border: 1px solid var(--borde-fuerte); border-radius: 6px; color: var(--claro); font: 500 11px var(--mono); cursor: pointer; }
+.bienvenida .copiar-orden:hover { color: var(--texto); border-color: #4a4a52; }
+.bienvenida .enlace-bienvenida { background: none; border: 0; padding: 0; font: inherit; color: var(--claro); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.bienvenida .enlace-bienvenida:hover { color: var(--texto); }
+.bienvenida .vigila { padding: 10px 12px; border: 1px dashed var(--borde-fuerte); border-radius: 9px; font: 400 11.5px/1.55 var(--mono); color: var(--apagado); }
+.bienvenida .botones { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+.bienvenida .sin-claude { margin-right: auto; background: none; border: 0; padding: 0; font: 400 12px var(--mono); color: var(--apagado); cursor: pointer; }
+.bienvenida .sin-claude:hover { color: var(--claro); }
+.bienvenida .luego { height: 40px; padding: 0 18px; background: none; border: 1px solid var(--borde-fuerte); border-radius: 8px; color: #c9c9d0; font: 500 12.5px var(--mono); cursor: pointer; }
+.bienvenida .empezar { height: 40px; padding: 0 22px; background: #6fd08c; border: 0; border-radius: 8px; color: #0c1a10; font: 700 12.5px var(--mono); letter-spacing: .06em; cursor: pointer; }
+.bienvenida button:focus-visible { outline: 1px solid var(--texto); outline-offset: 2px; }
+.clasificar .falta-claude { color: var(--aviso); font-size: 11.5px; }
+.clasificar .falta-claude:hover { color: #f5bba3; }
+.ajustes .como-instalar { align-self: flex-start; }
 /* Los consejos de abajo: discretos, y entran despacio al cambiar. */
 .clasificar .consejo { opacity: .75; font-size: 11.5px; animation: consejo .8s ease; }
 @keyframes consejo { from { opacity: 0; } to { opacity: .75; } }

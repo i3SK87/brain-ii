@@ -32,6 +32,7 @@ import { Actualizacion } from './piezas/Actualizacion'
 import { Ajustes } from './piezas/Ajustes'
 import { Papelera } from './piezas/Papelera'
 import { Consejos } from './piezas/Consejos'
+import { Bienvenida, type EstadoClaude } from './piezas/Bienvenida'
 import { Lista } from './piezas/Lista'
 import { sinHechas } from '@shared/vista'
 import { Atajo } from './piezas/Atajo'
@@ -167,6 +168,9 @@ export function App(): React.JSX.Element {
   const [clas, setClas] = useState<EstadoClasificar>({ fase: 'quieto' })
   /** Con Claude (clasifica, junta temas, resume la voz) o sin él (nada sale del equipo). */
   const [usarClaude, setUsarClaude] = useState(true)
+  /** Si está Claude Code y con sesión; y la bienvenida con su tutorial, abierta. */
+  const [claude, setClaude] = useState<EstadoClaude | null>(null)
+  const [bienvenida, setBienvenida] = useState(false)
   const [ajustes, setAjustes] = useState(false)
   /** La galaxia o la lista de todas las notas por fecha. */
   const [modo, setModo] = useState<'galaxia' | 'lista'>('galaxia')
@@ -281,6 +285,14 @@ export function App(): React.JSX.Element {
     }, traer)
     window.brain.clasificar.estado().then(setClas, () => undefined)
     window.brain.ajustes.usarClaude().then(setUsarClaude, () => undefined)
+    // La primera vez, si falta Claude Code (o su sesión): la bienvenida con el tutorial.
+    Promise.all([window.brain.claude.estado(), window.brain.ajustes.bienvenidaVista(), window.brain.ajustes.usarClaude()]).then(
+      ([e, vista, usar]) => {
+        setClaude(e)
+        if (usar && !vista && !(e.encontrado && e.sesion)) setBienvenida(true)
+      },
+      () => undefined
+    )
     const dejar1 = window.brain.galaxia.alCambiar(traer)
     const dejar2 = window.brain.clasificar.alCambiar(setClas)
     const dejar3 = window.brain.ajustes.alCambiarUsarClaude(setUsarClaude)
@@ -703,6 +715,38 @@ export function App(): React.JSX.Element {
     return () => window.removeEventListener('resize', cambiar)
   }, [repintar])
 
+  // Mientras falte Claude Code: se vuelve a mirar al volver a la ventana y cada medio minuto
+  // (con la bienvenida abierta lo mira ella, más a menudo). Cuando aparece, se clasifica lo pendiente.
+  const claudeListo = !!claude?.encontrado && !!claude.sesion
+  const faltaClaude = usarClaude && !!claude && !claudeListo
+  useEffect(() => {
+    if (!faltaClaude || bienvenida) return
+    const mirar = (): void => {
+      window.brain.claude.estado().then(setClaude, () => undefined)
+    }
+    const reloj = setInterval(mirar, 30_000)
+    window.addEventListener('focus', mirar)
+    return () => {
+      clearInterval(reloj)
+      window.removeEventListener('focus', mirar)
+    }
+  }, [faltaClaude, bienvenida])
+  const antesListo = useRef<boolean | null>(null)
+  useEffect(() => {
+    if (claude === null) return
+    if (antesListo.current === false && claudeListo && usarClaude) window.brain.clasificar.empezar().catch(() => undefined)
+    antesListo.current = claudeListo
+  }, [claude, claudeListo, usarClaude])
+  const cerrarBienvenida = useCallback((): void => {
+    setBienvenida(false)
+    window.brain.ajustes.verBienvenida().catch(() => undefined)
+  }, [])
+  const sinClaude = useCallback((): void => {
+    setBienvenida(false)
+    window.brain.ajustes.verBienvenida().catch(() => undefined)
+    window.brain.ajustes.ponerUsarClaude(false).catch(() => undefined)
+  }, [])
+
   // Atajos de la galaxia; no cuando se escribe en un cuadro de texto.
   useEffect(() => {
     const tecla = (e: KeyboardEvent): void => {
@@ -1124,7 +1168,18 @@ export function App(): React.JSX.Element {
         </div>
       </header>
 
-      {ajustes && <Ajustes usarClaude={usarClaude} ocultarHechas={ocultarHechas} alCerrar={cerrarAjustes} />}
+      {ajustes && (
+        <Ajustes
+          usarClaude={usarClaude}
+          ocultarHechas={ocultarHechas}
+          alCerrar={cerrarAjustes}
+          alTutorial={() => {
+            setAjustes(false)
+            setBienvenida(true)
+          }}
+        />
+      )}
+      {bienvenida && <Bienvenida estado={claude} alEstado={setClaude} alCerrar={cerrarBienvenida} alSinClaude={sinClaude} />}
       {papelera && <Papelera alCerrar={cerrarPapelera} />}
 
       {menuTema &&
@@ -1159,7 +1214,7 @@ export function App(): React.JSX.Element {
         })()}
 
       <div className="clasificar">
-        {usarClaude && clas.fase === 'quieto' && !clas.aviso && (galaxia.descartadas ?? 0) > 0 && (
+        {usarClaude && !faltaClaude && clas.fase === 'quieto' && !clas.aviso && (galaxia.descartadas ?? 0) > 0 && (
           <button
             type="button"
             className="enlace revisar"
@@ -1169,7 +1224,12 @@ export function App(): React.JSX.Element {
             {galaxia.descartadas === 1 ? 'Pensar otra unión' : `Pensar otras uniones · ${galaxia.descartadas}`}
           </button>
         )}
-        {usarClaude && textoEstado(clas) ? (
+        {faltaClaude && clas.fase !== 'clasificando' ? (
+          // Sin Claude Code: en vez del error de cada vez, un recordatorio que abre el tutorial.
+          <button type="button" className="enlace falta-claude" onClick={() => setBienvenida(true)}>
+            Sin Claude Code la red no crece sola · Cómo instalarlo
+          </button>
+        ) : usarClaude && textoEstado(clas) ? (
           <span className={clas.fase === 'error' ? 'estado error' : 'estado'} role="status">
             {textoEstado(clas)}
           </span>

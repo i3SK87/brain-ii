@@ -16,6 +16,16 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
   - En la tarjeta de una idea, **← →** pasan por las demás de su tema. Al borrarla, sale disparada como una estrella fugaz.
 - Arranca con Windows y vive en la bandeja.
 
+## Qué hace falta
+
+BRAIN II funciona sola como app de notas. Para que la red crezca sola (clasificar, conectar, proponer ideas, unirlas y desarrollarlas) necesita **Claude Code**, el Claude de la terminal; con Claude Desktop no basta. La primera vez que se abre, si falta, sale un tutorial que marca cada paso en cuanto está hecho:
+
+1. Una cuenta de pago de Claude (Pro, Max, Team o Enterprise): el plan gratis no incluye Claude Code. No hace falta clave de API.
+2. En PowerShell, sin ser administrador: `irm https://claude.ai/install.ps1 | iex`
+3. En otra PowerShell: `claude`, y entrar con la cuenta en el navegador.
+
+Más detalles en la [guía oficial](https://code.claude.com/docs/en/setup). El tutorial también se abre desde Ajustes y desde el aviso de abajo.
+
 ## Tus datos
 
 BRAIN II no tiene servidor: las notas se guardan en tu equipo, en

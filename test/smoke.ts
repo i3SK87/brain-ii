@@ -5,7 +5,7 @@
  *
  *   npm test
  */
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Almacen, aArchivo, deArchivo } from '../src/main/almacen'
@@ -23,6 +23,7 @@ import { interpretarParecidas, promptParecidas } from '../src/main/clasificar'
 import { fijadasPrimero } from '../src/shared/galaxia'
 import { bloques, curva, curvaFija, grupos, hilosDe, ramas, sitioJuntoATema, sitioSintesis, trozos, vecinas } from '../src/shared/red'
 import { buscarHilos, expandir, expandirSiDa, interpretarApps, interpretarExpandir, interpretarHilos, interpretarTitulos, interpretarUnir, mirarApps, promptApps, promptExpandir, promptHilos, promptTitulos, promptUnir, titular, unir } from '../src/main/red'
+import { AlmacenAjustes } from '../src/main/ajustes'
 import { PRIMER_ENCARGO, abrirClaude, archivosDelProyecto, argumentosTerminal, carpetaPropuesta, nombreDeCarpeta, prepararProyecto } from '../src/main/desarrollar'
 import { sintesisAArchivo, sintesisDeArchivo } from '../src/main/almacen'
 import { cambiosPendientes, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
@@ -958,6 +959,20 @@ async function red(): Promise<void> {
     })
     igual(lanzados, ['wt.exe 6 true', 'C:\\claude.exe 1 true'])
     await lanza(() => abrirClaude(dir, null, true, async () => undefined), /No encuentro Claude Code/)
+  })
+  await prueba('la bienvenida sale una vez: lo recuerdan los ajustes, también los de antes', () => {
+    const dir = join(carpeta, 'ajustes-bienvenida')
+    mkdirSync(dir, { recursive: true })
+    igual(new AlmacenAjustes(dir).get().bienvenidaVista, false, 'la primera vez, sin ver')
+    new AlmacenAjustes(dir).poner({ bienvenidaVista: true })
+    igual(new AlmacenAjustes(dir).get().bienvenidaVista, true, 'vista, sobrevive al reinicio')
+    const viejo = join(carpeta, 'ajustes-viejos')
+    mkdirSync(viejo, { recursive: true })
+    new AlmacenAjustes(viejo).poner({ usarClaude: false })
+    const leidos = JSON.parse(readFileSync(join(viejo, 'ajustes.json'), 'utf8')) as Record<string, unknown>
+    delete leidos.bienvenidaVista
+    writeFileSync(join(viejo, 'ajustes.json'), JSON.stringify(leidos))
+    igual([new AlmacenAjustes(viejo).get().bienvenidaVista, new AlmacenAjustes(viejo).get().usarClaude], [false, false], 'unos ajustes de antes no la tienen')
   })
   await prueba('los títulos cortos caben enteros: sin «…» y cortados por palabra si Claude se pasa', async () => {
     cierto(promptTitulos([{ id: 'a', texto: 'x' }]).includes('24 caracteres'), 'el prompt no dice el límite')

@@ -106,6 +106,8 @@ interface Props {
   usarClaude: boolean
   ocultarHechas: boolean
   alCerrar: () => void
+  /** Abrir el tutorial para instalar Claude Code. */
+  alTutorial: () => void
 }
 
 /**
@@ -113,7 +115,7 @@ interface Props {
  * (y si está listo), los dos atajos, la carpeta de las notas, ocultar las
  * hechas y los recordatorios en Google Calendar.
  */
-export function Ajustes({ usarClaude, ocultarHechas, alCerrar }: Props): React.JSX.Element {
+export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Props): React.JSX.Element {
   const [claude, setClaude] = useState<{ encontrado: boolean; sesion: boolean } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -142,7 +144,7 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar }: Props): React.J
     : !claude.encontrado
       ? { color: 'var(--aviso)', texto: 'No encuentro Claude Code en este equipo' }
       : !claude.sesion
-        ? { color: 'var(--aviso)', texto: 'Claude Code sin sesión: abre «claude» en la terminal y entra' }
+        ? { color: 'var(--aviso)', texto: 'Claude Code sin sesión: falta entrar con tu cuenta' }
         : { color: '#6fd08c', texto: 'Claude Code encontrado · sesión iniciada' }
 
   return (
@@ -165,6 +167,11 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar }: Props): React.J
               <i style={{ background: estadoClaude.color }} />
               {estadoClaude.texto}
             </div>
+            {claude && !(claude.encontrado && claude.sesion) && (
+              <button type="button" className="cambiar como-instalar" onClick={alTutorial}>
+                Cómo instalarlo, paso a paso
+              </button>
+            )}
             <div className="nota">Clasifica las notas al guardarlas, junta temas repetidos, resume las de voz y teje la red sola: une notas que tienen que ver, propone ideas que salen de ellas y junta en algo mayor las que forman grupo. Lo que hace se manda a Anthropic; para la red, también tus notas más recientes de todos los temas.</div>
           </>
         ) : (
