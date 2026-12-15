@@ -960,7 +960,7 @@ async function red(): Promise<void> {
     await abrirClaude(dir, 'C:\\claude.exe', true, async (programa, args, cwd) => {
       lanzados.push(`${programa} ${args.length} ${cwd === dir}`)
       if (programa === 'wt.exe') throw new Error('ENOENT')
-    })
+    }, 'win32')
     igual(lanzados, ['wt.exe 6 true', 'C:\\claude.exe 1 true'])
     await lanza(() => abrirClaude(dir, null, true, async () => undefined), /No encuentro Claude Code/)
   })
