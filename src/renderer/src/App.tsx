@@ -887,18 +887,29 @@ export function App(): React.JSX.Element {
 
   // La tarjeta: las ideas de su mismo tema, para pasar de una a otra.
   const ideaSel = galaxia.ideas.find((i) => i.id === sel) ?? null
-  // Dentro de una categoría o subcategoría (no en un hexágono, que tiene su panel): sus nodos en la tarjeta (15/12, él).
+  // Dentro de una categoría o subcategoría (no en un hexágono, que tiene su panel): sus nodos en la tarjeta (15/12, él):
+  // primero los de la categoría misma y luego cada subcategoría, con su nombre, y los suyos.
   const grupoTarjeta = (() => {
     if (modo !== 'galaxia' || !foco || subfoco?.tipo === 'hex') return null
     const tema = galaxia.temas.find((t) => t.id === foco)
     if (!tema) return null
-    const rama = subfoco?.tipo === 'rama' ? esc.ramas.find((r) => r.id === subfoco.id) : undefined
-    const enRama = rama ? new Set(esc.ideas.filter((n) => n.rama === rama.id).map((n) => n.id)) : null
-    const nodos = galaxia.ideas
-      .filter((i) => i.temas.includes(foco) && (!enRama || enRama.has(i.id)))
-      .sort((a, b) => -ordenPorFecha(a, b))
-      .map((i) => ({ id: i.id, texto: galaxia.titulos?.[i.id] ?? (i.texto || 'Nodo de voz'), hecha: !!i.hecha }))
-    return { nombre: rama ? rama.nombre : tema.nombre, color: tema.color, nodos }
+    const enRama = new Map(esc.ideas.filter((n) => n.rama).map((n) => [n.id, n.rama!]))
+    const nodosDe = (filtro: (id: string) => boolean): Array<{ id: string; texto: string; hecha: boolean }> =>
+      galaxia.ideas
+        .filter((i) => i.temas.includes(foco) && filtro(i.id))
+        .sort((a, b) => -ordenPorFecha(a, b))
+        .map((i) => ({ id: i.id, texto: galaxia.titulos?.[i.id] ?? (i.texto || 'Nodo de voz'), hecha: !!i.hecha }))
+    if (subfoco?.tipo === 'rama') {
+      const rama = esc.ramas.find((r) => r.id === subfoco.id)
+      return { nombre: rama?.nombre ?? tema.nombre, color: tema.color, nodos: nodosDe((id) => enRama.get(id) === subfoco.id), secciones: [] }
+    }
+    const secciones = esc.ramas
+      .filter((r) => r.tema === foco)
+      .map((r) => ({ id: r.id, nombre: r.nombre, nodos: nodosDe((id) => enRama.get(id) === r.id) }))
+      .filter((x) => x.nodos.length > 0)
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+    const conRama = new Set(secciones.map((x) => x.id))
+    return { nombre: tema.nombre, color: tema.color, nodos: nodosDe((id) => !conRama.has(enRama.get(id) ?? '')), secciones }
   })()
   const hermanas = useMemo(() => {
     if (!ideaSel) return []

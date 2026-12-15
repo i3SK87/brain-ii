@@ -42,7 +42,14 @@ interface Props {
   /** En la vista de lista no hay nodos: se pulsa una nota. */
   enLista?: boolean
   /** Dentro de una categoría o subcategoría, sin nodo elegido: sus nodos, para abrirlos (15/12, él). */
-  grupo?: { nombre: string; color: string; nodos: Array<{ id: string; texto: string; hecha: boolean }> } | null
+  grupo?: {
+    nombre: string
+    color: string
+    /** Los de la categoría misma (o los de la subcategoría, si se está en una). */
+    nodos: Array<{ id: string; texto: string; hecha: boolean }>
+    /** Cada subcategoría con los suyos, debajo. */
+    secciones: Array<{ id: string; nombre: string; nodos: Array<{ id: string; texto: string; hecha: boolean }> }>
+  } | null
   /** La red: sus hilos y lo que propone Claude al expandirla. */
   red: {
     hilos: Array<{ otra: Idea; motivo: string; color: string }>
@@ -100,26 +107,36 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
   if (!idea) {
     // Sin ideas no hay nada que leer: el atajo ya se ve abajo a la izquierda.
     if (!hayIdeas) return null
-    if (grupo && grupo.nodos.length > 0)
+    const total = grupo ? grupo.nodos.length + grupo.secciones.reduce((t, x) => t + x.nodos.length, 0) : 0
+    if (grupo && total > 0) {
+      const fila = (n: { id: string; texto: string; hecha: boolean }): React.JSX.Element => (
+        <div className={n.hecha ? 'hilo hecha' : 'hilo'} key={n.id}>
+          <i style={{ background: grupo.color }} />
+          <button type="button" className="ir" onClick={() => alVer(n.id)} onMouseEnter={() => alEncender?.(n.id)} onMouseLeave={() => alEncender?.(null)} onFocus={() => alEncender?.(n.id)} onBlur={() => alEncender?.(null)}>
+            <span className="t">{n.texto}</span>
+          </button>
+        </div>
+      )
       return (
         <div className="tarjeta grupo" role="region" aria-label={`Nodos de ${grupo.nombre}`}>
           <div className="cabeza-grupo">
             <i style={{ background: grupo.color }} />
             <span className="nombre">{enFrase(grupo.nombre)}</span>
-            <span className="cuenta">{grupo.nodos.length}</span>
+            <span className="cuenta">{total}</span>
           </div>
-          <div className="hilos">
-            {grupo.nodos.map((n) => (
-              <div className={n.hecha ? 'hilo hecha' : 'hilo'} key={n.id}>
-                <i style={{ background: grupo.color }} />
-                <button type="button" className="ir" onClick={() => alVer(n.id)} onMouseEnter={() => alEncender?.(n.id)} onMouseLeave={() => alEncender?.(null)} onFocus={() => alEncender?.(n.id)} onBlur={() => alEncender?.(null)}>
-                  <span className="t">{n.texto}</span>
-                </button>
-              </div>
-            ))}
-          </div>
+          {grupo.nodos.length > 0 && <div className="hilos">{grupo.nodos.map(fila)}</div>}
+          {grupo.secciones.map((x) => (
+            <div className="hilos seccion" key={x.id}>
+              <h4>
+                {x.nombre}
+                <span className="cuenta">{x.nodos.length}</span>
+              </h4>
+              {x.nodos.map(fila)}
+            </div>
+          ))}
         </div>
       )
+    }
     return (
       <div className="tarjeta vacia">
         <span className="pista">Pulsa un nodo para leerlo</span>
