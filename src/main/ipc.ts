@@ -17,6 +17,7 @@ import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar, Galaxia, Idea, Sintesis } from '@shared/tipos'
 import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, expandir, expandirSiDa, mirarApps, relacionarUniones, revisarHilos, titular, unir, unirUniones } from './red'
 import { abrirClaude, archivosDelProyecto, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
+import { abrirTerminal, cerrarTerminal, escribirTerminal, listaTerminales, salidaTerminal, tamanoTerminal } from './terminal'
 import { ordenPorFecha } from '@shared/galaxia'
 import { MIN_GRUPO, hilosDe, planCumbres, planUniones, planVacio } from '@shared/red'
 
@@ -700,7 +701,8 @@ export function registrarIpc(
     almacen.ponerProyecto(s.id, ruta)
     cambio()
     try {
-      await abrirClaude(ruta, buscarClaude(), true)
+      // Dentro de la app, junto al panel (15/12, él); «⧉» lo pasa a Windows Terminal.
+      return await abrirTerminal(s.id, s.titulo, ruta, buscarClaude(), true)
     } catch (e) {
       throw new Error(`La carpeta está creada, pero no he podido abrir Claude Code: ${e instanceof Error ? e.message : String(e)}`)
     }
@@ -716,6 +718,20 @@ export function registrarIpc(
     }
     // El plan y las notas, al día; y sigue la última conversación si la hubo.
     prepararProyecto(s.proyecto.carpeta, archivosDe(s), false)
+    return await abrirTerminal(s.id, s.titulo, s.proyecto.carpeta, buscarClaude(), !haySesion(s.proyecto.carpeta))
+  })
+
+  // Las terminales de proyecto dentro de la app.
+  manejar('terminal:escribir', (id: string, datos: string) => escribirTerminal(String(id), String(datos)))
+  manejar('terminal:tamano', (id: string, cols: number, rows: number) => tamanoTerminal(String(id), Number(cols), Number(rows)))
+  manejar('terminal:salida', (id: string) => salidaTerminal(String(id)))
+  manejar('terminal:lista', () => listaTerminales())
+  manejar('terminal:cerrar', (id: string) => cerrarTerminal(String(id)))
+  // Pasarla a una ventana de Windows Terminal: para la de aquí y sigue la conversación allí.
+  manejar('terminal:fuera', async (id: string) => {
+    const s = unionDe(String(id))
+    if (!s.proyecto) throw new Error('Esta unión no tiene proyecto.')
+    cerrarTerminal(s.id)
     await abrirClaude(s.proyecto.carpeta, buscarClaude(), !haySesion(s.proyecto.carpeta))
   })
 

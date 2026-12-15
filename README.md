@@ -14,6 +14,7 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
   - La rueda acerca y aleja; arrastrando, te mueves.
   - Los botones de la derecha (o **+**, **−** y **0**) acercan, alejan y encuadran.
   - **Ctrl+F** busca temas e ideas.
+  - **Desarrollar** y «Abrir el proyecto» abren Claude Code dentro de la app, junto al panel del hexágono. Con «–» se contrae en una pastilla abajo y sigue trabajando mientras usas la red; la pastilla avisa cuando te necesita (acaba su turno o pide permiso). «⧉» lo pasa a Windows Terminal y «×» lo para.
   - Clic derecho en un nodo o un hexágono: Acercar (o Alejar) y Borrar, como en las categorías.
   - El panel de un hexágono enseña sus nodos por categoría, las uniones con las que está conectado (con el porqué) y la unión de uniones de la que forma parte; pulsar una lleva a ella.
   - El botón de la lista enseña las categorías, cerradas, y las uniones. Al pulsar una categoría se despliegan sus nodos; al buscar, se abren solas las que tienen algo que coincide.

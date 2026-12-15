@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { EstadoClasificar, Galaxia, Idea, Propuesta, Sintesis } from '@shared/tipos'
+import type { EstadoClasificar, Galaxia, Idea, InfoTerminal, Propuesta, Sintesis } from '@shared/tipos'
 import { acortar, curvaFija, hilosDe, ramas as abanico, sitioJuntoATema, sitioSintesis, type Caja } from '@shared/red'
 import { PanelSintesis } from './piezas/PanelSintesis'
 import {
@@ -47,6 +47,7 @@ import { Atajo } from './piezas/Atajo'
 import { Buscador } from './piezas/Buscador'
 import { Logo } from './piezas/Logo'
 import { Tarjeta } from './piezas/Tarjeta'
+import { Terminal, textoEstado as queHaceClaude } from './piezas/Terminal'
 import calavera from './recursos/calavera.webp'
 
 const POLVO = crearPolvo()
@@ -223,6 +224,50 @@ export function App(): React.JSX.Element {
   /** Eligiendo notas para unirlas: al pulsar una nota, entra o sale. */
   /** La síntesis abierta en su panel. */
   const [abierta, setAbierta] = useState<string | null>(null)
+  // Claude Code dentro de la app: las terminales vivas, la que se ve y las que esperan sin verse.
+  const [terminales, setTerminales] = useState<InfoTerminal[]>([])
+  const [terminalVista, setTerminalVista] = useState<string | null>(null)
+  const [teEsperan, setTeEsperan] = useState<Set<string>>(new Set())
+  const vistaTerminal = useRef<string | null>(null)
+  vistaTerminal.current = terminalVista
+  useEffect(() => {
+    window.brain.terminal.lista().then(setTerminales).catch(() => undefined)
+    const poner = (t: InfoTerminal): void => setTerminales((ts) => (ts.some((x) => x.id === t.id) ? ts.map((x) => (x.id === t.id ? t : x)) : [...ts, t]))
+    const quitarEspera = (id: string): void =>
+      setTeEsperan((s) => {
+        if (!s.has(id)) return s
+        const n = new Set(s)
+        n.delete(id)
+        return n
+      })
+    const fuera = [
+      window.brain.terminal.alMostrar((t) => {
+        poner(t)
+        setTerminalVista(t.id)
+        quitarEspera(t.id)
+      }),
+      window.brain.terminal.alEstado((t) => {
+        poner(t)
+        // Acaba su turno o pide permiso sin que la estés mirando: aviso en la app.
+        if (t.estado !== 'trabaja' && (vistaTerminal.current !== t.id || !document.hasFocus())) setTeEsperan((s) => new Set(s).add(t.id))
+        if (t.estado === 'trabaja') quitarEspera(t.id)
+      }),
+      window.brain.terminal.alCerrada((id) => {
+        setTerminales((ts) => ts.filter((x) => x.id !== id))
+        setTerminalVista((v) => (v === id ? null : v))
+        quitarEspera(id)
+      })
+    ]
+    return () => fuera.forEach((f) => f())
+  }, [])
+  const verTerminal = (id: string): void => {
+    setTerminalVista(id)
+    setTeEsperan((s) => {
+      const n = new Set(s)
+      n.delete(id)
+      return n
+    })
+  }
   /** La nota de «Unida a» o «Sale de» con el ratón encima: su nodo brilla más (14/12). */
   const [encendida, setEncendida] = useState<string | null>(null)
   useEffect(() => setEncendida(null), [sel, abierta])
@@ -998,6 +1043,8 @@ export function App(): React.JSX.Element {
   // Atajos de la galaxia; no cuando se escribe en un cuadro de texto.
   useEffect(() => {
     const tecla = (e: KeyboardEvent): void => {
+      // Lo que se teclea en Claude Code es suyo (Esc, Ctrl+F…).
+      if ((e.target as HTMLElement | null)?.closest?.('.consola')) return
       if ((e.ctrlKey && e.key.toLowerCase() === 'f') || (e.key === '/' && !escribiendo(e))) {
         e.preventDefault()
         buscador.current?.focus()
@@ -1764,6 +1811,27 @@ export function App(): React.JSX.Element {
         })()}
 
       <div className="clasificar">
+        {terminales.some((t) => t.id !== terminalVista) && (
+          <div className="pastillas-terminal">
+            {terminales
+              .filter((t) => t.id !== terminalVista)
+              .map((t) => (
+                <button
+                  type="button"
+                  key={t.id}
+                  className={`pastilla-terminal ${t.estado}${teEsperan.has(t.id) ? ' te-espera' : ''}`}
+                  title={`Ver Claude Code en ${t.carpeta}`}
+                  onClick={() => verTerminal(t.id)}
+                >
+                  <svg width="10" height="10" viewBox="-6 -6 12 12" aria-hidden="true">
+                    <polygon points="0,-5.6 4.85,-2.8 4.85,2.8 0,5.6 -4.85,2.8 -4.85,-2.8" fill="none" stroke="currentColor" strokeWidth="1.4" />
+                  </svg>
+                  <span className="corta">{t.titulo}</span>
+                  <span className="que">{teEsperan.has(t.id) ? (t.estado === 'fin' ? 'ha terminado' : 'te necesita') : queHaceClaude(t.estado)}</span>
+                </button>
+              ))}
+          </div>
+        )}
         {usarClaude && !faltaClaude && clas.fase === 'quieto' && !clas.aviso && (galaxia.descartadas ?? 0) > 0 && (
           <button
             type="button"
@@ -1818,6 +1886,10 @@ export function App(): React.JSX.Element {
       </div>
 
       <Atajo cual="nota" nombre="Nuevo nodo" para="Apuntar un nodo" alPulsar={() => void window.brain.captura.abrir()} />
+
+      {terminales.map((t) => (
+        <Terminal key={t.id} info={t} visible={terminalVista === t.id} conPanel={!!sintesisAbierta} alContraer={() => setTerminalVista(null)} alError={(m) => setClas({ fase: 'error', mensaje: m } as EstadoClasificar)} />
+      ))}
 
       {sintesisAbierta && (
         <PanelSintesis

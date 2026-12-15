@@ -34,6 +34,7 @@ import { escritorioDeArranque } from '../src/main/escritorio'
 import { terminalesLinux } from '../src/main/desarrollar'
 import { PRIMER_ENCARGO, abrirClaude, archivosDelProyecto, argumentosTerminal, carpetaPropuesta, nombreDeCarpeta, prepararProyecto } from '../src/main/desarrollar'
 import { sintesisAArchivo, sintesisDeArchivo } from '../src/main/almacen'
+import { ajustesHooks } from '../src/main/terminal'
 import { cambiosPendientes, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
 
 let fallos = 0
@@ -1653,6 +1654,13 @@ async function red(): Promise<void> {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+  await prueba('terminal de proyecto: los hooks dicen si Claude trabaja o te espera', () => {
+    const h = JSON.parse(ajustesHooks('C:\\Users\\x\\a b.estado')).hooks
+    igual(Object.keys(h).sort(), ['Notification', 'PostToolUse', 'PreToolUse', 'Stop', 'UserPromptSubmit'])
+    igual(h.Stop[0].hooks[0].command, 'echo espera > "C:/Users/x/a b.estado"')
+    igual(h.Notification[0].hooks[0].command.split(' ')[1], 'espera')
+    igual(h.UserPromptSubmit[0].hooks[0].command.split(' ')[1], 'trabaja')
   })
 }
 

@@ -232,3 +232,15 @@ export interface Uso {
   /** Cuándo se supo (ms). */
   visto: number
 }
+
+/** Lo que hace el Claude Code de una terminal de proyecto: trabaja, te espera o ya se fue. */
+export type EstadoTerminal = 'trabaja' | 'espera' | 'fin'
+
+/** Una terminal de proyecto abierta en la app (una por unión que se desarrolla). */
+export interface InfoTerminal {
+  /** El id de la unión. */
+  id: string
+  titulo: string
+  carpeta: string
+  estado: EstadoTerminal
+}
