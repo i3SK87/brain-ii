@@ -28,7 +28,7 @@ import { interpretarParecidas, promptParecidas } from '../src/main/clasificar'
 import { fijadasPrimero } from '../src/shared/galaxia'
 import { bloques, curva, curvaFija, grupos, hilosDe, ramas, sitioJuntoATema, sitioSintesis, trozos, vecinas } from '../src/shared/red'
 import { interpretarEnlaces, promptEnlaces, relacionarUniones, unirUniones } from '../src/main/red'
-import { buscarHilos, expandir, expandirSiDa, interpretarApps, interpretarExpandir, interpretarHilos, interpretarRevision, interpretarTitulos, interpretarUnir, mirarApps, promptApps, promptExpandir, promptHilos, promptTitulos, promptUnir, titular, unir } from '../src/main/red'
+import { buscarHilos, expandir, expandirSiDa, interpretarAbsorber, mirarAbsorber, promptAbsorber, interpretarApps, interpretarExpandir, interpretarHilos, interpretarRevision, interpretarTitulos, interpretarUnir, mirarApps, promptApps, promptExpandir, promptHilos, promptTitulos, promptUnir, titular, unir } from '../src/main/red'
 import { AlmacenAjustes } from '../src/main/ajustes'
 import { argumentosClaude, argumentosPara, leerUso, modeloPara, ponerEsfuerzos, ponerModelos } from '../src/main/modelos'
 import { errorLegible, leerSalida } from '../src/main/clasificar'
@@ -1396,6 +1396,26 @@ async function red(): Promise<void> {
     igual(new Almacen(join(carpeta, 'appception')).galaxia().sintesis!.find((s) => s.id === vieja.id)!.proyecto?.terminado, '2026-12-16T20:00:00.000Z')
     igual(a.rehacerSintesis(vieja.id, 'Diario de cafés', 'Plan otra vez', undefined, false).proyecto?.terminado, '2026-12-16T20:00:00.000Z', 'rehecho, sigue terminado')
     igual(terminada.plegada, true, 'concluido, se pliega solo')
+    // ¿Absorber? (16/12): Claude mira los desplegados una vez por grupo; «Ahora no» lo calla hasta que el grupo cambie.
+    igual(a.porMirarAbsorber().map((s) => s.id), [nueva.id], 'el plegado no se mira')
+    igual(a.marcarAbsorber([{ id: nueva.id, absorber: true, motivo: 'ya es una idea redonda' }, { id: vieja.id, absorber: true, motivo: 'x' }]), 1, 'el plegado no se marca')
+    const sugerida = new Almacen(join(carpeta, 'appception')).galaxia().sintesis!.find((s) => s.id === nueva.id)!
+    igual(sugerida.absorber, 'ya es una idea redonda', 'el porqué va y vuelve en el archivo')
+    igual(sintesisDeArchivo(sugerida.id, sintesisAArchivo(sugerida)), sugerida, 'absorber: el archivo va y vuelve igual')
+    igual(a.porMirarAbsorber(), [], 'mirado, no se vuelve a mirar')
+    a.noAbsorber(nueva.id)
+    igual(a.galaxia().sintesis!.find((s) => s.id === nueva.id)!.absorber, undefined, '«Ahora no» quita el aviso')
+    igual(a.porMirarAbsorber(), [], 'y no vuelve a preguntar con el mismo grupo')
+    a.marcarAbsorber([{ id: nueva.id, absorber: true, motivo: 'ocupa media categoría' }])
+    igual(a.plegarNexo(nueva.id, true).absorber, undefined, 'absorbido, el aviso se va')
+    a.plegarNexo(nueva.id, false)
+    const conOtra = a.rehacerSintesis(nueva.id, 'Otra', 'Plan', [x.id, y.id, a.guardar('Moler fino').id], false)
+    igual(a.porMirarAbsorber().map((s) => s.id), [conOtra.id], 'con el grupo cambiado, se vuelve a mirar')
+    const nexos = [{ id: 'n1', titulo: 'Diario de cafés', nodos: [{ texto: 'Apuntar cafés', hecho: false, fecha: '2026-12-01' }], enSuCategoria: 9 }, { id: 'n2', titulo: 'Viaje', nodos: [], enSuCategoria: 3 }]
+    cierto(promptAbsorber(nexos, 40).includes('Diario de cafés') && promptAbsorber(nexos, 40).includes('No hay números fijos'), 'el encargo de mirar si absorber')
+    const salidaAbs = JSON.stringify({ is_error: false, structured_output: { nexos: [{ id: 'n1', absorber: true, motivo: ' ya es una idea redonda. ' }, { id: 'n2', absorber: true, motivo: '' }, { id: 'n1', absorber: false, motivo: '' }, { id: 'otro', absorber: true, motivo: 'x' }] } })
+    igual(interpretarAbsorber(salidaAbs, nexos), [{ id: 'n1', absorber: true, motivo: 'ya es una idea redonda' }, { id: 'n2', absorber: false, motivo: '' }], 'sin porqué no hay aviso')
+    igual(await mirarAbsorber([], 10, join(carpeta, 'claude')), [], 'sin nexos no llama')
     igual(sintesisDeArchivo(terminada.id, sintesisAArchivo(terminada))?.plegada, true, 'plegada: va y vuelve en el archivo')
     igual(a.plegarNexo(vieja.id, false).plegada, undefined, 'se despliega a mano')
     igual(a.plegarNexo(vieja.id, true).plegada, true, 'y se vuelve a plegar')

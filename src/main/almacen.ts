@@ -152,6 +152,8 @@ export function sintesisAArchivo(s: Sintesis): string {
     (s.proyecto ? `proyecto: ${s.proyecto.carpeta}\nproyecto-desde: ${s.proyecto.desde}\n${s.proyecto.terminado ? `proyecto-terminado: ${s.proyecto.terminado}\n` : ''}` : '') +
     (s.desfasada ? `desfasada: ${s.desfasada}\n` : '') +
     (s.plegada ? 'plegada: sí\n' : '') +
+    (s.absorber ? `absorber: ${s.absorber.replace(/\n/g, ' ')}\n` : '') +
+    (s.absorberVisto ? `absorber-visto: ${s.absorberVisto}\n` : '') +
     (s.uniones?.length ? `uniones: ${s.uniones.join(', ')}\n` : '')
   return `---\nfecha: ${s.fecha}\ntitulo: ${s.titulo.replace(/\n/g, ' ')}\nde: ${s.de.join(', ')}\n${marcas}---\n${s.texto}\n`
 }
@@ -176,6 +178,8 @@ export function sintesisDeArchivo(id: string, contenido: string): Sintesis | nul
     if (clave === 'proyecto-terminado' && !Number.isNaN(Date.parse(valor))) s.proyecto = { carpeta: s.proyecto?.carpeta ?? '', desde: s.proyecto?.desde ?? new Date(0).toISOString(), terminado: valor }
     if (clave === 'desfasada' && !Number.isNaN(Date.parse(valor))) s.desfasada = valor
     if (clave === 'plegada' && valor === 'sí') s.plegada = true
+    if (clave === 'absorber' && valor) s.absorber = valor
+    if (clave === 'absorber-visto' && /^[\w-]+$/.test(valor)) s.absorberVisto = valor
     if (clave === 'uniones') {
       const u = valor.split(',').map((x) => x.trim()).filter((x) => /^[\w-]+$/.test(x))
       if (u.length >= 2) s.uniones = u
@@ -666,6 +670,7 @@ export class Almacen {
     // Concluido, se pliega solo; reanudado, se despliega: lo que está vivo se ve (16/12).
     const nueva: Sintesis = { ...s, proyecto, plegada: terminado }
     if (!terminado) delete nueva.plegada
+    else delete nueva.absorber
     this.escribirSintesis(nueva)
     return structuredClone(nueva)
   }
@@ -676,8 +681,47 @@ export class Almacen {
     if (!s) throw new Error('Ese nexo ya no existe.')
     const nueva: Sintesis = { ...s, plegada }
     if (!plegada) delete nueva.plegada
+    // Absorbido, ya no hay nada que sugerir.
+    else delete nueva.absorber
     this.escribirSintesis(nueva)
     return structuredClone(nueva)
+  }
+
+  // ── ¿Absorber sus nodos? (16/12: «que sea decisión de Claude cuándo preguntar») ─────────────
+
+  /** La huella de su grupo: cambia si entran o salen nodos. */
+  huellaNexo(s: Sintesis): string {
+    return createHash('sha1').update([...s.de].sort().join(',')).digest('hex').slice(0, 12)
+  }
+
+  /** Los nexos desplegados cuyo grupo Claude aún no ha mirado (o ha cambiado desde entonces). */
+  porMirarAbsorber(): Sintesis[] {
+    return [...this.sintesis.values()].filter((s) => !s.uniones && !s.plegada && s.de.length >= 2 && s.absorberVisto !== this.huellaNexo(s)).map((s) => structuredClone(s))
+  }
+
+  /** Lo que dice Claude de cada uno: si toca sugerir absorberlo, y por qué. Devuelve cuántos sugiere. */
+  marcarAbsorber(lista: { id: string; absorber: boolean; motivo: string }[]): number {
+    let n = 0
+    for (const x of lista) {
+      const s = this.sintesis.get(x.id)
+      if (!s || s.uniones || s.plegada) continue
+      const nueva: Sintesis = { ...s, absorberVisto: this.huellaNexo(s) }
+      if (x.absorber && x.motivo.trim()) {
+        nueva.absorber = x.motivo.trim()
+        n++
+      } else delete nueva.absorber
+      this.escribirSintesis(nueva)
+    }
+    return n
+  }
+
+  /** «Ahora no»: el aviso se va y no vuelve hasta que su grupo cambie. */
+  noAbsorber(id: string): void {
+    const s = this.sintesis.get(id)
+    if (!s?.absorber) return
+    const nueva: Sintesis = { ...s, absorberVisto: this.huellaNexo(s) }
+    delete nueva.absorber
+    this.escribirSintesis(nueva)
   }
 
   /** Su carpeta ya no está: vuelve a poder desarrollarse. */

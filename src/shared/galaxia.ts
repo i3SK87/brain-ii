@@ -82,6 +82,8 @@ export interface Llegada {
   t0: number
   x: number
   y: number
+  /** Sale de su nexo al soltarla (16/12): viaja con su color, sin pasar por gris. */
+  conColor?: boolean
 }
 
 export interface Punto {
@@ -621,7 +623,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
     const p = ll ? limitar((t - ll.t0) / VIAJE) : 1
     const e = ease(p)
     const { x, y } = sujetar(idea.id, ll ? { x: ll.x + (orbita.x - ll.x) * e, y: ll.y + (orbita.y - ll.y) * e } : orbita, sujetas, camara)
-    const gris = p < 0.55
+    const gris = p < 0.55 && !ll?.conColor
     const color = gris ? '#5d5d66' : galaxia.temas[indice.get(temasValidos[0])!].color
     const hecha = !!idea.hecha
     const fuera = !!focoRama && rama?.id !== focoRama

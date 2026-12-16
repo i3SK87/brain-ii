@@ -578,6 +578,13 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .clasificar .consejo { opacity: .75; font-size: 11.5px; animation: consejo .8s ease; }
 @keyframes consejo { from { opacity: 0; } to { opacity: .75; } }
 .clasificar .revisar { height: 26px; color: #c9a35a; }
+/* Claude sugiere absorber un nexo (16/12): su nombre lleva a él; debajo, las dos respuestas. */
+.clasificar .absorber { font-size: 11.5px; animation: consejo .8s ease; }
+.clasificar .absorber .nombre { color: #c9a35a; font-size: inherit; padding: 0; }
+.clasificar .absorber .nombre:hover { color: #f0c674; }
+.clasificar .absorber .botones { display: flex; justify-content: center; gap: 14px; margin-top: 4px; }
+.clasificar .absorber .si { color: #c9a35a; }
+.clasificar .absorber .si:hover { color: #f0c674; }
 .clasificar .revisar:hover { color: #f0c674; }
 
 /* La papelera, en el mismo sitio y con el mismo aire que los ajustes. */

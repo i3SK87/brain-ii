@@ -82,6 +82,10 @@ export interface Sintesis {
   proyecto?: { carpeta: string; desde: string; terminado?: string }
   /** Plegado (16/12): sus nodos no se dibujan en el lienzo, solo en su menú. Es solo vista; lo elige él. */
   plegada?: boolean
+  /** Claude cree que ya es momento de absorber sus nodos (16/12): su porqué, para el aviso. */
+  absorber?: string
+  /** La huella del grupo que Claude ya miró para eso: no se vuelve a mirar hasta que cambie. */
+  absorberVisto?: string
   /**
    * Alguna de sus notas se ha borrado o editado desde que se hizo: se rehace
    * sola con las de ahora (15/12, él: «los hexágonos no son sagrados»). Es

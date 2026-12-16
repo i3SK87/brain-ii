@@ -18,7 +18,7 @@ import { mensajeNexo } from '@shared/telegram'
 import type { AlmacenAjustes } from './ajustes'
 import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar, Galaxia, Idea, Sintesis } from '@shared/tipos'
-import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, expandir, expandirSiDa, mirarApps, relacionarUniones, revisarHilos, titular, unir, unirUniones } from './red'
+import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, expandir, expandirSiDa, mirarAbsorber, mirarApps, relacionarUniones, revisarHilos, titular, unir, unirUniones } from './red'
 import { juntar } from './resumir'
 import { abrirClaude, archivosDelProyecto, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
 import { ordenPorFecha } from '@shared/galaxia'
@@ -383,7 +383,10 @@ export function registrarIpc(
    * síntesis cuyo título no cabe. Una sola llamada, como mucho MAX_TITULAR textos.
    */
   const hayQueTitular = (): boolean =>
-    almacen.porTitular().length > 0 || almacen.sintesisPorTitular().length > 0 || (!appsFallido && almacen.porMarcarApp().length > 0)
+    almacen.porTitular().length > 0 ||
+    almacen.sintesisPorTitular().length > 0 ||
+    (!appsFallido && almacen.porMarcarApp().length > 0) ||
+    (!absorberFallido && almacen.porMirarAbsorber().length > 0)
   /** Las uniones de antes de la 0.28.0: si se pueden desarrollar. Si falla, no se reintenta hasta el próximo arranque. */
   let appsFallido = false
   const mirarAppsSolas = async (): Promise<void> => {
@@ -393,12 +396,42 @@ export function registrarIpc(
     for (const s of lista) if (hecho.some((h) => h.id === s.id && h.app)) novedades.push({ tipo: 'app', id: s.id, titulo: s.titulo })
     if (almacen.marcarApps(hecho) > 0) cambio()
   }
-  /** Los títulos y, de paso, qué uniones se pueden desarrollar. */
+  /**
+   * ¿Absorber? (16/12): Claude mira los nexos desplegados cuyo grupo ha cambiado y dice si es momento
+   * de sugerirlo. Si falla, no se reintenta hasta el próximo arranque.
+   */
+  let absorberFallido = false
+  const mirarAbsorberSolos = async (): Promise<void> => {
+    const lista = almacen.porMirarAbsorber().slice(0, MAX_TITULAR)
+    if (lista.length === 0) return
+    const g = almacen.galaxia()
+    const ideas = new Map(g.ideas.map((i) => [i.id, i]))
+    const plegadas = new Set((g.sintesis ?? []).filter((s) => s.plegada && !s.uniones).flatMap((s) => s.de))
+    const nexos = lista.map((s) => {
+      const suyas = s.de.map((id) => ideas.get(id)).filter((i) => !!i)
+      const tema = suyas[0]?.temas[0]
+      return {
+        id: s.id,
+        titulo: s.titulo,
+        nodos: suyas.map((i) => ({ texto: g.titulos?.[i!.id] ?? i!.texto ?? '', hecho: !!i!.hecha, fecha: i!.fecha.slice(0, 10) })),
+        enSuCategoria: tema ? g.ideas.filter((i) => i.temas.includes(tema) && !plegadas.has(i.id)).length : suyas.length,
+        ...(s.proyecto ? { proyecto: s.proyecto.terminado ? ('concluido' as const) : ('en marcha' as const) } : {})
+      }
+    })
+    const hecho = await mirarAbsorber(nexos, g.ideas.length, carpetaClaude)
+    almacen.marcarAbsorber(hecho)
+    cambio()
+  }
+  /** Los títulos y, de paso, qué uniones se pueden desarrollar y cuáles absorber. */
   const titularSolas = async (): Promise<void> => {
     await titularYa()
     await mirarAppsSolas().catch((e: unknown) => {
       appsFallido = true
       console.error('[apps]', e)
+    })
+    await mirarAbsorberSolos().catch((e: unknown) => {
+      absorberFallido = true
+      console.error('[absorber]', e)
     })
   }
   const titularYa = async (): Promise<void> => {
@@ -764,6 +797,11 @@ export function registrarIpc(
     } catch (e) {
       throw new Error(`La carpeta está creada, pero no he podido abrir Claude Code: ${e instanceof Error ? e.message : String(e)}`)
     }
+  })
+  // «Ahora no» al aviso de absorber: no vuelve hasta que su grupo cambie (16/12).
+  manejar('red:noAbsorber', (id: string) => {
+    almacen.noAbsorber(unionDe(id).id)
+    cambio()
   })
   // Plegar o desplegar los nodos de un nexo (16/12).
   manejar('red:plegarNexo', (id: string, plegada: boolean) => {

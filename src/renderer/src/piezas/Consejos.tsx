@@ -22,7 +22,8 @@ const TODOS: Array<{ texto: string; claude?: boolean }> = [
   { texto: 'Los hexágonos dorados son nexos: nodos que Claude junta en algo mayor.', claude: true },
   { texto: 'Un nexo con «</>» es una app: DESARROLLAR la programa con Claude Code.', claude: true },
   { texto: 'Si un nexo no te convence, bórralo y pulsa «Pensar otro nexo», aquí abajo.', claude: true },
-  { texto: 'Los puntitos tenues junto a un nodo son ideas que propone Claude.', claude: true }
+  { texto: 'Los puntitos tenues junto a un nodo son ideas que propone Claude.', claude: true },
+  { texto: 'Un nexo puede absorber sus nodos para despejar el lienzo: el botón de las flechas, en su menú.', claude: true }
 ]
 
 /**

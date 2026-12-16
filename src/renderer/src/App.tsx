@@ -108,6 +108,20 @@ const PASO_ZOOM = 1.4
 const AVISO_DURA = 12000
 /** El verde del check de las ideas hechas. */
 const VERDE_HECHA = '#6fd08c'
+/** Lo que tarda cada nodo en entrar en su nexo al absorberlo, y lo que se retrasa uno tras otro (16/12). */
+const ABSORBER = 0.75
+const ABSORBER_PASO = 0.06
+/** Un nexo absorbiendo o soltando sus nodos: de dónde venía su hexágono y, al absorber, sus nodos de camino. */
+interface Absorcion {
+  t0: number
+  dura: number
+  plegar: boolean
+  desde: Punto
+  tam: number
+  fantasmas: Array<{ id: string; x: number; y: number; color: string; r: number }>
+}
+const suave = (p: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3)
+
 /** Lo que dura la estrella fugaz de una idea borrada. */
 const FUGAZ = 1.3
 
@@ -290,6 +304,9 @@ export function App(): React.JSX.Element {
   const puntero = useRef<Punto | null>(null)
   const arrastre = useRef<{ x: number; y: number; ox: number; oy: number; movido: boolean } | null>(null)
   const fugaces = useRef<Fugaz[]>([])
+  const absorciones = useRef<Record<string, Absorcion>>({})
+  /** Dónde y de qué tamaño se pintó cada hexágono en el último fotograma: de ahí sale su animación. */
+  const hexPintados = useRef(new Map<string, { x: number; y: number; tam: number }>())
   const lienzo = useRef<SVGSVGElement>(null)
   const buscador = useRef<HTMLInputElement>(null)
   const estado = useRef({ galaxia, foco, subfoco, abierta })
@@ -315,6 +332,19 @@ export function App(): React.JSX.Element {
         const n = estaban.get(idea.id)
         if (!vieja || !n || vieja.temas.length === 0 || idea.temas.length === 0) continue
         if ((vieja.reclasificar && !idea.reclasificar) || vieja.temas.join() !== idea.temas.join()) llegadas.current[idea.id] = { t0: reloj.current.t, x: n.x, y: n.y }
+      }
+      // Absorber o soltar (16/12: «que plegar y desplegar tenga alguna animación»): al absorber, los
+      // nodos vuelan uno tras otro hacia su hexágono, que crece; al soltar, salen de él hacia su sitio.
+      const plegadaAntes = new Map((antes.sintesis ?? []).map((s) => [s.id, !!s.plegada]))
+      for (const s of g.sintesis ?? []) {
+        if (s.uniones || !plegadaAntes.has(s.id) || plegadaAntes.get(s.id) === !!s.plegada) continue
+        const hex = hexPintados.current.get(s.id)
+        if (!hex) continue
+        const plegar = !!s.plegada
+        const fantasmas = plegar ? (ultimaEscena.current?.ideas ?? []).filter((n) => s.de.includes(n.id) && !n.nexo).map((n) => ({ id: n.id, x: n.x, y: n.y, color: n.color, r: n.r })) : []
+        const dura = plegar ? ABSORBER + ABSORBER_PASO * Math.max(0, fantasmas.length - 1) : VIAJE
+        absorciones.current[s.id] = { t0: reloj.current.t, dura, plegar, desde: { x: hex.x, y: hex.y }, tam: hex.tam, fantasmas }
+        if (!plegar) for (const id of s.de) llegadas.current[id] = { t0: reloj.current.t, x: hex.x, y: hex.y, conColor: true }
       }
     }
     anterior.current = g
@@ -519,6 +549,7 @@ export function App(): React.JSX.Element {
   for (const i of esc.ideas) if (i.hueco !== null) enFila.current[i.id] = { x: i.x, y: i.y }
   for (const [id, ll] of Object.entries(llegadas.current)) if (reloj.current.t > ll.t0 + VIAJE + 1) delete llegadas.current[id]
   fugaces.current = fugaces.current.filter((f) => reloj.current.t < f.t0 + FUGAZ)
+  for (const [id, a] of Object.entries(absorciones.current)) if (reloj.current.t > a.t0 + a.dura + 0.1) delete absorciones.current[id]
   const despidiendose = new Set(fugaces.current.map((f) => f.id))
 
   // La red, en la escena de ahora: dónde está cada nota y qué se pinta encima.
@@ -615,6 +646,10 @@ export function App(): React.JSX.Element {
     // Sus líneas, de puntos dorados: las de su tema, casi rectas; las que van a
     // otro tema, guiadas por los dos temas, como los hilos.
     sitio = sujetar(s.id, sitio, sujetas.current, camara.current)
+    // Absorbiendo o soltando: el hexágono va de donde estaba a su sitio nuevo, creciendo o encogiendo.
+    const anim = absorciones.current[s.id]
+    const pa = anim ? suave((reloj.current.t - anim.t0) / anim.dura) : 1
+    if (anim && pa < 1) sitio = { x: anim.desde.x + (sitio.x - anim.desde.x) * pa, y: anim.desde.y + (sitio.y - anim.desde.y) * pa }
     // Con sus notas plegadas, los puntos dorados van del hexágono a cada categoría de la que salieron
     // (16/12: «seguir viendo la línea discontinua dorada de unión del nexo con la categoría»).
     const deCategorias = plegado ? [...new Set(plegado.notas.flatMap((id) => todasEnEscena.get(id)?.temas ?? []))] : []
@@ -640,13 +675,17 @@ export function App(): React.JSX.Element {
     const fuera: 'izquierda' | 'derecha' | 'abajo' = tema ? (sitio.x >= tema.x ? 'derecha' : 'izquierda') : 'abajo'
     // Cuántas guarda plegadas: el hexágono crece con ellas y lleva el número.
     const guarda = plegado?.notas.length ?? 0
+    // Crece con lo que guarda plegado (16/12): poco a poco, sin pisar su cúmulo.
+    const tamFinal = guarda > 0 ? 1 + Math.min(0.9, Math.sqrt(guarda) * 0.2) : 1
+    const tam = anim && pa < 1 ? anim.tam + (tamFinal - anim.tam) * pa : tamFinal
     // Al entrar en uno plegado (sus notas no están en el lienzo), la cámara se acerca a él y lo deja en el
     // centro de lo que queda libre. El aire va en medidas del lienzo, no de la pantalla: así el zoom es
     // siempre el mismo, se esté cerca o lejos (16/12: «¿por qué no se hace zoom en los nexos al pinchar?»).
     const aire = 50 * camara.current.z
     const marco: Punto[] = plegado ? [{ x: sitio.x - aire, y: sitio.y - aire * 0.5 }, { x: sitio.x + aire, y: sitio.y + aire * 0.5 }] : []
-    return [{ id: s.id, titulo: s.titulo, notas: s.de, ...sitio, curvas, abierta: abierta === s.id, o, fuera, guarda, marco, app: usarClaude && !!s.app && !s.proyecto, proyecto: (usarClaude || !!s.proyecto?.terminado) && !!s.proyecto, terminado: !!s.proyecto?.terminado }]
+    return [{ id: s.id, titulo: s.titulo, notas: s.de, ...sitio, curvas, abierta: abierta === s.id, o, fuera, guarda, tam, pa, marco, app: usarClaude && !!s.app && !s.proyecto, proyecto: (usarClaude || !!s.proyecto?.terminado) && !!s.proyecto, terminado: !!s.proyecto?.terminado }]
   })
+  hexPintados.current = new Map(sintesisPintadas.map((s) => [s.id, { x: s.x, y: s.y, tam: s.tam }]))
   // Las líneas doradas entre uniones que tienen que ver (15/12), con su porqué en medio.
   const hexDe = new Map(sintesisPintadas.map((s) => [s.id, s]))
   const cumbres = (galaxia.sintesis ?? []).filter((s) => s.uniones)
@@ -1081,6 +1120,8 @@ export function App(): React.JSX.Element {
   }, [])
 
   /** Ir a un nexo como al pulsar su hexágono: la cámara va a él, con zoom, y se abre su menú. */
+  /** El nexo que Claude sugiere absorber, si hay alguno (uno cada vez). */
+  const porAbsorber = usarClaude ? (galaxia.sintesis ?? []).find((s) => !!s.absorber && !s.plegada && !s.uniones) : undefined
   const irANexo = (id: string): void => {
     setSel(null)
     if (abierta === id) return
@@ -1635,11 +1676,29 @@ export function App(): React.JSX.Element {
             </text>
           </g>
         ))}
+        {/* Absorbiendo (16/12): los nodos vuelan uno tras otro hacia su hexágono, cada vez más deprisa, y se apagan al entrar. */}
+        {modo === 'galaxia' &&
+          Object.entries(absorciones.current).flatMap(([id, a]) => {
+            const hex = hexDe.get(id)
+            if (!a.plegar || !hex) return []
+            return a.fantasmas.flatMap((f, k) => {
+              const q = Math.min(1, Math.max(0, (reloj.current.t - a.t0 - k * ABSORBER_PASO) / ABSORBER))
+              if (q >= 1) return []
+              const e = q * q * q
+              const x = f.x + (hex.x - f.x) * e
+              const y = f.y + (hex.y - f.y) * e
+              return [
+                <g key={`absorbe-${f.id}`} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(lupa * (1 - 0.7 * e)).toFixed(3)})`} opacity={1 - e * 0.85} aria-hidden="true" pointerEvents="none">
+                  <circle r={14} fill={f.color} fillOpacity={0.1} />
+                  <circle r={f.r} fill={f.color} />
+                </g>
+              ]
+            })
+          })}
         {/* Las síntesis: un hexágono dorado entre las notas de las que salen. */}
         {modo === 'galaxia' &&
           sintesisPintadas.map((s) => {
-            // Crece con lo que guarda plegado (16/12): poco a poco, sin pisar su cúmulo.
-            const tam = s.guarda > 0 ? 1 + Math.min(0.9, Math.sqrt(s.guarda) * 0.2) : 1
+            const tam = s.tam
             return (
               <g
                 key={s.id}
@@ -1658,7 +1717,7 @@ export function App(): React.JSX.Element {
                 <polygon points={HEXAGONO} fill={ORO} transform={`scale(${((s.abierta ? 1.2 : 1) * tam).toFixed(3)})`} />
                 {/* Cuántos nodos guarda dentro, para no olvidar lo que hay. */}
                 {s.guarda > 0 && (
-                  <text y={3.6} textAnchor="middle" className="cuenta-nexo" aria-hidden="true">
+                  <text y={3.6} textAnchor="middle" className="cuenta-nexo" aria-hidden="true" opacity={s.pa}>
                     {s.guarda}
                   </text>
                 )}
@@ -2020,6 +2079,22 @@ export function App(): React.JSX.Element {
         ) : usarClaude && textoEstado(clas) ? (
           <span className={clas.fase === 'error' ? 'estado error' : 'estado'} role="status">
             {textoEstado(clas)}
+          </span>
+        ) : porAbsorber ? (
+          // Claude cree que es momento de absorber un nexo (16/12): lo dice con su porqué y decide él.
+          <span className="estado absorber" role="status">
+            <button type="button" className="enlace nombre" title="Ir al nexo" onClick={() => irANexo(porAbsorber.id)}>
+              «{acortar(porAbsorber.titulo, 32)}»
+            </button>{' '}
+            {porAbsorber.absorber}. ¿Absorber sus nodos?
+            <span className="botones">
+              <button type="button" className="enlace si" onClick={() => void window.brain.red.plegarNexo(porAbsorber.id, true).catch((e: unknown) => setClas({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))}>
+                Absorber
+              </button>
+              <button type="button" className="enlace" onClick={() => void window.brain.red.noAbsorber(porAbsorber.id).catch(() => undefined)}>
+                Ahora no
+              </button>
+            </span>
           </span>
         ) : (
           <Consejos usarClaude={usarClaude} />
