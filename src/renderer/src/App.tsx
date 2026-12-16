@@ -1873,7 +1873,6 @@ export function App(): React.JSX.Element {
           alEncender={setEncendida}
           enLista={modo === 'lista'}
           grupo={grupoTarjeta}
-          alEntrar={(subId) => foco && pulsarRama(foco, subId)}
           red={{
             hilos: ideaSel
               ? hilosDe(galaxia, ideaSel.id).map((h) => {
