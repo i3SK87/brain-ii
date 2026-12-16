@@ -589,20 +589,7 @@ export function App(): React.JSX.Element {
     if (hilosVistos.has(clave)) return []
     hilosVistos.add(clave)
     const activo = sel === h.a || sel === h.b
-    // Entre dos vecinos del mismo cúmulo (16/12: «un entramado más claro»), el hilo se curva hacia
-    // fuera, siguiendo el anillo, en vez de cruzar por dentro.
-    const na = enEscena.get(h.a)
-    const nb = enEscena.get(h.b)
-    const cumulo = na && nb && !na.nexo && (na.rama ?? `t:${na.temas[0]}`) === (nb.rama ?? `t:${nb.temas[0]}`) ? (na.rama ? ramasEnEscena.get(na.rama) : temasEnEscena.get(na.temas[0])) : undefined
-    let d: string
-    const mx = (a.p.x + b.p.x) / 2
-    const my = (a.p.y + b.p.y) / 2
-    const dm = cumulo ? Math.hypot(mx - cumulo.x, my - cumulo.y) : 0
-    const radio = cumulo ? (Math.hypot(a.p.x - cumulo.x, a.p.y - cumulo.y) + Math.hypot(b.p.x - cumulo.x, b.p.y - cumulo.y)) / 2 : 0
-    if (cumulo && dm > radio * 0.55) {
-      const k = (radio * 1.18) / dm
-      d = `M${a.p.x.toFixed(1)} ${a.p.y.toFixed(1)} Q${(cumulo.x + (mx - cumulo.x) * k).toFixed(1)} ${(cumulo.y + (my - cumulo.y) * k).toFixed(1)} ${b.p.x.toFixed(1)} ${b.p.y.toFixed(1)}`
-    } else d = curvaFija(a.p, b.p, a.guia, b.guia, esc.sol, radioSol, clave).d
+    const { d } = curvaFija(a.p, b.p, a.guia, b.guia, esc.sol, radioSol, clave)
     // Se apagan con sus notas (al elegir un tema o al buscar), y brillan si su nota está abierta.
     // Con una síntesis abierta, casi apagados: manda la síntesis (14/12, pedido por él).
     // Con una nota abierta, igual: solo destacan las suyas (15/12, él: «pinchar en cualquier nodo»).

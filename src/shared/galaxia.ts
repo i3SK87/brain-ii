@@ -521,197 +521,9 @@ export function ramasDe(suyas: Idea[], temaId: string, hilos: { a: string; b: st
   })
 }
 
-// ── Una marañita más legible (16/12: «que se organizara automáticamente, en grupos más pequeños
-// o con las líneas en un entramado más claro») ──────────────────────────────────────────────────
-// Los nodos de un cúmulo no van en el orden en que llegaron: se buscan sus grupos dentro (los que
-// tienen más hilos entre sí que con los demás) y cada grupo va seguido en el anillo, con un hueco
-// antes del siguiente; dentro de cada grupo, cada nodo junto a uno con el que tiene un hilo. Así
-// los hilos unen vecinos en vez de cruzar el cúmulo.
-
-/** Desde cuántos nodos un cúmulo se parte en grupos. */
-export const MIN_PARTIR = 7
-/** Hasta cuántos nodos (y huecos) caben en un solo anillo; más, en anillos, sin huecos. */
-const MAX_UN_ANILLO = 20
-/** El hueco entre dos grupos, en sitios de nodo. */
-const HUECO_GRUPO = 1.5
-
-/**
- * Los grupos de un cúmulo por sus hilos (modularidad, juntando de dos en dos mientras mejore), en
- * orden: cada grupo junto al que más hilos tiene con él, y dentro, cada nodo junto a uno de los
- * suyos. Los que no tienen hilos dentro van al final, juntos. Siempre igual con los mismos datos.
- */
-export function gruposDeCumulo(lista: Idea[], hilos: { a: string; b: string }[]): Idea[][] {
-  // Se piensa una vez por cúmulo y hilos, no en cada fotograma.
-  const ids = new Set(lista.map((i) => i.id))
-  const clave = `${lista.map((i) => i.id).join(',')}#${hilos
-    .filter((h) => ids.has(h.a) && ids.has(h.b))
-    .map((h) => `${h.a}-${h.b}`)
-    .join(',')}`
-  const porId = new Map(lista.map((i) => [i.id, i]))
-  const guardado = GRUPOS_PENSADOS.get(clave)
-  if (guardado) return guardado.map((g) => g.map((id) => porId.get(id)!))
-  const fuera = pensarGrupos(lista, hilos)
-  if (GRUPOS_PENSADOS.size > 300) GRUPOS_PENSADOS.clear()
-  GRUPOS_PENSADOS.set(clave, fuera.map((g) => g.map((i) => i.id)))
-  return fuera
-}
-const GRUPOS_PENSADOS = new Map<string, string[][]>()
-
-/** Cuántos hilos se cruzan con los nodos en este orden, en un anillo. */
-function cruces(orden: number[], aristas: [number, number][]): number {
-  const p = new Map(orden.map((k, i) => [k, i]))
-  const cuerdas = aristas.map(([a, b]) => [p.get(a)!, p.get(b)!].sort((x, y) => x - y))
-  let c = 0
-  for (let i = 0; i < cuerdas.length; i++) {
-    const [a, b] = cuerdas[i]
-    for (let j = i + 1; j < cuerdas.length; j++) {
-      const [x, y] = cuerdas[j]
-      if ((a < x && x < b && b < y) || (x < a && a < y && y < b)) c++
-    }
-  }
-  return c
-}
-
-function pensarGrupos(lista: Idea[], hilos: { a: string; b: string }[]): Idea[][] {
-  const n = lista.length
-  const pos = new Map(lista.map((i, k) => [i.id, k]))
-  const vecinos: Set<number>[] = lista.map(() => new Set())
-  for (const h of hilos) {
-    const a = pos.get(h.a)
-    const b = pos.get(h.b)
-    if (a === undefined || b === undefined || a === b) continue
-    vecinos[a].add(b)
-    vecinos[b].add(a)
-  }
-  const m = vecinos.reduce((t, v) => t + v.size, 0) / 2
-  if (m === 0) return n ? [lista] : []
-  // Cada nodo, su grupo; se juntan los dos que más suben la modularidad, mientras suba.
-  const grupoDe = lista.map((_, k) => k)
-  if (n >= MIN_PARTIR) {
-    for (;;) {
-      const entre = new Map<string, number>()
-      const grado = new Map<number, number>()
-      for (let a = 0; a < n; a++) {
-        grado.set(grupoDe[a], (grado.get(grupoDe[a]) ?? 0) + vecinos[a].size)
-        for (const b of vecinos[a]) if (grupoDe[a] < grupoDe[b]) entre.set(`${grupoDe[a]},${grupoDe[b]}`, (entre.get(`${grupoDe[a]},${grupoDe[b]}`) ?? 0) + 1)
-      }
-      let mejor: [number, number, number] | null = null
-      for (const [clave, e] of entre) {
-        const [i, j] = clave.split(',').map(Number)
-        const dq = e / m - (grado.get(i)! * grado.get(j)!) / (2 * m * m)
-        if (dq > 1e-9 && (!mejor || dq > mejor[2] + 1e-9 || (Math.abs(dq - mejor[2]) <= 1e-9 && (i < mejor[0] || (i === mejor[0] && j < mejor[1]))))) mejor = [i, j, dq]
-      }
-      if (!mejor) break
-      for (let k = 0; k < n; k++) if (grupoDe[k] === mejor[1]) grupoDe[k] = mejor[0]
-    }
-  } else {
-    // Pocos: un solo grupo (los que no tienen hilos, aparte, al final).
-    for (let k = 0; k < n; k++) grupoDe[k] = vecinos[k].size ? 0 : k
-  }
-  const porGrupo = new Map<number, number[]>()
-  for (let k = 0; k < n; k++) porGrupo.set(grupoDe[k], [...(porGrupo.get(grupoDe[k]) ?? []), k])
-  const sueltos = [...porGrupo.values()].filter((g) => g.length === 1 && vecinos[g[0]].size === 0).flat()
-  let grupos = [...porGrupo.values()].filter((g) => !(g.length === 1 && vecinos[g[0]].size === 0))
-  // Los grupos, en cadena: primero el mayor; luego, el que más hilos tiene con el último puesto.
-  const hilosEntre = (x: number[], y: number[]): number => x.reduce((t, a) => t + y.filter((b) => vecinos[a].has(b)).length, 0)
-  const cadena: number[][] = []
-  grupos = grupos.sort((x, y) => y.length - x.length || x[0] - y[0])
-  while (grupos.length) {
-    const ultimo = cadena.at(-1)
-    let k = 0
-    if (ultimo) {
-      let mejor = -1
-      grupos.forEach((g, i) => {
-        const v = hilosEntre(g, ultimo) * 1000 + hilosEntre(g, cadena.flat())
-        if (v > mejor) [mejor, k] = [v, i]
-      })
-    }
-    cadena.push(grupos.splice(k, 1)[0])
-  }
-  // Dentro de cada grupo, un camino: se empieza por el más unido al grupo de antes (o el de menos
-  // hilos) y se sigue por el vecino con menos vecinos por poner; si no queda ninguno, el más unido.
-  const fuera: Idea[][] = []
-  let antes: number[] = []
-  for (const g of cadena) {
-    const dentro = new Set(g)
-    const libres = (k: number): number => [...vecinos[k]].filter((b) => dentro.has(b) && !puestos.has(b)).length
-    const puestos = new Set<number>()
-    const orden: number[] = []
-    const elegir = (cands: number[], valor: (k: number) => number): number => cands.reduce((x, y) => (valor(y) > valor(x) || (valor(y) === valor(x) && y < x) ? y : x))
-    let actual = elegir(g, (k) => [...vecinos[k]].filter((b) => antes.includes(b)).length * 1000 - libres(k))
-    for (;;) {
-      orden.push(actual)
-      puestos.add(actual)
-      if (puestos.size === g.length) break
-      const cerca = [...vecinos[actual]].filter((b) => dentro.has(b) && !puestos.has(b))
-      actual = cerca.length
-        ? elegir(cerca, (k) => -libres(k))
-        : elegir(
-            g.filter((k) => !puestos.has(k)),
-            (k) => [...vecinos[k]].filter((b) => puestos.has(b)).length
-          )
-    }
-    fuera.push(orden.map((k) => lista[k]))
-    antes = orden
-  }
-  // Luego se afina: dentro de cada grupo se da la vuelta a tramos mientras se crucen menos hilos.
-  const aristas: [number, number][] = []
-  for (let a = 0; a < n; a++) for (const b of vecinos[a]) if (a < b) aristas.push([a, b])
-  const bloques = fuera.map((g) => g.map((i) => pos.get(i.id)!))
-  const todo = (): number[] => [...bloques.flat(), ...sueltos]
-  let mejor = cruces(todo(), aristas)
-  for (let vuelta = 0, mejora = true; mejora && vuelta < 12; vuelta++) {
-    mejora = false
-    for (const b of bloques)
-      for (let i = 0; i < b.length - 1; i++)
-        for (let j = i + 1; j < b.length; j++) {
-          const antes = [...b]
-          b.splice(i, j - i + 1, ...b.slice(i, j + 1).reverse())
-          const c = cruces(todo(), aristas)
-          if (c < mejor) {
-            mejor = c
-            mejora = true
-          } else b.splice(0, b.length, ...antes)
-        }
-  }
-  const afinados = bloques.map((b) => b.map((k) => lista[k]))
-  if (sueltos.length) afinados.push(sueltos.map((k) => lista[k]))
-  return afinados
-}
-
-/** Si un cúmulo va en un solo anillo, con huecos entre sus grupos, y de qué radio. */
-function unAnillo(grupos: Idea[][], r0: number): number | null {
-  const n = grupos.reduce((t, g) => t + g.length, 0)
-  const sitios = n + (grupos.length > 1 ? grupos.length * HUECO_GRUPO : 0)
-  if (grupos.length < 2 || sitios > MAX_UN_ANILLO) return null
-  return Math.max(r0, (sitios * ESPACIO) / (2 * Math.PI))
-}
-
-/** Lo que ocupa un cúmulo hasta su último anillo (sin abrir). */
-function radioCumulo(grupos: Idea[][], r0: number, paso: number): number {
-  return unAnillo(grupos, r0) ?? anillos(grupos.reduce((t, g) => t + g.length, 0), r0, paso).at(-1)?.r ?? 0
-}
-
-/** `n` ideas en anillos alrededor de `centro`, girando con la fase de su tema; con sus grupos seguidos. */
-function enAnillos(sinOrden: Idea[], centro: Punto, r0: number, paso: number, fase: number, abre: number, rama?: string, hilos: { a: string; b: string }[] = []): { ideas: Dispuestas['ideas']; alcance: number } {
+/** `n` ideas en anillos alrededor de `centro`, girando con la fase de su tema. */
+function enAnillos(lista: Idea[], centro: Punto, r0: number, paso: number, fase: number, abre: number, rama?: string): { ideas: Dispuestas['ideas']; alcance: number } {
   const ideas: Dispuestas['ideas'] = []
-  const grupos = gruposDeCumulo(sinOrden, hilos)
-  const lista = grupos.flat()
-  const solo = unAnillo(grupos, r0)
-  if (solo !== null) {
-    // Un anillo, cada grupo seguido y un hueco antes del siguiente.
-    const sitios = lista.length + grupos.length * HUECO_GRUPO
-    let q = 0
-    for (const g of grupos) {
-      for (const idea of g) {
-        const a = (q * 2 * Math.PI) / sitios + fase * GIRO_CUMULO
-        ideas.push({ idea, p: { x: centro.x + Math.cos(a) * solo * abre, y: centro.y + Math.sin(a) * solo * abre }, ...(rama ? { rama } : {}) })
-        q++
-      }
-      q += HUECO_GRUPO
-    }
-    return { ideas, alcance: solo * abre + 8 }
-  }
   let j = 0
   const an = anillos(lista.length, r0, paso)
   an.forEach((anillo, m) => {
@@ -737,8 +549,7 @@ function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, 
   // Sin las plegadas: una rama que es el grupo de un nexo ya no sale (16/12: «rama y nexo, una sola cosa»).
   const enRama = ramasDe(suyas, temaId, galaxia.hilos ?? [], galaxia.fundidas ?? [], plegados.filter((x) => x.casa === temaId).length)
   const aparte = new Set(enRama.flatMap((r) => r.ideas.map((i) => i.id)))
-  const hilos = galaxia.hilos ?? []
-  const centro = enAnillos(suyas.filter((i) => !aparte.has(i.id)), base, 42, 20, fase, abre, undefined, hilos)
+  const centro = enAnillos(suyas.filter((i) => !aparte.has(i.id)), base, 42, 20, fase, abre)
   const alcance = Math.max(30, centro.alcance)
   const ideas = [...centro.ideas]
   const ramas: Dispuestas['ramas'] = []
@@ -753,7 +564,7 @@ function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, 
   const fuera = Math.atan2(quieto.y, quieto.x)
   cumulos.forEach((x, k) => {
     // Un nexo solo ocupa su hexágono: sus nodos no se pintan en el lienzo (16/12: «solo saldrán dentro de su menú»).
-    const suAlcance = x.rama ? Math.max(22, radioCumulo(gruposDeCumulo(x.ideas, hilos), x.r0, 20) * abre + 8) : HUECO_NEXO * aire
+    const suAlcance = x.rama ? Math.max(22, (anillos(x.ideas.length, x.r0, 20).at(-1)?.r ?? 0) * abre + 8) : HUECO_NEXO * aire
     // Pasadas las seis direcciones, otra vuelta más lejos.
     const vuelta = Math.floor(k / RAMA_ANGULOS.length)
     const d = alcance + 48 * aire + suAlcance + vuelta * (2 * suAlcance + 40)
@@ -762,7 +573,7 @@ function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, 
     const fijo = { x: quieto.x + Math.cos(a) * d, y: quieto.y + Math.sin(a) * d }
     const notas = x.ideas.map((i) => i.id)
     if (x.rama) {
-      ideas.push(...enAnillos(x.ideas, c, x.r0, 20, fase, abre, x.id, hilos).ideas)
+      ideas.push(...enAnillos(x.ideas, c, x.r0, 20, fase, abre, x.id).ideas)
       ramas.push({ id: x.id, sub: x.rama.sub, nucleo: x.rama.nucleo, notas, centro: c, fijo, alcance: suAlcance })
     } else {
       // Sus nodos, en el centro del hexágono: no se pintan, pero sus hilos hacia fuera salen de ahí.

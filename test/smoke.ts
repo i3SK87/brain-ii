@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Almacen, aArchivo, deArchivo } from '../src/main/almacen'
 import { buscarClaude, clasificar, construirPrompt, interpretar, type Lanzador } from '../src/main/clasificar'
-import { ALTO, ANCHO, CAMARA_NORMAL, PX, PY, ZOOM_ENTRAR, ZOOM_TEMA, aireDe, anclaTema, circulos, escena, gruposDeCumulo, nexosPlegados, ramasDe, type Reloj } from '../src/shared/galaxia'
+import { ALTO, ANCHO, CAMARA_NORMAL, PX, PY, ZOOM_ENTRAR, ZOOM_TEMA, aireDe, anclaTema, circulos, escena, nexosPlegados, ramasDe, type Reloj } from '../src/shared/galaxia'
 import { PALETA, aId, colorLibre, leerEtiqueta, nombreLimpio } from '../src/shared/temas'
 import { MAX_GRUPO, gruposDeUniones, objetivoDe, planCumbres, planUniones, planVacio } from '../src/shared/red'
 import { avisoDeNovedades } from '../src/shared/novedades'
@@ -591,22 +591,6 @@ async function main(): Promise<void> {
       // Una nota cae en un solo nexo: el más antiguo. Los nexos de nexos no pliegan nada.
       const dos: Galaxia = { ...g, sintesis: [...g.sintesis!, { id: 'M', titulo: 'Otro', texto: '', fecha: '2026-12-02T00:00:00Z', de: ['a3', 'b1', 'b2'], plegada: true }, { id: 'C', titulo: 'Arriba', texto: '', fecha: '2026-12-03T00:00:00Z', de: ['c1'], uniones: ['N', 'M'] }] }
       igual(nexosPlegados(dos).map((x) => [x.id, x.notas]), [['N', ['a1', 'a2', 'a3', 'h1']], ['M', ['b1', 'b2']]])
-    })
-    await prueba('grafo más legible: una marañita se parte en grupos y cada nodo va junto a los suyos (16/12)', () => {
-      // Dos triángulos unidos por un solo hilo, un camino de tres y uno sin hilos, revueltos.
-      const ids = ['a1', 'b1', 'c1', 'a2', 'b2', 'x', 'c2', 'a3', 'b3', 'c3']
-      const lista = ids.map((x) => idea(x))
-      const hilos = [h('a1', 'a2'), h('a2', 'a3'), h('a3', 'a1'), h('b1', 'b2'), h('b2', 'b3'), h('b3', 'b1'), h('a3', 'b1'), h('c1', 'c2'), h('c2', 'c3'), h('c3', 'b3')]
-      const grupos = gruposDeCumulo(lista, hilos).map((g) => g.map((i) => i.id))
-      igual(grupos.map((g) => g.map((x) => x[0]).join('')), ['aaa', 'bbb', 'ccc', 'x'].sort((p, q) => grupos.findIndex((g) => g[0][0] === p[0]) - grupos.findIndex((g) => g[0][0] === q[0])))
-      igual(grupos.at(-1), ['x'], 'el que no tiene hilos, al final')
-      // Seguidos: cada nodo, junto a uno de sus hilos (dentro de su grupo).
-      const juntos = (x: string, y: string): boolean => hilos.some((l) => (l.a === x && l.b === y) || (l.a === y && l.b === x))
-      for (const g of grupos.slice(0, -1)) for (let k = 1; k < g.length; k++) cierto(juntos(g[k - 1], g[k]), `${g[k - 1]} y ${g[k]} no tienen hilo`)
-      // Mismo resultado con los mismos datos; pocos nodos, un solo grupo.
-      igual(gruposDeCumulo(lista, hilos).map((g) => g.map((i) => i.id)), grupos)
-      igual(gruposDeCumulo(lista.slice(0, 3), []).length, 1)
-      igual(gruposDeCumulo(['a1', 'a2', 'a3', 'z'].map((x) => idea(x)), hilos).map((g) => g.length), [3, 1])
     })
     await prueba('de cerca no se abre nada: solo se acerca (15/12)', () => {
       igual([aireDe(0.5), aireDe(1), aireDe(ZOOM_ENTRAR)], [1, 1, 1])
