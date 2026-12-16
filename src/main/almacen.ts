@@ -268,6 +268,9 @@ export class Almacen {
   /** Títulos cortos de las notas largas, con el texto del que salieron: si la nota cambia, se rehacen. */
   private titulos = new Map<string, { titulo: string; de: string }>()
   private readonly rutaTitulos: string
+  /** El texto ya repasado de cada nota (16/12): si cambia, se repasa otra vez. */
+  private corregidas = new Map<string, string>()
+  private readonly rutaCorregidas: string
   private readonly rutaPropuestas: string
   private readonly rutaDescartadas: string
   private enlaces: Enlaces = { firma: '', enlaces: [], cumbres: {} }
@@ -301,6 +304,7 @@ export class Almacen {
     this.rutaEnlaces = join(raiz, 'enlaces.json')
     this.rutaFundidas = join(raiz, 'ramas-fundidas.json')
     this.rutaTitulos = join(raiz, 'titulos.json')
+    this.rutaCorregidas = join(raiz, 'corregidas.json')
     this.carpetaPapelera = join(raiz, 'papelera')
     this.rutaPapelera = join(raiz, 'papelera.json')
     mkdirSync(this.carpeta, { recursive: true })
@@ -399,6 +403,8 @@ export class Almacen {
     this.titulos.clear()
     for (const [id, t] of Object.entries(leerJson<Record<string, { titulo?: unknown; de?: unknown }>>(this.rutaTitulos, {})))
       if (this.ideas.has(id) && typeof t?.titulo === 'string' && t.titulo && typeof t.de === 'string') this.titulos.set(id, { titulo: t.titulo, de: t.de })
+    this.corregidas.clear()
+    for (const [id, texto] of Object.entries(leerJson<Record<string, unknown>>(this.rutaCorregidas, {}))) if (this.ideas.has(id) && typeof texto === 'string') this.corregidas.set(id, texto)
     this.sintesis.clear()
     if (existsSync(this.carpetaUniones))
       for (const nombre of readdirSync(this.carpetaUniones)) {
@@ -460,6 +466,42 @@ export class Almacen {
     }
     if (n > 0) escribir(this.rutaTitulos, JSON.stringify(Object.fromEntries(this.titulos), null, 2) + '\n')
     return n
+  }
+
+  // ── Corregir (16/12: «arreglar gramaticalmente las notas que se crean: signos de puntuación,
+  // mayúsculas…, y un repaso a todo lo que está ahora metido») ─────────────────────────────────
+
+  /** Las notas por repasar: las que no se han repasado nunca o cuyo texto cambió. Las nuevas, primero. */
+  porCorregir(): Idea[] {
+    return [...this.ideas.values()]
+      .filter((i) => i.texto.trim() && this.corregidas.get(i.id) !== i.texto)
+      .sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0))
+      .map((i) => structuredClone(i))
+  }
+
+  /**
+   * Lo que devuelve Claude: si el texto no cambió mientras tanto y la corrección no se aleja de lo
+   * escrito, se pone, sin tocar nada más (ni sus avisos, ni sus hilos, ni sus nexos). Devuelve
+   * cuántas cambiaron.
+   */
+  corregir(lista: { id: string; de: string; texto: string }[]): number {
+    let n = 0
+    for (const x of lista) {
+      const idea = this.ideas.get(x.id)
+      if (!idea || idea.texto !== x.de) continue
+      const texto = limpiarTexto(x.texto)
+      if (texto && texto !== idea.texto && texto.length <= MAX_TEXTO && soloCorrige(idea.texto, texto)) {
+        this.escribirIdea({ ...idea, texto })
+        this.corregidas.set(x.id, texto)
+        n++
+      } else this.corregidas.set(x.id, idea.texto)
+    }
+    this.guardarCorregidas()
+    return n
+  }
+
+  private guardarCorregidas(): void {
+    escribir(this.rutaCorregidas, JSON.stringify(Object.fromEntries([...this.corregidas].filter(([id]) => this.ideas.has(id))), null, 2) + '\n')
   }
 
   /** Las síntesis cuyo título no cabe entero. */
@@ -1002,6 +1044,9 @@ export class Almacen {
         this.porRevisar.propuestas.add(id)
       }
       this.guardarPorRevisar()
+      // Lo escrito a mano se respeta: no se vuelve a corregir.
+      this.corregidas.set(id, nueva.texto)
+      this.guardarCorregidas()
     }
     this.escribirIdea(nueva)
     return nueva
@@ -1532,4 +1577,27 @@ export class Almacen {
     this.ideas.set(idea.id, idea)
     this.alCambiarNota()
   }
+}
+
+/**
+ * Si una corrección solo corrige (16/12): sin tildes, mayúsculas, puntuación ni espacios, las
+ * letras tienen que ser casi las mismas. Si Claude reescribe la nota, no se pone.
+ */
+export function soloCorrige(antes: string, despues: string): boolean {
+  const base = (t: string): string =>
+    t
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLocaleLowerCase('es-ES')
+      .replace(/[^\p{L}\p{N}]/gu, '')
+  const a = base(antes)
+  const b = base(despues)
+  if (a === b) return true
+  let fila = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const nueva = [i]
+    for (let j = 1; j <= b.length; j++) nueva[j] = Math.min(fila[j] + 1, nueva[j - 1] + 1, fila[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    fila = nueva
+  }
+  return fila[b.length] <= Math.max(2, Math.round(a.length * 0.12))
 }

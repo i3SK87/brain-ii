@@ -35,7 +35,8 @@ import { errorLegible, leerSalida } from '../src/main/clasificar'
 import { escritorioDeArranque } from '../src/main/escritorio'
 import { terminalesLinux } from '../src/main/desarrollar'
 import { PRIMER_ENCARGO, abrirClaude, archivosDelProyecto, argumentosTerminal, carpetaPropuesta, nombreDeCarpeta, prepararProyecto } from '../src/main/desarrollar'
-import { sintesisAArchivo, sintesisDeArchivo } from '../src/main/almacen'
+import { sintesisAArchivo, sintesisDeArchivo, soloCorrige } from '../src/main/almacen'
+import { corregir, interpretarCorregir, promptCorregir } from '../src/main/red'
 import { cambiosPendientes, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
 
 let fallos = 0
@@ -1369,6 +1370,36 @@ async function red(): Promise<void> {
     igual(interpretarUnir(JSON.stringify({ is_error: false, structured_output: { titulo: 'Diario de cafés', texto: 'x', app: true } })).app, true)
     await lanza(() => unir(nuevas, join(carpeta, 'claude'), undefined, falso, 'claude.exe'), /al menos dos/)
     await lanza(() => interpretarUnir(JSON.stringify({ is_error: false, structured_output: { titulo: '', texto: 'x' } })), /no ha devuelto/)
+  })
+  await prueba('corregir: puntuación, tildes y mayúsculas, sin reescribir (16/12)', async () => {
+    // Solo corregir: tildes, mayúsculas, signos y espacios valen; reescribir, no.
+    cierto(soloCorrige('aver si mañana compro pan', 'A ver si mañana compro pan.'), 'espacios y punto')
+    cierto(soloCorrige('q tal esta la abuela', '¿Qué tal está la abuela?'), 'una letra y signos')
+    cierto(soloCorrige('comprar gta vi en muji', 'Comprar GTA VI en MUJI'), 'mayúsculas')
+    cierto(!soloCorrige('comprar pan', 'Hay que ir a por pan mañana.'), 'reescrita')
+    cierto(!soloCorrige('idea para una app de cafés', 'Idea para un juego de cafés'), 'otra palabra')
+    cierto(promptCorregir([{ id: 'a', texto: 'hola' }]).includes('Solo corriges') && promptCorregir([{ id: 'a', texto: 'hola' }]).includes('"hola"'), 'el encargo')
+    const salida = JSON.stringify({ is_error: false, structured_output: { notas: [{ id: 'a', texto: ' Hola.\r\n' }, { id: 'a', texto: 'Otra' }, { id: 'z', texto: 'x' }, { id: 'b', texto: '' }] } })
+    igual(interpretarCorregir(salida, [{ id: 'a' }, { id: 'b' }]), [{ id: 'a', texto: 'Hola.' }])
+    igual(await corregir([], join(carpeta, 'claude')), [], 'sin notas no llama')
+    // En el almacén: se repasan todas una vez, las nuevas primero; lo escrito a mano se respeta.
+    const a = new Almacen(join(carpeta, 'corregir'))
+    const vieja = a.guardar('q tal esta la abuela', new Date('2026-12-01T10:00:00Z'))
+    const nueva = a.guardar('comprar pan', new Date('2026-12-02T10:00:00Z'))
+    const otra = a.guardar('ir al cine', new Date('2026-12-03T10:00:00Z'))
+    igual(a.porCorregir().map((i) => i.id), [otra.id, nueva.id, vieja.id], 'todas, las nuevas primero')
+    const n = a.corregir([
+      { id: vieja.id, de: vieja.texto, texto: '¿Qué tal está la abuela?' },
+      { id: nueva.id, de: nueva.texto, texto: 'Hay que ir a por pan mañana.' },
+      { id: otra.id, de: 'texto de antes', texto: 'Ir al cine' }
+    ])
+    igual(n, 1, 'solo la que solo corrige')
+    const leidas = new Almacen(join(carpeta, 'corregir')).galaxia().ideas
+    igual(leidas.find((i) => i.id === vieja.id)?.texto, '¿Qué tal está la abuela?')
+    igual(leidas.find((i) => i.id === nueva.id)?.texto, 'comprar pan', 'la reescrita no se pone')
+    igual(new Almacen(join(carpeta, 'corregir')).porCorregir().map((i) => i.id), [otra.id], 'la que cambió mientras, otra vez; las demás, vistas')
+    a.editar(otra.id, 'ir al cine el sábado')
+    igual(a.porCorregir(), [], 'lo escrito a mano no se corrige')
   })
   await prueba('APPCEPTION: qué uniones se pueden desarrollar, y su proyecto', async () => {
     // Las uniones de antes: Claude dice sí o no, solo de las que existen y una vez.

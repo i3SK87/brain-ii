@@ -18,7 +18,7 @@ import { mensajeNexo } from '@shared/telegram'
 import type { AlmacenAjustes } from './ajustes'
 import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar, Galaxia, Idea, Sintesis } from '@shared/tipos'
-import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, expandir, expandirSiDa, mirarAbsorber, mirarApps, relacionarUniones, revisarHilos, titular, unir, unirUniones } from './red'
+import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, corregir, expandir, expandirSiDa, mirarAbsorber, mirarApps, relacionarUniones, revisarHilos, titular, unir, unirUniones } from './red'
 import { juntar } from './resumir'
 import { abrirClaude, archivosDelProyecto, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
 import { ordenPorFecha } from '@shared/galaxia'
@@ -385,6 +385,7 @@ export function registrarIpc(
   const hayQueTitular = (): boolean =>
     almacen.porTitular().length > 0 ||
     almacen.sintesisPorTitular().length > 0 ||
+    (!corregirFallido && almacen.porCorregir().length > 0) ||
     (!appsFallido && almacen.porMarcarApp().length > 0) ||
     (!absorberFallido && almacen.porMirarAbsorber().length > 0)
   /** Las uniones de antes de la 0.28.0: si se pueden desarrollar. Si falla, no se reintenta hasta el próximo arranque. */
@@ -422,8 +423,29 @@ export function registrarIpc(
     almacen.marcarAbsorber(hecho)
     cambio()
   }
+  /**
+   * Corregir (16/12): ortografía, tildes, puntuación y mayúsculas de las notas nuevas o cambiadas y,
+   * la primera vez, de todas, por tandas. Antes que los títulos, que salen del texto ya corregido.
+   * Si falla, no se reintenta hasta el próximo arranque.
+   */
+  let corregirFallido = false
+  const corregirSolas = async (): Promise<void> => {
+    for (let tanda = 0; tanda < 10; tanda++) {
+      const lista = almacen.porCorregir().slice(0, MAX_TITULAR)
+      if (lista.length === 0) return
+      const hecho = await corregir(lista.map((i) => ({ id: i.id, texto: i.texto })), carpetaClaude)
+      const de = new Map(lista.map((i) => [i.id, i.texto]))
+      // Las que Claude no devuelve se dan por vistas: no se piden otra vez.
+      const n = almacen.corregir(lista.map((i) => ({ id: i.id, de: de.get(i.id)!, texto: hecho.find((h) => h.id === i.id)?.texto ?? i.texto })))
+      if (n > 0) cambio()
+    }
+  }
   /** Los títulos y, de paso, qué uniones se pueden desarrollar y cuáles absorber. */
   const titularSolas = async (): Promise<void> => {
+    await corregirSolas().catch((e: unknown) => {
+      corregirFallido = true
+      console.error('[corregir]', e)
+    })
     await titularYa()
     await mirarAppsSolas().catch((e: unknown) => {
       appsFallido = true

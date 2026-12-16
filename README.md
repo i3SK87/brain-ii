@@ -4,6 +4,7 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
 
 - **Ctrl+Mayús+N** (Ctrl+Shift+N), estés donde estés (también con la app en la bandeja): sale un cuadro, escribes la idea, **Ctrl+Enter** la guarda, **Mayús+Enter** (o «Guardar y apuntar otra», en la bandejita de la flecha de abajo a la izquierda) la guarda y deja el cuadro abierto para apuntar otra (se cambia en Ajustes › Atajos), y **Esc** lo cierra sin guardar (con algo escrito, pide un segundo Esc para descartarlo). El atajo se cambia pulsándolo abajo a la izquierda de la galaxia. También se abre con el botón «+ Apuntar» de arriba o desde el menú de la bandeja.
 - Como mucho **140 caracteres** por idea, como un tuit del Twitter original, con contador.
+- Con Claude, cada nodo nuevo se repasa solo: ortografía, tildes, signos de puntuación y mayúsculas, sin cambiar sus palabras ni su sentido (si la corrección se aleja de lo escrito, no se pone). La primera vez se repasan también todos los que ya había. Lo que se edita a mano se respeta.
 - Corrector en español: subraya lo mal escrito, y el clic derecho da las sugerencias y «Añadir al diccionario».
 - Cada idea es un archivo `.md` en `%APPDATA%\BRAIN II\ideas`.
 - **Clasificar** manda las ideas pendientes a Claude Code, todas a la vez, y este las agrupa en temas y subtemas. Usa la sesión de Claude Code que ya tengas iniciada en el equipo, sin API de pago. Los modelos se eligen en Ajustes, con su esfuerzo: uno para ordenar (Haiku, esfuerzo bajo, de serie) y otro para pensar (Sonnet, esfuerzo alto). Arriba se ve lo que lleva gastado tu cuenta de Claude en la franja de 5 horas y en la semana.
@@ -12,7 +13,7 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
   - La red se ve tumbada, como un disco. Las categorías van en círculos alrededor de la calavera; cuando se llenan, sus círculos se abren hacia fuera en vez de apretarlas.
   - Solo se mueve lo que gira (la red y cada categoría) y la cámara al viajar: nada se abre ni se cierra, ni al pasar el ratón ni al acercarte.
   - La rueda acerca y aleja; arrastrando, te mueves.
-  - Los botones de la derecha (o **+**, **−** y **0**) acercan, alejan y encuadran. Encima, **‹ ›** (o **Alt+← →**, o los botones laterales del ratón) van atrás y adelante por los sitios visitados: la red, categorías, subcategorías, nexos y nodos.
+  - Los botones de la derecha (o **+**, **−** y **0**) acercan, alejan y encuadran. **Alt+← →** (o los botones laterales del ratón) van atrás y adelante por los sitios visitados: la red, categorías, subcategorías, nexos y nodos.
   - Un clic en un sitio vacío cierra el nodo o el nexo abierto; si no hay nada abierto, sube un nivel y despeja la tarjeta (pulsar la categoría en la que estás la vuelve a enseñar).
   - **Ctrl+F** busca nodos, categorías y nexos; elegir uno lleva a su sitio con zoom (un nodo de un nexo abre el nexo en ese nodo).
   - El botón del enlace, bajo los del zoom, oculta o enseña los hilos entre nodos, las líneas de cada nodo a su nexo y las de entre nexos; se recuerda.
@@ -35,13 +36,20 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
 
 ## Qué hace falta
 
-BRAIN II funciona sola como app de nodos. Para que la red crezca sola (clasificar, conectar, proponer ideas, unirlas y desarrollarlas) necesita **Claude Code**, el Claude de la terminal; con Claude Desktop no basta. La primera vez que se abre, si falta, sale un tutorial que marca cada paso en cuanto está hecho:
+BRAIN II funciona sola como app de nodos. Para que la red crezca sola (clasificar, conectar, proponer ideas, unirlas y desarrollarlas) necesita **Claude Code**, el Claude de la terminal; con Claude Desktop no basta. La primera vez que se abre sale un tutorial que marca cada paso en cuanto está hecho:
 
 1. Una cuenta de pago de Claude (Pro, Max, Team o Enterprise): el plan gratis no incluye Claude Code. No hace falta clave de API.
 2. En PowerShell, sin ser administrador: `irm https://claude.ai/install.ps1 | iex`
 3. En otra PowerShell: `claude`, y entrar con la cuenta en el navegador.
 
-Más detalles en la [guía oficial](https://code.claude.com/docs/en/setup). El tutorial también se abre desde Ajustes y desde el aviso de abajo.
+Más detalles en la [guía oficial](https://code.claude.com/docs/en/setup).
+
+Después, una ventana tras otra y todas con **Saltar**, porque no hacen falta:
+
+- **Google Calendar**: conectar tu cuenta para que el móvil avise de los recordatorios (no sale si este equipo no tiene las credenciales de Google).
+- **Telegram**: crear un bot con @BotFather, pegar su token y escribirle, para mandar nodos desde el móvil.
+
+El tutorial también se abre desde Ajustes y desde el aviso de abajo.
 
 ## Tus datos
 

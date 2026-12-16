@@ -40,7 +40,7 @@ import { Actualizacion } from './piezas/Actualizacion'
 import { Ajustes } from './piezas/Ajustes'
 import { Papelera } from './piezas/Papelera'
 import { Consejos } from './piezas/Consejos'
-import { Bienvenida, type EstadoClaude } from './piezas/Bienvenida'
+import { Bienvenida, type EstadoClaude, type PasoTutorial } from './piezas/Bienvenida'
 import { MedidorUso } from './piezas/Uso'
 import { Lista } from './piezas/Lista'
 import { sinHechas } from '@shared/vista'
@@ -215,6 +215,7 @@ export function App(): React.JSX.Element {
   /** Si está Claude Code y con sesión; y la bienvenida con su tutorial, abierta. */
   const [claude, setClaude] = useState<EstadoClaude | null>(null)
   const [bienvenida, setBienvenida] = useState(false)
+  const [inicioTutorial, setInicioTutorial] = useState<PasoTutorial>('claude')
   const [ajustes, setAjustes] = useState(false)
   /** La galaxia o la lista de todas las notas por fecha. */
   const [modo, setModo] = useState<'galaxia' | 'lista'>('galaxia')
@@ -381,7 +382,12 @@ export function App(): React.JSX.Element {
     Promise.all([window.brain.claude.estado(), window.brain.ajustes.bienvenidaVista(), window.brain.ajustes.usarClaude()]).then(
       ([e, vista, usar]) => {
         setClaude(e)
-        if (usar && !vista && !(e.encontrado && e.sesion)) setBienvenida(true)
+        // La primera vez, el tutorial entero (16/12: Claude, Google Calendar y Telegram, todo saltable);
+        // con Claude apagado, empieza por Google Calendar.
+        if (!vista) {
+          setInicioTutorial(usar ? 'claude' : 'calendario')
+          setBienvenida(true)
+        }
       },
       () => undefined
     )
@@ -1237,9 +1243,8 @@ export function App(): React.JSX.Element {
     setBienvenida(false)
     window.brain.ajustes.verBienvenida().catch(() => undefined)
   }, [])
+  // Apaga Claude; el tutorial sigue con la ventana siguiente (Google Calendar, Telegram).
   const sinClaude = useCallback((): void => {
-    setBienvenida(false)
-    window.brain.ajustes.verBienvenida().catch(() => undefined)
     window.brain.ajustes.ponerUsarClaude(false).catch(() => undefined)
   }, [])
 
@@ -1930,11 +1935,12 @@ export function App(): React.JSX.Element {
           alCerrar={cerrarAjustes}
           alTutorial={() => {
             setAjustes(false)
+            setInicioTutorial('claude')
             setBienvenida(true)
           }}
         />
       )}
-      {bienvenida && <Bienvenida estado={claude} alEstado={setClaude} alCerrar={cerrarBienvenida} alSinClaude={sinClaude} />}
+      {bienvenida && <Bienvenida estado={claude} alEstado={setClaude} inicio={inicioTutorial} alCerrar={cerrarBienvenida} alSinClaude={sinClaude} />}
       {papelera && <Papelera alCerrar={cerrarPapelera} />}
 
       {menuTema &&
@@ -2073,7 +2079,10 @@ export function App(): React.JSX.Element {
         )}
         {faltaClaude && clas.fase !== 'clasificando' ? (
           // Sin Claude Code: en vez del error de cada vez, un recordatorio que abre el tutorial.
-          <button type="button" className="enlace falta-claude" onClick={() => setBienvenida(true)}>
+          <button type="button" className="enlace falta-claude" onClick={() => {
+            setInicioTutorial('claude')
+            setBienvenida(true)
+          }}>
             Sin Claude Code la red no crece · Instalarlo
           </button>
         ) : usarClaude && textoEstado(clas) ? (
@@ -2117,8 +2126,9 @@ export function App(): React.JSX.Element {
         />}
 
       <div className="zoom" role="group" aria-label="Zoom" hidden={modo === 'lista'}>
-        {/* Atrás y adelante por los sitios visitados (16/12). */}
-        <div className="historial" role="group" aria-label="Historial">
+        {/* Atrás y adelante por los sitios visitados (16/12). Ocultos de momento (16/12: «no quiero estos
+            controles aquí»); siguen Alt+← → y los botones laterales del ratón. */}
+        <div className="historial" role="group" aria-label="Historial" hidden>
           <button type="button" title="Atrás (Alt+←)" aria-label="Atrás" disabled={!puedeAtras} onClick={() => irPorHistorial(-1)}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 18l-6-6 6-6" />
