@@ -590,4 +590,11 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta.lector .bloque.seccion { padding-top: 12px; border-top: 1px solid var(--borde); }
 .tarjeta.lector .fecha { display: flex; align-items: center; }
 .tarjeta.lector .fecha .abrir { margin-left: auto; height: 20px; padding: 0 0 0 8px; font-size: 11px; }
-.tarjeta.lector .texto { max-height: none; overflow: visible; }
+.tarjeta.lector .texto { max-height: 30vh; overflow-y: auto; }
+.tarjeta .sub-de { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 6px; margin: 0 -6px; background: none; border: 0; border-radius: 6px; font: 600 12px var(--mono); color: var(--texto); text-align: left; cursor: pointer; box-sizing: content-box; }
+.tarjeta .sub-de.seccion { padding-top: 12px; border-top: 1px solid var(--borde); border-radius: 0; }
+.tarjeta .sub-de + .sub-de.seccion { padding-top: 8px; border-top: 0; }
+.tarjeta .sub-de:hover .nombre { text-decoration: underline; text-underline-offset: 3px; }
+.tarjeta .sub-de i { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.tarjeta .sub-de .nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tarjeta .sub-de .cuenta { flex: none; font-weight: 400; font-size: 11px; color: var(--apagado); }

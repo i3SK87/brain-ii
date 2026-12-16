@@ -76,6 +76,8 @@ interface Props {
   /** En la vista de lista no hay nodos: se pulsa una nota. */
   enLista?: boolean
   /** Dentro de una categoría o subcategoría, sin nodo elegido: sus nodos, para abrirlos (15/12, él). */
+  /** Entrar en una subcategoría desde la tarjeta de su categoría. */
+  alEntrar?: (subId: string) => void
   grupo?: {
     nombre: string
     color: string
@@ -102,15 +104,15 @@ interface Props {
 const HILOS_VISIBLES = 4
 
 /** La tarjeta de abajo a la derecha: la idea elegida, con Editar y Borrar. */
-export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, enLista, grupo, red }: Props): React.JSX.Element | null {
+export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, alEntrar, enLista, grupo, red }: Props): React.JSX.Element | null {
   /** Enseñar todos los hilos, no solo los primeros. */
   const [todos, setTodos] = useState(false)
   /**
-   * La tarjeta de una categoría (16/12, él): un bloque con los nodos de la categoría y
-   * debajo uno por subcategoría, cada uno con su nodo entero a la vista y sus flechas.
-   * ← y → mueven el último bloque tocado (al principio, el de arriba).
+   * La tarjeta de una categoría (16/12, él): sus propios nodos, uno entero a la vista con
+   * ‹ › y ← →; debajo, solo el nombre de cada subcategoría con su número: pulsarla entra en
+   * ella, y allí la tarjeta enseña los suyos igual.
    */
-  const bloques = grupo ? [{ id: '', nombre: grupo.nombre, nodos: grupo.nodos }, ...grupo.secciones].filter((b) => b.nodos.length > 0) : []
+  const bloques = grupo && grupo.nodos.length > 0 ? [{ id: '', nombre: grupo.nombre, nodos: grupo.nodos }] : []
   const [pos, setPos] = useState<Record<string, number>>({})
   const [activo, setActivo] = useState<string | null>(null)
   const bloqueActivo = bloques.find((b) => b.id === activo) ?? bloques[0]
@@ -221,6 +223,13 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
               </div>
             )
           })}
+          {grupo.secciones.map((x, k) => (
+            <button type="button" key={x.id} className={bloques.length > 0 || k > 0 ? 'sub-de seccion' : 'sub-de'} title={`Entrar en ${x.nombre}`} onClick={() => alEntrar?.(x.id)}>
+              <i style={{ background: grupo.color }} />
+              <span className="nombre">{x.nombre}</span>
+              <span className="cuenta">{x.nodos.length}</span>
+            </button>
+          ))}
         </div>
       )
     }
