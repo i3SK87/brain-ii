@@ -60,6 +60,8 @@ BRAIN II no tiene servidor: los nodos se guardan en tu equipo, en
   reintenta. Los mensajes entran con BRAIN II abierta; con el PC apagado,
   Telegram los guarda unas 24 horas. El token se guarda cifrado con tu usuario
   de Windows.
+  Cada nexo nuevo que crea la red te llega al mismo chat: su título, un resumen
+  y el siguiente paso.
 - Ninguno de estos datos se comparte con nadie más.
 
 ## Desarrollo

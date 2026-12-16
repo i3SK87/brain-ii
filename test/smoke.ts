@@ -18,7 +18,7 @@ import { permisoConcedido } from '../src/main/permisos'
 import { SEGUIR_POR_DEFECTO, aAcelerador, aAtajoCuadro, aTexto, esAtajo } from '../src/shared/atajos'
 import { aWav, haySonido, limpiarTranscripcion, recortarNota, vigilarSilencio } from '../src/shared/voz'
 import { acortar, juntar, promptJuntar, interpretarNota, promptAcortar, promptResumen, resumir } from '../src/main/resumir'
-import { partirMensaje } from '../src/shared/telegram'
+import { mensajeNexo, partirMensaje } from '../src/shared/telegram'
 import type { Galaxia, Hilo, Idea, Sintesis } from '../src/shared/tipos'
 import { esEnlaceWeb, sinHechas, trozosConEnlaces } from '../src/shared/vista'
 import { buscarAviso, textoAviso } from '../src/shared/avisos'
@@ -304,6 +304,14 @@ async function main(): Promise<void> {
     const terca: Lanzador = async () => JSON.stringify({ is_error: false, structured_output: { nota: larga } })
     cierto((await acortar(larga, carpeta, terca, 'claude.exe')).length <= 140, 'se pasa')
     await lanza(() => acortar(larga, carpeta, async () => { throw new Error('sin red') }, 'claude.exe'), /sin red/)
+  })
+  await prueba('Telegram: el mensaje de un nexo nuevo lleva resumen y siguiente paso, sin Markdown', () => {
+    const texto = '**Qué sale.** Un huerto pequeño en la terraza; lo que sobre, en **conservas**.\n\n**Orden.**\n- Plantar\n- Regar\n\n**Por decidir.**\n- ¿Qué plantar?\n\n**Siguiente paso.** Mirar qué se planta en marzo.'
+    igual(
+      mensajeNexo({ titulo: 'Huerto en la terraza', texto, nodos: 10 }),
+      'Nexo nuevo: Huerto en la terraza\nJunta 10 nodos\n\nUn huerto pequeño en la terraza; lo que sobre, en conservas.\n\nSiguiente paso: Mirar qué se planta en marzo.'
+    )
+    igual(mensajeNexo({ titulo: 'Ciclo del café', texto: '', nodos: 2, deNexos: true, app: true }), 'Nexo de nexos: Ciclo del café\nJunta 2 nexos · se puede desarrollar')
   })
   await prueba('juntar dos parecidas: las dos van en el prompt y vuelve una de 140', async () => {
     let entrada = ''

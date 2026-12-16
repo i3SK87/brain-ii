@@ -12,7 +12,8 @@ import { atajoNota, esconderCaptura, mostrarCaptura } from './captura'
 import { alternarVoz, atajoVoz, cerrarAviso, elegirAvisoVoz, estadoVoz, falloVoz, recibirAudio } from './voz'
 import { esAntes, type Antes } from '@shared/recordatorios'
 import { cancelarConexion, conectarCalendario, desconectarCalendario, estadoCalendario, sincronizarCalendario } from './calendario'
-import { conectarTelegram, desconectarTelegram, estadoTelegram } from './telegram'
+import { conectarTelegram, desconectarTelegram, estadoTelegram, mandarTelegram } from './telegram'
+import { mensajeNexo } from '@shared/telegram'
 import type { AlmacenAjustes } from './ajustes'
 import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar, Galaxia, Idea, Sintesis } from '@shared/tipos'
@@ -204,6 +205,7 @@ export function registrarIpc(
         const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(c.de) })
         const nueva = almacen.crearSintesis(hecho.titulo, hecho.texto, notas.map((i) => i.id), new Date(), true, hecho.app)
         novedades.push({ tipo: 'union', id: nueva.id, titulo: nueva.titulo, app: hecho.app === true })
+        mandarTelegram(mensajeNexo({ titulo: nueva.titulo, texto: hecho.texto, nodos: notas.length, app: hecho.app === true }))
         avisos.push(c.descartado ? `Otro nexo: «${hecho.titulo}».` : `Nexo nuevo: «${hecho.titulo}».`)
         cambio()
       } catch (e) {
@@ -284,6 +286,7 @@ export function registrarIpc(
         const hecho = await unirUniones(hijas(g, grupo), motivosEntre(g, grupo), carpetaClaude, { rechazadas: almacen.rechazadasCumbre(grupo) })
         const nueva = almacen.crearCumbre(hecho.titulo, hecho.texto, grupo, hecho.app)
         novedades.push({ tipo: 'union', id: nueva.id, titulo: nueva.titulo, app: hecho.app === true })
+        mandarTelegram(mensajeNexo({ titulo: nueva.titulo, texto: hecho.texto, nodos: grupo.length, deNexos: true, app: hecho.app === true }))
         avisos.push(`Nexo de nexos: «${hecho.titulo}».`)
         cambio()
       } catch (e) {

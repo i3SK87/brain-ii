@@ -261,6 +261,15 @@ export function desconectarTelegram(): EstadoTelegram {
   return estado
 }
 
+/** Un mensaje al chat vinculado, si lo hay. Si falla (sin red), se pierde: no es más que un aviso. */
+export function mandarTelegram(texto: string): void {
+  const g = guardado
+  if (!g || g.chat === null) return
+  llamar(g.token, 'sendMessage', { chat_id: g.chat, text: texto.slice(0, 4000), link_preview_options: { is_disabled: true } }, AbortSignal.timeout(20_000)).catch((e: unknown) =>
+    console.error('[telegram] aviso no mandado', e)
+  )
+}
+
 export function cerrarTelegram(): void {
   generacion++
   peticion?.abort()
