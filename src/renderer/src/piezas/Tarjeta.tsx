@@ -139,6 +139,8 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
   /** Tras editar una idea con tema: ¿se vuelve a clasificar o se queda donde está? */
   const [preguntar, setPreguntar] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** Mientras Claude junta este nodo con el parecido. */
+  const [juntando, setJuntando] = useState(false)
   /** Recién copiada: el icono pasa a ser una marca un momento. */
   const [copiada, setCopiada] = useState(false)
   /** Cambiando la categoría desde un chip: el id del tema que se cambia ('' si estaba sin clasificar). */
@@ -437,6 +439,20 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
           <button type="button" className="enlace" onClick={() => alVer(parecida.id)}>
             Ver
           </button>
+          {red.usarClaude && (
+            <button
+              type="button"
+              className="enlace"
+              disabled={juntando}
+              title="Claude los junta en un solo nodo; el otro va a la papelera"
+              onClick={() => {
+                setJuntando(true)
+                void hacer(() => window.brain.ideas.juntar(idea.id)).finally(() => setJuntando(false))
+              }}
+            >
+              {juntando ? 'Juntando…' : 'Juntar'}
+            </button>
+          )}
           <button type="button" className="enlace" title="No es el mismo: quitar el aviso" aria-label="No es el mismo: quitar el aviso" onClick={() => void hacer(() => window.brain.ideas.quitarParecida(idea.id))}>
             ×
           </button>

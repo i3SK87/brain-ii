@@ -17,7 +17,7 @@ import { avisoDeNovedades } from '../src/shared/novedades'
 import { permisoConcedido } from '../src/main/permisos'
 import { SEGUIR_POR_DEFECTO, aAcelerador, aAtajoCuadro, aTexto, esAtajo } from '../src/shared/atajos'
 import { aWav, haySonido, limpiarTranscripcion, recortarNota, vigilarSilencio } from '../src/shared/voz'
-import { acortar, interpretarNota, promptAcortar, promptResumen, resumir } from '../src/main/resumir'
+import { acortar, juntar, promptJuntar, interpretarNota, promptAcortar, promptResumen, resumir } from '../src/main/resumir'
 import { partirMensaje } from '../src/shared/telegram'
 import type { Galaxia, Hilo, Idea, Sintesis } from '../src/shared/tipos'
 import { esEnlaceWeb, sinHechas, trozosConEnlaces } from '../src/shared/vista'
@@ -304,6 +304,18 @@ async function main(): Promise<void> {
     const terca: Lanzador = async () => JSON.stringify({ is_error: false, structured_output: { nota: larga } })
     cierto((await acortar(larga, carpeta, terca, 'claude.exe')).length <= 140, 'se pasa')
     await lanza(() => acortar(larga, carpeta, async () => { throw new Error('sin red') }, 'claude.exe'), /sin red/)
+  })
+  await prueba('juntar dos parecidas: las dos van en el prompt y vuelve una de 140', async () => {
+    let entrada = ''
+    const falso: Lanzador = async (_exe, _args, e) => {
+      entrada = e
+      return JSON.stringify({ is_error: false, structured_output: { nota: 'Volver a MUJI: guantes, calzoncillos y abrigo' } })
+    }
+    igual(await juntar('Volver a MUJI a por ropa', 'En MUJI: guantes, calzoncillos y abrigo', carpeta, falso, 'claude.exe'), 'Volver a MUJI: guantes, calzoncillos y abrigo')
+    igual(entrada, promptJuntar('Volver a MUJI a por ropa', 'En MUJI: guantes, calzoncillos y abrigo'))
+    const larga = 'Una nota junta que se pasa de largo '.repeat(6).trim()
+    const terca: Lanzador = async () => JSON.stringify({ is_error: false, structured_output: { nota: larga } })
+    cierto((await juntar('a', 'b', carpeta, terca, 'claude.exe')).length <= 140, 'se pasa')
   })
 
   console.log('Atajos')

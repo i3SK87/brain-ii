@@ -17,6 +17,7 @@ import type { AlmacenAjustes } from './ajustes'
 import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar, Galaxia, Idea, Sintesis } from '@shared/tipos'
 import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, expandir, expandirSiDa, mirarApps, relacionarUniones, revisarHilos, titular, unir, unirUniones } from './red'
+import { juntar } from './resumir'
 import { abrirClaude, archivosDelProyecto, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
 import { ordenPorFecha } from '@shared/galaxia'
 import { MIN_GRUPO, hilosDe, planCumbres, planUniones, planVacio } from '@shared/red'
@@ -576,6 +577,20 @@ export function registrarIpc(
     const idea = almacen.marcarParecida(String(id), null)
     cambio()
     return idea
+  })
+  /** Junta un nodo con el parecido: Claude escribe uno con lo de los dos, este se queda con ese texto y el otro va a la papelera. */
+  manejar('ideas:juntar', async (id: string) => {
+    conClaude()
+    const g = almacen.galaxia()
+    const idea = g.ideas.find((i) => i.id === String(id))
+    const otra = idea?.parecida ? g.ideas.find((i) => i.id === idea.parecida) : undefined
+    if (!idea || !otra) throw new Error('Ya no hay otro nodo parecido con el que juntarlo.')
+    const texto = await juntar(otra.texto, idea.texto, carpetaClaude)
+    const junta = almacen.editar(idea.id, texto)
+    almacen.borrar(otra.id)
+    cambio()
+    trasGuardar()
+    return junta
   })
   manejar('ideas:porAbrir', () => porAbrir())
 
