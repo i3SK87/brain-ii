@@ -14,7 +14,7 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
   - La rueda acerca y aleja; arrastrando, te mueves.
   - Los botones de la derecha (o **+**, **−** y **0**) acercan, alejan y encuadran.
   - **Ctrl+F** busca nodos, categorías y nexos.
-  - El botón de los dos hexágonos, bajo los del zoom, oculta o enseña las líneas entre nexos; se recuerda.
+  - El botón del enlace, bajo los del zoom, oculta o enseña los hilos entre nodos, las líneas de cada nodo a su nexo y las de entre nexos; se recuerda.
   - Clic derecho en un nodo o un hexágono: Acercar (o Alejar) y Borrar, como en las categorías.
   - El panel de un hexágono enseña sus nodos por categoría, los nexos con los que está conectado (con el porqué) y el nexo de nexos del que forma parte; pulsar uno lleva a él.
   - El botón de la lista enseña las categorías, cerradas, y los nexos. Al pulsar una categoría se despliegan sus nodos; al buscar, se abren solas las que tienen algo que coincide.

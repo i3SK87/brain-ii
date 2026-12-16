@@ -223,7 +223,7 @@ export function App(): React.JSX.Element {
   /** Eligiendo notas para unirlas: al pulsar una nota, entra o sale. */
   /** La síntesis abierta en su panel. */
   const [abierta, setAbierta] = useState<string | null>(null)
-  // Las líneas entre nexos se pueden ocultar con el botón de la red (16/12, él); se recuerda.
+  // El botón del enlace oculta las líneas entre nexos y las discontinuas: hilos y nodo → nexo (16/12, él); se recuerda.
   const [entreNexos, setEntreNexos] = useState(() => localStorage.getItem('red:entreNexos') !== '0')
   const cambiarEntreNexos = (): void =>
     setEntreNexos((v) => {
@@ -1197,6 +1197,7 @@ export function App(): React.JSX.Element {
 
         {/* La red: los hilos entre notas, curvos y punteados, por encima de las rectas de los temas. */}
         {modo === 'galaxia' &&
+          entreNexos &&
           hilosPintados.map((h) => (
             <path
               key={h.clave}
@@ -1211,6 +1212,7 @@ export function App(): React.JSX.Element {
             />
           ))}
         {modo === 'galaxia' &&
+          entreNexos &&
           sintesisPintadas.map((s) =>
             s.curvas.map(({ d, nota }, k) => (
               <path
@@ -1811,15 +1813,15 @@ export function App(): React.JSX.Element {
         <button
           type="button"
           className={entreNexos ? 'lineas-nexos' : 'lineas-nexos apagado'}
-          title={entreNexos ? 'Ocultar las líneas entre nexos' : 'Ver las líneas entre nexos'}
-          aria-label="Líneas entre nexos"
+          title={entreNexos ? 'Ocultar hilos y líneas de los nexos' : 'Ver hilos y líneas de los nexos'}
+          aria-label="Hilos y líneas de los nexos"
           aria-pressed={entreNexos}
           onClick={cambiarEntreNexos}
         >
-          <svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true">
-            <polygon points="3.5,3.2 6,4.6 6,7.4 3.5,8.8 1,7.4 1,4.6" fill="none" stroke="currentColor" strokeWidth="1.2" transform="translate(0 1)" />
-            <polygon points="12.5,3.2 15,4.6 15,7.4 12.5,8.8 10,7.4 10,4.6" fill="none" stroke="currentColor" strokeWidth="1.2" transform="translate(0 1)" />
-            <path d="M6 7h4" stroke="currentColor" strokeWidth="1.2" strokeDasharray={entreNexos ? undefined : '1 1.5'} />
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+            {!entreNexos && <path d="M3 3l18 18" />}
           </svg>
         </button>
       </div>
