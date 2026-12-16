@@ -6,6 +6,9 @@
  * «Recordatorio…»). Solo vale el chat que escribe primero tras conectar: los
  * demás se ignoran.
  *
+ * Los audios se pasan a texto en el PC con Whisper y Claude los resume en un
+ * nodo, como las notas de voz de la app; el audio no se guarda.
+ *
  * Lo que pasa de 140 caracteres lo reescribe Claude en 140; si no puede en ese
  * momento, el mensaje espera en `telegram-pendientes.json` y se reintenta.
  * Sin Claude, se corta por una palabra. Con el PC apagado, Telegram guarda los
@@ -19,7 +22,10 @@ import { join } from 'node:path'
 import { MAX_TEXTO, type EstadoTelegram } from '@shared/tipos'
 import { partirMensaje } from '@shared/telegram'
 import { recortarNota } from '@shared/voz'
-import { acortar } from './resumir'
+import { buscarAviso } from '@shared/avisos'
+import { leerRecordatorio } from '@shared/recordatorios'
+import { acortar, resumir } from './resumir'
+import { audioAWav, prepararModelo, transcribir } from './voz'
 
 /** Lo que espera Telegram con la pregunta abierta antes de contestar que no hay nada. */
 const ESPERA_S = 50
@@ -36,7 +42,12 @@ interface Guardado {
 }
 
 interface Mensaje {
+  /** Lo escrito o, en un audio ya pasado a texto, lo dicho. */
   texto: string
+  /** Un audio: su `file_id` en Telegram, para bajarlo. */
+  voz?: string
+  /** El audio ya está pasado a texto (en `texto`): falta resumirlo. */
+  dicho?: boolean
   /** Cuándo se escribió, en ms: el nodo lleva esa fecha y «mañana» cuenta desde ahí. */
   fecha: number
 }
@@ -50,7 +61,8 @@ interface Cola {
 export interface OpcionesTelegram {
   raiz: string
   carpetaClaude: string
-  guardar: (texto: string, fecha: Date) => void
+  /** Con `recordatorio`, un audio que empezaba por «Recordatorio»: la fecha, de lo dicho. */
+  guardar: (texto: string, fecha: Date, recordatorio?: { evento: Date | null }) => void
   usarClaude: () => boolean
   avisar: (e: EstadoTelegram) => void
 }
@@ -93,7 +105,11 @@ function escribirGuardado(): void {
 function leerCola(): Cola {
   try {
     const c = JSON.parse(readFileSync(rutaCola(), 'utf8')) as Partial<Cola>
-    const mensajes = Array.isArray(c.mensajes) ? c.mensajes.filter((m) => m && typeof m.texto === 'string' && typeof m.fecha === 'number') : []
+    const mensajes = Array.isArray(c.mensajes)
+      ? c.mensajes
+          .filter((m) => m && typeof m.texto === 'string' && typeof m.fecha === 'number')
+          .map((m) => ({ texto: m.texto, fecha: m.fecha, ...(typeof m.voz === 'string' ? { voz: m.voz } : {}), ...(m.dicho === true ? { dicho: true } : {}) }))
+      : []
     return { offset: typeof c.offset === 'number' ? c.offset : 0, mensajes }
   } catch {
     return { offset: 0, mensajes: [] }
@@ -128,13 +144,84 @@ async function llamar<T>(token: string, metodo: string, cuerpo: object, señal?:
   return j.result as T
 }
 
-/** Pasa a nodos los mensajes en cola, en orden. El que Claude no puede acortar se queda, y los de detrás esperan con él. */
+/** Reintentar dentro de un rato lo que no ha podido hacerse ahora (sin red, sin Claude). */
+function esperar(motivo: string, e: unknown): void {
+  console.error(`[telegram] ${motivo}`, e)
+  if (!reintento) reintento = setTimeout(() => ((reintento = null), void procesar()), REINTENTO_CLAUDE_MS)
+  poner({})
+}
+
+/** Un audio de Telegram, bajado (sin guardarlo). Sin conexión, lanza: se reintenta. */
+async function bajarAudio(fileId: string): Promise<Uint8Array> {
+  const g = guardado
+  if (!g) throw new Error('Telegram desconectado')
+  const f = await llamar<{ file_path?: string }>(g.token, 'getFile', { file_id: fileId }, AbortSignal.timeout(20_000))
+  if (!f.file_path) throw new Error('Telegram no da el archivo')
+  const r = await net.fetch(`https://api.telegram.org/file/bot${g.token}/${f.file_path}`, { signal: AbortSignal.timeout(120_000) })
+  if (!r.ok) throw new Error(`Telegram ha contestado ${r.status}`)
+  return new Uint8Array(await r.arrayBuffer())
+}
+
+/** Quita el primero de la cola: hecho, o perdido sin remedio. */
+function siguiente(): void {
+  cola.mensajes.shift()
+  escribirCola()
+  poner({})
+}
+
+/** Pasa a nodos los mensajes en cola, en orden. El que no puede hacerse ahora (sin red, sin Claude) se queda, y los de detrás esperan con él. */
 async function procesar(): Promise<void> {
   if (procesando || !opciones) return
   procesando = true
   try {
     while (cola.mensajes.length > 0) {
       const m = cola.mensajes[0]
+      if (m.voz && !m.dicho) {
+        let audio: Uint8Array
+        try {
+          audio = await bajarAudio(m.voz)
+        } catch (e) {
+          return esperar('no se ha podido bajar el audio', e)
+        }
+        let dicho = ''
+        try {
+          dicho = await transcribir(await audioAWav(audio), await prepararModelo())
+        } catch (e) {
+          console.error('[telegram] audio sin pasar a texto', e)
+          mandarTelegram('No he podido pasar ese audio a texto.')
+          siguiente()
+          continue
+        }
+        if (!dicho) {
+          mandarTelegram('En ese audio no se oye nada.')
+          siguiente()
+          continue
+        }
+        m.texto = dicho
+        m.dicho = true
+        escribirCola()
+      }
+      if (m.dicho) {
+        // Como las notas de voz de la app: «Recordatorio…» delante, y la fecha mejor de lo dicho que del resumen.
+        const recordatorio = leerRecordatorio(m.texto)
+        const dicho = recordatorio ?? m.texto
+        let nota = recortarNota(dicho)
+        if (opciones.usarClaude()) {
+          try {
+            nota = await resumir(dicho, opciones.carpetaClaude)
+          } catch (e) {
+            return esperar('no se ha podido resumir el audio', e)
+          }
+        }
+        const fecha = new Date(m.fecha)
+        try {
+          opciones.guardar(nota, fecha, recordatorio === null ? undefined : { evento: buscarAviso(dicho, fecha) ?? buscarAviso(nota, fecha) })
+        } catch (e) {
+          console.error('[telegram] audio no guardado', e)
+        }
+        siguiente()
+        continue
+      }
       const { delante, cuerpo } = partirMensaje(m.texto)
       let texto = m.texto
       if (cuerpo.length > MAX_TEXTO) {
@@ -142,9 +229,7 @@ async function procesar(): Promise<void> {
           try {
             texto = delante + (await acortar(cuerpo, opciones.carpetaClaude))
           } catch (e) {
-            console.error('[telegram] no se ha podido acortar', e)
-            if (!reintento) reintento = setTimeout(() => ((reintento = null), void procesar()), REINTENTO_CLAUDE_MS)
-            return poner({})
+            return esperar('no se ha podido acortar', e)
           }
         } else texto = delante + recortarNota(cuerpo)
       }
@@ -154,9 +239,7 @@ async function procesar(): Promise<void> {
         // Lo que el almacén no acepta (vacío, por ejemplo) no se reintenta: se queda en el chat.
         console.error('[telegram] mensaje no guardado', e)
       }
-      cola.mensajes.shift()
-      escribirCola()
-      poner({})
+      siguiente()
     }
   } finally {
     procesando = false
@@ -165,7 +248,7 @@ async function procesar(): Promise<void> {
 
 interface Update {
   update_id: number
-  message?: { message_id: number; date: number; text?: string; chat: { id: number; type: string } }
+  message?: { message_id: number; date: number; text?: string; voice?: { file_id: string }; audio?: { file_id: string }; chat: { id: number; type: string } }
 }
 
 /** Pregunta a Telegram sin parar mientras siga conectado con esta generación. */
@@ -190,8 +273,12 @@ async function bucle(gen: number): Promise<void> {
         }
         if (m.chat.id !== guardado.chat) continue
         const texto = (m.text ?? '').trim()
+        const voz = (m.voice ?? m.audio)?.file_id
+        if (voz) cola.mensajes.push({ texto: '', voz, fecha: m.date * 1000 })
         // «/start» y demás órdenes del bot no son nodos.
-        if (texto && !texto.startsWith('/')) cola.mensajes.push({ texto, fecha: m.date * 1000 })
+        else if (texto) {
+          if (!texto.startsWith('/')) cola.mensajes.push({ texto, fecha: m.date * 1000 })
+        } else mandarTelegram('Solo entiendo texto y audios.')
       }
       if (updates.length > 0) escribirCola()
       poner({ fase: guardado.chat === null ? 'esperando' : 'conectado', mensaje: null })

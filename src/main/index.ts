@@ -173,8 +173,9 @@ if (!app.requestSingleInstanceLock()) {
     iniciarTelegram({
       raiz: datos,
       carpetaClaude,
-      guardar: (texto, fecha) => {
-        almacen.guardar(texto, fecha)
+      guardar: (texto, fecha, recordatorio) => {
+        if (recordatorio) almacen.guardarVoz(texto, fecha, recordatorio)
+        else almacen.guardar(texto, fecha)
         for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('galaxia:cambio')
         trasGuardar()
       },

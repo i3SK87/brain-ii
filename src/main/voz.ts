@@ -17,7 +17,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { limpiarTranscripcion, recortarNota, type EstadoVoz } from '@shared/voz'
+import { MUESTREO, aWav, limpiarTranscripcion, recortarNota, type EstadoVoz } from '@shared/voz'
 import { buscarAviso, textoAviso } from '@shared/avisos'
 import { leerRecordatorio, opcionesAviso, type Antes } from '@shared/recordatorios'
 import type { Idea } from '@shared/tipos'
@@ -223,6 +223,39 @@ async function bajarModelo(carpeta: string, ruta: string): Promise<string> {
     rmSync(parte, { force: true })
     enviar('voz:descarga', null)
     throw new Error(`No se ha podido bajar el modelo de voz: ${e instanceof Error ? e.message : String(e)}`)
+  }
+}
+
+/**
+ * Un audio de fuera (los de Telegram son Ogg Opus, que Whisper no lee) en WAV
+ * de 16 kHz y un canal: lo decodifica Chromium en una página en blanco,
+ * escondida y aislada, que se cierra al acabar.
+ */
+export async function audioAWav(audio: Uint8Array): Promise<Uint8Array> {
+  const v = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } })
+  try {
+    await v.loadURL('about:blank')
+    const b64 = Buffer.from(audio).toString('base64')
+    const salida = (await v.webContents.executeJavaScript(`(async () => {
+      const bytes = Uint8Array.from(atob(${JSON.stringify(b64)}), (c) => c.charCodeAt(0))
+      const leido = await new OfflineAudioContext(1, 1, ${MUESTREO}).decodeAudioData(bytes.buffer)
+      const ctx = new OfflineAudioContext(1, Math.max(1, Math.ceil(leido.duration * ${MUESTREO})), ${MUESTREO})
+      const fuente = ctx.createBufferSource()
+      fuente.buffer = leido
+      fuente.connect(ctx.destination)
+      fuente.start()
+      const f = (await ctx.startRendering()).getChannelData(0)
+      const pcm = new Int16Array(f.length)
+      for (let i = 0; i < f.length; i++) pcm[i] = Math.round(Math.max(-1, Math.min(1, f[i])) * 32767)
+      const u8 = new Uint8Array(pcm.buffer)
+      let s = ''
+      for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768))
+      return btoa(s)
+    })()`)) as string
+    const pcm = new Uint8Array(Buffer.from(salida, 'base64'))
+    return aWav([new Int16Array(pcm.buffer, 0, pcm.length >> 1)])
+  } finally {
+    v.destroy()
   }
 }
 

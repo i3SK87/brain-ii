@@ -54,7 +54,9 @@ BRAIN II no tiene servidor: los nodos se guardan en tu equipo, en
   queda en tu cuenta hasta que lo borres tú.
 - **Telegram**, solo si conectas un bot tuyo (su token sale de @BotFather): BRAIN II
   le pregunta a Telegram por los mensajes nuevos y cada mensaje de texto de tu
-  chat es un nodo, también con «#Tema#» y «Recordatorio…». Solo vale el chat
+  chat es un nodo, también con «#Tema#» y «Recordatorio…». Los audios se pasan a
+  texto en el PC con Whisper y Claude los resume, como las notas de voz; el audio
+  no se guarda. Si no entiende un audio, o le mandas otra cosa, te lo dice en el chat. Solo vale el chat
   que le escribe primero tras conectar. Si pasa de 140 caracteres, Claude lo
   reescribe en 140; si no puede en ese momento, el mensaje espera y se
   reintenta. Los mensajes entran con BRAIN II abierta; con el PC apagado,
