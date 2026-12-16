@@ -1,3 +1,4 @@
+import { Icono } from './Iconos'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Galaxia, Sintesis } from '@shared/tipos'
@@ -303,27 +304,30 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
           </>
         ) : (
           <>
-            <button type="button" className={confirmar ? 'enlace peligro' : 'enlace'} onClick={() => void borrar()}>
-              {confirmar ? '¿Seguro? Pulsa otra vez' : 'Borrar'}
+            <button type="button" className={confirmar ? 'enlace icono peligro' : 'enlace icono'} title={confirmar ? 'Pulsa otra vez para borrarlo' : 'Borrar'} aria-label={confirmar ? '¿Seguro? Pulsa otra vez para borrar' : 'Borrar'} onClick={() => void borrar()}>
+              {confirmar && <span>¿Seguro?</span>}
+              <Icono que="borrar" />
             </button>
             {usarClaude && (
-              <button type="button" className="enlace" disabled={rehaciendo} onClick={() => void rehacer()}>
-                {rehaciendo ? 'Rehaciendo…' : 'Rehacer'}
+              <button type="button" className="enlace icono" disabled={rehaciendo} title={rehaciendo ? 'Rehaciendo…' : 'Rehacer'} aria-label={rehaciendo ? 'Rehaciendo…' : 'Rehacer'} onClick={() => void rehacer()}>
+                <Icono que="rehacer" />
               </button>
             )}
-            <button type="button" className="enlace" onClick={() => void copiar()}>
-              {copiada ? 'Copiado' : 'Copiar'}
+            <button type="button" className="enlace icono" title={copiada ? 'Copiado' : 'Copiar'} aria-label={copiada ? 'Copiado' : 'Copiar'} onClick={() => void copiar()}>
+              <Icono que={copiada ? 'copiado' : 'copiar'} />
             </button>
             <button
               type="button"
-              className="enlace"
+              className="enlace icono"
+              title="Editar"
+              aria-label="Editar"
               onClick={() => {
                 setTitulo(sintesis.titulo)
                 setTexto(sintesis.texto)
                 setEditando(true)
               }}
             >
-              Editar
+              <Icono que="editar" />
             </button>
           </>
         )}

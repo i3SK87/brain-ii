@@ -57,6 +57,8 @@ body { margin: 0; background: var(--fondo); color: var(--texto); font-family: va
 .enlace { font: 400 12px var(--mono); color: var(--apagado); background: none; border: 0; cursor: pointer; height: 36px; padding: 0 8px; white-space: nowrap; }
 .enlace:hover { color: var(--texto); }
 .enlace.peligro { color: var(--aviso); }
+.enlace.icono { display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; }
+.enlace.icono:disabled { opacity: .4; cursor: default; }
 .boton:focus-visible, .enlace:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
 
 .atajo { position: absolute; left: 24px; bottom: 22px; display: flex; align-items: center; gap: 10px; font: 400 12px var(--mono); color: var(--apagado); }
