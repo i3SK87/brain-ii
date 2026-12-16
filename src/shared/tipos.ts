@@ -80,6 +80,8 @@ export interface Sintesis {
   app?: boolean
   /** Su proyecto, si se pulsó «Desarrollar»: la carpeta, desde cuándo y, si se dio por terminado, cuándo (ISO, 16/12). */
   proyecto?: { carpeta: string; desde: string; terminado?: string }
+  /** Plegado (16/12): sus nodos no se dibujan en el lienzo, solo en su menú. Es solo vista; lo elige él. */
+  plegada?: boolean
   /**
    * Alguna de sus notas se ha borrado o editado desde que se hizo: se rehace
    * sola con las de ahora (15/12, él: «los hexágonos no son sagrados»). Es

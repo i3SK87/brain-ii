@@ -566,8 +566,10 @@ async function main(): Promise<void> {
         ],
         temas: [{ id: 't', nombre: 'Cocina', color: '#f0a070', subtemas: [{ id: 'a', nombre: 'Panadería' }, { id: 'b', nombre: 'Compra' }, { id: 'c', nombre: 'Cena' }] }, t2],
         hilos: [h('a1', 'a2'), h('a2', 'a3'), h('a3', 'h1'), h('b1', 'b2'), h('c1', 'c2')].map((x) => ({ ...x, motivo: 'm' })),
-        sintesis: [{ id: 'N', titulo: 'Pan', texto: '', fecha: '2026-12-01T00:00:00Z', de: ['a1', 'a2', 'a3', 'h1'], auto: true }]
+        sintesis: [{ id: 'N', titulo: 'Pan', texto: '', fecha: '2026-12-01T00:00:00Z', de: ['a1', 'a2', 'a3', 'h1'], auto: true, plegada: true }]
       }
+      // Sin plegar, se ve desplegado: nada plegado y su rama sigue.
+      igual(nexosPlegados({ ...g, sintesis: [{ ...g.sintesis![0], plegada: undefined }] }), [])
       // Vive en Cocina (3 de sus 4 nodos), aunque uno sea de Compras.
       igual(nexosPlegados(g), [{ id: 'N', casa: 't', notas: ['a1', 'a2', 'a3', 'h1'] }])
       const e = escena({ galaxia: g, reloj: { t: 0, giro: 0, fases: {}, abiertos: {} } as Reloj, foco: null, camara: CAMARA_NORMAL, llegadas: {} })
@@ -587,7 +589,7 @@ async function main(): Promise<void> {
       const l = e.lineas.filter((x) => x.idea === 'h1')
       igual(l.map((x) => [Math.round(x.x2), Math.round(x.y2)]), [[Math.round(n.x), Math.round(n.y)]])
       // Una nota cae en un solo nexo: el más antiguo. Los nexos de nexos no pliegan nada.
-      const dos: Galaxia = { ...g, sintesis: [...g.sintesis!, { id: 'M', titulo: 'Otro', texto: '', fecha: '2026-12-02T00:00:00Z', de: ['a3', 'b1', 'b2'] }, { id: 'C', titulo: 'Arriba', texto: '', fecha: '2026-12-03T00:00:00Z', de: ['c1'], uniones: ['N', 'M'] }] }
+      const dos: Galaxia = { ...g, sintesis: [...g.sintesis!, { id: 'M', titulo: 'Otro', texto: '', fecha: '2026-12-02T00:00:00Z', de: ['a3', 'b1', 'b2'], plegada: true }, { id: 'C', titulo: 'Arriba', texto: '', fecha: '2026-12-03T00:00:00Z', de: ['c1'], uniones: ['N', 'M'] }] }
       igual(nexosPlegados(dos).map((x) => [x.id, x.notas]), [['N', ['a1', 'a2', 'a3', 'h1']], ['M', ['b1', 'b2']]])
     })
     await prueba('de cerca no se abre nada: solo se acerca (15/12)', () => {
@@ -1393,6 +1395,12 @@ async function red(): Promise<void> {
     igual(sintesisDeArchivo(terminada.id, sintesisAArchivo(terminada)), terminada, 'terminado: el archivo va y vuelve igual')
     igual(new Almacen(join(carpeta, 'appception')).galaxia().sintesis!.find((s) => s.id === vieja.id)!.proyecto?.terminado, '2026-12-16T20:00:00.000Z')
     igual(a.rehacerSintesis(vieja.id, 'Diario de cafés', 'Plan otra vez', undefined, false).proyecto?.terminado, '2026-12-16T20:00:00.000Z', 'rehecho, sigue terminado')
+    igual(terminada.plegada, true, 'concluido, se pliega solo')
+    igual(sintesisDeArchivo(terminada.id, sintesisAArchivo(terminada))?.plegada, true, 'plegada: va y vuelve en el archivo')
+    igual(a.plegarNexo(vieja.id, false).plegada, undefined, 'se despliega a mano')
+    igual(a.plegarNexo(vieja.id, true).plegada, true, 'y se vuelve a plegar')
+    igual(a.terminarProyecto(vieja.id, false).plegada, undefined, 'reanudado, se despliega')
+    a.terminarProyecto(vieja.id, true)
     igual(a.terminarProyecto(vieja.id, false).proyecto, { carpeta: 'C:\\Users\\yo\\Projects\\diario-de-cafes', desde: '2026-12-15T10:00:00.000Z' }, 'reabierto')
     a.quitarProyecto(vieja.id)
     igual(a.galaxia().sintesis!.find((s) => s.id === vieja.id)!.proyecto, undefined)

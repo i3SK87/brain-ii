@@ -454,6 +454,18 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
           </>
         ) : (
           <>
+            {/* Plegar sus nodos en el hexágono o desplegarlos en el lienzo (16/12): lo elige él, nexo a nexo. */}
+            {!sintesis.uniones && (
+              <button
+                type="button"
+                className="enlace icono"
+                title={sintesis.plegada ? 'Desplegar sus nodos en el lienzo' : 'Plegar sus nodos en el hexágono'}
+                aria-label={sintesis.plegada ? 'Desplegar sus nodos' : 'Plegar sus nodos'}
+                onClick={() => void hacer(() => window.brain.red.plegarNexo(sintesis.id, !sintesis.plegada))}
+              >
+                <Icono que={sintesis.plegada ? 'desplegar' : 'plegar'} />
+              </button>
+            )}
             <button type="button" className={confirmar ? 'enlace icono peligro' : 'enlace icono'} title={confirmar ? 'Pulsa otra vez para borrarlo' : 'Borrar'} aria-label={confirmar ? '¿Seguro? Pulsa otra vez para borrar' : 'Borrar'} onClick={() => void borrar()}>
               {confirmar && <span>¿Seguro?</span>}
               <Icono que="borrar" />

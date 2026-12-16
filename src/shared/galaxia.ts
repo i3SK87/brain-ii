@@ -443,7 +443,8 @@ export function nexosPlegados(galaxia: Galaxia): NexoPlegado[] {
   const ideas = new Map(galaxia.ideas.map((i) => [i.id, i]))
   const cogidas = new Set<string>()
   const fuera: NexoPlegado[] = []
-  const lista = (galaxia.sintesis ?? []).filter((s) => !s.uniones).sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.id < b.id ? -1 : 1))
+  // Solo los que él ha plegado (16/12: «elegir yo»): los demás se ven desplegados, con sus nodos.
+  const lista = (galaxia.sintesis ?? []).filter((s) => !s.uniones && s.plegada).sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.id < b.id ? -1 : 1))
   for (const s of lista) {
     const notas = [...new Set(s.de)].filter((id) => !cogidas.has(id) && !!ideas.get(id)?.temas.some((t) => orden.has(t)))
     if (notas.length === 0) continue

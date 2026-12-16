@@ -151,6 +151,7 @@ export function sintesisAArchivo(s: Sintesis): string {
     (s.app !== undefined ? `app: ${s.app ? 'sí' : 'no'}\n` : '') +
     (s.proyecto ? `proyecto: ${s.proyecto.carpeta}\nproyecto-desde: ${s.proyecto.desde}\n${s.proyecto.terminado ? `proyecto-terminado: ${s.proyecto.terminado}\n` : ''}` : '') +
     (s.desfasada ? `desfasada: ${s.desfasada}\n` : '') +
+    (s.plegada ? 'plegada: sí\n' : '') +
     (s.uniones?.length ? `uniones: ${s.uniones.join(', ')}\n` : '')
   return `---\nfecha: ${s.fecha}\ntitulo: ${s.titulo.replace(/\n/g, ' ')}\nde: ${s.de.join(', ')}\n${marcas}---\n${s.texto}\n`
 }
@@ -174,6 +175,7 @@ export function sintesisDeArchivo(id: string, contenido: string): Sintesis | nul
     if (clave === 'proyecto-desde' && !Number.isNaN(Date.parse(valor))) s.proyecto = { ...s.proyecto, carpeta: s.proyecto?.carpeta ?? '', desde: valor }
     if (clave === 'proyecto-terminado' && !Number.isNaN(Date.parse(valor))) s.proyecto = { carpeta: s.proyecto?.carpeta ?? '', desde: s.proyecto?.desde ?? new Date(0).toISOString(), terminado: valor }
     if (clave === 'desfasada' && !Number.isNaN(Date.parse(valor))) s.desfasada = valor
+    if (clave === 'plegada' && valor === 'sí') s.plegada = true
     if (clave === 'uniones') {
       const u = valor.split(',').map((x) => x.trim()).filter((x) => /^[\w-]+$/.test(x))
       if (u.length >= 2) s.uniones = u
@@ -661,7 +663,19 @@ export class Almacen {
     const s = this.sintesis.get(id)
     if (!s?.proyecto) throw new Error('Este nexo no tiene proyecto.')
     const proyecto = { carpeta: s.proyecto.carpeta, desde: s.proyecto.desde, ...(terminado ? { terminado: ahora.toISOString() } : {}) }
-    const nueva: Sintesis = { ...s, proyecto }
+    // Concluido, se pliega solo; reanudado, se despliega: lo que está vivo se ve (16/12).
+    const nueva: Sintesis = { ...s, proyecto, plegada: terminado }
+    if (!terminado) delete nueva.plegada
+    this.escribirSintesis(nueva)
+    return structuredClone(nueva)
+  }
+
+  /** Plegar sus nodos en el hexágono o desplegarlos en el lienzo (16/12): solo cambia la vista. */
+  plegarNexo(id: string, plegada: boolean): Sintesis {
+    const s = this.sintesis.get(id)
+    if (!s) throw new Error('Ese nexo ya no existe.')
+    const nueva: Sintesis = { ...s, plegada }
+    if (!plegada) delete nueva.plegada
     this.escribirSintesis(nueva)
     return structuredClone(nueva)
   }

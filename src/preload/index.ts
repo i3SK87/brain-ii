@@ -44,6 +44,8 @@ const api = {
     carpetaProyecto: (id: string) => llamar<string>('red:carpetaProyecto', id),
     desarrollar: (id: string, carpeta: string) => llamar<void>('red:desarrollar', id, carpeta),
     abrirProyecto: (id: string) => llamar<void>('red:abrirProyecto', id),
+    /** Plegar sus nodos en el hexágono (o desplegarlos, con false). */
+    plegarNexo: (id: string, plegada: boolean) => llamar<void>('red:plegarNexo', id, plegada),
     /** Dar su desarrollo por terminado (o reabrirlo, con false). */
     terminarProyecto: (id: string, terminado: boolean) => llamar<void>('red:terminarProyecto', id, terminado)
   },

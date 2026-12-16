@@ -765,6 +765,11 @@ export function registrarIpc(
       throw new Error(`La carpeta está creada, pero no he podido abrir Claude Code: ${e instanceof Error ? e.message : String(e)}`)
     }
   })
+  // Plegar o desplegar los nodos de un nexo (16/12).
+  manejar('red:plegarNexo', (id: string, plegada: boolean) => {
+    almacen.plegarNexo(unionDe(id).id, !!plegada)
+    cambio()
+  })
   // Dar por terminado un desarrollo, o reabrirlo (16/12).
   manejar('red:terminarProyecto', (id: string, terminado: boolean) => {
     almacen.terminarProyecto(unionDe(id).id, !!terminado)
