@@ -105,16 +105,20 @@ const HILOS_VISIBLES = 4
 export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, enLista, grupo, red }: Props): React.JSX.Element | null {
   /** Enseñar todos los hilos, no solo los primeros. */
   const [todos, setTodos] = useState(false)
-  /** El lector de la tarjeta de una categoría (16/12, él): el nodo que se lee, o la lista. */
+  /** La tarjeta de una categoría enseña sus nodos enteros, uno a uno, desde el primero (16/12, él); la lista, con ☰. */
   const [leyendo, setLeyendo] = useState<string | null>(null)
+  const [verLista, setVerLista] = useState(false)
   const listaGrupo = grupo ? [...grupo.nodos.map((n) => ({ ...n, seccion: null as string | null })), ...grupo.secciones.flatMap((x) => x.nodos.map((n) => ({ ...n, seccion: x.nombre })))] : []
-  const enLector = !idea && leyendo ? listaGrupo.findIndex((n) => n.id === leyendo) : -1
+  const enLector = idea || verLista || listaGrupo.length === 0 ? -1 : Math.max(0, listaGrupo.findIndex((n) => n.id === leyendo))
   const moverLector = (paso: number): void => {
     if (enLector < 0 || listaGrupo.length < 2) return
     setLeyendo(listaGrupo[(enLector + paso + listaGrupo.length) % listaGrupo.length].id)
   }
-  // Otra categoría o subcategoría: vuelve a la lista.
-  useEffect(() => setLeyendo(null), [grupo?.nombre])
+  // Otra categoría o subcategoría: desde su primer nodo.
+  useEffect(() => {
+    setLeyendo(null)
+    setVerLista(false)
+  }, [grupo?.nombre])
   // Leyendo, ← y → pasan de nodo y Esc vuelve a la lista (antes que los atajos de la red).
   useEffect(() => {
     if (enLector < 0) return
@@ -124,7 +128,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
       if (e.ctrlKey || e.altKey || e.metaKey) return
       if (e.key === 'ArrowLeft') moverLector(-1)
       else if (e.key === 'ArrowRight') moverLector(1)
-      else if (e.key === 'Escape') setLeyendo(null)
+      else if (e.key === 'Escape') setVerLista(true)
       else return
       e.preventDefault()
       e.stopPropagation()
@@ -173,7 +177,14 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
       const fila = (n: NodoDeGrupo): React.JSX.Element => (
         <div className={n.hecha ? 'hilo hecha' : 'hilo'} key={n.id}>
           <i style={{ background: grupo.color }} />
-          <button type="button" className="ir" onClick={() => setLeyendo(n.id)} onMouseEnter={() => alEncender?.(n.id)} onMouseLeave={() => alEncender?.(null)} onFocus={() => alEncender?.(n.id)} onBlur={() => alEncender?.(null)}>
+          <button
+            type="button"
+            className="ir"
+            onClick={() => {
+              setLeyendo(n.id)
+              setVerLista(false)
+            }}
+            onMouseEnter={() => alEncender?.(n.id)} onMouseLeave={() => alEncender?.(null)} onFocus={() => alEncender?.(n.id)} onBlur={() => alEncender?.(null)}>
             <span className="t">{n.texto}</span>
           </button>
         </div>
@@ -183,7 +194,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
         return (
           <div className="tarjeta grupo lector" role="region" aria-label={`Leyendo ${n.texto}, de ${grupo.nombre}`} onMouseEnter={() => alEncender?.(n.id)} onMouseLeave={() => alEncender?.(null)}>
             <div className="cabeza-grupo">
-              <button type="button" className="flecha volver" aria-label="Volver a la lista (Esc)" title="Volver a la lista (Esc)" onClick={() => setLeyendo(null)}>
+              <button type="button" className="flecha volver" aria-label="Ver la lista (Esc)" title="Ver la lista (Esc)" onClick={() => setVerLista(true)}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                   <path d="M4 6h16M4 12h16M4 18h16" />
                 </svg>
