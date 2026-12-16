@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { EstadoCalendario } from '@shared/tipos'
+import type { EstadoCalendario, EstadoTelegram } from '@shared/tipos'
 import { usarAtajo } from './Atajo'
 import { SeccionModelos, SeccionUso } from './Uso'
 
@@ -78,6 +78,98 @@ function SeccionCalendario(): React.JSX.Element | null {
         </>
       )}
       {estado.fase === 'desconectado' && estado.mensaje && <div className="nota aviso">{estado.mensaje}</div>}
+    </section>
+  )
+}
+
+/**
+ * Nodos desde Telegram: pegar el token de un bot propio y vincular el chat
+ * escribiéndole. Lo largo lo acorta Claude.
+ */
+function SeccionTelegram(): React.JSX.Element | null {
+  const [estado, setEstado] = useState<EstadoTelegram | null>(null)
+  const [token, setToken] = useState('')
+
+  useEffect(() => {
+    const dejar = window.brain.telegram.alCambiar(setEstado)
+    window.brain.telegram.estado().then(setEstado, () => undefined)
+    return dejar
+  }, [])
+
+  if (!estado) return null
+  const t = window.brain.telegram
+  const conectar = (): void => {
+    if (!token.trim()) return
+    void t.conectar(token).then((e) => {
+      setEstado(e)
+      if (e.fase !== 'desconectado') setToken('')
+    })
+  }
+  const esperando = estado.pendientes > 0 ? ` · ${estado.pendientes} por acortar` : ''
+  const desconectar = (
+    <button type="button" className="boton-sec" onClick={() => void t.desconectar().then(setEstado)}>
+      Desconectar
+    </button>
+  )
+
+  return (
+    <section>
+      <h3>Telegram</h3>
+      {(estado.fase === 'desconectado' || estado.fase === 'conectando') && (
+        <>
+          <div className="fila">
+            <input
+              type="password"
+              className="token"
+              placeholder="Token del bot"
+              aria-label="Token del bot de Telegram"
+              value={token}
+              disabled={estado.fase === 'conectando'}
+              onChange={(e) => setToken(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && conectar()}
+            />
+            <button type="button" className="boton-sec" disabled={estado.fase === 'conectando' || !token.trim()} onClick={conectar}>
+              {estado.fase === 'conectando' ? 'Conectando…' : 'Conectar'}
+            </button>
+          </div>
+          <div className="nota">Escribe nodos desde el móvil. Crea un bot con @BotFather en Telegram y pega aquí su token.</div>
+        </>
+      )}
+      {estado.fase === 'esperando' && (
+        <>
+          <div className="fila">
+            <span className="estado-claude">
+              <i style={{ background: 'var(--aviso)' }} />
+              Escribe a @{estado.bot} para vincularlo
+            </span>
+            {desconectar}
+          </div>
+          <div className="nota">Solo valdrá el chat que le escriba primero.</div>
+        </>
+      )}
+      {estado.fase === 'conectado' && (
+        <>
+          <div className="fila">
+            <span className="estado-claude">
+              <i style={{ background: '#6fd08c' }} />
+              Conectado · @{estado.bot}
+              {esperando}
+            </span>
+            {desconectar}
+          </div>
+          <div className="nota">Cada mensaje es un nodo. Si pasa de 140 caracteres, Claude lo acorta.</div>
+        </>
+      )}
+      {estado.fase === 'error' && (
+        <div className="fila">
+          <span className="estado-claude">
+            <i style={{ background: 'var(--aviso)' }} />
+            @{estado.bot} sin conexión
+          </span>
+          {desconectar}
+        </div>
+      )}
+      {estado.mensaje && <div className="nota aviso">{estado.mensaje}</div>}
     </section>
   )
 }
@@ -234,6 +326,7 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Pro
         </div>
       </section>
       <SeccionCalendario />
+      <SeccionTelegram />
       {error && <div className="nota aviso">{error}</div>}
     </div>
   )

@@ -193,6 +193,17 @@ export interface EstadoCalendario {
   enlace: string | null
 }
 
+/** Los nodos que llegan desde Telegram, por un bot propio. */
+export interface EstadoTelegram {
+  /** «esperando»: el token vale, falta el primer mensaje que vincula el chat. */
+  fase: 'desconectado' | 'conectando' | 'esperando' | 'conectado' | 'error'
+  /** El nombre del bot, sin @. */
+  bot: string | null
+  /** Mensajes recibidos que aún no son nodos (Claude no ha podido acortarlos). */
+  pendientes: number
+  mensaje: string | null
+}
+
 /** Los modelos de Claude que se pueden elegir, por su alias en Claude Code. */
 export type Modelo = 'haiku' | 'sonnet' | 'opus' | 'fable'
 /** Para qué: ordenar (clasificar, títulos, parecidas, hilos, ver si es app) o pensar (ideas nuevas, uniones, notas de voz). */

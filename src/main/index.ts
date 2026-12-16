@@ -9,6 +9,7 @@ import { atajoVoz, cerrarVoz, crearVoz } from './voz'
 import { AlmacenAjustes } from './ajustes'
 import { iniciarAvisos } from './avisos'
 import { iniciarCalendario, pedirSincronizacion } from './calendario'
+import { cerrarTelegram, iniciarTelegram } from './telegram'
 import { menuDeTexto, prepararCorrector } from './ortografia'
 import { aTexto } from '@shared/atajos'
 import { arrancarConElSistema } from './arranque'
@@ -169,6 +170,19 @@ if (!app.requestSingleInstanceLock()) {
       },
       usarClaude: () => ajustes.get().usarClaude
     })
+    iniciarTelegram({
+      raiz: datos,
+      carpetaClaude,
+      guardar: (texto, fecha) => {
+        almacen.guardar(texto, fecha)
+        for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('galaxia:cambio')
+        trasGuardar()
+      },
+      usarClaude: () => ajustes.get().usarClaude,
+      avisar: (e) => {
+        for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('telegram:cambio', e)
+      }
+    })
     fijarPrincipal(() => ventana)
     const { atajo, atajoVoz: deVoz } = ajustes.get()
     if (!atajoNota.poner(atajo)) console.error(`[atajo] ${atajo} lo tiene otro programa`)
@@ -208,6 +222,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('will-quit', () => {
     cerrarVoz()
+    cerrarTelegram()
     cerrarCaptura()
   })
 }

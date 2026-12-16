@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { EnPapelera, Esfuerzo, EstadoActualizacion, EstadoCalendario, EstadoClasificar, Galaxia, Idea, Modelo, Propuesta, Sintesis, Tarea, Uso } from '@shared/tipos'
+import type { EnPapelera, Esfuerzo, EstadoActualizacion, EstadoCalendario, EstadoClasificar, EstadoTelegram, Galaxia, Idea, Modelo, Propuesta, Sintesis, Tarea, Uso } from '@shared/tipos'
 import type { EstadoVoz } from '@shared/voz'
 
 type CualAtajo = 'nota' | 'voz' | 'seguir'
@@ -145,6 +145,13 @@ const api = {
     sincronizar: () => llamar<EstadoCalendario>('calendario:sincronizar'),
     desconectar: () => llamar<EstadoCalendario>('calendario:desconectar'),
     alCambiar: (fn: (e: EstadoCalendario) => void) => escuchar('calendario:cambio', fn)
+  },
+  /** Nodos desde Telegram, por un bot propio. */
+  telegram: {
+    estado: () => llamar<EstadoTelegram>('telegram:estado'),
+    conectar: (token: string) => llamar<EstadoTelegram>('telegram:conectar', token),
+    desconectar: () => llamar<EstadoTelegram>('telegram:desconectar'),
+    alCambiar: (fn: (e: EstadoTelegram) => void) => escuchar('telegram:cambio', fn)
   },
   actualizacion: {
     estado: () => llamar<EstadoActualizacion>('actualizacion:estado'),

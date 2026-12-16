@@ -17,7 +17,8 @@ import { avisoDeNovedades } from '../src/shared/novedades'
 import { permisoConcedido } from '../src/main/permisos'
 import { SEGUIR_POR_DEFECTO, aAcelerador, aAtajoCuadro, aTexto, esAtajo } from '../src/shared/atajos'
 import { aWav, haySonido, limpiarTranscripcion, recortarNota, vigilarSilencio } from '../src/shared/voz'
-import { interpretarNota, promptAcortar, promptResumen, resumir } from '../src/main/resumir'
+import { acortar, interpretarNota, promptAcortar, promptResumen, resumir } from '../src/main/resumir'
+import { partirMensaje } from '../src/shared/telegram'
 import type { Galaxia, Hilo, Idea, Sintesis } from '../src/shared/tipos'
 import { esEnlaceWeb, sinHechas, trozosConEnlaces } from '../src/shared/vista'
 import { buscarAviso, textoAviso } from '../src/shared/avisos'
@@ -284,6 +285,25 @@ async function main(): Promise<void> {
     const terca: Lanzador = async () => JSON.stringify({ is_error: false, structured_output: { nota: larga } })
     const r = await resumir('lo que sea', carpeta, terca, 'claude.exe')
     cierto(r.length <= 140, `se pasa: ${r.length}`)
+  })
+  await prueba('Telegram: «#Tema#» y «Recordatorio» no cuentan para los 140', () => {
+    igual(partirMensaje('  Comprar café de Brasil '), { delante: '', cuerpo: 'Comprar café de Brasil' })
+    igual(partirMensaje('#Cocina/Pan# Probar masa madre'), { delante: '#Cocina/Pan# ', cuerpo: 'Probar masa madre' })
+    igual(partirMensaje('Recordatorio, dentista el martes a las 10'), { delante: 'Recordatorio ', cuerpo: 'Dentista el martes a las 10' })
+  })
+  await prueba('Telegram: un mensaje largo lo acorta Claude, con otra vuelta si se pasa', async () => {
+    const larga = 'Una idea escrita en el móvil que no cabe '.repeat(5).trim()
+    const entradas: string[] = []
+    const respuestas = [larga, 'Una idea del móvil, ya acortada']
+    const falso: Lanzador = async (_exe, _args, e) => {
+      entradas.push(e)
+      return JSON.stringify({ is_error: false, structured_output: { nota: respuestas[entradas.length - 1] } })
+    }
+    igual(await acortar(larga, carpeta, falso, 'claude.exe'), 'Una idea del móvil, ya acortada')
+    igual(entradas, [promptAcortar(larga), promptAcortar(larga)], 'no le pide acortarla:')
+    const terca: Lanzador = async () => JSON.stringify({ is_error: false, structured_output: { nota: larga } })
+    cierto((await acortar(larga, carpeta, terca, 'claude.exe')).length <= 140, 'se pasa')
+    await lanza(() => acortar(larga, carpeta, async () => { throw new Error('sin red') }, 'claude.exe'), /sin red/)
   })
 
   console.log('Atajos')

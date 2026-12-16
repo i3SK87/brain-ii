@@ -51,6 +51,14 @@ BRAIN II no tiene servidor: los nodos se guardan en tu equipo, en
   cuándo, con los avisos que les hayas puesto, y nada más. El permiso se guarda
   cifrado con tu usuario de Windows. Al desconectar, BRAIN II lo revoca; el calendario «BRAIN II» se
   queda en tu cuenta hasta que lo borres tú.
+- **Telegram**, solo si conectas un bot tuyo (su token sale de @BotFather): BRAIN II
+  le pregunta a Telegram por los mensajes nuevos y cada mensaje de texto de tu
+  chat es un nodo, también con «#Tema#» y «Recordatorio…». Solo vale el chat
+  que le escribe primero tras conectar. Si pasa de 140 caracteres, Claude lo
+  reescribe en 140; si no puede en ese momento, el mensaje espera y se
+  reintenta. Los mensajes entran con BRAIN II abierta; con el PC apagado,
+  Telegram los guarda unas 24 horas. El token se guarda cifrado con tu usuario
+  de Windows.
 - Ninguno de estos datos se comparte con nadie más.
 
 ## Desarrollo

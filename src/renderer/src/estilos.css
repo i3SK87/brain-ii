@@ -241,6 +241,9 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .ajustes .cambiar:hover, .ajustes .grabar:hover kbd { color: var(--texto); }
 .ajustes .boton-sec { flex: none; white-space: nowrap; height: 28px; padding: 0 10px; background: none; border: 1px solid var(--borde); border-radius: 7px; color: var(--texto); font: 400 11px var(--mono); cursor: pointer; }
 .ajustes .boton-sec:hover { border-color: #4a4a52; }
+.ajustes .boton-sec:disabled { opacity: 0.5; cursor: default; }
+.ajustes input.token { flex: 1; min-width: 0; height: 28px; padding: 0 9px; background: none; border: 1px solid var(--borde); border-radius: 7px; color: var(--texto); font: 400 11px var(--mono); outline: none; }
+.ajustes input.token:focus { border-color: #4a4a52; }
 
 /* Notas de voz: su reproductor en la tarjeta. */
 .tarjeta .texto.vacio { color: var(--apagado); }

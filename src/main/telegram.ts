@@ -1,0 +1,268 @@
+/**
+ * Nodos desde Telegram: un bot propio (su token sale de @BotFather) al que se
+ * le escribe desde el móvil. La app le pregunta a Telegram cada poco, sin
+ * servidor ni dirección pública, y cada mensaje de texto se guarda como un
+ * nodo, igual que desde el cuadro de apuntar (también «#Tema#» y
+ * «Recordatorio…»). Solo vale el chat que escribe primero tras conectar: los
+ * demás se ignoran.
+ *
+ * Lo que pasa de 140 caracteres lo reescribe Claude en 140; si no puede en ese
+ * momento, el mensaje espera en `telegram-pendientes.json` y se reintenta.
+ * Sin Claude, se corta por una palabra. Con el PC apagado, Telegram guarda los
+ * mensajes unas 24 horas.
+ *
+ * El token y el chat van cifrados con DPAPI en `telegram.bin`.
+ */
+import { net, safeStorage } from 'electron'
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { MAX_TEXTO, type EstadoTelegram } from '@shared/tipos'
+import { partirMensaje } from '@shared/telegram'
+import { recortarNota } from '@shared/voz'
+import { acortar } from './resumir'
+
+/** Lo que espera Telegram con la pregunta abierta antes de contestar que no hay nada. */
+const ESPERA_S = 50
+/** Tras un fallo de red, otra vez al cabo de esto. */
+const REINTENTO_RED_MS = 30_000
+/** Si Claude no ha podido acortar un mensaje, otra vez al cabo de esto. */
+const REINTENTO_CLAUDE_MS = 10 * 60_000
+
+interface Guardado {
+  token: string
+  bot: string
+  /** El chat vinculado; null hasta el primer mensaje. */
+  chat: number | null
+}
+
+interface Mensaje {
+  texto: string
+  /** Cuándo se escribió, en ms: el nodo lleva esa fecha y «mañana» cuenta desde ahí. */
+  fecha: number
+}
+
+interface Cola {
+  /** El siguiente update que pedir: así no se repite ninguno al reiniciar. */
+  offset: number
+  mensajes: Mensaje[]
+}
+
+export interface OpcionesTelegram {
+  raiz: string
+  carpetaClaude: string
+  guardar: (texto: string, fecha: Date) => void
+  usarClaude: () => boolean
+  avisar: (e: EstadoTelegram) => void
+}
+
+let opciones: OpcionesTelegram | null = null
+let guardado: Guardado | null = null
+let cola: Cola = { offset: 0, mensajes: [] }
+let estado: EstadoTelegram = { fase: 'desconectado', bot: null, pendientes: 0, mensaje: null }
+/** Sube al conectar o desconectar: el bucle de antes lo ve y se para. */
+let generacion = 0
+let peticion: AbortController | null = null
+let procesando = false
+let reintento: NodeJS.Timeout | null = null
+
+const rutaToken = (): string => join(opciones!.raiz, 'telegram.bin')
+const rutaCola = (): string => join(opciones!.raiz, 'telegram-pendientes.json')
+
+function poner(cambios: Partial<EstadoTelegram>): void {
+  estado = { ...estado, ...cambios, pendientes: cola.mensajes.length }
+  opciones?.avisar(estado)
+}
+
+function leerGuardado(): Guardado | null {
+  if (!existsSync(rutaToken()) || !safeStorage.isEncryptionAvailable()) return null
+  try {
+    const g = JSON.parse(safeStorage.decryptString(readFileSync(rutaToken()))) as Partial<Guardado>
+    if (typeof g.token !== 'string' || typeof g.bot !== 'string') return null
+    return { token: g.token, bot: g.bot, chat: typeof g.chat === 'number' ? g.chat : null }
+  } catch (e) {
+    console.error('[telegram] telegram.bin ilegible', e)
+    return null
+  }
+}
+
+function escribirGuardado(): void {
+  if (guardado) writeFileSync(rutaToken(), safeStorage.encryptString(JSON.stringify(guardado)))
+  else rmSync(rutaToken(), { force: true })
+}
+
+function leerCola(): Cola {
+  try {
+    const c = JSON.parse(readFileSync(rutaCola(), 'utf8')) as Partial<Cola>
+    const mensajes = Array.isArray(c.mensajes) ? c.mensajes.filter((m) => m && typeof m.texto === 'string' && typeof m.fecha === 'number') : []
+    return { offset: typeof c.offset === 'number' ? c.offset : 0, mensajes }
+  } catch {
+    return { offset: 0, mensajes: [] }
+  }
+}
+
+function escribirCola(): void {
+  const tmp = `${rutaCola()}.tmp`
+  writeFileSync(tmp, JSON.stringify(cola, null, 2) + '\n', 'utf8')
+  renameSync(tmp, rutaCola())
+}
+
+/** Un error de Telegram con su código HTTP: 401 es un token que ya no vale. */
+class ErrorTelegram extends Error {
+  constructor(
+    mensaje: string,
+    readonly codigo: number
+  ) {
+    super(mensaje)
+  }
+}
+
+async function llamar<T>(token: string, metodo: string, cuerpo: object, señal?: AbortSignal): Promise<T> {
+  const r = await net.fetch(`https://api.telegram.org/bot${token}/${metodo}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(cuerpo),
+    signal: señal
+  })
+  const j = (await r.json().catch(() => null)) as { ok?: boolean; result?: T; description?: string; error_code?: number } | null
+  if (!j?.ok) throw new ErrorTelegram(j?.description ?? `Telegram ha contestado ${r.status}`, j?.error_code ?? r.status)
+  return j.result as T
+}
+
+/** Pasa a nodos los mensajes en cola, en orden. El que Claude no puede acortar se queda, y los de detrás esperan con él. */
+async function procesar(): Promise<void> {
+  if (procesando || !opciones) return
+  procesando = true
+  try {
+    while (cola.mensajes.length > 0) {
+      const m = cola.mensajes[0]
+      const { delante, cuerpo } = partirMensaje(m.texto)
+      let texto = m.texto
+      if (cuerpo.length > MAX_TEXTO) {
+        if (opciones.usarClaude()) {
+          try {
+            texto = delante + (await acortar(cuerpo, opciones.carpetaClaude))
+          } catch (e) {
+            console.error('[telegram] no se ha podido acortar', e)
+            if (!reintento) reintento = setTimeout(() => ((reintento = null), void procesar()), REINTENTO_CLAUDE_MS)
+            return poner({})
+          }
+        } else texto = delante + recortarNota(cuerpo)
+      }
+      try {
+        if (cuerpo) opciones.guardar(texto, new Date(m.fecha))
+      } catch (e) {
+        // Lo que el almacén no acepta (vacío, por ejemplo) no se reintenta: se queda en el chat.
+        console.error('[telegram] mensaje no guardado', e)
+      }
+      cola.mensajes.shift()
+      escribirCola()
+      poner({})
+    }
+  } finally {
+    procesando = false
+  }
+}
+
+interface Update {
+  update_id: number
+  message?: { message_id: number; date: number; text?: string; chat: { id: number; type: string } }
+}
+
+/** Pregunta a Telegram sin parar mientras siga conectado con esta generación. */
+async function bucle(gen: number): Promise<void> {
+  while (gen === generacion && guardado) {
+    peticion = new AbortController()
+    try {
+      const updates = await llamar<Update[]>(
+        guardado.token,
+        'getUpdates',
+        { offset: cola.offset, timeout: ESPERA_S, allowed_updates: ['message'] },
+        AbortSignal.any([peticion.signal, AbortSignal.timeout((ESPERA_S + 20) * 1000)])
+      )
+      if (gen !== generacion || !guardado) return
+      for (const u of updates) {
+        cola.offset = u.update_id + 1
+        const m = u.message
+        if (!m || m.chat.type !== 'private') continue
+        if (guardado.chat === null) {
+          guardado.chat = m.chat.id
+          escribirGuardado()
+        }
+        if (m.chat.id !== guardado.chat) continue
+        const texto = (m.text ?? '').trim()
+        // «/start» y demás órdenes del bot no son nodos.
+        if (texto && !texto.startsWith('/')) cola.mensajes.push({ texto, fecha: m.date * 1000 })
+      }
+      if (updates.length > 0) escribirCola()
+      poner({ fase: guardado.chat === null ? 'esperando' : 'conectado', mensaje: null })
+      void procesar()
+    } catch (e) {
+      if (gen !== generacion) return
+      if (e instanceof ErrorTelegram && e.codigo === 401) {
+        return poner({ fase: 'error', mensaje: 'Telegram ya no acepta este token: desconecta y pega uno nuevo.' })
+      }
+      console.error('[telegram]', e)
+      poner({ mensaje: e instanceof ErrorTelegram && e.codigo === 409 ? 'Otro programa está leyendo este bot.' : 'Sin conexión con Telegram: reintentando…' })
+      await new Promise((r) => setTimeout(r, REINTENTO_RED_MS))
+    }
+  }
+}
+
+export function iniciarTelegram(o: OpcionesTelegram): void {
+  opciones = o
+  cola = leerCola()
+  guardado = leerGuardado()
+  void procesar()
+  if (!guardado) return poner({ fase: 'desconectado', bot: null })
+  poner({ fase: guardado.chat === null ? 'esperando' : 'conectado', bot: guardado.bot })
+  void bucle(++generacion)
+}
+
+export function estadoTelegram(): EstadoTelegram {
+  return estado
+}
+
+/** Comprueba el token con Telegram, lo guarda y empieza a escuchar; el primer chat que escriba queda vinculado. */
+export async function conectarTelegram(token: string): Promise<EstadoTelegram> {
+  const t = String(token).trim()
+  if (!/^\d+:[\w-]{20,}$/.test(t)) {
+    poner({ fase: 'desconectado', mensaje: 'Eso no parece un token de bot: es como 123456789:ABC…' })
+    return estado
+  }
+  if (!safeStorage.isEncryptionAvailable()) {
+    poner({ fase: 'desconectado', mensaje: 'Windows no deja cifrar el token en este equipo.' })
+    return estado
+  }
+  poner({ fase: 'conectando', mensaje: null })
+  try {
+    const yo = await llamar<{ username: string }>(t, 'getMe', {}, AbortSignal.timeout(15_000))
+    guardado = { token: t, bot: yo.username, chat: null }
+    escribirGuardado()
+    cola = { offset: 0, mensajes: cola.mensajes }
+    escribirCola()
+    poner({ fase: 'esperando', bot: yo.username, mensaje: null })
+    void bucle(++generacion)
+  } catch (e) {
+    poner({
+      fase: 'desconectado',
+      mensaje: e instanceof ErrorTelegram && e.codigo === 401 ? 'Telegram no reconoce ese token.' : 'No se ha podido hablar con Telegram. ¿Hay conexión?'
+    })
+  }
+  return estado
+}
+
+/** Olvida el token y el chat. Lo que estuviera esperando para ser nodo se queda en la cola. */
+export function desconectarTelegram(): EstadoTelegram {
+  generacion++
+  peticion?.abort()
+  guardado = null
+  escribirGuardado()
+  poner({ fase: 'desconectado', bot: null, mensaje: null })
+  return estado
+}
+
+export function cerrarTelegram(): void {
+  generacion++
+  peticion?.abort()
+  if (reintento) clearTimeout(reintento)
+}

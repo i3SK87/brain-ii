@@ -80,3 +80,18 @@ export async function resumir(transcripcion: string, cwd: string, lanzar: Lanzad
   const corta = interpretarNota(await lanzar(exe, args, promptAcortar(nota), cwd))
   return recortarNota(corta)
 }
+
+/**
+ * Un texto escrito de más de 140 caracteres (de Telegram), reescrito en 140
+ * como mucho sin perder la idea. Si Claude se pasa, otra vuelta; si vuelve a
+ * pasarse, se corta por una palabra. Si Claude falla, lanza: quien llama
+ * decide esperar.
+ */
+export async function acortar(texto: string, cwd: string, lanzar: Lanzador = lanzarClaude, exe = buscarClaude()): Promise<string> {
+  if (!exe) throw new Error('No encuentro Claude Code en este equipo.')
+  mkdirSync(cwd, { recursive: true })
+  const args = argumentosPara('pensar', ESQUEMA_NOTA)
+  const nota = interpretarNota(await lanzar(exe, args, promptAcortar(texto), cwd))
+  if (nota.length <= MAX_TEXTO) return nota
+  return recortarNota(interpretarNota(await lanzar(exe, args, promptAcortar(nota), cwd)))
+}

@@ -12,6 +12,7 @@ import { atajoNota, esconderCaptura, mostrarCaptura } from './captura'
 import { alternarVoz, atajoVoz, cerrarAviso, elegirAvisoVoz, estadoVoz, falloVoz, recibirAudio } from './voz'
 import { esAntes, type Antes } from '@shared/recordatorios'
 import { cancelarConexion, conectarCalendario, desconectarCalendario, estadoCalendario, sincronizarCalendario } from './calendario'
+import { conectarTelegram, desconectarTelegram, estadoTelegram } from './telegram'
 import type { AlmacenAjustes } from './ajustes'
 import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar, Galaxia, Idea, Sintesis } from '@shared/tipos'
@@ -764,6 +765,9 @@ export function registrarIpc(
   manejar('calendario:cancelar', () => cancelarConexion())
   manejar('calendario:sincronizar', () => sincronizarCalendario())
   manejar('calendario:desconectar', () => desconectarCalendario())
+  manejar('telegram:estado', () => estadoTelegram())
+  manejar('telegram:conectar', (token: string) => conectarTelegram(String(token)))
+  manejar('telegram:desconectar', () => desconectarTelegram())
 
   manejar('notas:abrirCarpeta', async () => {
     const error = await shell.openPath(almacen.carpetaIdeas)
