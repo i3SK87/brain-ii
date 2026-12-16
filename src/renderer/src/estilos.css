@@ -393,7 +393,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .de-cat i { width: 6px; height: 6px; border-radius: 50%; }
 .sintesis .de-cat .cuenta { color: var(--apagado); }
 .sintesis .de .chip.union { flex-wrap: wrap; text-align: left; }
-.sintesis .de .chip.union .motivo { flex-basis: 100%; padding-left: 16px; font-size: 10.5px; color: var(--apagado); }
 .sintesis .titulo-editar { height: 34px; padding: 0 10px; background: #0f0f12; border: 1px solid var(--borde-fuerte); border-radius: 7px; color: var(--texto); font: 600 15px var(--mono); }
 .sintesis .texto-editar { flex: 1; min-height: 0; resize: none; background: #0f0f12; border: 1px solid var(--borde-fuerte); border-radius: 8px; padding: 10px 12px; color: var(--texto); font: 400 12.5px/1.6 var(--mono); }
 .sintesis .titulo-editar:focus, .sintesis .texto-editar:focus { outline: none; border-color: #4a4a52; }

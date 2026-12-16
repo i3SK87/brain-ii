@@ -136,12 +136,11 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
     .filter((x) => !!x.union)
   const encima = (galaxia.sintesis ?? []).filter((x) => x.uniones?.includes(sintesis.id))
   const chipUnion = (u: { id: string; titulo: string }, motivo?: string): React.JSX.Element => (
-    <button type="button" key={u.id} className="chip union" title={u.titulo} onClick={() => alVerUnion?.(u.id)}>
+    <button type="button" key={u.id} className="chip union" title={motivo ? `${u.titulo}: ${motivo}` : u.titulo} onClick={() => alVerUnion?.(u.id)}>
       <svg width="10" height="10" viewBox="-6 -6 12 12" aria-hidden="true">
         <polygon points="0,-5.6 4.85,-2.8 4.85,2.8 0,5.6 -4.85,2.8 -4.85,-2.8" fill="#f0c674" />
       </svg>
       <span className="corta">{u.titulo}</span>
-      {motivo && <span className="motivo">{motivo}</span>}
     </button>
   )
 
