@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { leerEtiqueta } from '@shared/temas'
+import { normalizar } from '@shared/galaxia'
 import { MAX_TEXTO, type Idea, type Propuesta, type Tema } from '@shared/tipos'
 import { Contador } from './Contador'
 import { ElegirCategoria } from './ElegirCategoria'
@@ -226,6 +228,43 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
   /** Cambiando la categoría desde un chip: el id del tema que se cambia ('' si estaba sin clasificar). */
   const [cambiando, setCambiando] = useState<string | null>(null)
   const campo = useRef<HTMLTextAreaElement>(null)
+  // Al editar, «#» al principio saca las categorías, como al apuntar (16/12: «editar una nota no deja
+  // añadir una categoría manual»): «#Tema#» o «#Tema/Subtema#» la lleva a esa categoría al guardar.
+  const [cursorEd, setCursorEd] = useState(0)
+  const [activaEd, setActivaEd] = useState(0)
+  const [sinListaEd, setSinListaEd] = useState(false)
+  const consultaEd = useMemo(() => {
+    const m = /^\s*#([^#\n]*)$/.exec(borrador.slice(0, cursorEd))
+    return m ? m[1] : null
+  }, [borrador, cursorEd])
+  const sugerenciasEd = useMemo(() => {
+    if (consultaEd === null || sinListaEd) return []
+    const comparable = (s: string): string => normalizar(s).replace(/\s*\/\s*/g, '/')
+    const q = comparable(consultaEd)
+    const fuera: { tema: string; subtema: string; color: string }[] = []
+    for (const t of temas) {
+      if (comparable(t.nombre).includes(q)) fuera.push({ tema: t.nombre, subtema: '', color: t.color })
+      for (const s of t.subtemas) if (comparable(`${t.nombre}/${s.nombre}`).includes(q)) fuera.push({ tema: t.nombre, subtema: s.nombre, color: t.color })
+    }
+    return fuera
+  }, [consultaEd, sinListaEd, temas])
+  const elegidaEd = Math.min(activaEd, Math.max(0, sugerenciasEd.length - 1))
+  const elegirEd = (s: { tema: string; subtema: string }): void => {
+    const etiqueta = `#${s.subtema ? `${s.tema}/${s.subtema}` : s.tema}# `
+    const linea = borrador.indexOf('\n')
+    const finLinea = linea < 0 ? borrador.length : linea
+    const cierre = borrador.indexOf('#', cursorEd)
+    const fin = cierre >= 0 && cierre < finLinea ? cierre + 1 : cursorEd
+    setBorrador(etiqueta + borrador.slice(fin).replace(/^[ \t]+/, ''))
+    setCursorEd(etiqueta.length)
+    setActivaEd(0)
+    requestAnimationFrame(() => campo.current?.setSelectionRange(etiqueta.length, etiqueta.length))
+  }
+  // La lista sigue a la elegida con las flechas.
+  const listaEd = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    listaEd.current?.querySelector('.activa')?.scrollIntoView({ block: 'nearest' })
+  }, [elegidaEd])
 
   // Otra idea: fuera lo que estuviera a medias.
   useEffect(() => {
@@ -320,7 +359,8 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
       await window.brain.ideas.editar(idea.id, borrador)
       setEditando(false)
       setError(null)
-      if (cambiada && idea.temas.length > 0) setPreguntar(true)
+      // Con su categoría puesta a mano, no se pregunta si reclasificarla.
+      if (cambiada && idea.temas.length > 0 && !leerEtiqueta(borrador)) setPreguntar(true)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
@@ -464,10 +504,38 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
             ref={campo}
             spellCheck
             lang="es"
-            maxLength={Math.max(MAX_TEXTO, idea.texto.length)}
+            maxLength={Math.max(MAX_TEXTO, idea.texto.length) + (leerEtiqueta(borrador)?.largo ?? 0)}
             value={borrador}
-            onChange={(e) => setBorrador(e.target.value)}
+            aria-autocomplete="list"
+            aria-expanded={sugerenciasEd.length > 0}
+            onChange={(e) => {
+              setBorrador(e.target.value)
+              setCursorEd(e.target.selectionStart)
+              setActivaEd(0)
+              setSinListaEd(false)
+            }}
+            onSelect={(e) => setCursorEd(e.currentTarget.selectionStart)}
             onKeyDown={(e) => {
+              if (sugerenciasEd.length > 0) {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  const n = sugerenciasEd.length
+                  setActivaEd((elegidaEd + (e.key === 'ArrowDown' ? 1 : -1) + n) % n)
+                  return
+                }
+                if (e.key === 'Tab' || (e.key === 'Enter' && !e.ctrlKey)) {
+                  e.preventDefault()
+                  elegirEd(sugerenciasEd[elegidaEd])
+                  return
+                }
+                if (e.key === 'Escape') {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  setSinListaEd(true)
+                  return
+                }
+              }
               if (e.key === 'Escape') {
                 e.preventDefault()
                 setEditando(false)
@@ -477,6 +545,28 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
               }
             }}
           />
+          {sugerenciasEd.length > 0 && (
+            <ul ref={listaEd} className="categorias" role="listbox" aria-label="Categorías">
+              {sugerenciasEd.map((x, i) => (
+                <li
+                  key={`${x.tema}/${x.subtema}`}
+                  role="option"
+                  aria-selected={i === elegidaEd}
+                  className={i === elegidaEd ? 'activa' : undefined}
+                  onMouseEnter={() => setActivaEd(i)}
+                  onMouseDown={(e) => {
+                    e.preventDefault()
+                    elegirEd(x)
+                  }}
+                >
+                  <i style={{ background: x.color }} />
+                  {x.tema}
+                  {x.subtema && <span className="sub">/ {x.subtema}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          <span className="pista-editar">Empieza por «#» para cambiar su categoría.</span>
         </>
       ) : idea.texto ? (
         <TextoConEnlaces texto={idea.texto} />
@@ -650,6 +740,8 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
             </span>
           )}
           {red.ramas.error && <span className="error">{red.ramas.error}</span>}
+          {/* Solo la lista se desplaza; el título y las acciones se quedan fijos y siempre a la vista (16/12). */}
+          <div className="lista-propuestas">
           {!red.ramas.cargando &&
             red.ramas.propuestas.map((p) => (
               <div className="fantasma" key={p.texto}>
@@ -676,6 +768,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
                 </button>
               </div>
             ))}
+          </div>
           {/* Las acciones de las ideas, en su caja (15/12): el pie se queda con Borrar, Hecha y Editar. */}
           <div className="propone-acciones">
             {red.usarClaude && (

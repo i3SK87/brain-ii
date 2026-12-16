@@ -404,7 +404,10 @@ export class Almacen {
     for (const [id, t] of Object.entries(leerJson<Record<string, { titulo?: unknown; de?: unknown }>>(this.rutaTitulos, {})))
       if (this.ideas.has(id) && typeof t?.titulo === 'string' && t.titulo && typeof t.de === 'string') this.titulos.set(id, { titulo: t.titulo, de: t.de })
     this.corregidas.clear()
-    for (const [id, texto] of Object.entries(leerJson<Record<string, unknown>>(this.rutaCorregidas, {}))) if (this.ideas.has(id) && typeof texto === 'string') this.corregidas.set(id, texto)
+    // Con reglas nuevas en el corrector, todas se repasan otra vez (una vez).
+    const corregidas = leerJson<Record<string, unknown>>(this.rutaCorregidas, {})
+    if (corregidas[VERSION_CORRECTOR] === true)
+      for (const [id, texto] of Object.entries(corregidas)) if (this.ideas.has(id) && typeof texto === 'string') this.corregidas.set(id, texto)
     this.sintesis.clear()
     if (existsSync(this.carpetaUniones))
       for (const nombre of readdirSync(this.carpetaUniones)) {
@@ -501,7 +504,7 @@ export class Almacen {
   }
 
   private guardarCorregidas(): void {
-    escribir(this.rutaCorregidas, JSON.stringify(Object.fromEntries([...this.corregidas].filter(([id]) => this.ideas.has(id))), null, 2) + '\n')
+    escribir(this.rutaCorregidas, JSON.stringify({ [VERSION_CORRECTOR]: true, ...Object.fromEntries([...this.corregidas].filter(([id]) => this.ideas.has(id))) }, null, 2) + '\n')
   }
 
   /** Las síntesis cuyo título no cabe entero. */
@@ -1021,8 +1024,20 @@ export class Almacen {
     return idea
   }
 
-  /** Cambia el texto. Sus temas se quedan como estaban; el aviso se lee otra vez. */
+  /**
+   * Cambia el texto. Sus temas se quedan como estaban; el aviso se lee otra vez. Si empieza por
+   * «#Tema#» o «#Tema/Subtema#», como al apuntar, se va a esa categoría (16/12) y la etiqueta no se
+   * guarda en el texto; la categoría que se quede sin nodos desaparece.
+   */
   editar(id: string, texto: string, ahora = new Date()): Idea {
+    const etiqueta = leerEtiqueta(texto)
+    if (etiqueta) {
+      if (!etiqueta.resto.trim()) throw new Error('Falta el texto del nodo.')
+      const idea = this.ideas.get(id)
+      if (!idea) throw new Error('Ese nodo ya no existe.')
+      this.editar(id, etiqueta.resto, ahora)
+      return this.cambiarCategoria(id, idea.temas[0] ?? null, etiqueta.tema, etiqueta.subtema)
+    }
     const idea = this.ideas.get(id)
     if (!idea) throw new Error('Ese nodo ya no existe.')
     const nueva: Idea = { ...idea, texto: limpiarTexto(texto) }
@@ -1578,6 +1593,9 @@ export class Almacen {
     this.alCambiarNota()
   }
 }
+
+/** La versión de las reglas del corrector: al cambiarla, todas las notas se repasan otra vez. */
+const VERSION_CORRECTOR = '_reglas-2'
 
 /**
  * Si una corrección solo corrige (16/12): sin tildes, mayúsculas, puntuación ni espacios, las

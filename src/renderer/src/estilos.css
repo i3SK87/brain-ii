@@ -639,7 +639,11 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .cuadro textarea.con-recordatorio.con-mas { height: 60px; }
 /* Las acciones de las ideas propuestas, dentro de su caja: el pie de la tarjeta queda para la nota. */
 /* Las propuestas de Claude, en su tarjeta, a la izquierda de la del nodo (16/12). */
-.tarjeta.propuestas { right: calc(24px + 344px + 12px); }
+.tarjeta.propuestas { right: calc(24px + 344px + 12px); overflow: hidden; }
+/* Solo se desplaza la lista; el título y las acciones, fijos (16/12). */
+.tarjeta.propuestas .lista-propuestas { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 6px; margin-right: -10px; padding-right: 10px; }
+.tarjeta.propuestas h4, .tarjeta.propuestas .propone-acciones, .tarjeta.propuestas .pensando { flex: none; }
+.tarjeta .pista-editar { font: 400 10.5px var(--mono); color: var(--apagado); }
 @media (max-width: 760px) { .tarjeta.propuestas { right: 24px; bottom: auto; top: 78px; max-height: calc(50vh - 90px); } }
 .tarjeta .propone-acciones { display: flex; justify-content: flex-end; gap: 4px; margin: 0 -8px 0 0; }
 /* Las uniones en la lista y en el buscador: su hexágono dorado en lugar del punto. */

@@ -349,6 +349,7 @@ export function promptCorregir(textos: { id: string; texto: string }[]): string 
     '- Solo corriges: no cambies palabras por otras, ni el orden, ni el tono, ni el sentido. No resumas, no alargues, no añadas nada.',
     '- Corrige también las erratas de teclado evidentes: una letra que sobra, falta o se ha colado de la tecla de al lado (p. ej. «BRAIN IIÑ» es «BRAIN II:», «intengrandose» es «integrándose»).',
     '- Mayúscula al principio y donde toque (nombres propios, marcas, siglas). Las marcas y nombres se dejan como se escriben: «BRAIN II», «GTA VI», «MUJI», «LazyVim».',
+    '- Una palabra en mayúsculas que no es una sigla ni una marca se escribe normal: «LA mejora» es «La mejora». Tras dos puntos, minúscula, salvo nombres propios.',
     '- Punto final si es una frase; si es solo un apunte corto sin verbo (p. ej. «Comprar pan», «Tutoriales de GDScript»), sin punto.',
     '- Deja tal cual los enlaces, las direcciones de correo, los @usuarios, las #etiquetas, los emojis, los números, las horas, el código y las palabras en otros idiomas. Respeta los saltos de línea.',
     `- Como mucho ${MAX_TEXTO} caracteres, contando espacios.`,

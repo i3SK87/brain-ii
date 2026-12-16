@@ -1396,6 +1396,21 @@ async function red(): Promise<void> {
     await lanza(() => unir(nuevas, join(carpeta, 'claude'), undefined, falso, 'claude.exe'), /al menos dos/)
     await lanza(() => interpretarUnir(JSON.stringify({ is_error: false, structured_output: { titulo: '', texto: 'x' } })), /no ha devuelto/)
   })
+  await prueba('editar con «#Tema#» la lleva a esa categoría; la que se queda vacía desaparece (16/12)', async () => {
+    const a = new Almacen(join(carpeta, 'editar-etiqueta'))
+    const n = a.guardar('#Escritura/Gramática# la mejora de gramática necesita mejoras')
+    a.guardar('#BRAIN II# Nexos que absorben nodos')
+    const g0 = a.galaxia()
+    igual(g0.temas.map((t) => t.nombre).sort(), ['BRAIN II', 'Escritura'])
+    const editada = a.editar(n.id, '#BRAIN II/Corrección# La mejora de gramática de BRAIN II necesita mejoras')
+    const g = a.galaxia()
+    const brain = g.temas.find((t) => t.nombre === 'BRAIN II')!
+    igual(editada.texto, 'La mejora de gramática de BRAIN II necesita mejoras', 'la etiqueta no se guarda en el texto')
+    igual(editada.temas, [brain.id])
+    igual(brain.subtemas.find((x) => x.id === editada.subtemas[brain.id])?.nombre, 'Corrección')
+    igual(g.temas.map((t) => t.nombre), ['BRAIN II'], 'Escritura, sin nodos, desaparece')
+    await lanza(() => a.editar(n.id, '#BRAIN II#  '), /Falta el texto/)
+  })
   await prueba('corregir: puntuación, tildes y mayúsculas, sin reescribir (16/12)', async () => {
     // Solo corregir: tildes, mayúsculas, signos y espacios valen; reescribir, no.
     cierto(soloCorrige('aver si mañana compro pan', 'A ver si mañana compro pan.'), 'espacios y punto')
