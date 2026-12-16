@@ -77,6 +77,8 @@ interface Props {
   alVer: (id: string) => void
   /** Con el ratón (o el foco) en una nota unida: su nodo brilla más en la galaxia; null al salir. */
   alEncender?: (id: string | null) => void
+  /** La subcategoría que enseña el chip: brilla en la galaxia (16/12); null al salir. */
+  alEncenderRama?: (id: string | null) => void
   /** En la vista de lista no hay nodos: se pulsa una nota. */
   enLista?: boolean
   /** Dentro de una categoría o subcategoría, sin nodo elegido: sus nodos, para abrirlos (15/12, él). */
@@ -155,7 +157,7 @@ function Adjuntos({ id, archivos, alError }: { id: string; archivos: string[]; a
   )
 }
 
-export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, enLista, grupo, alIrCategoria, alIrSubcategoria, red }: Props): React.JSX.Element | null {
+export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, alEncenderRama, enLista, grupo, alIrCategoria, alIrSubcategoria, red }: Props): React.JSX.Element | null {
   /** Enseñar todos los hilos, no solo los primeros. */
   const [todos, setTodos] = useState(false)
   /** El lector de la tarjeta de una categoría (16/12, él): el nodo que se lee, o la lista. */
@@ -184,6 +186,14 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
     alEncender?.(idLeyendo)
     return () => alEncender?.(null)
   }, [idLeyendo])
+  // La subcategoría del chip brilla en la galaxia, y cambia con ‹ › (16/12: «al cambiar entre
+  // subcategorías no veo que se iluminen en el lienzo»).
+  const ramaVista = !idea ? grupo?.secciones[subVista]?.id : undefined
+  useEffect(() => {
+    if (!ramaVista) return
+    alEncenderRama?.(ramaVista)
+    return () => alEncenderRama?.(null)
+  }, [ramaVista])
   // Leyendo, ← y → pasan de nodo (antes que los atajos de la red).
   useEffect(() => {
     if (enLector < 0) return
