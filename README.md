@@ -12,14 +12,17 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
   - La red se ve tumbada, como un disco. Las categorías van en círculos alrededor de la calavera; cuando se llenan, sus círculos se abren hacia fuera en vez de apretarlas.
   - Solo se mueve lo que gira (la red y cada categoría) y la cámara al viajar: nada se abre ni se cierra, ni al pasar el ratón ni al acercarte.
   - La rueda acerca y aleja; arrastrando, te mueves.
-  - Los botones de la derecha (o **+**, **−** y **0**) acercan, alejan y encuadran.
-  - **Ctrl+F** busca nodos, categorías y nexos.
+  - Los botones de la derecha (o **+**, **−** y **0**) acercan, alejan y encuadran. Encima, **‹ ›** (o **Alt+← →**, o los botones laterales del ratón) van atrás y adelante por los sitios visitados: la red, categorías, subcategorías, nexos y nodos.
+  - Un clic en un sitio vacío cierra el nodo o el nexo abierto; si no hay nada abierto, sube un nivel y despeja la tarjeta (pulsar la categoría en la que estás la vuelve a enseñar).
+  - **Ctrl+F** busca nodos, categorías y nexos; elegir uno lleva a su sitio con zoom (un nodo de un nexo abre el nexo en ese nodo).
   - El botón del enlace, bajo los del zoom, oculta o enseña los hilos entre nodos, las líneas de cada nodo a su nexo y las de entre nexos; se recuerda.
   - Clic derecho en un nodo o un hexágono: Acercar (o Alejar) y Borrar, como en las categorías.
-  - El panel de un hexágono enseña sus nodos por categoría, los nexos con los que está conectado (el porqué, al pasar el ratón) y el nexo de nexos del que forma parte; pulsar uno lleva a él.
+  - Un nexo pliega sus nodos: no se dibujan en el lienzo, el hexágono crece y lleva el número de los que guarda, y una línea de puntos dorados lo une a la categoría de la que salen. Al pinchar un nexo, la cámara se acerca y lo deja quieto mientras la red sigue girando.
+  - El menú de un nexo es su zona de control: **‹ ›** en la cabecera pasan de un nexo a otro; **NEXO | categoría** elige qué leer en su carrusel (sus nodos o los sueltos de su categoría, con la cámara yendo a ella sin cerrar el menú), y un chip con **‹ ›** lleva a sus subcategorías. El nodo que se lee brilla en el lienzo. También enseña los nexos con los que está conectado y el nexo de nexos del que forma parte; pulsar uno lleva a él.
+  - Un nexo con proyecto se da por terminado con **Concluir desarrollo**: el anillo deja de girar y lleva un ✓, y en su menú pone «Desarrollo concluido» (con **Reanudar**). La carpeta y todo lo demás se quedan como están.
   - El botón de la lista enseña las categorías, cerradas, y los nexos. Al pulsar una categoría se despliegan sus nodos; al buscar, se abren solas las que tienen algo que coincide.
-  - Dentro de una categoría, la tarjeta de abajo a la derecha enseña sus nodos: primero los de la categoría y luego cada subcategoría con los suyos. Dentro de una subcategoría, solo los suyos. Pulsar uno lo enseña entero en la misma tarjeta, sin mover la red: **‹ ›** o **← →** pasan por todos los del grupo, Esc vuelve a la lista y «Abrir en la red» lo abre en su sitio.
-  - En la tarjeta de una idea, **← →** pasan por las demás de su tema. Al borrarla, sale disparada como una estrella fugaz.
+  - Dentro de una categoría, la tarjeta de abajo a la derecha es un carrusel de sus nodos sueltos (**‹ ›** o **← →**; el que se lee brilla en el lienzo), con un chip para entrar en sus subcategorías. Dentro de una subcategoría, el carrusel es de los suyos y un chip con su categoría vuelve a ella. Al entrar en una categoría o subcategoría, ella y lo suyo se quedan quietos; el resto de la red sigue girando.
+  - En la tarjeta de una idea, **← →** pasan por las demás de su mismo grupo: su nexo, su subcategoría o los sueltos de su categoría. Las ideas que propone Claude salen en una tarjeta aparte, a su izquierda. Al borrarla, sale disparada como una estrella fugaz.
   - En la tarjeta de un recordatorio con la cita por venir se cambia cuándo avisa: 1 día antes, 1 hora antes o los dos; pulsar la elegida lo deja sin aviso.
   - Si un nodo nuevo dice casi lo mismo que otro, Claude los junta solo, sin avisar: se queda el que ya estaba, con un texto que recoge lo de los dos y los adjuntos de ambos; el nuevo va a la papelera. Las notas de voz solo se marcan («Parecida a otra en…», con **Ver** y **×**).
 - Con el ratón encima de un nodo, un hexágono, una categoría o una subcategoría, se para su grupo entero (sin estirar líneas ni volver a ningún sitio); las demás categorías siguen girando. Al quitar el ratón, sigue girando desde ahí.

@@ -4,6 +4,10 @@ import { createPortal } from 'react-dom'
 import type { Galaxia, Sintesis } from '@shared/tipos'
 import { bloques, type Trozo } from '@shared/red'
 import { Desarrollar, IconoCodigo } from './Desarrollar'
+import { TextoConEnlaces, fechaCorta } from './Tarjeta'
+import { ordenPorFecha } from '@shared/galaxia'
+import { Hexagono } from './Hexagono'
+import { Subcategorias } from './Subcategorias'
 
 interface Props {
   sintesis: Sintesis
@@ -13,13 +17,22 @@ interface Props {
   alVer: (id: string) => void
   /** Abrir otra unión: de las que sale, con las que está conectada o de la que forma parte. */
   alVerUnion?: (id: string) => void
-  /** Con el ratón (o el foco) en una de sus notas: su nodo brilla más en la galaxia; null al salir. */
+  /** El nodo que se lee en el carrusel brilla más en la galaxia; null al salir. */
   alEncender?: (id: string | null) => void
+  /** Llevar la cámara a una de sus categorías (con sus nodos), o de vuelta al nexo con null, sin cerrar el panel (16/12). */
+  alMirar?: (temaId: string | null, nodos: string[], ramaId?: string) => void
+  /** Las subcategorías de una categoría, con sus nodos (16/12). */
+  subcategoriasDe?: (temaId: string) => Array<{ id: string; nombre: string; nodos: string[] }>
+  /** El nodo por el que empieza su carrusel (al llegar desde el buscador, 16/12). */
+  empezarEn?: string | null
+  /** Los nodos de la categoría misma: sueltos, ni en un nexo ni en una subcategoría (16/12). */
+  nodosDeCategoria?: (temaId: string) => string[]
   alCerrar: () => void
 }
 
 function enFrase(nombre: string): string {
-  const t = nombre.toLocaleLowerCase('es-ES')
+  // Con sus mayúsculas tal como se escribieron (16/12: «respeta las mayúsculas de los nombres»): solo la primera, en mayúscula.
+  const t = nombre
   return t.charAt(0).toLocaleUpperCase('es-ES') + t.slice(1)
 }
 
@@ -32,7 +45,7 @@ function Linea({ trozos }: { trozos: Trozo[] }): React.JSX.Element {
 }
 
 /** Varias notas unidas en algo mayor: se lee, se edita, se rehace con Claude o se borra. */
-export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion, alEncender, alCerrar }: Props): React.JSX.Element {
+export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion, alEncender, alMirar, nodosDeCategoria, subcategoriasDe, empezarEn, alCerrar }: Props): React.JSX.Element {
   const [editando, setEditando] = useState(false)
   const [titulo, setTitulo] = useState('')
   const [texto, setTexto] = useState('')
@@ -46,6 +59,13 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
   const [desarrollando, setDesarrollando] = useState(false)
   const [abriendo, setAbriendo] = useState(false)
   const campo = useRef<HTMLInputElement>(null)
+  /** El nodo que se lee en el carrusel de «Sale de» (16/12: «prefiero ver el carrusel de notas ahí»). */
+  const [leyendo, setLeyendo] = useState(0)
+  /** Por dónde navega el carrusel: el nexo (null) o una de sus categorías, sin salir del panel (16/12). */
+  const [donde, setDonde] = useState<string | null>(null)
+  /** La subcategoría que enseña el chip y si el carrusel lee sus nodos (16/12). */
+  const [sub, setSub] = useState(0)
+  const [enSub, setEnSub] = useState(false)
 
   useEffect(() => {
     setEditando(false)
@@ -53,7 +73,21 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
     setError(null)
     setPlegada(false)
     setDesarrollando(false)
+    setLeyendo(0)
+    setDonde(null)
+    setSub(0)
+    setEnSub(false)
   }, [sintesis.id])
+  // Desde el buscador: el carrusel, en el nodo buscado.
+  useEffect(() => {
+    if (!empezarEn || !sintesis.de.includes(empezarEn)) return
+    const orden = sintesis.de
+      .map((id) => galaxia.ideas.find((i) => i.id === id))
+      .filter((i) => !!i)
+      .sort(ordenPorFecha)
+    const k = orden.findIndex((i) => i!.id === empezarEn)
+    if (k >= 0) setLeyendo(k)
+  }, [sintesis.id, empezarEn]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!confirmar) return
@@ -115,20 +149,74 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
   // Se puede desarrollar si Claude dice que es una app (y Claude está encendido: es quien la programa).
   const desarrollable = usarClaude && !editando && (sintesis.app || !!sintesis.proyecto)
   const notas = sintesis.de.map((id) => galaxia.ideas.find((i) => i.id === id)).filter((i) => !!i)
+  // Las categorías de las que parten sus nodos.
+  const categorias = galaxia.temas.filter((t) => notas.some((n) => n!.temas.includes(t.id)))
+  const enCategoria = donde && categorias.some((t) => t.id === donde) ? donde : null
+  // Los de la categoría: los suyos sueltos. Los de un nexo se leen en el suyo, y los de una subcategoría
+  // son de ella, no de la categoría (16/12: «no metas los nodos de esta última en el saco de la otra»).
+  const deCategoria = (t: string): string[] => nodosDeCategoria?.(t) ?? []
+  // Un solo chip para moverse por sus sitios (16/12: menos flechas). Con varias categorías, cada una y
+  // detrás sus subcategorías («Compras», «Compras › Regalos»…); con una, solo sus subcategorías, porque la
+  // categoría ya está arriba, en el selector.
+  type Sitio = { tema: string; rama?: string; nombre: string; color: string; nodos: string[] }
+  const sitios: Sitio[] = categorias.flatMap((t) => [
+    ...(categorias.length > 1 ? [{ tema: t.id, nombre: enFrase(t.nombre), color: t.color, nodos: deCategoria(t.id) }] : []),
+    ...(subcategoriasDe?.(t.id) ?? []).map((r) => ({ tema: t.id, rama: r.id, nombre: categorias.length > 1 ? `${enFrase(t.nombre)} › ${r.nombre}` : r.nombre, color: t.color, nodos: r.nodos }))
+  ])
+  const kSitio = sitios.length ? ((sub % sitios.length) + sitios.length) % sitios.length : 0
+  const sitioLeido = enSub && enCategoria && sitios[kSitio]?.tema === enCategoria ? sitios[kSitio] : undefined
+  // La categoría del selector: la elegida o, desde el nexo, la del chip.
+  const catVisible = categorias.find((t) => t.id === (enCategoria ?? sitios[kSitio]?.tema)) ?? categorias[0]
+  const suyos = sitioLeido ? new Set(sitioLeido.nodos) : enCategoria ? new Set(deCategoria(enCategoria)) : null
+  // El carrusel: uno a uno, del más antiguo al más nuevo.
+  const enOrden = (suyos ? galaxia.ideas.filter((i) => suyos.has(i.id)) : notas.map((n) => n!)).sort(ordenPorFecha)
+  const ir = (t: string | null): void => {
+    if (t === enCategoria && !sitioLeido) return
+    setDonde(t)
+    setEnSub(false)
+    setLeyendo(0)
+    alMirar?.(t, t ? deCategoria(t) : [])
+  }
+  const irASitio = (k: number): void => {
+    const x = sitios[k]
+    if (!x) return
+    setDonde(x.tema)
+    setSub(k)
+    setEnSub(true)
+    setLeyendo(0)
+    alMirar?.(x.tema, x.nodos, x.rama)
+  }
+  const nLeyendo = enOrden.length ? ((leyendo % enOrden.length) + enOrden.length) % enOrden.length : 0
+  const actual = enOrden[nLeyendo]
+  const pasar = (paso: number): void => setLeyendo((n) => n + paso)
+  const carrusel = !sintesis.uniones && notas.length > 0
+  // El nodo que se lee brilla en la galaxia (16/12: «con cada nota que esté viendo en el carrusel, tiene que
+  // brillar su nodo correspondiente»). Los plegados en el nexo no se ven, y su hexágono no se ilumina por ellos (16/12).
+  const idActual = carrusel && !plegada ? actual?.id : undefined
+  useEffect(() => {
+    if (!idActual) return
+    alEncender?.(idActual)
+    return () => alEncender?.(null)
+  }, [idActual])
+  // Leyendo, ← y → pasan de nodo (antes que los atajos de la red), salvo escribiendo.
+  useEffect(() => {
+    if (!carrusel || editando || plegada || enOrden.length < 2) return
+    const tecla = (e: KeyboardEvent): void => {
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
+      if (e.ctrlKey || e.altKey || e.metaKey) return
+      if (e.key === 'ArrowLeft') pasar(-1)
+      else if (e.key === 'ArrowRight') pasar(1)
+      else return
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    window.addEventListener('keydown', tecla, true)
+    return () => window.removeEventListener('keydown', tecla, true)
+  }, [carrusel, editando, plegada, enOrden.length])
   // Una unión de uniones sale de uniones, no de notas sueltas.
   const hijas = (sintesis.uniones ?? []).map((id) => galaxia.sintesis?.find((s) => s.id === id)).filter((s) => !!s)
   const motivos = (galaxia.enlaces ?? []).filter((e) => sintesis.uniones?.includes(e.a) && sintesis.uniones?.includes(e.b))
-  // Sus nodos, por categoría (15/12, él: «una mera lista y ya»).
-  const porCategoria = (() => {
-    const grupos = new Map<string, { nombre: string; color: string; nodos: typeof notas }>()
-    for (const n of notas) {
-      const t = galaxia.temas.find((x) => x.id === n!.temas[0])
-      const clave = t?.id ?? ''
-      if (!grupos.has(clave)) grupos.set(clave, { nombre: t ? enFrase(t.nombre) : 'Sin clasificar', color: t?.color ?? '#5d5d66', nodos: [] })
-      grupos.get(clave)!.nodos.push(n)
-    }
-    return [...grupos.values()]
-  })()
   // Los otros hexágonos conectados: los de sus líneas doradas (con el porqué) y la unión de uniones de la que forma parte.
   const conectadas = (galaxia.enlaces ?? [])
     .filter((e) => e.a === sintesis.id || e.b === sintesis.id)
@@ -144,6 +232,16 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
     </button>
   )
 
+  // Pasar de un nexo a otro sin salir del menú (16/12: «estaría bien poder navegar entre nexos»): todos,
+  // del más antiguo al más nuevo; ir a otro es como pulsar su hexágono.
+  const todosLosNexos = [...(galaxia.sintesis ?? [])].sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.id < b.id ? -1 : 1))
+  const enNexos = todosLosNexos.findIndex((x) => x.id === sintesis.id)
+  const otroNexo = (paso: number): void => {
+    const n = todosLosNexos.length
+    if (n < 2 || enNexos < 0) return
+    alVerUnion?.(todosLosNexos[(enNexos + paso + n) % n].id)
+  }
+
   return (
     <section className={plegada ? 'sintesis plegada' : 'sintesis'} aria-label={`Nexo: ${sintesis.titulo}`}>
       <div className="cabeza">
@@ -156,10 +254,24 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
           ) : (
             <>
               Junta {sintesis.de.length} {sintesis.de.length === 1 ? 'nodo' : 'nodos'}
-              {sintesis.auto ? ' · sigue a sus nodos' : sintesis.desfasada ? ' · desfasado: pulsa Rehacer' : ''}
+              {/* Sin «sigue a sus nodos» (16/12: «ahorremos un poquito en cosas innecesarias»). */}
+              {!sintesis.auto && sintesis.desfasada ? ' · desfasado: pulsa Rehacer' : ''}
             </>
           )}
         </span>
+        {enNexos >= 0 && (
+          <div className="pasar entre-nexos" role="group" aria-label="Nexos">
+            <button type="button" className="flecha" disabled={todosLosNexos.length < 2} aria-label="Nexo anterior" title={todosLosNexos.length > 1 ? `Anterior: ${todosLosNexos[(enNexos - 1 + todosLosNexos.length) % todosLosNexos.length].titulo}` : 'Anterior'} onClick={() => otroNexo(-1)}>
+              ‹
+            </button>
+            <span>
+              {enNexos + 1} / {todosLosNexos.length}
+            </span>
+            <button type="button" className="flecha" disabled={todosLosNexos.length < 2} aria-label="Nexo siguiente" title={todosLosNexos.length > 1 ? `Siguiente: ${todosLosNexos[(enNexos + 1) % todosLosNexos.length].titulo}` : 'Siguiente'} onClick={() => otroNexo(1)}>
+              ›
+            </button>
+          </div>
+        )}
         {!editando && (
           <button
             type="button"
@@ -256,25 +368,64 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
               )}
             </>
           )}
-          {!sintesis.uniones && notas.length > 0 && (
-            <>
-              <h4>Sale de</h4>
-              {porCategoria.map((g) => (
-                <div className="de" key={g.nombre}>
-                  <span className="de-cat">
-                    <i style={{ background: g.color }} />
-                    {g.nombre}
-                    <span className="cuenta">{g.nodos.length}</span>
-                  </span>
-                  {g.nodos.map((n) => (
-                    <button type="button" key={n!.id} className="chip" title={n!.texto} onClick={() => alVer(n!.id)} onMouseEnter={() => alEncender?.(n!.id)} onMouseLeave={() => alEncender?.(null)} onFocus={() => alEncender?.(n!.id)} onBlur={() => alEncender?.(null)}>
-                      <i style={{ background: g.color }} />
-                      <span className="corta">{galaxia.titulos?.[n!.id] ?? n!.texto}</span>
+          {carrusel && (
+            <div className="carrusel" role="group" aria-label={`${enCategoria ? 'Nodos de la categoría' : 'Sus nodos'}: ${enOrden.length ? nLeyendo + 1 : 0} de ${enOrden.length}`}>
+              {/* Dónde leer (16/12): el nexo o su categoría; la cámara va a ella sin cerrar el panel. */}
+              <div className="carrusel-cabeza">
+                {/* «Nexo», primero, y luego su categoría, por su nombre (16/12); con varias, se cambia con su chip, debajo. */}
+                <div className="conmutador" role="group" aria-label="Navegar por">
+                  <button type="button" className={enCategoria ? '' : 'activo'} aria-pressed={!enCategoria} title={sintesis.titulo} onClick={() => ir(null)}>
+                    <Hexagono tam={9} />
+                    Nexo
+                  </button>
+                  {catVisible && (
+                    <button type="button" className={enCategoria && !sitioLeido?.rama ? 'activo' : ''} aria-pressed={!!enCategoria && !sitioLeido?.rama} title={enFrase(catVisible.nombre)} onClick={() => ir(catVisible.id)}>
+                      <i style={{ background: catVisible.color }} />
+                      <span className="corta">{enFrase(catVisible.nombre)}</span>
                     </button>
-                  ))}
+                  )}
                 </div>
-              ))}
-            </>
+                {/* Siempre, aunque haya uno solo: «1 / 1» con las flechas apagadas (16/12). */}
+                <div className="pasar">
+                    <button type="button" className="flecha" disabled={enOrden.length < 2} aria-label="Nodo anterior (←)" title="Anterior (←)" onClick={() => pasar(-1)}>
+                      ‹
+                    </button>
+                    <span>
+                      {enOrden.length ? nLeyendo + 1 : 0} / {enOrden.length}
+                    </span>
+                    <button type="button" className="flecha" disabled={enOrden.length < 2} aria-label="Nodo siguiente (→)" title="Siguiente (→)" onClick={() => pasar(1)}>
+                      ›
+                    </button>
+                  </div>
+              </div>
+              {/* Sus sitios, en un solo chip con ‹ › (16/12): pulsarlo lleva a él; otra vez, de vuelta. */}
+              <Subcategorias
+                que="Sitio"
+                subs={sitios.map((x) => ({ id: x.rama ?? x.tema, nombre: x.nombre, n: x.nodos.length, color: x.color }))}
+                i={kSitio}
+                activa={!!sitioLeido}
+                color="#5d5d66"
+                alPulsar={(k) => (sitioLeido ? ir(sitioLeido.rama ? sitioLeido.tema : null) : irASitio(k))}
+                alCambiar={(k) => (sitioLeido ? irASitio(k) : setSub(k))}
+              />
+              <div className="carrusel-nodo">
+                <div className="carrusel-meta">
+                  {actual && (
+                    <span className="fecha">
+                      {fechaCorta(actual.fecha)}
+                      {actual.hecha && <span className="hecha"> · ✓ Hecho</span>}
+                    </span>
+                  )}
+                </div>
+                {!actual ? (
+                  <span className="texto vacio">No tiene nodos sueltos: todos están en un nexo o una subcategoría.</span>
+                ) : actual.texto ? (
+                  <TextoConEnlaces texto={actual.texto} />
+                ) : (
+                  <span className="texto vacio">Nodo de voz</span>
+                )}
+              </div>
+            </div>
           )}
           {conectadas.length > 0 && (
             <>
@@ -331,13 +482,32 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
           </>
         )}
       </div>
-      {desarrollable &&
-        (sintesis.proyecto ? (
-          <div className="desarrollo">
-            <button type="button" className="abrir-proyecto" disabled={abriendo} title={sintesis.proyecto.carpeta} onClick={() => void abrirProyecto()}>
-              {abriendo ? 'Abriendo…' : 'Abrir el proyecto'}
+      {/* Concluido (16/12): «Desarrollo concluido» en vez de «Abrir el proyecto»; la carpeta sigue ahí y se puede reabrir. */}
+      {sintesis.proyecto?.terminado && !editando ? (
+        <div className="desarrollo">
+          <div className="proyecto-terminado" role="status">
+            ✓ DESARROLLO CONCLUIDO
+          </div>
+          <span className="pista">
+            El {fechaCorta(sintesis.proyecto.terminado)}, en {sintesis.proyecto.carpeta} ·{' '}
+            <button type="button" className="enlace reabrir" onClick={() => void hacer(() => window.brain.red.terminarProyecto(sintesis.id, false))}>
+              Reanudar
             </button>
-            <span className="pista">Sigue donde lo dejaste, en {sintesis.proyecto.carpeta}</span>
+          </span>
+        </div>
+      ) : desarrollable &&
+        (sintesis.proyecto ? (
+          // Intercambiados (16/12): el botón grande da el desarrollo por concluido; abrirlo, en la línea de debajo.
+          <div className="desarrollo">
+            <button type="button" className="abrir-proyecto" onClick={() => void hacer(() => window.brain.red.terminarProyecto(sintesis.id, true))}>
+              CONCLUIR DESARROLLO
+            </button>
+            <span className="pista">
+              En {sintesis.proyecto.carpeta} ·{' '}
+              <button type="button" className="enlace reabrir" disabled={abriendo} title="Sigue donde lo dejaste" onClick={() => void abrirProyecto()}>
+                {abriendo ? 'Abriendo…' : 'Abrir el proyecto'}
+              </button>
+            </span>
           </div>
         ) : (
           <div className="desarrollo">

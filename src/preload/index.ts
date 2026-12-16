@@ -43,7 +43,9 @@ const api = {
     pensarOtras: () => llamar<void>('red:pensarOtras'),
     carpetaProyecto: (id: string) => llamar<string>('red:carpetaProyecto', id),
     desarrollar: (id: string, carpeta: string) => llamar<void>('red:desarrollar', id, carpeta),
-    abrirProyecto: (id: string) => llamar<void>('red:abrirProyecto', id)
+    abrirProyecto: (id: string) => llamar<void>('red:abrirProyecto', id),
+    /** Dar su desarrollo por terminado (o reabrirlo, con false). */
+    terminarProyecto: (id: string, terminado: boolean) => llamar<void>('red:terminarProyecto', id, terminado)
   },
   temas: {
     /** Borra la categoría: sus notas van a la papelera (las que están en otra, se quedan). Devuelve cuántas. */

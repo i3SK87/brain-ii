@@ -5,7 +5,8 @@ import { Campana, Chincheta } from './Iconos'
 import { Hexagono } from './Hexagono'
 
 function enFrase(nombre: string): string {
-  const t = nombre.toLocaleLowerCase('es-ES')
+  // Con sus mayúsculas tal como se escribieron (16/12: «respeta las mayúsculas de los nombres»): solo la primera, en mayúscula.
+  const t = nombre
   return t.charAt(0).toLocaleUpperCase('es-ES') + t.slice(1)
 }
 

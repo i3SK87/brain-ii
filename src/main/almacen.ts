@@ -149,7 +149,7 @@ export function sintesisAArchivo(s: Sintesis): string {
     (s.auto ? 'auto: sí\n' : '') +
     (s.editada ? 'editada: sí\n' : '') +
     (s.app !== undefined ? `app: ${s.app ? 'sí' : 'no'}\n` : '') +
-    (s.proyecto ? `proyecto: ${s.proyecto.carpeta}\nproyecto-desde: ${s.proyecto.desde}\n` : '') +
+    (s.proyecto ? `proyecto: ${s.proyecto.carpeta}\nproyecto-desde: ${s.proyecto.desde}\n${s.proyecto.terminado ? `proyecto-terminado: ${s.proyecto.terminado}\n` : ''}` : '') +
     (s.desfasada ? `desfasada: ${s.desfasada}\n` : '') +
     (s.uniones?.length ? `uniones: ${s.uniones.join(', ')}\n` : '')
   return `---\nfecha: ${s.fecha}\ntitulo: ${s.titulo.replace(/\n/g, ' ')}\nde: ${s.de.join(', ')}\n${marcas}---\n${s.texto}\n`
@@ -170,8 +170,9 @@ export function sintesisDeArchivo(id: string, contenido: string): Sintesis | nul
     if (clave === 'auto' && valor === 'sí') s.auto = true
     if (clave === 'editada' && valor === 'sí') s.editada = true
     if (clave === 'app' && (valor === 'sí' || valor === 'no')) s.app = valor === 'sí'
-    if (clave === 'proyecto' && valor) s.proyecto = { carpeta: valor, desde: s.proyecto?.desde ?? new Date(0).toISOString() }
-    if (clave === 'proyecto-desde' && !Number.isNaN(Date.parse(valor))) s.proyecto = { carpeta: s.proyecto?.carpeta ?? '', desde: valor }
+    if (clave === 'proyecto' && valor) s.proyecto = { ...s.proyecto, carpeta: valor, desde: s.proyecto?.desde ?? new Date(0).toISOString() }
+    if (clave === 'proyecto-desde' && !Number.isNaN(Date.parse(valor))) s.proyecto = { ...s.proyecto, carpeta: s.proyecto?.carpeta ?? '', desde: valor }
+    if (clave === 'proyecto-terminado' && !Number.isNaN(Date.parse(valor))) s.proyecto = { carpeta: s.proyecto?.carpeta ?? '', desde: s.proyecto?.desde ?? new Date(0).toISOString(), terminado: valor }
     if (clave === 'desfasada' && !Number.isNaN(Date.parse(valor))) s.desfasada = valor
     if (clave === 'uniones') {
       const u = valor.split(',').map((x) => x.trim()).filter((x) => /^[\w-]+$/.test(x))
@@ -648,6 +649,19 @@ export class Almacen {
     const s = this.sintesis.get(id)
     if (!s) throw new Error('Ese nexo ya no existe.')
     const nueva: Sintesis = { ...s, app: true, proyecto: { carpeta, desde: ahora.toISOString() } }
+    this.escribirSintesis(nueva)
+    return structuredClone(nueva)
+  }
+
+  /**
+   * Dar su proyecto por terminado, o reabrirlo (16/12). Solo cambia la marca: la carpeta, sus nodos y su
+   * conversación con Claude Code se quedan como están.
+   */
+  terminarProyecto(id: string, terminado: boolean, ahora = new Date()): Sintesis {
+    const s = this.sintesis.get(id)
+    if (!s?.proyecto) throw new Error('Este nexo no tiene proyecto.')
+    const proyecto = { carpeta: s.proyecto.carpeta, desde: s.proyecto.desde, ...(terminado ? { terminado: ahora.toISOString() } : {}) }
+    const nueva: Sintesis = { ...s, proyecto }
     this.escribirSintesis(nueva)
     return structuredClone(nueva)
   }

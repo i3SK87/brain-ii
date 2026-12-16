@@ -133,6 +133,8 @@ export interface IdeaEnEscena extends Punto {
   temas: string[]
   /** Si va en la rama de su subcategoría: su clave («tema/subtema»). */
   rama?: string
+  /** Si está plegada en un nexo: el nexo. No se pinta en el lienzo; sale en el panel de su nexo. */
+  nexo?: string
 }
 
 /** Una subcategoría con bastantes notas, separada de su categoría como un cúmulo propio (15/12). */
@@ -154,6 +156,22 @@ export interface RamaEnEscena extends Punto {
   desde: Punto
 }
 
+/**
+ * Un nexo con sus nodos plegados dentro (16/12, «Grafo más legible»): sus
+ * nodos dejan la categoría y no se pintan (solo salen en su panel); el
+ * hexágono ocupa el sitio de una rama de su casa. Sus nodos van en `ideas`
+ * con `nexo`, en el centro del hexágono: de ahí salen sus hilos hacia fuera.
+ */
+export interface NexoEnEscena extends Punto {
+  id: string
+  /** La categoría donde vive: la de la mayoría de sus nodos. */
+  tema: string
+  notas: string[]
+  radio: number
+  /** Su centro sin el vaivén: guía la forma de los hilos, como el de las ramas. */
+  fijo: Punto
+}
+
 export interface Linea {
   x1: number
   y1: number
@@ -168,6 +186,7 @@ export interface Linea {
 export interface Escena {
   temas: TemaEnEscena[]
   ramas: RamaEnEscena[]
+  nexos: NexoEnEscena[]
   ideas: IdeaEnEscena[]
   lineas: Linea[]
   rayos: Linea[]
@@ -264,12 +283,13 @@ export interface Circulos {
  */
 export function circulos(galaxia: Galaxia, reloj: Reloj): Circulos {
   const base = centrosTemas(galaxia.temas.length)
+  const plegados = nexosPlegados(galaxia)
   const info = galaxia.temas.map((tema, i) => {
     const c = base[i]
-    const d = disponer(galaxia, tema.id, c, c, reloj, 1)
+    const d = disponer(galaxia, tema.id, c, c, reloj, 1, plegados)
     let ext = 30
     for (const { p } of d.ideas) ext = Math.max(ext, Math.hypot(p.x - c.x, p.y - c.y) + 14)
-    for (const r of d.ramas) ext = Math.max(ext, Math.hypot(r.centro.x - c.x, r.centro.y - c.y) + r.alcance + 10)
+    for (const r of [...d.ramas, ...d.nexos]) ext = Math.max(ext, Math.hypot(r.centro.x - c.x, r.centro.y - c.y) + r.alcance + 10)
     return { c, r: Math.hypot(c.x, c.y) || 1, a: Math.atan2(c.y, c.x), anillo: anilloDe(i), ext, k: 1 }
   })
   const radios: number[] = []
@@ -397,10 +417,50 @@ export function sujetar(id: string, p: Punto, sujetas: Map<string, Sujeta> | und
  * tema. También lo que ocupa el cúmulo, para saber su radio.
  */
 interface Dispuestas {
-  ideas: { idea: Idea; p: Punto; rama?: string }[]
+  ideas: { idea: Idea; p: Punto; rama?: string; nexo?: string }[]
   alcance: number
   ramas: { id: string; sub: string; nucleo: string; notas: string[]; centro: Punto; fijo: Punto; alcance: number }[]
+  nexos: { id: string; notas: string[]; centro: Punto; fijo: Punto; alcance: number }[]
 }
+
+/** Un nexo que pliega sus nodos: cuáles y en qué categoría vive. */
+export interface NexoPlegado {
+  id: string
+  casa: string
+  notas: string[]
+}
+
+/**
+ * Los nexos que pliegan sus nodos (16/12, «Grafo más legible»: «una vez
+ * absorbidos por el nexo solo necesito verlos dentro de este»). Los de abajo,
+ * no los nexos de nexos. De cada uno, sus nodos clasificados; una nota va en
+ * un solo nexo (el más antiguo, si alguna vez cae en dos). Vive en la
+ * categoría de la mayoría de sus nodos (a igualdad, la creada antes), como su
+ * hexágono en el almacén.
+ */
+export function nexosPlegados(galaxia: Galaxia): NexoPlegado[] {
+  const orden = new Map(galaxia.temas.map((t, i) => [t.id, i]))
+  const ideas = new Map(galaxia.ideas.map((i) => [i.id, i]))
+  const cogidas = new Set<string>()
+  const fuera: NexoPlegado[] = []
+  const lista = (galaxia.sintesis ?? []).filter((s) => !s.uniones).sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.id < b.id ? -1 : 1))
+  for (const s of lista) {
+    const notas = [...new Set(s.de)].filter((id) => !cogidas.has(id) && !!ideas.get(id)?.temas.some((t) => orden.has(t)))
+    if (notas.length === 0) continue
+    const cuenta = new Map<string, number>()
+    for (const id of notas) {
+      const t = ideas.get(id)!.temas.find((x) => orden.has(x))!
+      cuenta.set(t, (cuenta.get(t) ?? 0) + 1)
+    }
+    const casa = [...cuenta].sort((a, b) => b[1] - a[1] || orden.get(a[0])! - orden.get(b[0])!)[0][0]
+    for (const id of notas) cogidas.add(id)
+    fuera.push({ id: s.id, casa, notas })
+  }
+  return fuera
+}
+
+/** Lo que ocupa en el plano un nexo con sus nodos plegados: el sitio de su hexágono y su número. */
+const HUECO_NEXO = 30
 
 export interface RamaDe {
   /** «tema/la nota más antigua de la rama»: no cambia mientras siga esa nota. */
@@ -419,8 +479,12 @@ export interface RamaDe {
  * salen en rama, y las sueltas (sin hilos) se quedan en la categoría. Sin
  * sueltas, la línea mayor se queda como categoría. Las devueltas a mano
  * (`fundidas`) se quedan dentro.
+ *
+ * Cada nexo con sus nodos plegados en la categoría cuenta como una línea más
+ * (`nexos`), que ya ocupa su sitio fuera del centro (16/12: al plegarse los 10
+ * de un nexo, la rama de al lado no puede quedarse sin salir por estar sola).
  */
-export function ramasDe(suyas: Idea[], temaId: string, hilos: { a: string; b: string }[] = [], fundidas: string[] = []): RamaDe[] {
+export function ramasDe(suyas: Idea[], temaId: string, hilos: { a: string; b: string }[] = [], fundidas: string[] = [], nexos = 0): RamaDe[] {
   const ids = new Set(suyas.map((i) => i.id))
   const padre = new Map([...ids].map((id) => [id, id]))
   const raiz = (x: string): string => {
@@ -442,9 +506,9 @@ export function ramasDe(suyas: Idea[], temaId: string, hilos: { a: string; b: st
     .filter((g) => g.length >= 2 && !fuera.has(clave(g)))
     .map((g) => [...g].sort((a, b) => (a.id < b.id ? -1 : 1)))
     .sort((a, b) => b.length - a.length || (a[0].id < b[0].id ? -1 : 1))
-  if (lineas.length < 2) return []
+  if (lineas.length + nexos < 2) return []
   const enLinea = lineas.reduce((n, l) => n + l.length, 0)
-  const salen = enLinea === suyas.length ? lineas.slice(1) : lineas
+  const salen = enLinea === suyas.length && !nexos ? lineas.slice(1) : lineas
   return salen.map((l) => {
     const cuenta = new Map<string, number>()
     for (const i of l) if (i.subtemas[temaId]) cuenta.set(i.subtemas[temaId], (cuenta.get(i.subtemas[temaId]) ?? 0) + 1)
@@ -469,34 +533,52 @@ function enAnillos(lista: Idea[], centro: Punto, r0: number, paso: number, fase:
   return { ideas, alcance: (an.at(-1)?.r ?? 0) * abre + 8 }
 }
 
-function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, reloj: Reloj, aire: number): Dispuestas {
+function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, reloj: Reloj, aire: number, plegados: NexoPlegado[] = nexosPlegados(galaxia)): Dispuestas {
   const validos = new Set(galaxia.temas.map((x) => x.id))
+  // Las plegadas en un nexo no están en su categoría: van en el cúmulo de su nexo.
+  const plegadas = new Set(plegados.flatMap((n) => n.notas))
   const suyas = [...galaxia.ideas].sort(ordenPorFecha).filter((i) => {
     const v = i.temas.filter((id) => validos.has(id))
-    return v.length === 1 && v[0] === temaId
+    return v.length === 1 && v[0] === temaId && !plegadas.has(i.id)
   })
   const fase = reloj.fases[temaId] ?? reloj.t
   const abre = (1 + APERTURA * (reloj.abiertos[temaId] ?? 0)) * aire
-  const enRama = ramasDe(suyas, temaId, galaxia.hilos ?? [], galaxia.fundidas ?? [])
+  // Sin las plegadas: una rama que es el grupo de un nexo ya no sale (16/12: «rama y nexo, una sola cosa»).
+  const enRama = ramasDe(suyas, temaId, galaxia.hilos ?? [], galaxia.fundidas ?? [], plegados.filter((x) => x.casa === temaId).length)
   const aparte = new Set(enRama.flatMap((r) => r.ideas.map((i) => i.id)))
   const centro = enAnillos(suyas.filter((i) => !aparte.has(i.id)), base, 42, 20, fase, abre)
   const alcance = Math.max(30, centro.alcance)
   const ideas = [...centro.ideas]
   const ramas: Dispuestas['ramas'] = []
+  const nexos: Dispuestas['nexos'] = []
+  const porId = new Map(galaxia.ideas.map((i) => [i.id, i]))
+  // Los cúmulos aparte de la categoría: sus ramas y, después, sus nexos, en el sitio de una rama más.
+  const cumulos = [
+    ...enRama.map((r) => ({ id: r.id, ideas: r.ideas, r0: 32, rama: r })),
+    ...plegados.filter((n) => n.casa === temaId).map((n) => ({ id: n.id, ideas: n.notas.map((id) => porId.get(id)!).sort(ordenPorFecha), r0: 0, rama: null }))
+  ]
   // Hacia fuera de la red, desde su tema: las ramas salen a los lados; por fuera del todo, las uniones.
   const fuera = Math.atan2(quieto.y, quieto.x)
-  enRama.forEach((r, k) => {
-    const suAlcance = Math.max(22, (anillos(r.ideas.length, 32, 20).at(-1)?.r ?? 0) * abre + 8)
+  cumulos.forEach((x, k) => {
+    // Un nexo solo ocupa su hexágono: sus nodos no se pintan en el lienzo (16/12: «solo saldrán dentro de su menú»).
+    const suAlcance = x.rama ? Math.max(22, (anillos(x.ideas.length, x.r0, 20).at(-1)?.r ?? 0) * abre + 8) : HUECO_NEXO * aire
     // Pasadas las seis direcciones, otra vuelta más lejos.
     const vuelta = Math.floor(k / RAMA_ANGULOS.length)
     const d = alcance + 48 * aire + suAlcance + vuelta * (2 * suAlcance + 40)
     const a = fuera + RAMA_ANGULOS[k % RAMA_ANGULOS.length] + vuelta * 0.4
     const c = { x: base.x + Math.cos(a) * d, y: base.y + Math.sin(a) * d }
-    const puestas = enAnillos(r.ideas, c, 32, 20, fase, abre, r.id)
-    ideas.push(...puestas.ideas)
-    ramas.push({ id: r.id, sub: r.sub, nucleo: r.nucleo, notas: r.ideas.map((i) => i.id), centro: c, fijo: { x: quieto.x + Math.cos(a) * d, y: quieto.y + Math.sin(a) * d }, alcance: suAlcance })
+    const fijo = { x: quieto.x + Math.cos(a) * d, y: quieto.y + Math.sin(a) * d }
+    const notas = x.ideas.map((i) => i.id)
+    if (x.rama) {
+      ideas.push(...enAnillos(x.ideas, c, x.r0, 20, fase, abre, x.id).ideas)
+      ramas.push({ id: x.id, sub: x.rama.sub, nucleo: x.rama.nucleo, notas, centro: c, fijo, alcance: suAlcance })
+    } else {
+      // Sus nodos, en el centro del hexágono: no se pintan, pero sus hilos hacia fuera salen de ahí.
+      ideas.push(...x.ideas.map((idea) => ({ idea, p: c, nexo: x.id })))
+      nexos.push({ id: x.id, notas, centro: c, fijo, alcance: suAlcance })
+    }
   })
-  return { ideas, alcance, ramas }
+  return { ideas, alcance, ramas, nexos }
 }
 
 /** Lo que brilla una idea hecha, respecto a las demás. */
@@ -524,10 +606,16 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
   const lineas: Linea[] = []
   const radioTema = new Map<string, number>()
   const ramasPuestas: { id: string; tema: string; sub: string; nucleo: string; notas: string[]; centro: Punto; fijo: Punto; radio: number }[] = []
+  const nexos: NexoEnEscena[] = []
   const aire = aireDe(zoomRelativo ?? camara.z)
+  const plegados = nexosPlegados(galaxia)
+  const plegadas = new Set(plegados.flatMap((n) => n.notas))
 
-  /** Una idea en su órbita, unida a sus temas: la pone en escena, con su viaje si acaba de clasificarse. */
-  const colocar = (idea: Idea, temasValidos: string[], orbita: Punto, rama?: { id: string; centro: Punto }): void => {
+  /**
+   * Una idea en su órbita, unida a sus temas: la pone en escena, con su viaje si acaba de clasificarse.
+   * `rama`: el cúmulo aparte en el que va (una rama o, con `nexo`, el nexo que la pliega).
+   */
+  const colocar = (idea: Idea, temasValidos: string[], orbita: Punto, rama?: { id: string; centro: Punto; nexo?: boolean }): void => {
     const ll = llegadas[idea.id]
     const p = ll ? limitar((t - ll.t0) / VIAJE) : 1
     const e = ease(p)
@@ -537,9 +625,10 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
     const hecha = !!idea.hecha
     const fuera = !!focoRama && rama?.id !== focoRama
     const o = (dentro(temasValidos) && !fuera ? 1 : 0.12) * (brilla(idea.id) ? 1 : 0.15) * (hecha ? APAGADA : 1)
-    ideas.push({ id: idea.id, x, y, color, r: gris ? 3.5 : 4.5, o, gris, hecha, voz: !!idea.audio, fijada: !!idea.fijada, hueco: null, temas: temasValidos, ...(rama ? { rama: rama.id } : {}) })
+    ideas.push({ id: idea.id, x, y, color, r: gris ? 3.5 : 4.5, o, gris, hecha, voz: !!idea.audio, fijada: !!idea.fijada, hueco: null, temas: temasValidos, ...(rama ? (rama.nexo ? { nexo: rama.id } : { rama: rama.id }) : {}) })
     const op = (p >= 1 ? (dentro(temasValidos) && !fuera && brilla(idea.id) ? 0.3 : 0.04) : 0) * (hecha ? APAGADA : 1)
-    for (const id of temasValidos) {
+    // Las de un nexo, una sola recta a su hexágono (aunque sean de dos temas).
+    for (const id of rama?.nexo ? temasValidos.slice(0, 1) : temasValidos) {
       // Las de una rama, unidas al centro de su rama (que a su vez sale del tema).
       const c = rama ? rama.centro : enPantalla.get(id)!
       lineas.push({ x1: x, y1: y, x2: c.x, y2: c.y, color: galaxia.temas[indice.get(id)!].color, op, idea: idea.id })
@@ -550,18 +639,21 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
   const ordenadas = [...galaxia.ideas].sort(ordenPorFecha)
   const validosDe = (i: Idea): string[] => i.temas.filter((id) => indice.has(id))
   for (const tema of galaxia.temas) {
-    const d = disponer(galaxia, tema.id, enPlano.get(tema.id)!, quietos[indice.get(tema.id)!], reloj, aire)
+    const d = disponer(galaxia, tema.id, enPlano.get(tema.id)!, quietos[indice.get(tema.id)!], reloj, aire, plegados)
     const centros = new Map(d.ramas.map((r) => [r.id, pantalla(r.centro)]))
-    for (const { idea, p, rama } of d.ideas) colocar(idea, [tema.id], pantalla(p), rama ? { id: rama, centro: centros.get(rama)! } : undefined)
+    const centrosNexo = new Map(d.nexos.map((n) => [n.id, pantalla(n.centro)]))
+    for (const { idea, p, rama, nexo } of d.ideas)
+      colocar(idea, nexo ? validosDe(idea) : [tema.id], pantalla(p), rama ? { id: rama, centro: centros.get(rama)! } : nexo ? { id: nexo, centro: centrosNexo.get(nexo)!, nexo: true } : undefined)
     radioTema.set(tema.id, d.alcance * aPantalla)
     for (const r of d.ramas) ramasPuestas.push({ id: r.id, tema: tema.id, sub: r.sub, nucleo: r.nucleo, notas: r.notas, centro: centros.get(r.id)!, fijo: pantalla(r.fijo), radio: r.alcance * aPantalla })
+    for (const n of d.nexos) nexos.push({ id: n.id, tema: tema.id, notas: n.notas, ...centrosNexo.get(n.id)!, radio: n.alcance * aPantalla, fijo: pantalla(n.fijo) })
   }
 
-  // Las de dos temas, entre los dos.
+  // Las de dos temas, entre los dos (las plegadas en un nexo ya van en él).
   let mixtas = 0
   for (const idea of ordenadas) {
     const v = validosDe(idea)
-    if (v.length < 2) continue
+    if (v.length < 2 || plegadas.has(idea.id)) continue
     const ps = v.map((id) => enPlano.get(id)!)
     let base = { x: ps.reduce((s, p) => s + p.x, 0) / ps.length, y: ps.reduce((s, p) => s + p.y, 0) / ps.length }
     // Dos temas muy separados dejan el punto medio encima de la calavera: se saca hacia fuera.
@@ -639,6 +731,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
   return {
     temas,
     ramas,
+    nexos,
     ideas,
     lineas,
     rayos,

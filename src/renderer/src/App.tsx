@@ -34,6 +34,7 @@ import {
   type Punto,
   type Reloj,
   ordenPorFecha,
+  nexosPlegados,
 } from '@shared/galaxia'
 import { Actualizacion } from './piezas/Actualizacion'
 import { Ajustes } from './piezas/Ajustes'
@@ -147,9 +148,10 @@ function medidas(ancho: number, alto: number): { lupa: number; base: number } {
 /** El color de la red que piensa Claude: las síntesis y las notas elegidas para unir. */
 const ORO = '#f0c674'
 
-/** «MÚSICA» → «Música»: los nombres de las subcategorías, en frase. */
+/** Los nombres de las categorías, con la primera letra en mayúscula y el resto como se escribieron. */
 function enFrase(nombre: string): string {
-  const t = nombre.toLocaleLowerCase('es-ES')
+  // Con sus mayúsculas tal como se escribieron (16/12: «respeta las mayúsculas de los nombres»): solo la primera, en mayúscula.
+  const t = nombre
   return t.charAt(0).toLocaleUpperCase('es-ES') + t.slice(1)
 }
 const HEXAGONO = [0, 60, 120, 180, 240, 300].map((g) => `${(9 * Math.sin((g * Math.PI) / 180)).toFixed(2)},${(-9 * Math.cos((g * Math.PI) / 180)).toFixed(2)}`).join(' ')
@@ -187,7 +189,9 @@ function temaDeNavegacion(idea: Idea, foco: string | null): string | null {
 }
 
 /** Dentro de una categoría: la rama o el hexágono en el que se ha entrado (el hexágono, con su encuadre). */
-type Subfoco = { tipo: 'rama'; id: string } | { tipo: 'hex'; id: string; ancla: Punto; notas: string[] } | null
+/** En un hexágono, `sigue`: la categoría (o subcategoría) elegida en su menú, a la que la cámara acompaña
+ * mientras la red gira, a la distancia `dx`, `dy` de su ancla (16/12). */
+type Subfoco = { tipo: 'rama'; id: string } | { tipo: 'hex'; id: string; ancla: Punto; notas: string[]; sigue?: { tema: string; rama?: string; dx: number; dy: number } } | null
 
 export function App(): React.JSX.Element {
   const [galaxia, setGalaxia] = useState<Galaxia>({ ideas: [], temas: [] })
@@ -253,6 +257,12 @@ export function App(): React.JSX.Element {
   const [tope, setTope] = useState(Infinity)
   /** La nota o el hexágono que tiene el ratón encima, y lo sujeto (quieto o volviendo). */
   const bajoRaton = useRef<string | null>(null)
+  /** La categoría elegida en el menú de un nexo: quieta en el lienzo mientras se lee (16/12). */
+  const temaQuieto = useRef<string | null>(null)
+  /** Un clic en un hueco despeja la tarjeta de la categoría (16/12); vuelve al cambiar de sitio o elegir un nodo. */
+  const [despejada, setDespejada] = useState(false)
+  /** El nodo por el que empieza el carrusel del nexo al abrirlo desde el buscador (16/12). */
+  const [empezarEn, setEmpezarEn] = useState<string | null>(null)
   const sujetas = useRef(new Map<string, Sujeta>())
   /** Dónde se pintó cada nota y cada hexágono en el último fotograma, para sujetarlo justo ahí. */
   const sitiosNodos = useRef(new Map<string, Punto>())
@@ -282,8 +292,8 @@ export function App(): React.JSX.Element {
   const fugaces = useRef<Fugaz[]>([])
   const lienzo = useRef<SVGSVGElement>(null)
   const buscador = useRef<HTMLInputElement>(null)
-  const estado = useRef({ galaxia, foco, subfoco })
-  estado.current = { galaxia, foco, subfoco }
+  const estado = useRef({ galaxia, foco, subfoco, abierta })
+  estado.current = { galaxia, foco, subfoco, abierta }
 
   const recibir = useCallback((g: Galaxia) => {
     const antes = anterior.current
@@ -368,6 +378,28 @@ export function App(): React.JSX.Element {
     }
   }, [recibir])
 
+  // Despejada con un clic en un hueco: su tarjeta vuelve al elegir un nodo, al pulsar una categoría o
+  // subcategoría, o al llegar a la red entera.
+  useEffect(() => {
+    if (sel || !foco) setDespejada(false)
+  }, [sel, foco])
+
+  // Otro nexo o ninguno: la categoría que estuviera elegida en su menú vuelve a moverse.
+  useEffect(() => {
+    temaQuieto.current = null
+    // El nodo buscado ya lo ha tomado su carrusel: la próxima vez que se abra, empieza por el principio.
+    setEmpezarEn(null)
+  }, [abierta])
+
+  // Al abrir un nexo, su hexágono se clava donde está (16/12: «si entro en un nexo, páralo; no quiero
+  // perderlo de vista mientras leo su menú» y «para al nodo dentro de la rotación del lienzo»): la red sigue
+  // girando y él no se mueve de la pantalla. Al cerrarlo, vuelve a su órbita poco a poco (SOLTAR_DURA).
+  useEffect(() => {
+    if (!abierta) return
+    const p = sitiosNodos.current.get(abierta)
+    if (p) sujetas.current.set(abierta, { p: sinCamara(p, camara.current), peso: 1 })
+  }, [abierta])
+
   // Expandir a mano es cosa de una nota: al abrir otra, se olvida (lo propuesto queda guardado en ella).
   useEffect(() => {
     setRamas((r) => (r && r.origen !== sel ? null : r))
@@ -414,7 +446,9 @@ export function App(): React.JSX.Element {
   const objetivo = useCallback((): Camara => {
     const { galaxia: g, foco: f } = estado.current
     const s = estado.current.subfoco
-    const ancla = (s?.tipo === 'hex' ? s.ancla : s?.tipo === 'rama' && f ? anclaRama(g, f, s.id, reloj.current, zoomDeAire()) : null) ?? (f ? anclaTema(g, f, reloj.current) : null) ?? { x: CX, y: CY }
+    // Siguiendo una categoría desde el menú de un nexo: la cámara va con ella, como al entrar en ella.
+    const sigue = s?.tipo === 'hex' && s.sigue ? (s.sigue.rama ? anclaRama(g, s.sigue.tema, s.sigue.rama, reloj.current, zoomDeAire()) : anclaTema(g, s.sigue.tema, reloj.current)) : null
+    const ancla = (sigue && s?.tipo === 'hex' && s.sigue ? { x: sigue.x + s.sigue.dx, y: sigue.y + s.sigue.dy } : null) ?? (s?.tipo === 'hex' ? s.ancla : s?.tipo === 'rama' && f ? anclaRama(g, f, s.id, reloj.current, zoomDeAire()) : null) ?? (f ? anclaTema(g, f, reloj.current) : null) ?? { x: CX, y: CY }
     const v = vista.current
     return { z: v.z * zoomBase.current, x: ancla.x + v.ox, y: ancla.y + v.oy }
   }, [])
@@ -433,12 +467,21 @@ export function App(): React.JSX.Element {
       const r = reloj.current
       // Lo sujeto por el ratón: quieto; lo que se suelta vuelve a su órbita poco a poco.
       for (const [id, s] of sujetas.current) {
-        if (id === bajoRaton.current) s.peso = 1
+        // El nexo abierto se queda clavado mientras se lee su panel; la red sigue girando alrededor.
+        if (id === bajoRaton.current || id === estado.current.abierta) s.peso = 1
         else if ((s.peso -= dt / SOLTAR_DURA) <= 0) sujetas.current.delete(id)
       }
       // Con el ratón encima de una nota o un hexágono se para su grupo entero (15/12,
       // él): así no se estira ninguna línea ni hay nada que vuelva a su sitio.
       const parados = gruposDe(estado.current.galaxia, bajoRaton.current)
+      // Elegida en el menú de un nexo una categoría o una subcategoría, se para su giro propio; la red sigue
+      // girando y la cámara la acompaña (16/12: «lo demás sí tiene que seguir rotando, igual que con los nexos»).
+      const quieto = estado.current.abierta ? temaQuieto.current : null
+      if (quieto) parados.add(quieto)
+      // Lo mismo al pinchar una categoría o una subcategoría en el lienzo: ella y sus hijos, quietos; la red
+      // sigue girando y la cámara la acompaña (16/12: «si pincho en un elemento padre, se pausen él y sus hijos»).
+      const dentro = estado.current.subfoco?.tipo === 'hex' ? null : estado.current.foco
+      if (dentro) parados.add(dentro)
       for (const t of estado.current.galaxia.temas) if (!parados.has(t.id)) r.fases[t.id] = (r.fases[t.id] ?? r.t) + dt
       // El giro lento de toda la red también lo movería: se espera mientras tanto.
       if (!bajoRaton.current) r.giro += dt
@@ -479,21 +522,43 @@ export function App(): React.JSX.Element {
   const despidiendose = new Set(fugaces.current.map((f) => f.id))
 
   // La red, en la escena de ahora: dónde está cada nota y qué se pinta encima.
-  const enEscena = new Map(esc.ideas.filter((n) => !despidiendose.has(n.id)).map((n) => [n.id, n]))
+  const todasEnEscena = new Map(esc.ideas.filter((n) => !despidiendose.has(n.id)).map((n) => [n.id, n]))
+  // Grafo más legible (16/12: «si los absorbe, solo saldrán dentro de su menú»): las notas de un
+  // nexo no se pintan en el lienzo, ni al entrar en él; se ven en su panel («Sale de») y en su tarjeta.
+  const enEscena = new Map([...todasEnEscena].filter(([, n]) => !n.nexo))
+  const nexosEnEscena = new Map(esc.nexos.map((n) => [n.id, n]))
+  /** Dónde está el hexágono de un nexo que pliega sus notas (sujeto, si tiene el ratón encima). */
+  const sitioNexo = (id: string): Punto | null => {
+    const n = nexosEnEscena.get(id)
+    return n ? sujetar(id, n, sujetas.current, camara.current) : null
+  }
   // Los hilos no cambian de forma al moverse sus notas (14/12, él: «ondulan
   // constantemente»): el arco lo guían los centros de sus temas, no las notas.
   const temasEnEscena = new Map(esc.temas.map((t) => [t.id, t]))
   const ramasEnEscena = new Map(esc.ramas.map((r) => [r.id, r]))
-  // Las de una rama, guiadas por el centro de su rama.
-  const guia = (n: IdeaEnEscena): Punto => (n.rama ? (ramasEnEscena.get(n.rama)?.fijo ?? n) : n.temas.length ? (temasEnEscena.get(n.temas[0])?.fijo ?? n) : n)
+  // Las de una rama, guiadas por el centro de su rama; las de un nexo, por el de su nexo.
+  const guia = (n: IdeaEnEscena): Punto =>
+    n.rama ? (ramasEnEscena.get(n.rama)?.fijo ?? n) : n.nexo ? (nexosEnEscena.get(n.nexo)?.fijo ?? n) : n.temas.length ? (temasEnEscena.get(n.temas[0])?.fijo ?? n) : n
   const radioSol = 150 * esc.solEscala
+  /** Una punta de un hilo: la nota, si se ve; si está plegada, el hexágono de su nexo. */
+  const punta = (id: string): { p: Punto; guia: Punto; clave: string; o: number } | null => {
+    const n = enEscena.get(id)
+    if (n) return { p: n, guia: guia(n), clave: id, o: n.o }
+    const t = todasEnEscena.get(id)
+    const sitio = t?.nexo ? sitioNexo(t.nexo) : null
+    return t?.nexo && sitio ? { p: sitio, guia: nexosEnEscena.get(t.nexo)!.fijo, clave: t.nexo, o: t.o } : null
+  }
+  const hilosVistos = new Set<string>()
   const hilosPintados = (galaxia.hilos ?? []).flatMap((h) => {
-    const a = enEscena.get(h.a)
-    const b = enEscena.get(h.b)
-    if (!a || !b) return []
-    const clave = `${h.a}|${h.b}`
+    const a = punta(h.a)
+    const b = punta(h.b)
+    // Dentro de un mismo nexo plegado no se ve; de una nota plegada a otra de fuera, sale de su hexágono (una vez por pareja).
+    if (!a || !b || a.clave === b.clave) return []
+    const clave = [a.clave, b.clave].sort().join('|')
+    if (hilosVistos.has(clave)) return []
+    hilosVistos.add(clave)
     const activo = sel === h.a || sel === h.b
-    const { d } = curvaFija(a, b, guia(a), guia(b), esc.sol, radioSol, clave)
+    const { d } = curvaFija(a.p, b.p, a.guia, b.guia, esc.sol, radioSol, clave)
     // Se apagan con sus notas (al elegir un tema o al buscar), y brillan si su nota está abierta.
     // Con una síntesis abierta, casi apagados: manda la síntesis (14/12, pedido por él).
     // Con una nota abierta, igual: solo destacan las suyas (15/12, él: «pinchar en cualquier nodo»).
@@ -503,7 +568,7 @@ export function App(): React.JSX.Element {
   // Lo que no debe tapar una síntesis: las notas y los
   // nombres de los temas (16 px por encima de su centro; 8 px por letra, más o menos).
   const estorbos: Caja[] = [
-    ...esc.ideas,
+    ...enEscena.values(),
     ...esc.temas.map((t) => ({ x: t.x, y: t.y - 16 * lupa, rx: (t.nombre.length * 4.1 + 6) * lupa, ry: 8 * lupa })),
     ...esc.ramas.map((r) => ({ x: r.x, y: r.y - 14 * lupa, rx: (r.nombre.length * 3.6 + 6) * lupa, ry: 7 * lupa }))
   ]
@@ -532,12 +597,17 @@ export function App(): React.JSX.Element {
     subfoco?.tipo === 'hex' ? (galaxia.enlaces ?? []).flatMap((e) => (e.a === subfoco.id ? [e.b] : e.b === subfoco.id ? [e.a] : [])) : []
   )
   const sintesisPintadas = listaSintesis.flatMap((s) => {
+    // Las que se ven en el lienzo: las plegadas en él, nunca (solo en su panel).
     const notas = s.de.map((id) => enEscena.get(id)).filter((n) => !!n)
-    const casa = casas.get(s.id)
+    const plegado = nexosEnEscena.get(s.id)
+    const casa = plegado ? null : casas.get(s.id)
     const tema = casa ? sitioCasa(casa) : undefined
     let sitio: Punto
-    if (tema) {
-      const mismas = listaSintesis.filter((x) => casas.get(x.id) === casa)
+    if (plegado) {
+      // Con sus notas plegadas, en el centro de su cúmulo: en el sitio de una rama de su categoría.
+      sitio = plegado
+    } else if (tema) {
+      const mismas = listaSintesis.filter((x) => casas.get(x.id) === casa && !nexosEnEscena.has(x.id))
       sitio = sitioJuntoATema(tema, tema.radio, esc.sol, mismas.indexOf(s), mismas.length, 34 * lupa)
     } else {
       sitio = sitioSintesis(notas, esc.sol, estorbos, acortar(s.titulo, 26).length * 7.2 + 8) ?? { x: esc.sol.x - 140, y: esc.sol.y - 100 }
@@ -545,21 +615,37 @@ export function App(): React.JSX.Element {
     // Sus líneas, de puntos dorados: las de su tema, casi rectas; las que van a
     // otro tema, guiadas por los dos temas, como los hilos.
     sitio = sujetar(s.id, sitio, sujetas.current, camara.current)
-    const curvas = notas.map((n) => {
-      const g = guia(n!)
-      const propia = !tema || casaNota(n!) === casa
-      return { d: curvaFija(sitio, n!, propia ? g : tema.fijo, g, esc.sol, radioSol, `${s.id}|${n!.id}`, 0.06).d, nota: n!.id }
-    })
+    // Con sus notas plegadas, los puntos dorados van del hexágono a cada categoría de la que salieron
+    // (16/12: «seguir viendo la línea discontinua dorada de unión del nexo con la categoría»).
+    const deCategorias = plegado ? [...new Set(plegado.notas.flatMap((id) => todasEnEscena.get(id)?.temas ?? []))] : []
+    const curvas = plegado
+      ? deCategorias.flatMap((t) => {
+          const c = temasEnEscena.get(t)
+          return c ? [{ d: curvaFija(sitio, c, plegado.fijo, c.fijo, esc.sol, radioSol, `${s.id}|${t}`, 0.06).d, nota: '' }] : []
+        })
+      : notas.map((n) => {
+          const g = guia(n!)
+          const propia = !tema || casaNota(n!) === casa
+          return { d: curvaFija(sitio, n!, propia ? g : tema.fijo, g, esc.sol, radioSol, `${s.id}|${n!.id}`, 0.06).d, nota: n!.id }
+        })
     // Dentro de un hexágono, los demás se apagan, salvo los suyos: los que junta (si es
     // un nexo de nexos) y los conectados con él por una línea dorada (16/12, él).
     const enHex =
       subfoco?.tipo === 'hex'
         ? subfoco.id === s.id || !!galaxia.sintesis?.find((x) => x.id === subfoco.id)?.uniones?.includes(s.id) || conectadosAlHex.has(s.id)
         : null
-    const o = enHex !== null ? (enHex ? 1 : 0.2) : foco ? (notas.some((n) => n!.o > 0.5) ? 1 : 0.25) : 1
+    // Con un tema elegido, se apaga si no tiene ahí ninguna nota (vistas o plegadas).
+    const o = enHex !== null ? (enHex ? 1 : 0.2) : foco ? (s.de.some((id) => (todasEnEscena.get(id)?.o ?? 0) > 0.5) ? 1 : 0.25) : 1
     // El nombre, al lado del hexágono y hacia fuera del tema: debajo pisaba las notas.
     const fuera: 'izquierda' | 'derecha' | 'abajo' = tema ? (sitio.x >= tema.x ? 'derecha' : 'izquierda') : 'abajo'
-    return [{ id: s.id, titulo: s.titulo, notas: s.de, ...sitio, curvas, abierta: abierta === s.id, o, fuera, app: usarClaude && !!s.app && !s.proyecto, proyecto: usarClaude && !!s.proyecto }]
+    // Cuántas guarda plegadas: el hexágono crece con ellas y lleva el número.
+    const guarda = plegado?.notas.length ?? 0
+    // Al entrar en uno plegado (sus notas no están en el lienzo), la cámara se acerca a él y lo deja en el
+    // centro de lo que queda libre. El aire va en medidas del lienzo, no de la pantalla: así el zoom es
+    // siempre el mismo, se esté cerca o lejos (16/12: «¿por qué no se hace zoom en los nexos al pinchar?»).
+    const aire = 50 * camara.current.z
+    const marco: Punto[] = plegado ? [{ x: sitio.x - aire, y: sitio.y - aire * 0.5 }, { x: sitio.x + aire, y: sitio.y + aire * 0.5 }] : []
+    return [{ id: s.id, titulo: s.titulo, notas: s.de, ...sitio, curvas, abierta: abierta === s.id, o, fuera, guarda, marco, app: usarClaude && !!s.app && !s.proyecto, proyecto: (usarClaude || !!s.proyecto?.terminado) && !!s.proyecto, terminado: !!s.proyecto?.terminado }]
   })
   // Las líneas doradas entre uniones que tienen que ver (15/12), con su porqué en medio.
   const hexDe = new Map(sintesisPintadas.map((s) => [s.id, s]))
@@ -593,7 +679,7 @@ export function App(): React.JSX.Element {
           return [{ id: s.id, titulo: s.titulo, ...sitio, hijas: hijas.map((h) => ({ x: h!.x, y: h!.y })), abierta: abierta === s.id, o, app: usarClaude && !!s.app && !s.proyecto, proyecto: usarClaude && !!s.proyecto }]
         })
       : []
-  sitiosNodos.current = new Map<string, Punto>([...esc.ideas.map((n): [string, Punto] => [n.id, { x: n.x, y: n.y }]), ...sintesisPintadas.map((s): [string, Punto] => [s.id, { x: s.x, y: s.y }]), ...cumbresPintadas.map((s): [string, Punto] => [s.id, { x: s.x, y: s.y }])])
+  sitiosNodos.current = new Map<string, Punto>([...[...enEscena.values()].map((n): [string, Punto] => [n.id, { x: n.x, y: n.y }]), ...sintesisPintadas.map((s): [string, Punto] => [s.id, { x: s.x, y: s.y }]), ...cumbresPintadas.map((s): [string, Punto] => [s.id, { x: s.x, y: s.y }])])
   // Lo que propone Claude brota de su nota: con la nota abierta, con sus textos;
   // si no, solo unos puntitos tenues que dicen «aquí hay ideas esperando».
   const propuestasSel = sel ? (galaxia.propuestas?.[sel] ?? []) : []
@@ -713,7 +799,7 @@ export function App(): React.JSX.Element {
    * Entrar en un hexágono: la cámara encuadra el hexágono y sus notas, aunque
    * sean de varias categorías (o sus uniones, si es una unión de uniones).
    */
-  const enfocarHex = (id: string, sitio: Punto, notas: string[], extra: Punto[] = []): void => {
+  const enfocarHex = (id: string, sitio: Punto, notas: string[], extra: Punto[] = [], seguir?: { tema: string; rama?: string }): void => {
     const g = estado.current.galaxia
     // El panel del hexágono ocupa la derecha (420 px y sus márgenes): se encuadra en lo que queda libre.
     const escala = lienzo.current?.getScreenCTM()?.a || 1
@@ -728,7 +814,9 @@ export function App(): React.JSX.Element {
     const z = zoomQueLlena(ancla, [...pts, ...fijos.map((p) => ({ ...p, r: 30 }))], libre)
     if (estado.current.subfoco?.tipo !== 'hex') antesDelHex.current = { foco: estado.current.foco, subfoco: estado.current.subfoco, vista: { ...vista.current }, ze: zoomEntrada.current }
     zoomEntrada.current = z
-    viajarA(z, estado.current.foco, { tipo: 'hex', id, ancla, notas }, panel / 2 / (z * zoomBase.current))
+    const base = seguir ? (seguir.rama ? anclaRama(g, seguir.tema, seguir.rama, reloj.current, zoomDeAire()) : anclaTema(g, seguir.tema, reloj.current)) : null
+    const sigue = seguir && base ? { ...seguir, dx: ancla.x - base.x, dy: ancla.y - base.y } : undefined
+    viajarA(z, estado.current.foco, { tipo: 'hex', id, ancla, notas, sigue }, panel / 2 / (z * zoomBase.current))
   }
 
   // Al cerrar el hexágono en el que se había entrado (por donde sea), la cámara vuelve a donde estaba.
@@ -748,11 +836,16 @@ export function App(): React.JSX.Element {
   // Un solo clic entra y enseña su información: el nodo que estuviera abierto se cierra,
   // para que la tarjeta pase a los nodos de la categoría o subcategoría (15/12, él).
   const pulsarTema = (temaId: string): void => {
+    setDespejada(false)
+    // Despejada, pulsar la misma categoría vuelve a enseñar su tarjeta en vez de salir de ella.
+    if (foco === temaId && !subfoco && despejada) return
     if (foco === temaId && !subfoco) return alejar()
     setSel(null)
     enfocar(temaId)
   }
   const pulsarRama = (temaId: string, ramaId: string): void => {
+    setDespejada(false)
+    if (subfoco?.tipo === 'rama' && subfoco.id === ramaId && despejada) return
     if (subfoco?.tipo === 'rama' && subfoco.id === ramaId) return alejar()
     setSel(null)
     enfocarRama(temaId, ramaId)
@@ -893,8 +986,13 @@ export function App(): React.JSX.Element {
     // Un clic en un hueco (sin arrastrar) cierra la nota abierta, salvo que se esté editando.
     // Eligiendo notas para unir, un clic en un hueco no cierra nada.
     if (arrastre.current && !arrastre.current.movido && !document.querySelector('.tarjeta textarea, .sintesis textarea')) {
+      // Sin nada abierto, dentro de una categoría o subcategoría: un nivel más lejos (16/12: «a su vez debe
+      // devolverme a una vista más alejada»).
+      if (!sel && !abierta && foco) alejar()
       setSel(null)
       setAbierta(null)
+      // Y la información de la categoría fuera: nada marcado, pantalla despejada (16/12).
+      setDespejada(true)
     }
     arrastre.current = null
     setArrastrando(false)
@@ -907,23 +1005,111 @@ export function App(): React.JSX.Element {
     zoom(Math.exp(-e.deltaY * lineas * 0.0015), p)
   }
 
+  // En qué nexo va plegada cada nota (las que no, no están).
+  const nexoDeNota = useMemo(() => new Map(nexosPlegados(galaxia).flatMap((n) => n.notas.map((id): [string, string] => [id, n.id]))), [galaxia])
+  // ── Historial atrás / adelante (16/12; de sus notas: «historial atrás/adelante al nexo o nodo previo») ──
+  // Cada sitio por el que se pasa: la red, una categoría, una subcategoría, un nexo abierto o un nodo
+  // abierto. Pasar de un nodo a otro dentro del mismo sitio (con ‹ ›) no apila: sustituye.
+  type Lugar = { foco: string | null; rama: string | null; hex: string | null; sel: string | null }
+  const lugarAhora: Lugar = abierta ? { foco: null, rama: null, hex: abierta, sel: null } : { foco, rama: subfoco?.tipo === 'rama' ? subfoco.id : null, hex: null, sel }
+  const claveLugar = (l: Lugar): string => `${l.foco}|${l.rama}|${l.hex}|${l.sel}`
+  const [, setVersionHistorial] = useState(0)
+  const historial = useRef<{ lista: Lugar[]; pos: number; yendo: Lugar | null; hasta: number }>({ lista: [], pos: -1, yendo: null, hasta: 0 })
+  useEffect(() => {
+    const h = historial.current
+    // Volviendo por el historial: no se apila nada hasta llegar (o pasado un momento, si no se llega).
+    if (h.yendo) {
+      if (claveLugar(h.yendo) === claveLugar(lugarAhora) || performance.now() > h.hasta) h.yendo = null
+      return
+    }
+    const ultimo = h.lista[h.pos]
+    if (ultimo && claveLugar(ultimo) === claveLugar(lugarAhora)) return
+    const deLado = ultimo && ultimo.sel && lugarAhora.sel && ultimo.foco === lugarAhora.foco && ultimo.rama === lugarAhora.rama && !ultimo.hex && !lugarAhora.hex
+    h.lista = h.lista.slice(0, deLado ? h.pos : h.pos + 1)
+    h.lista.push(lugarAhora)
+    if (h.lista.length > 100) h.lista.shift()
+    h.pos = h.lista.length - 1
+    setVersionHistorial((v) => v + 1)
+  }, [claveLugar(lugarAhora)]) // eslint-disable-line react-hooks/exhaustive-deps
+  const puedeAtras = historial.current.pos > 0
+  const puedeAdelante = historial.current.pos < historial.current.lista.length - 1
+  const irPorHistorial = (paso: number): void => {
+    const h = historial.current
+    const l = h.lista[h.pos + paso]
+    if (!l) return
+    h.pos += paso
+    h.yendo = l
+    h.hasta = performance.now() + 800
+    setVersionHistorial((v) => v + 1)
+    setDespejada(false)
+    if (l.hex) {
+      const x = sintesisPintadas.find((y) => y.id === l.hex)
+      const c = cumbresPintadas.find((y) => y.id === l.hex)
+      setSel(null)
+      if (x) enfocarHex(x.id, x, x.notas, x.marco)
+      else if (c) enfocarHex(c.id, c, notasDeCumbre(c.id), c.hijas)
+      setAbierta(l.hex)
+      return
+    }
+    // Fuera de un nexo: a su sitio, sin que el cierre del nexo devuelva la cámara a donde estaba antes.
+    antesDelHex.current = null
+    if (l.rama && l.foco) enfocarRama(l.foco, l.rama)
+    else enfocar(l.foco)
+    setAbierta(null)
+    setSel(l.sel)
+  }
+  const historialAlDia = useRef(irPorHistorial)
+  historialAlDia.current = irPorHistorial
+  // Alt+← / Alt+→ y los botones de atrás/adelante del ratón, como en un navegador.
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent): void => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
+      e.preventDefault()
+      historialAlDia.current(e.key === 'ArrowLeft' ? -1 : 1)
+    }
+    const raton = (e: MouseEvent): void => {
+      if (e.button !== 3 && e.button !== 4) return
+      e.preventDefault()
+      historialAlDia.current(e.button === 3 ? -1 : 1)
+    }
+    window.addEventListener('keydown', tecla)
+    window.addEventListener('mouseup', raton)
+    return () => {
+      window.removeEventListener('keydown', tecla)
+      window.removeEventListener('mouseup', raton)
+    }
+  }, [])
+
+  /** Ir a un nexo como al pulsar su hexágono: la cámara va a él, con zoom, y se abre su menú. */
+  const irANexo = (id: string): void => {
+    setSel(null)
+    if (abierta === id) return
+    const h = sintesisPintadas.find((x) => x.id === id)
+    const c = cumbresPintadas.find((x) => x.id === id)
+    if (h) pulsarHex(id, h, h.notas, h.marco)
+    else if (c) pulsarHex(id, c, notasDeCumbre(id), c.hijas)
+    else setAbierta(id)
+  }
+
   // La tarjeta: las ideas de su mismo tema, para pasar de una a otra.
   const ideaSel = galaxia.ideas.find((i) => i.id === sel) ?? null
   // Dentro de una categoría o subcategoría (no en un hexágono, que tiene su panel): sus nodos en la tarjeta (15/12, él):
   // primero los de la categoría misma y luego cada subcategoría, con su nombre, y los suyos.
   const grupoTarjeta = (() => {
-    if (modo !== 'galaxia' || !foco || subfoco?.tipo === 'hex') return null
+    if (modo !== 'galaxia' || !foco || subfoco?.tipo === 'hex' || despejada) return null
     const tema = galaxia.temas.find((t) => t.id === foco)
     if (!tema) return null
     const enRama = new Map(esc.ideas.filter((n) => n.rama).map((n) => [n.id, n.rama!]))
+    // Las absorbidas por un nexo no salen en su categoría (16/12: «aquí ya no tiene sentido ver todos los
+    // nodos absorbidos por el nexo en la categoría»): se ven en el panel de su nexo.
     const nodosDe = (filtro: (id: string) => boolean): NodoDeGrupo[] =>
       galaxia.ideas
-        .filter((i) => i.temas.includes(foco) && filtro(i.id))
+        .filter((i) => i.temas.includes(foco) && !nexoDeNota.has(i.id) && filtro(i.id))
         .sort((a, b) => -ordenPorFecha(a, b))
         .map((i) => ({ id: i.id, texto: galaxia.titulos?.[i.id] ?? (i.texto || 'Nodo de voz'), hecha: !!i.hecha, completo: i.texto, fecha: i.fecha }))
     if (subfoco?.tipo === 'rama') {
       const rama = esc.ramas.find((r) => r.id === subfoco.id)
-      return { nombre: rama?.nombre ?? tema.nombre, color: tema.color, nodos: nodosDe((id) => enRama.get(id) === subfoco.id), secciones: [] }
+      return { nombre: rama?.nombre ?? tema.nombre, color: tema.color, nodos: nodosDe((id) => enRama.get(id) === subfoco.id), secciones: [], padre: { id: tema.id, nombre: tema.nombre } }
     }
     const secciones = esc.ramas
       .filter((r) => r.tema === foco)
@@ -933,11 +1119,21 @@ export function App(): React.JSX.Element {
     const conRama = new Set(secciones.map((x) => x.id))
     return { nombre: tema.nombre, color: tema.color, nodos: nodosDe((id) => !conRama.has(enRama.get(id) ?? '')), secciones }
   })()
+  // En qué subcategoría (rama) está cada nota del lienzo; la clave cambia solo si cambian las ramas.
+  const ramaDeNota = new Map(esc.ideas.filter((n) => n.rama).map((n) => [n.id, n.rama!]))
+  const claveRamas = [...ramaDeNota].map(([n, r]) => `${n}:${r}`).join(',')
   const hermanas = useMemo(() => {
     if (!ideaSel) return []
+    // Una absorbida pasa por las de su nexo; las demás, por las de su tema que no están en ninguno (16/12).
+    const suNexo = nexoDeNota.get(ideaSel.id)
+    if (suNexo) return galaxia.ideas.filter((i) => nexoDeNota.get(i.id) === suNexo).sort(fijadasPrimero)
+    // Cada saco por su lado (16/12: «pulsar en una nota me deja ver esa nota y las de la misma categoría, no
+    // las de las subcategorías»): la de una subcategoría pasa por las suyas; la de la categoría, por las sueltas.
+    const suRama = ramaDeNota.get(ideaSel.id)
+    if (suRama) return galaxia.ideas.filter((i) => ramaDeNota.get(i.id) === suRama).sort(fijadasPrimero)
     const tema = temaDeNavegacion(ideaSel, foco)
-    return galaxia.ideas.filter((i) => (tema ? i.temas.includes(tema) : i.temas.length === 0)).sort(fijadasPrimero)
-  }, [galaxia, ideaSel, foco])
+    return galaxia.ideas.filter((i) => !nexoDeNota.has(i.id) && !ramaDeNota.has(i.id) && (tema ? i.temas.includes(tema) : i.temas.length === 0)).sort(fijadasPrimero)
+  }, [galaxia, ideaSel, foco, nexoDeNota, claveRamas]) // eslint-disable-line react-hooks/exhaustive-deps
   const posicion = ideaSel ? hermanas.findIndex((i) => i.id === ideaSel.id) : -1
   // La nota a la que se parece (si aún existe), con su primer tema.
   const otra = ideaSel?.parecida ? galaxia.ideas.find((i) => i.id === ideaSel.parecida) : undefined
@@ -1200,7 +1396,7 @@ export function App(): React.JSX.Element {
           </g>
         ))}
 
-        {esc.lineas.map((l, i) => (
+        {esc.lineas.filter((l) => !l.idea || enEscena.has(l.idea)).map((l, i) => (
           <line key={i} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={l.color} strokeWidth="1" style={{ strokeOpacity: abierta || (sel && l.idea !== sel) ? l.op * 0.12 : l.op, transition: 'stroke-opacity .6s ease' }} />
         ))}
 
@@ -1272,7 +1468,7 @@ export function App(): React.JSX.Element {
           </g>
         ))}
 
-        {esc.ideas.filter((n) => !despidiendose.has(n.id)).map((n, i) => (
+        {esc.ideas.filter((n) => enEscena.has(n.id)).map((n, i) => (
           <g
             key={n.id}
             className="pinchable"
@@ -1441,43 +1637,63 @@ export function App(): React.JSX.Element {
         ))}
         {/* Las síntesis: un hexágono dorado entre las notas de las que salen. */}
         {modo === 'galaxia' &&
-          sintesisPintadas.map((s) => (
-            <g
-              key={s.id}
-              className="pinchable"
-              data-nodo={s.id}
-              role="button"
-              tabIndex={0}
-              aria-label={`Nexo: ${s.titulo}`}
-              onClick={() => pulsarHex(s.id, s, s.notas)}
-              onContextMenu={(e) => abrirMenuCosa(e, 'hex', s.id, () => pulsarHex(s.id, s, s.notas))}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarHex(s.id, s, s.notas)}
-              transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
-              style={{ opacity: s.o, transition: 'opacity .6s ease' }}
-            >
-              <circle r={22} fill={ORO} fillOpacity={s.abierta ? 0.18 : 0.1} />
-              <polygon points={HEXAGONO} fill={ORO} transform={s.abierta ? 'scale(1.2)' : undefined} />
-              {/* Una app que se puede desarrollar lleva su «</>»; una con proyecto, un anillo que gira. */}
-              {s.proyecto && <circle className="anillo-proyecto" r={16} fill="none" stroke={ORO} strokeOpacity={0.75} strokeWidth={1.3} strokeDasharray="4 4" />}
-              {s.app && (
-                <g className="marca-app" transform="translate(15 -15)" aria-hidden="true">
-                  <rect x={-11} y={-7} width={22} height={14} rx={4} fill="#0b0b0d" stroke={ORO} strokeOpacity={0.7} />
-                  <path d="M-4.5 -2.6 l-3 2.6 3 2.6 M4.5 -2.6 l3 2.6 -3 2.6 M1.3 -4 l-2.6 8" strokeWidth={1.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-                </g>
-              )}
-              <text
-                x={s.fuera === 'derecha' ? 17 : s.fuera === 'izquierda' ? -17 : 0}
-                y={s.fuera === 'abajo' ? 26 : 4}
-                textAnchor={s.fuera === 'derecha' ? 'start' : s.fuera === 'izquierda' ? 'end' : 'middle'}
-                className="rotulo-sintesis"
+          sintesisPintadas.map((s) => {
+            // Crece con lo que guarda plegado (16/12): poco a poco, sin pisar su cúmulo.
+            const tam = s.guarda > 0 ? 1 + Math.min(0.9, Math.sqrt(s.guarda) * 0.2) : 1
+            return (
+              <g
+                key={s.id}
+                className="pinchable"
+                data-nodo={s.id}
+                role="button"
+                tabIndex={0}
+                aria-label={s.guarda > 0 ? `Nexo: ${s.titulo}, ${s.guarda} ${s.guarda === 1 ? 'nodo' : 'nodos'} dentro` : `Nexo: ${s.titulo}`}
+                onClick={() => pulsarHex(s.id, s, s.notas, s.marco)}
+                onContextMenu={(e) => abrirMenuCosa(e, 'hex', s.id, () => pulsarHex(s.id, s, s.notas, s.marco))}
+                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarHex(s.id, s, s.notas, s.marco)}
+                transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
+                style={{ opacity: s.o, transition: 'opacity .6s ease' }}
               >
-                {acortar(s.titulo, 26).toLocaleUpperCase('es-ES')}
-              </text>
-            </g>
-          ))}
+                <circle r={22 * tam} fill={ORO} fillOpacity={s.abierta ? 0.18 : 0.1} />
+                <polygon points={HEXAGONO} fill={ORO} transform={`scale(${((s.abierta ? 1.2 : 1) * tam).toFixed(3)})`} />
+                {/* Cuántos nodos guarda dentro, para no olvidar lo que hay. */}
+                {s.guarda > 0 && (
+                  <text y={3.6} textAnchor="middle" className="cuenta-nexo" aria-hidden="true">
+                    {s.guarda}
+                  </text>
+                )}
+                {/* Una app que se puede desarrollar lleva su «</>»; una con proyecto, un anillo que gira. */}
+                {/* Terminado (16/12): el anillo deja de girar y se cierra, con un ✓. */}
+                {s.proyecto && !s.terminado && <circle className="anillo-proyecto" r={16 * tam} fill="none" stroke={ORO} strokeOpacity={0.75} strokeWidth={1.3} strokeDasharray="4 4" />}
+                {s.terminado && (
+                  <>
+                    <circle r={16 * tam} fill="none" stroke={ORO} strokeOpacity={0.75} strokeWidth={1.3} />
+                    <g className="marca-terminado" transform={`translate(${(15 * tam).toFixed(1)} ${(-15 * tam).toFixed(1)})`} aria-hidden="true">
+                      <circle r={7} fill="#0b0b0d" stroke={ORO} strokeOpacity={0.7} />
+                      <path d="M-3 0.2 l2 2 3.6 -4" fill="none" stroke={ORO} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
+                    </g>
+                  </>
+                )}
+                {s.app && (
+                  <g className="marca-app" transform={`translate(${(15 * tam).toFixed(1)} ${(-15 * tam).toFixed(1)})`} aria-hidden="true">
+                    <rect x={-11} y={-7} width={22} height={14} rx={4} fill="#0b0b0d" stroke={ORO} strokeOpacity={0.7} />
+                    <path d="M-4.5 -2.6 l-3 2.6 3 2.6 M4.5 -2.6 l3 2.6 -3 2.6 M1.3 -4 l-2.6 8" strokeWidth={1.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                  </g>
+                )}
+                <text
+                  x={s.fuera === 'derecha' ? 17 * tam : s.fuera === 'izquierda' ? -17 * tam : 0}
+                  y={s.fuera === 'abajo' ? 26 * tam : 4}
+                  textAnchor={s.fuera === 'derecha' ? 'start' : s.fuera === 'izquierda' ? 'end' : 'middle'}
+                  className="rotulo-sintesis"
+                >
+                  {acortar(s.titulo, 26).toLocaleUpperCase('es-ES')}
+                </text>
+              </g>
+            )
+          })}
         {/* El icono de las notas de voz: a la derecha del punto, o a la izquierda si ya lleva el check. */}
         {esc.ideas
-          .filter((n) => n.voz && !despidiendose.has(n.id))
+          .filter((n) => n.voz && enEscena.has(n.id))
           .map((n) => (
             <g
               key={n.id}
@@ -1491,7 +1707,7 @@ export function App(): React.JSX.Element {
           ))}
         {/* El check de las hechas, aparte: el punto está apagado, el check no. */}
         {esc.ideas
-          .filter((n) => n.hecha && !despidiendose.has(n.id))
+          .filter((n) => n.hecha && enEscena.has(n.id))
           .map((n) => (
             <g key={n.id} aria-hidden="true" transform={`translate(${(n.x + 9 * lupa).toFixed(1)} ${(n.y - 10 * lupa).toFixed(1)}) scale(${lupa.toFixed(3)})`} style={{ opacity: Math.min(1, n.o / APAGADA) }}>
               <g className="check-hecha">
@@ -1613,18 +1829,36 @@ export function App(): React.JSX.Element {
             galaxia={galaxia}
             consulta={consulta}
             alCambiar={setConsulta}
+            // Elegir en el buscador lleva al sitio, con zoom, como pincharlo en el lienzo (16/12).
             alElegirTema={(id) => {
               setConsulta('')
+              setSel(null)
+              setAbierta(null)
+              setDespejada(false)
               enfocar(id)
             }}
             alElegirIdea={(id) => {
               setConsulta('')
-              elegirIdea(id)
+              setDespejada(false)
+              // Plegada en un nexo: se abre el nexo, con su carrusel en ella.
+              const suNexo = nexoDeNota.get(id)
+              if (suNexo) {
+                setEmpezarEn(id)
+                return irANexo(suNexo)
+              }
+              // En una subcategoría: a ella; si no, a su categoría.
+              const idea = galaxia.ideas.find((i) => i.id === id)
+              const rama = ramaDeNota.get(id)
+              const tema = idea ? temaDeNavegacion(idea, foco) : null
+              setAbierta(null)
+              if (rama && tema && rama.startsWith(`${tema}/`)) enfocarRama(tema, rama)
+              else if (tema) enfocar(tema)
+              setSel(id)
             }}
             alElegirUnion={(id) => {
               setConsulta('')
-              setSel(null)
-              setAbierta(id)
+              setDespejada(false)
+              irANexo(id)
             }}
           />
         </div>
@@ -1808,6 +2042,19 @@ export function App(): React.JSX.Element {
         />}
 
       <div className="zoom" role="group" aria-label="Zoom" hidden={modo === 'lista'}>
+        {/* Atrás y adelante por los sitios visitados (16/12). */}
+        <div className="historial" role="group" aria-label="Historial">
+          <button type="button" title="Atrás (Alt+←)" aria-label="Atrás" disabled={!puedeAtras} onClick={() => irPorHistorial(-1)}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+          </button>
+          <button type="button" title="Adelante (Alt+→)" aria-label="Adelante" disabled={!puedeAdelante} onClick={() => irPorHistorial(1)}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 18l6-6-6-6" />
+            </svg>
+          </button>
+        </div>
         <button type="button" title="Acercar (+)" aria-label="Acercar" onClick={() => zoom(PASO_ZOOM)}>
           +
         </button>
@@ -1846,15 +2093,25 @@ export function App(): React.JSX.Element {
             setAbierta(null)
             setSel(id)
           }}
-          alVerUnion={(id) => {
-            // Como pulsar su hexágono: la cámara va a él y se abre su panel.
-            const h = sintesisPintadas.find((x) => x.id === id)
-            const c = cumbresPintadas.find((x) => x.id === id)
-            if (h) pulsarHex(id, h, h.notas)
-            else if (c) pulsarHex(id, c, notasDeCumbre(id), c.hijas)
-            else setAbierta(id)
-          }}
+          alVerUnion={irANexo}
+          empezarEn={empezarEn}
           alEncender={setEncendida}
+          nodosDeCategoria={(t) => {
+            const enRama = new Set(esc.ideas.filter((n) => n.rama).map((n) => n.id))
+            return galaxia.ideas.filter((i) => i.temas.includes(t) && !nexoDeNota.has(i.id) && !enRama.has(i.id)).map((i) => i.id)
+          }}
+          subcategoriasDe={(t) => esc.ramas.filter((r) => r.tema === t).map((r) => ({ id: r.id, nombre: r.nombre, nodos: esc.ideas.filter((n) => n.rama === r.id).map((n) => n.id) }))}
+          alMirar={(t, nodos, ramaId) => {
+            temaQuieto.current = t
+            // Sin cerrar el panel (16/12: «si elijo categoría no me saques del menú del nexo, solo llévame
+            // hasta ella»): la cámara encuadra la categoría y sus nodos, o vuelve al nexo; los suyos, resaltados.
+            const h = sintesisPintadas.find((x) => x.id === sintesisAbierta.id)
+            const c = (ramaId ? esc.ramas.find((r) => r.id === ramaId) : undefined) ?? (t ? temasEnEscena.get(t) : undefined)
+            if (!h) return
+            // Zoom en la categoría: se encuadran solo ella y sus nodos (el hexágono no tira del encuadre).
+            if (c && t) enfocarHex(h.id, { x: c.x, y: c.y }, nodos, [], { tema: t, rama: ramaId })
+            else enfocarHex(h.id, h, h.notas, h.marco)
+          }}
           alCerrar={() => setAbierta(null)}
         />
       )}
@@ -1873,6 +2130,16 @@ export function App(): React.JSX.Element {
           alEncender={setEncendida}
           enLista={modo === 'lista'}
           grupo={grupoTarjeta}
+          alIrCategoria={(t) => {
+            setSel(null)
+            enfocar(t)
+          }}
+          alIrSubcategoria={(r) => {
+            if (!foco) return
+            setSel(null)
+            setDespejada(false)
+            enfocarRama(foco, r)
+          }}
           red={{
             hilos: ideaSel
               ? hilosDe(galaxia, ideaSel.id).map((h) => {

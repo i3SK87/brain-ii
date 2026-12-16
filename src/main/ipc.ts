@@ -765,6 +765,11 @@ export function registrarIpc(
       throw new Error(`La carpeta está creada, pero no he podido abrir Claude Code: ${e instanceof Error ? e.message : String(e)}`)
     }
   })
+  // Dar por terminado un desarrollo, o reabrirlo (16/12).
+  manejar('red:terminarProyecto', (id: string, terminado: boolean) => {
+    almacen.terminarProyecto(unionDe(id).id, !!terminado)
+    cambio()
+  })
   manejar('red:abrirProyecto', async (id: string) => {
     conClaude()
     const s = unionDe(id)

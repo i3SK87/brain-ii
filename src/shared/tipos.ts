@@ -78,8 +78,8 @@ export interface Sintesis {
   editada?: boolean
   /** Si lo que sale es algo que se puede programar (una app, una web, un juego…), según Claude. Sin decir: aún no se sabe. */
   app?: boolean
-  /** Su proyecto, si se pulsó «Desarrollar»: la carpeta y desde cuándo (ISO). */
-  proyecto?: { carpeta: string; desde: string }
+  /** Su proyecto, si se pulsó «Desarrollar»: la carpeta, desde cuándo y, si se dio por terminado, cuándo (ISO, 16/12). */
+  proyecto?: { carpeta: string; desde: string; terminado?: string }
   /**
    * Alguna de sus notas se ha borrado o editado desde que se hizo: se rehace
    * sola con las de ahora (15/12, él: «los hexágonos no son sagrados»). Es

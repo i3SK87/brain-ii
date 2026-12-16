@@ -317,6 +317,9 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .lista .notas-de { margin: 0 0 6px 18px; padding-left: 4px; border-left: 1px solid var(--borde); }
 .lista .nada { margin: 40px 0; text-align: center; font: 400 12px var(--mono); color: var(--apagado); }
 .zoom[hidden] { display: none; }
+/* Atrás / adelante (16/12): encima del zoom, juntos; apagados si no hay a dónde ir. */
+.zoom .historial { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.zoom button:disabled { color: var(--apagado); opacity: .4; cursor: default; border-color: var(--borde); }
 .zoom .lineas-nexos { margin-top: 8px; color: #f0c674; }
 .zoom .lineas-nexos.apagado { color: var(--apagado); }
 
@@ -345,6 +348,8 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .pensando-anillo { transform-box: fill-box; transform-origin: center; animation: latir 1.2s ease-in-out infinite; }
 @keyframes latir { 0%, 100% { opacity: .25; } 50% { opacity: .9; } }
 .rotulo-sintesis { font: 600 10px var(--mono); letter-spacing: .12em; fill: #f0c674; }
+/* Cuántos nodos guarda plegados un nexo, dentro de su hexágono (16/12). */
+.cuenta-nexo { font: 700 10px var(--mono); fill: #0b0b0d; pointer-events: none; }
 .motivo-hilo { font: 400 10.5px var(--mono); fill: var(--texto); pointer-events: none; }
 .pastilla-hilo { fill: #1b1b20; stroke: #2f2f36; stroke-width: 1; }
 
@@ -384,6 +389,9 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .origen { display: inline-flex; align-items: center; gap: 7px; font: 400 11px var(--mono); color: #f0c674; }
 .sintesis .cerrar-panel { height: 24px; padding: 0 6px; font-size: 15px; margin-right: -8px; }
 .sintesis .plegar-panel { height: 24px; padding: 0 6px; margin-left: auto; display: grid; place-items: center; }
+/* Pasar de un nexo a otro (16/12), en la cabecera, antes de replegar y cerrar. */
+.sintesis .entre-nexos { margin-left: auto; margin-right: 4px; }
+.sintesis .entre-nexos + .plegar-panel { margin-left: 0; }
 .sintesis .plegar-panel svg { transition: transform .25s ease; }
 /* Replegado: solo la cabecera y el título, y el panel encoge hasta ellos. */
 .sintesis.plegada { bottom: auto; }
@@ -398,6 +406,25 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .cuerpo li { margin: 3px 0; }
 .sintesis .cuerpo b { color: var(--texto); font-weight: 600; }
 /* «Sale de», en lista: una nota debajo de otra (14/12, pedido por él). */
+/* El carrusel de sus nodos (16/12): uno a uno, como el lector de la tarjeta. */
+.sintesis .carrusel { flex: none; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--borde); padding-top: 10px; }
+.sintesis .carrusel-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sintesis .carrusel-cabeza h4 { margin: 0; }
+.sintesis .carrusel-cabeza .cuenta { margin-left: 4px; color: var(--apagado); font-weight: 400; }
+.sintesis .pasar { flex: none; white-space: nowrap; display: flex; align-items: center; gap: 2px; font: 400 11px var(--mono); color: var(--apagado); }
+.sintesis .flecha { width: 22px; height: 22px; display: grid; place-items: center; background: none; border: 0; border-radius: 5px; color: var(--claro); font: 400 15px var(--mono); cursor: pointer; padding: 0; }
+.sintesis .flecha:hover:not(:disabled) { background: #1c1c21; color: var(--texto); }
+.sintesis .flecha:disabled, .tarjeta .pasar .flecha:disabled { color: var(--apagado); opacity: .35; cursor: default; background: none; }
+.sintesis .flecha:focus-visible { outline: 1px solid var(--claro); }
+.sintesis .carrusel-nodo { display: flex; flex-direction: column; gap: 6px; }
+/* Altura fija (16/12): al pasar con las flechas, el panel no sube ni baja. Una sola línea arriba y el texto, siempre 5 líneas (cabe un nodo de 140). */
+.sintesis .carrusel-meta { display: flex; align-items: center; justify-content: flex-end; gap: 10px; height: 18px; white-space: nowrap; }
+.sintesis .carrusel-meta .de-cat { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sintesis .carrusel-meta .fecha { flex: none; font: 400 11px var(--mono); color: var(--apagado); white-space: nowrap; }
+.sintesis .carrusel-meta .hecha { color: #6fd08c; }
+.sintesis .carrusel-nodo .texto { font: 400 13.5px/1.55 var(--mono); color: var(--texto); white-space: pre-wrap; overflow-wrap: anywhere; height: 7.75em; overflow-y: auto; }
+.sintesis .carrusel-nodo .texto.vacio { color: var(--apagado); }
+.sintesis .carrusel-nodo .texto a { color: #9ab8ff; text-decoration: underline; text-decoration-color: rgba(154, 184, 255, .4); text-underline-offset: 2px; cursor: pointer; }
 .sintesis .de { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .sintesis .de .chip { max-width: 100%; }
 .sintesis .de .corta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 330px; }
@@ -421,6 +448,10 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .boton-desarrollar:focus-visible, .abrir-proyecto:focus-visible, .desarrollar button:focus-visible { outline: 1px solid var(--texto); outline-offset: 2px; }
 .abrir-proyecto { height: 40px; background: none; border: 1px solid rgba(240, 198, 116, .55); border-radius: 8px; color: #f0c674; font: 600 12px var(--mono); letter-spacing: .08em; cursor: pointer; }
 .abrir-proyecto:hover { background: rgba(240, 198, 116, .08); }
+/* Un desarrollo terminado (16/12): en vez del botón, la marca; «Reabrir» y «Dar por terminado», discretos. */
+.proyecto-terminado { height: 40px; display: grid; place-items: center; border: 1px solid rgba(240, 198, 116, .3); border-radius: 8px; color: #f0c674; font: 600 12px var(--mono); letter-spacing: .08em; }
+.desarrollo .enlace.reabrir { height: auto; padding: 0; font-size: inherit; color: var(--claro); text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .25); text-underline-offset: 2px; }
+.desarrollo .enlace.reabrir:hover { color: var(--texto); }
 .abrir-proyecto:disabled, .desarrollar button:disabled { opacity: .55; cursor: default; }
 .fondo-desarrollar { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(5, 5, 7, .6); }
 .desarrollar { width: min(540px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 24px 26px 22px; background: var(--panel); border: 1px solid #34343c; border-radius: 14px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 80px rgba(0, 0, 0, .6); user-select: text; }
@@ -586,6 +617,9 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .cuadro textarea.con-mas { height: 98px; }
 .cuadro textarea.con-recordatorio.con-mas { height: 60px; }
 /* Las acciones de las ideas propuestas, dentro de su caja: el pie de la tarjeta queda para la nota. */
+/* Las propuestas de Claude, en su tarjeta, a la izquierda de la del nodo (16/12). */
+.tarjeta.propuestas { right: calc(24px + 344px + 12px); }
+@media (max-width: 760px) { .tarjeta.propuestas { right: 24px; bottom: auto; top: 78px; max-height: calc(50vh - 90px); } }
 .tarjeta .propone-acciones { display: flex; justify-content: flex-end; gap: 4px; margin: 0 -8px 0 0; }
 /* Las uniones en la lista y en el buscador: su hexágono dorado en lugar del punto. */
 .lista .punto-hex { flex: none; display: flex; width: 10px; margin: 3px -1px 0 -1px; }
@@ -601,3 +635,30 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta.lector .cabeza-grupo .nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tarjeta.lector .seccion-de { color: var(--apagado); font-weight: 400; }
 .tarjeta.lector .pie { display: flex; justify-content: flex-end; margin: 0 -8px -8px 0; }
+/* Categoría o nexo (16/12): en el carrusel del nexo y en el de la categoría. El activo es donde estás; el otro lleva a él. */
+.conmutador { display: flex; min-width: 0; padding: 2px; gap: 2px; border: 1px solid var(--borde-fuerte); border-radius: 8px; }
+.conmutador button { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 9px; background: none; border: 0; border-radius: 6px; font: 600 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--apagado); cursor: pointer; white-space: nowrap; }
+.conmutador button:hover:not(.activo) { background: #1c1c21; color: var(--claro); }
+.conmutador button.activo { background: #1c1c21; color: var(--texto); cursor: default; }
+.conmutador button:focus-visible { outline: 1px solid var(--claro); }
+.conmutador button i { flex: none; width: 6px; height: 6px; border-radius: 50%; }
+.conmutador .hexagono { flex: none; }
+.conmutador .corta { overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+.tarjeta.lector .cabeza-grupo .conmutador { flex: 0 1 auto; margin-right: auto; }
+/* Las subcategorías, debajo de «Nexo / Categoría» (16/12): un chip y ‹ › si hay varias. */
+.subcategorias { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.fila-chips { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fila-chips .subcategorias { flex: 0 1 auto; }
+.fila-chips .chip-sub .corta { max-width: 140px; }
+.subcategorias .flecha { width: 22px; height: 22px; display: grid; place-items: center; background: none; border: 0; border-radius: 5px; color: var(--claro); font: 400 15px var(--mono); cursor: pointer; padding: 0; }
+.subcategorias .flecha:hover { background: #1c1c21; color: var(--texto); }
+.subcategorias .chip-sub { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--tema, #5d5d66) 40%, transparent); border-radius: 999px; background: none; font: 400 11px var(--mono); color: var(--claro); cursor: pointer; }
+.subcategorias .chip-sub:hover { background: color-mix(in srgb, var(--tema, #5d5d66) 12%, transparent); color: var(--texto); }
+.subcategorias .chip-sub.activa { background: color-mix(in srgb, var(--tema, #5d5d66) 24%, transparent); color: var(--texto); }
+.subcategorias .chip-sub:focus-visible, .subcategorias .flecha:focus-visible { outline: 1px solid var(--claro); }
+.subcategorias .chip-sub i { flex: none; width: 6px; height: 6px; border-radius: 50%; }
+.subcategorias .chip-sub .corta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.subcategorias .chip-sub .cuenta { display: inline; margin: 0; color: var(--apagado); }
+/* El lector, con altura fija (16/12): al pasar con las flechas, la tarjeta no sube ni baja. */
+.tarjeta.lector .texto { height: 7.75em; max-height: none; }
+.tarjeta.lector .fecha { height: 16px; white-space: nowrap; }
