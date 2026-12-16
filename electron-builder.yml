@@ -10,12 +10,6 @@ files:
   # El icono lo necesitan la ventana y la bandeja en tiempo de ejecución.
   - resources/icon.ico
   - resources/icon.png
-# La terminal de Claude Code (node-pty) trae sus binarios hechos: nada de
-# recompilar (aquí no hay compilador de Microsoft), y fuera del asar, que
-# lanza ejecutables suyos.
-npmRebuild: false
-asarUnpack:
-  - node_modules/node-pty/**
 # Whisper, para pasar a texto las notas de voz (lo baja «npm run whisper»).
 extraResources:
   - from: vendor/whisper

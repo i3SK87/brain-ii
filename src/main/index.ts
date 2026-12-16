@@ -1,4 +1,3 @@
-import { cerrarTodas, iniciarTerminales } from './terminal'
 import { app, BrowserWindow, Menu, Notification, Tray, session, shell } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -139,9 +138,6 @@ if (!app.requestSingleInstanceLock()) {
     const ajustes = new AlmacenAjustes(datos)
     // Una carpeta vacía para que Claude Code no cargue instrucciones de ningún proyecto.
     const carpetaClaude = join(datos, 'claude')
-    iniciarTerminales(datos, (canal, dato) => {
-      for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send(canal, dato)
-    })
     const trasGuardar = registrarIpc(almacen, ajustes, carpetaClaude, menuBandeja, () => {
       const id = porAbrir
       porAbrir = null
@@ -207,7 +203,6 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.on('before-quit', () => {
-    cerrarTodas()
     saliendo = true
   })
 

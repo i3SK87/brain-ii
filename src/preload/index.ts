@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { EnPapelera, Esfuerzo, EstadoActualizacion, EstadoCalendario, EstadoClasificar, Galaxia, Idea, InfoTerminal, Modelo, Propuesta, Sintesis, Tarea, Uso } from '@shared/tipos'
+import type { EnPapelera, Esfuerzo, EstadoActualizacion, EstadoCalendario, EstadoClasificar, Galaxia, Idea, Modelo, Propuesta, Sintesis, Tarea, Uso } from '@shared/tipos'
 import type { EstadoVoz } from '@shared/voz'
 
 type CualAtajo = 'nota' | 'voz' | 'seguir'
@@ -42,20 +42,8 @@ const api = {
     borrarSintesis: (id: string) => llamar<void>('red:borrarSintesis', id),
     pensarOtras: () => llamar<void>('red:pensarOtras'),
     carpetaProyecto: (id: string) => llamar<string>('red:carpetaProyecto', id),
-    desarrollar: (id: string, carpeta: string) => llamar<InfoTerminal>('red:desarrollar', id, carpeta),
-    abrirProyecto: (id: string) => llamar<InfoTerminal>('red:abrirProyecto', id)
-  },
-  terminal: {
-    escribir: (id: string, datos: string) => llamar<void>('terminal:escribir', id, datos),
-    tamano: (id: string, cols: number, rows: number) => llamar<void>('terminal:tamano', id, cols, rows),
-    salida: (id: string) => llamar<string>('terminal:salida', id),
-    lista: () => llamar<InfoTerminal[]>('terminal:lista'),
-    cerrar: (id: string) => llamar<void>('terminal:cerrar', id),
-    fuera: (id: string) => llamar<void>('terminal:fuera', id),
-    alDatos: (fn: (d: { id: string; datos: string }) => void) => escuchar('terminal:datos', fn),
-    alEstado: (fn: (t: InfoTerminal) => void) => escuchar('terminal:estado', fn),
-    alMostrar: (fn: (t: InfoTerminal) => void) => escuchar('terminal:mostrar', fn),
-    alCerrada: (fn: (id: string) => void) => escuchar('terminal:cerrada', fn)
+    desarrollar: (id: string, carpeta: string) => llamar<void>('red:desarrollar', id, carpeta),
+    abrirProyecto: (id: string) => llamar<void>('red:abrirProyecto', id)
   },
   temas: {
     /** Borra la categoría: sus notas van a la papelera (las que están en otra, se quedan). Devuelve cuántas. */

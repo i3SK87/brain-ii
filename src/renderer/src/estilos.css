@@ -579,29 +579,3 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .rotulo-enlace { font: 400 9.5px var(--mono); fill: #f0c674; fill-opacity: .85; }
 .rotulo-cumbre { font-size: 11.5px; }
 .menu-tema .menu-de { color: var(--apagado); letter-spacing: 0; }
-
-/* Claude Code dentro de la app (15/12; «.consola» y no «.terminal», que es la clase de xterm): junto al panel del proyecto; contraída, una pastilla abajo. */
-.consola { position: absolute; top: 78px; bottom: 22px; right: 24px; z-index: 3; width: 600px; max-width: calc(100vw - 48px); background: var(--fondo); border: 1px solid var(--borde-fuerte); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
-.consola[hidden] { display: none; }
-.consola.con-panel { right: 456px; max-width: calc(100vw - 480px); }
-@media (max-width: 1000px) { .consola.con-panel { right: 24px; max-width: calc(100vw - 48px); } }
-.consola .cab { display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 14px; border-bottom: 1px solid var(--borde); font: 400 11px var(--mono); color: var(--claro); user-select: none; }
-.consola .cab b { display: inline-flex; align-items: center; gap: 6px; color: #f0c674; font-weight: 600; white-space: nowrap; }
-.consola .cab .sitio { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--apagado); }
-.consola .cab .estado { white-space: nowrap; color: var(--apagado); }
-.consola .cab .estado.espera { color: #f0c674; }
-.consola .cab button { background: none; border: 0; color: var(--claro); font: 400 13px var(--mono); padding: 2px 7px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
-.consola .cab button:hover { color: var(--texto); background: #1c1c21; }
-.consola .cab button.parar { color: var(--aviso); font-size: 11px; }
-.consola .pantalla { flex: 1; min-height: 0; padding: 10px 6px 6px 12px; }
-.consola .pantalla .xt { width: 100%; height: 100%; overflow: hidden; }
-.consola .pantalla .xterm { height: 100%; }
-.consola .pantalla .xterm-viewport { background: transparent !important; }
-.pastillas-terminal { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 60vw; }
-.pastilla-terminal { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--panel); border: 1px solid var(--borde-fuerte); border-radius: 999px; font: 400 11px var(--mono); color: var(--claro); cursor: pointer; }
-.pastilla-terminal:hover { color: var(--texto); border-color: #3a3a42; }
-.pastilla-terminal svg { color: #f0c674; flex: none; }
-.pastilla-terminal .corta { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pastilla-terminal .que { color: var(--apagado); white-space: nowrap; }
-.pastilla-terminal.te-espera { border-color: #f0c674; color: var(--texto); background: color-mix(in srgb, #f0c674 10%, var(--panel)); }
-.pastilla-terminal.te-espera .que { color: #f0c674; font-weight: 600; }
