@@ -134,7 +134,7 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
         ref={ref}
         type="search"
         role="combobox"
-        aria-label="Buscar temas e ideas"
+        aria-label="Buscar nodos y categorías"
         aria-expanded={visible}
         aria-controls="resultados"
         aria-activedescendant={visible && resultados.length ? `resultado-${activo}` : undefined}
@@ -172,19 +172,19 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
           {resultados.length === 0 && <p className="nada">Nada con «{consulta.trim()}»</p>}
           {temas.length > 0 && (
             <>
-              <p className="grupo">Temas</p>
+              <p className="grupo">Categorías</p>
               <ul>{temas.map(fila)}</ul>
             </>
           )}
           {uniones.length > 0 && (
             <>
-              <p className="grupo">Uniones</p>
+              <p className="grupo">Nexos</p>
               <ul>{uniones.map(fila)}</ul>
             </>
           )}
           {ideas.length > 0 && (
             <>
-              <p className="grupo">Ideas</p>
+              <p className="grupo">Nodos</p>
               <ul>{ideas.map(fila)}</ul>
             </>
           )}

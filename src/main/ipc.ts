@@ -175,7 +175,7 @@ export function registrarIpc(
       const s = almacen.galaxia().sintesis?.find((x) => x.id === id)
       if (!s) continue
       almacen.retirarUnion(id)
-      avisos.push(`«${s.titulo}» ya no tiene un grupo de nodos detrás: está en la papelera.`)
+      avisos.push(`«${s.titulo}» se ha quedado sin nodos: a la papelera.`)
       cambio()
     }
     const notasDe = (g: Galaxia, de: string[]): Idea[] => de.map((id) => g.ideas.find((i) => i.id === id)).filter((i): i is Idea => !!i && !!i.texto.trim())
@@ -202,7 +202,7 @@ export function registrarIpc(
         const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(c.de) })
         const nueva = almacen.crearSintesis(hecho.titulo, hecho.texto, notas.map((i) => i.id), new Date(), true, hecho.app)
         novedades.push({ tipo: 'union', id: nueva.id, titulo: nueva.titulo, app: hecho.app === true })
-        avisos.push(c.descartado ? `Otra unión: «${hecho.titulo}».` : `Unión nueva: «${hecho.titulo}».`)
+        avisos.push(c.descartado ? `Otro nexo: «${hecho.titulo}».` : `Nexo nuevo: «${hecho.titulo}».`)
         cambio()
       } catch (e) {
         console.error('[unión nueva]', e)
@@ -244,7 +244,7 @@ export function registrarIpc(
         const lista = await relacionarUniones(bases.slice(0, MAX_RELACIONAR).map(paraClaude), carpetaClaude)
         almacen.ponerEnlaces(lista, firma)
         const nuevos = lista.filter((e) => !antes.has([e.a, e.b].sort().join('|'))).length
-        if (nuevos > 0) avisos.push(nuevos === 1 ? 'Dos uniones tienen que ver: una línea dorada nueva.' : `${nuevos} líneas doradas nuevas entre uniones.`)
+        if (nuevos > 0) avisos.push(nuevos === 1 ? 'Dos nexos conectados.' : `${nuevos} conexiones nuevas entre nexos.`)
         cambio()
       } catch (e) {
         console.error('[enlaces entre uniones]', e)
@@ -257,7 +257,7 @@ export function registrarIpc(
       const s = almacen.galaxia().sintesis?.find((x) => x.id === id)
       if (!s) continue
       almacen.retirarUnion(id)
-      avisos.push(`«${s.titulo}» ya no junta uniones: está en la papelera.`)
+      avisos.push(`«${s.titulo}» se ha quedado sin nexos: a la papelera.`)
       cambio()
     }
     const hijas = (g: Galaxia, ids: string[]): Sintesis[] => ids.map((id) => g.sintesis?.find((s) => s.id === id)).filter((s): s is Sintesis => !!s)
@@ -270,7 +270,7 @@ export function registrarIpc(
         // Rehecha sola conserva su título, como las de abajo.
         const hecho = await unirUniones(hijas(g, r.uniones), motivosEntre(g, r.uniones), carpetaClaude)
         almacen.rehacerCumbre(s.id, s.titulo, hecho.texto, r.uniones, hecho.app)
-        avisos.push(`«${s.titulo}» se ha rehecho con ${r.uniones.length} uniones.`)
+        avisos.push(`«${s.titulo}» se ha rehecho con ${r.uniones.length} nexos.`)
         cambio()
       } catch (e) {
         console.error('[rehacer unión de uniones]', e)
@@ -282,7 +282,7 @@ export function registrarIpc(
         const hecho = await unirUniones(hijas(g, grupo), motivosEntre(g, grupo), carpetaClaude, { rechazadas: almacen.rechazadasCumbre(grupo) })
         const nueva = almacen.crearCumbre(hecho.titulo, hecho.texto, grupo, hecho.app)
         novedades.push({ tipo: 'union', id: nueva.id, titulo: nueva.titulo, app: hecho.app === true })
-        avisos.push(`Unión de uniones: «${hecho.titulo}».`)
+        avisos.push(`Nexo de nexos: «${hecho.titulo}».`)
         cambio()
       } catch (e) {
         console.error('[unión de uniones]', e)
@@ -332,7 +332,7 @@ export function registrarIpc(
     if (otraVezPropuestas.length > 0) {
       const n = await expandirSolas(otraVezPropuestas)
       for (const id of otraVezPropuestas) almacen.revisada(id, 'propuestas')
-      if (n > 0) avisos.push(n === 1 ? 'Claude ha repensado las ideas de un nodo editado.' : `Claude ha repensado las ideas de ${n} nodos editados.`)
+      if (n > 0) avisos.push(n === 1 ? 'Ideas repensadas para un nodo editado.' : `Ideas repensadas para ${n} nodos editados.`)
     }
     return avisos
   }
@@ -401,7 +401,7 @@ export function registrarIpc(
     poner({ fase: 'clasificando', cuantas: ids.length, que: 'Pensando ideas…' })
     const expandidas = await expandirSolas(ids)
     if (expandidas > 0) avisos.push(expandidas === 1 ? 'Claude propone ideas para un nodo.' : `Claude propone ideas para ${expandidas} nodos.`)
-    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Uniendo nodos…' })
+    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Buscando nexos…' })
     avisos.push(...(await ordenarUniones()))
     poner({ fase: 'clasificando', cuantas: ids.length, que: 'Resumiendo títulos…' })
     await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
@@ -423,10 +423,10 @@ export function registrarIpc(
       .sort((a, b) => ordenPorFecha(b, a))
       .slice(0, MAX_CONTEXTO_HILOS)
       .map((i) => i.id)
-    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Tejiendo la red con tus nodos…' })
+    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Tejiendo la red…' })
     try {
       const hilos = ids.length >= 2 ? await tejer(ids) : 0
-      poner({ fase: 'clasificando', cuantas: ids.length, que: 'Uniendo nodos…' })
+      poner({ fase: 'clasificando', cuantas: ids.length, que: 'Buscando nexos…' })
       const avisos = await ordenarUniones()
       poner({ fase: 'clasificando', cuantas: ids.length, que: 'Resumiendo títulos…' })
       await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
@@ -496,13 +496,13 @@ export function registrarIpc(
         const juntados = almacen.juntar(cambios)
         const hechas = almacen.aplicar(asignaciones)
         cambio()
-        if (hechas === 0) return poner({ fase: 'error', mensaje: 'Claude Code no ha clasificado ninguna idea.' })
+        if (hechas === 0) return poner({ fase: 'error', mensaje: 'Claude Code no ha clasificado ningún nodo.' })
         const avisos = juntados.length > 0 ? [`Temas: ${juntados.join('; ')}.`] : []
         const repetidas = await repasarParecidas(pendientes.map((p) => p.id)).catch((e: unknown) => {
           console.error('[parecidas]', e)
           return 0
         })
-        if (repetidas > 0) avisos.push(repetidas === 1 ? 'Un nodo nuevo se parece a otro que ya tenías.' : `${repetidas} nodos nuevos se parecen a otros que ya tenías.`)
+        if (repetidas > 0) avisos.push(repetidas === 1 ? 'Un nodo nuevo se parece a otro.' : `${repetidas} nodos nuevos se parecen a otros.`)
         avisos.push(...(await crecer(pendientes.map((p) => p.id))))
         poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join(' ') } : { fase: 'quieto' })
         if (otraVez) {
@@ -612,17 +612,17 @@ export function registrarIpc(
     conClaude()
     const g = almacen.galaxia()
     const s = g.sintesis?.find((x) => x.id === String(id))
-    if (!s) throw new Error('Esa síntesis ya no existe.')
+    if (!s) throw new Error('Ese nexo ya no existe.')
     if (s.uniones) {
       const hijas = s.uniones.map((u) => g.sintesis?.find((x) => x.id === u)).filter((x): x is Sintesis => !!x)
-      if (hijas.length < 2) throw new Error('Le quedan menos de dos uniones: no hay nada que unir.')
+      if (hijas.length < 2) throw new Error('Le quedan menos de dos nexos.')
       const hecho = await unirUniones(hijas, motivosEntre(g, s.uniones), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasCumbre(s.uniones) })
       const nueva = almacen.rehacerCumbre(s.id, hecho.titulo, hecho.texto, s.uniones, hecho.app)
       cambio()
       return nueva
     }
     const notas = almacen.notasDe(s.id).filter((i) => i.texto.trim())
-    if (notas.length < 2) throw new Error('Le quedan menos de dos nodos: no hay nada que unir.')
+    if (notas.length < 2) throw new Error('Le quedan menos de dos nodos.')
     const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasPara(s.de) })
     const nueva = almacen.rehacerSintesis(s.id, hecho.titulo, hecho.texto, undefined, hecho.app)
     cambio()
@@ -644,8 +644,8 @@ export function registrarIpc(
    */
   manejar('red:pensarOtras', () => {
     conClaude()
-    if (estado.fase === 'clasificando') throw new Error('Espera a que Claude acabe lo que está haciendo.')
-    poner({ fase: 'clasificando', cuantas: 0, que: 'Pensando otra unión…' })
+    if (estado.fase === 'clasificando') throw new Error('Espera a que Claude acabe.')
+    poner({ fase: 'clasificando', cuantas: 0, que: 'Pensando otro nexo…' })
     void (async () => {
       const avisos = await ordenarUniones(true)
       // Las uniones nuevas, con su título corto (si no, salen cortadas con «…»).
@@ -653,14 +653,14 @@ export function registrarIpc(
       await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
       return avisos
     })()
-      .then((avisos) => poner({ fase: 'quieto', aviso: avisos.length > 0 ? avisos.join(' ') : 'Ninguna unión nueva: esos nodos ya no forman grupo.' }))
+      .then((avisos) => poner({ fase: 'quieto', aviso: avisos.length > 0 ? avisos.join(' ') : 'Ningún nexo nuevo: esos nodos ya no forman grupo.' }))
       .catch((e: unknown) => poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))
   })
 
   // «Desarrollar» (APPCEPTION): una unión que es una app pasa a ser un proyecto con Claude Code.
   const unionDe = (id: string): Sintesis => {
     const s = almacen.galaxia().sintesis?.find((x) => x.id === String(id))
-    if (!s) throw new Error('Esa unión ya no existe.')
+    if (!s) throw new Error('Ese nexo ya no existe.')
     return s
   }
   /** Sus notas, con su categoría y los hilos entre ellas, para `brain-ii/notas.md`. */
@@ -695,7 +695,7 @@ export function registrarIpc(
   manejar('red:desarrollar', async (id: string, carpeta: string) => {
     conClaude()
     const s = unionDe(id)
-    if (s.proyecto) throw new Error('Esta unión ya tiene su proyecto.')
+    if (s.proyecto) throw new Error('Este nexo ya tiene proyecto.')
     const ruta = prepararProyecto(String(carpeta ?? ''), archivosDe(s), true)
     almacen.ponerProyecto(s.id, ruta)
     cambio()
@@ -708,11 +708,11 @@ export function registrarIpc(
   manejar('red:abrirProyecto', async (id: string) => {
     conClaude()
     const s = unionDe(id)
-    if (!s.proyecto) throw new Error('Esta unión aún no tiene proyecto.')
+    if (!s.proyecto) throw new Error('Este nexo aún no tiene proyecto.')
     if (!existsSync(s.proyecto.carpeta)) {
       almacen.quitarProyecto(s.id)
       cambio()
-      throw new Error('Su carpeta ya no está: la unión vuelve a poder desarrollarse.')
+      throw new Error('Su carpeta ya no está: se puede volver a desarrollar.')
     }
     // El plan y las notas, al día; y sigue la última conversación si la hubo.
     prepararProyecto(s.proyecto.carpeta, archivosDe(s), false)
@@ -739,7 +739,7 @@ export function registrarIpc(
     // red se reajusta con lo que vuelve (sus uniones la recogen, o sale una nueva).
     if (vueltas.ideas.length > 0) trasGuardar()
     if (vueltas.sinNotas > 0 && vueltas.ideas.length + vueltas.uniones === 0)
-      throw new Error('A esa unión le quedan menos de dos nodos: recupera antes sus nodos.')
+      throw new Error('A ese nexo le quedan menos de dos nodos: recupera antes sus nodos.')
     return vueltas.ideas.length + vueltas.uniones
   })
   // Lo que lleva 24 h en la papelera se va del todo.

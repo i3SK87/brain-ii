@@ -81,14 +81,14 @@ export function Desarrollar({ sintesis, alCerrar }: Props): React.JSX.Element {
         </div>
         <div className="recibe">
           <div className="etiqueta">CLAUDE CODE RECIBE</div>
-          <div className="punto">El plan de la unión: orden, lo que queda por decidir y el siguiente paso.</div>
+          <div className="punto">El plan del nexo: lo que falta por decidir y el siguiente paso.</div>
           <div className="punto">
             {notas === 1 ? 'El nodo' : `Los ${notas} nodos`} de los que sale, con sus hilos.
           </div>
-          <div className="punto">Cómo trabajar: en español de España, preguntando antes de decidir y sin publicar nada.</div>
+          <div className="punto">Que trabaje en español, pregunte antes de decidir y no publique nada.</div>
         </div>
         <div className="primero">
-          <b>Lo primero que hará:</b> preguntarte lo que queda por decidir. No escribe código hasta que contestes, y no crea repositorios ni publica nada.
+          <b>Lo primero que hará:</b> preguntarte lo que falta por decidir. No programa hasta que contestes.
         </div>
         {error && <div className="nota aviso">{error}</div>}
         <div className="botones">

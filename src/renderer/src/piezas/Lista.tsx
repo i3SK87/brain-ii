@@ -91,7 +91,7 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
     })
 
   return (
-    <div className="lista" role="region" aria-label="Categorías y uniones">
+    <div className="lista" role="region" aria-label="Categorías y nexos">
       <div className="lista-dentro">
         {categorias.length === 0 && uniones.length === 0 && <p className="nada">{buscando ? `Nada con «${consulta.trim()}»` : 'Aún no hay nodos.'}</p>}
         {categorias.length > 0 && (
@@ -165,7 +165,7 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
         )}
         {uniones.length > 0 && (
           <section>
-            <h2>Uniones</h2>
+            <h2>Nexos</h2>
             <ul>
               {uniones.map((s) => (
                 <li key={s.id}>
@@ -176,7 +176,7 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
                     <span className="cuerpo">
                       <span className="texto">{s.titulo}</span>
                       <span className="meta">
-                        {s.uniones ? `une ${s.uniones.length} uniones` : `${s.de.length} nodos`}
+                        {s.uniones ? `junta ${s.uniones.length} nexos` : `${s.de.length} nodos`}
                         {s.proyecto ? ' · en desarrollo' : s.app ? ' · se puede desarrollar' : ''}
                       </span>
                     </span>

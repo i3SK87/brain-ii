@@ -98,12 +98,12 @@ export function Bienvenida({ estado, alEstado, alCerrar, alSinClaude }: Props): 
         <div className="marca">BRAIN II</div>
         <h2 id="titulo-bienvenida">{listo ? 'Todo listo' : 'Para que tu red piense sola'}</h2>
         <p className="intro">
-          BRAIN II ya funciona como app de nodos. Para que la red crezca sola (clasificar tus nodos, conectarlas, proponerte ideas, unirlas y desarrollarlas) necesita <b>Claude Code</b>, el Claude de la terminal. Con Claude Desktop no basta.
+          BRAIN II ya funciona así. Para que la red crezca sola necesita <b>Claude Code</b>, el Claude de la terminal (Claude Desktop no vale).
         </p>
         <ol className="pasos">
           <Paso n={1} hecho={null} titulo="Una cuenta de pago de Claude">
             <span>
-              Pro, Max, Team o Enterprise: el plan gratis no incluye Claude Code. No hace falta clave de API ni pagar nada aparte.{' '}
+              Pro, Max, Team o Enterprise: el plan gratis no incluye Claude Code.{' '}
               <button type="button" className="enlace-bienvenida" onClick={() => abrir(PLANES)}>
                 Ver los planes
               </button>
@@ -113,21 +113,21 @@ export function Bienvenida({ estado, alEstado, alCerrar, alSinClaude }: Props): 
             <span>{EN_LINUX ? 'Abre una terminal y pega esta línea:' : 'Abre PowerShell (pulsa Inicio y escribe «PowerShell») y pega esta línea:'}</span>
             <Orden texto={INSTALAR} />
             <span className="pista-paso">
-              {EN_LINUX ? 'No hace falta sudo. Lo deja en ~/.local/bin; si la terminal no encuentra «claude», ciérrala y abre otra.' : 'No hace falta ser administrador. Tarda un poco y no enseña cómo va: espera a que vuelva a salir el cursor.'}
+              {EN_LINUX ? 'Sin sudo. Si luego no encuentra «claude», abre otra terminal.' : 'Tarda un poco: espera a que vuelva el cursor.'}
             </span>
           </Paso>
           <Paso n={3} hecho={!!estado?.sesion} titulo="Entra con tu cuenta">
             <span>{EN_LINUX ? 'Abre otra terminal y escribe:' : 'Cierra PowerShell, abre otra y escribe:'}</span>
             <Orden texto="claude" />
-            <span className="pista-paso">Se abre el navegador para entrar con tu cuenta de Claude. Cuando acabes, puedes cerrar la terminal: BRAIN II lo abre solo cuando lo necesita.</span>
+            <span className="pista-paso">Se abre el navegador para entrar. Luego puedes cerrar la terminal.</span>
           </Paso>
         </ol>
         <div className="vigila" role="status">
           {listo ? (
-            'Claude Code encontrado y con la sesión iniciada: tu red ya puede crecer sola.'
+            'Claude Code listo: tu red ya puede crecer sola.'
           ) : (
             <>
-              Lo voy mirando solo: cada paso se marca en cuanto está hecho. ¿Algo falla?{' '}
+              Cada paso se marca solo al hacerlo. ¿Algo falla?{' '}
               <button type="button" className="enlace-bienvenida" onClick={() => abrir(GUIA)}>
                 Guía oficial de instalación
               </button>

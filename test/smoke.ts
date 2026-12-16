@@ -91,7 +91,7 @@ async function main(): Promise<void> {
     igual(a.texto, 'Un juego de zombis en interiores')
     igual(almacen.sinClasificar().length, 3)
   })
-  await prueba('no guarda ideas vacías', () => lanza(() => almacen.guardar('   \n  '), /vacía/))
+  await prueba('no guarda ideas vacías', () => lanza(() => almacen.guardar('   \n  '), /vací[ao]/))
   await prueba('como mucho 140 caracteres, como un tuit del Twitter original', async () => {
     await lanza(() => almacen.guardar('x'.repeat(141)), /140/)
     const justa = almacen.guardar('y'.repeat(140))
@@ -179,7 +179,7 @@ async function main(): Promise<void> {
     almacen.borrar(n.id)
   })
   await prueba('una etiqueta sin texto detrás no se guarda ni crea el tema', async () => {
-    await lanza(() => almacen.guardar('#Vacía# '), /vacía/)
+    await lanza(() => almacen.guardar('#Vacía# '), /vací[ao]/)
     igual(almacen.galaxia().temas.some((t) => t.nombre === 'Vacía'), false)
   })
   await prueba('dos temas no comparten color: ni al crearse ni si ya venían repetidos', () => {
@@ -409,8 +409,8 @@ async function main(): Promise<void> {
 
   await prueba('avisos de la red: uno por tanda, solo uniones nuevas y desarrollos', () => {
     igual(avisoDeNovedades([]), null)
-    igual(avisoDeNovedades([{ tipo: 'union', id: 'u', titulo: 'Diario de cafés' }]), { titulo: 'Unión nueva', cuerpo: '«Diario de cafés»', abrir: 'union:u' })
-    igual(avisoDeNovedades([{ tipo: 'union', id: 'u', titulo: 'Diario de cafés', app: true }])!.titulo, 'Unión nueva · se puede desarrollar')
+    igual(avisoDeNovedades([{ tipo: 'union', id: 'u', titulo: 'Diario de cafés' }]), { titulo: 'Nexo nuevo', cuerpo: '«Diario de cafés»', abrir: 'union:u' })
+    igual(avisoDeNovedades([{ tipo: 'union', id: 'u', titulo: 'Diario de cafés', app: true }])!.titulo, 'Nexo nuevo · se puede desarrollar')
     igual(avisoDeNovedades([{ tipo: 'app', id: 'u', titulo: 'Diario' }]), { titulo: 'Se puede desarrollar', cuerpo: '«Diario»', abrir: 'union:u' })
     // Varias: un aviso, y abre la unión nueva antes que la que ya había. Lo repetido cuenta una vez.
     const varias = avisoDeNovedades([
@@ -418,7 +418,7 @@ async function main(): Promise<void> {
       { tipo: 'union', id: 'u1', titulo: 'Diario de cafés', app: true },
       { tipo: 'app', id: 'u1', titulo: 'Diario de cafés' }
     ])!
-    igual(varias, { titulo: 'La red ha crecido', cuerpo: 'Unión nueva: «Diario de cafés»\n2 se pueden desarrollar', abrir: 'union:u1' })
+    igual(varias, { titulo: 'La red ha crecido', cuerpo: 'Nexo nuevo: «Diario de cafés»\n2 se pueden desarrollar', abrir: 'union:u1' })
     cierto(avisoDeNovedades([{ tipo: 'union', id: 'n', titulo: 'a'.repeat(100) }])!.cuerpo.length < 80, 'título largo, recortado')
   })
 
@@ -551,7 +551,7 @@ async function main(): Promise<void> {
       for (const t of ['Huerto en la terraza', 'Recetario con compra', 'cocinar lo que cultivo', 'Huerta y fogón']) cierto(visto.includes(t), `el encargo no lleva «${t}»`)
       let error = ''
       await unirUniones([{ titulo: 'Sola', texto: 'x' }], [], carpeta, {}, falso, 'claude.exe').catch((e: Error) => (error = e.message))
-      cierto(error.includes('dos uniones'), 'con una sola no se une')
+      cierto(error.includes('dos nexos'), 'con una sola no se une')
       const enlaces: Lanzador = async () => JSON.stringify({ type: 'result', is_error: false, structured_output: { enlaces: [{ a: 'A', b: 'B', motivo: 'cocinar lo que cultivo' }] } })
       igual(await relacionarUniones([{ id: 'A', titulo: 'a', texto: 'x' }, { id: 'B', titulo: 'b', texto: 'y' }], carpeta, enlaces, 'claude.exe'), [{ a: 'A', b: 'B', motivo: 'cocinar lo que cultivo' }])
     })
@@ -790,7 +790,7 @@ async function main(): Promise<void> {
       igual([leida.texto, leida.audio, leida.duracion], ['Que la galaxia gire más despacio', undefined, undefined])
       cierto(al.porClasificar().some((i) => i.id === v.id), 'debería clasificarse')
     })
-    await prueba('sin nada dicho no se guarda', () => lanza(() => al.guardarVoz('  '), /vacía/))
+    await prueba('sin nada dicho no se guarda', () => lanza(() => al.guardarVoz('  '), /vací[ao]/))
   }
 
   console.log('Ocultar las hechas y enlaces')

@@ -59,7 +59,7 @@ export function MedidorUso({ alAbrir }: { alAbrir: () => void }): React.JSX.Elem
   const cinco = actual(uso?.cincoHoras, ahora)
   const semana = actual(uso?.semanal, ahora)
   if (!uso || (!cinco && !semana)) return null
-  const titulo = [cinco && `Franja de 5 h: ${pct(cinco)} % · ${cuandoRenueva(cinco, ahora)}`, semana && `Semana: ${pct(semana)} % · ${cuandoRenueva(semana, ahora)}`, `Visto ${haceCuanto(uso.visto, ahora)}; cuenta todo lo de tu cuenta de Claude`]
+  const titulo = [cinco && `Franja de 5 h: ${pct(cinco)} % · ${cuandoRenueva(cinco, ahora)}`, semana && `Semana: ${pct(semana)} % · ${cuandoRenueva(semana, ahora)}`, `Visto ${haceCuanto(uso.visto, ahora)}; cuenta todo tu uso de Claude`]
     .filter(Boolean)
     .join('\n')
   return (
@@ -93,7 +93,7 @@ export function SeccionUso(): React.JSX.Element {
     <section>
       <h3>Uso de Claude</h3>
       {!uso ? (
-        <div className="nota">Se sabrá en cuanto BRAIN II le pida algo a Claude.</div>
+        <div className="nota">Sale en cuanto BRAIN II use a Claude.</div>
       ) : (
         <>
           {filas.map(
@@ -109,7 +109,7 @@ export function SeccionUso(): React.JSX.Element {
                 </div>
               )
           )}
-          <div className="nota">Visto {haceCuanto(uso.visto, ahora)}. Cuenta todo lo que gastas con tu cuenta de Claude, no solo BRAIN II.</div>
+          <div className="nota">Visto {haceCuanto(uso.visto, ahora)}. Cuenta todo tu uso de Claude, no solo BRAIN II.</div>
         </>
       )}
     </section>

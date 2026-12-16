@@ -145,18 +145,18 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
   )
 
   return (
-    <section className={plegada ? 'sintesis plegada' : 'sintesis'} aria-label={`Síntesis: ${sintesis.titulo}`}>
+    <section className={plegada ? 'sintesis plegada' : 'sintesis'} aria-label={`Nexo: ${sintesis.titulo}`}>
       <div className="cabeza">
         <span className="origen">
           <svg width="11" height="12" viewBox="-6 -6.5 12 13" aria-hidden="true">
             <polygon points="0,-6 5.2,-3 5.2,3 0,6 -5.2,3 -5.2,-3" fill="currentColor" />
           </svg>
           {sintesis.uniones ? (
-            <>Une {sintesis.uniones.length} uniones · sigue a sus uniones</>
+            <>Junta {sintesis.uniones.length} nexos · sigue a sus nexos</>
           ) : (
             <>
-              {sintesis.auto ? 'Unido solo' : 'Unido'} de {sintesis.de.length} {sintesis.de.length === 1 ? 'nodo' : 'nodos'}
-              {sintesis.auto ? ' · sigue a sus nodos' : sintesis.desfasada ? ' · se rehace con sus nodos de ahora' : ''}
+              Junta {sintesis.de.length} {sintesis.de.length === 1 ? 'nodo' : 'nodos'}
+              {sintesis.auto ? ' · sigue a sus nodos' : sintesis.desfasada ? ' · desfasado: pulsa Rehacer' : ''}
             </>
           )}
         </span>
@@ -278,7 +278,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
           )}
           {conectadas.length > 0 && (
             <>
-              <h4>Conectada con</h4>
+              <h4>Conectado con</h4>
               <div className="de">{conectadas.map((c) => chipUnion(c.union!, c.motivo))}</div>
             </>
           )}
@@ -312,7 +312,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
               </button>
             )}
             <button type="button" className="enlace" onClick={() => void copiar()}>
-              {copiada ? 'Copiada' : 'Copiar'}
+              {copiada ? 'Copiado' : 'Copiar'}
             </button>
             <button
               type="button"
@@ -334,7 +334,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
             <button type="button" className="abrir-proyecto" disabled={abriendo} title={sintesis.proyecto.carpeta} onClick={() => void abrirProyecto()}>
               {abriendo ? 'Abriendo…' : 'Abrir el proyecto'}
             </button>
-            <span className="pista">Sigue con Claude Code donde lo dejaste, en {sintesis.proyecto.carpeta}</span>
+            <span className="pista">Sigue donde lo dejaste, en {sintesis.proyecto.carpeta}</span>
           </div>
         ) : (
           <div className="desarrollo">
@@ -342,7 +342,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
               <IconoCodigo />
               DESARROLLAR
             </button>
-            <span className="pista">Abre Claude Code en una carpeta nueva con este plan</span>
+            <span className="pista">Claude Code lo programa en una carpeta nueva</span>
           </div>
         ))}
       {desarrollando && createPortal(<Desarrollar sintesis={sintesis} alCerrar={() => setDesarrollando(false)} />, document.body)}

@@ -82,7 +82,7 @@ export function Papelera({ alCerrar }: Props): React.JSX.Element {
         </button>
       </h2>
       <div className="nota">
-        Lo que borras espera aquí {HORAS_PAPELERA} h, por si lo quieres recuperar; mientras tanto no cuenta en la red. Luego se va del todo.
+        Lo borrado se queda aquí {HORAS_PAPELERA} h y luego se va del todo.
       </div>
       {lista && lista.length === 0 && <div className="vacia">Vacía.</div>}
       {lista &&
@@ -98,7 +98,7 @@ export function Papelera({ alCerrar }: Props): React.JSX.Element {
                 )}
               </div>
             ) : (
-              <h3>{g.uniones ? 'Uniones' : 'Nodos'}</h3>
+              <h3>{g.uniones ? 'Nexos' : 'Nodos'}</h3>
             )}
             <ul>
               {g.notas.map((n) => (

@@ -181,7 +181,7 @@ if (!app.requestSingleInstanceLock()) {
       // Arrancada en la bandeja, el botón de la ventana no se ve: una notificación lo dice.
       (version) => {
         if (!Notification.isSupported() || (ventana && !ventana.isDestroyed() && ventana.isVisible())) return
-        const n = new Notification({ title: 'BRAIN II', body: `Hay una versión nueva, la ${version}. Pulsa para abrirla y actualizar.`, ...(existsSync(rutaIcono) ? { icon: rutaIcono } : {}) })
+        const n = new Notification({ title: 'BRAIN II', body: `Versión ${version} disponible. Pulsa para actualizar.`, ...(existsSync(rutaIcono) ? { icon: rutaIcono } : {}) })
         avisoVersion = n
         n.on('click', () => mostrar())
         n.on('close', () => (avisoVersion = avisoVersion === n ? null : avisoVersion))

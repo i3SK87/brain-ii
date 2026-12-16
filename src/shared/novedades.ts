@@ -42,15 +42,15 @@ export function avisoDeNovedades(lista: Novedad[]): AvisoRed | null {
   if (todas.length === 1) {
     const n = todas[0]
     if (n.tipo === 'app') return { titulo: 'Se puede desarrollar', cuerpo: `«${corto(n.titulo)}»`, abrir }
-    return { titulo: n.app ? 'Unión nueva · se puede desarrollar' : 'Unión nueva', cuerpo: `«${corto(n.titulo)}»`, abrir }
+    return { titulo: n.app ? 'Nexo nuevo · se puede desarrollar' : 'Nexo nuevo', cuerpo: `«${corto(n.titulo)}»`, abrir }
   }
 
   const lineas: string[] = []
-  if (uniones.length === 1) lineas.push(`Unión nueva: «${corto(uniones[0].titulo, 40)}»`)
-  else if (uniones.length > 1) lineas.push(`${uniones.length} uniones nuevas`)
+  if (uniones.length === 1) lineas.push(`Nexo nuevo: «${corto(uniones[0].titulo, 40)}»`)
+  else if (uniones.length > 1) lineas.push(`${uniones.length} nexos nuevos`)
   const appsSolas = apps.filter((a) => a.tipo === 'app')
   if (apps.length === 1 && appsSolas.length === 1) lineas.push(`Se puede desarrollar: «${corto(appsSolas[0].titulo, 40)}»`)
-  else if (apps.length === 1) lineas.push('Una se puede desarrollar')
+  else if (apps.length === 1) lineas.push('Uno se puede desarrollar')
   else if (apps.length > 1) lineas.push(`${apps.length} se pueden desarrollar`)
   return { titulo: 'La red ha crecido', cuerpo: lineas.join('\n'), abrir }
 }

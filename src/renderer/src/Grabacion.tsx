@@ -174,7 +174,7 @@ export function Grabacion(): React.JSX.Element | null {
       {estado.fase === 'resumiendo' && (
         <>
           {carga}
-          <span className="que">Claude lo está resumiendo…</span>
+          <span className="que">Resumiendo…</span>
         </>
       )}
       {estado.fase === 'hecha' && (

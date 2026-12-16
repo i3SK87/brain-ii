@@ -179,8 +179,8 @@ export function sintesisDeArchivo(id: string, contenido: string): Sintesis | nul
 function limpiarSintesis(titulo: string, texto: string): { titulo: string; texto: string } {
   const t = titulo.replace(/\s+/g, ' ').trim().slice(0, MAX_TITULO)
   const x = texto.replace(/\r\n/g, '\n').trim().slice(0, MAX_SINTESIS)
-  if (!t) throw new Error('La síntesis necesita un título.')
-  if (!x) throw new Error('La síntesis está vacía.')
+  if (!t) throw new Error('El nexo necesita un título.')
+  if (!x) throw new Error('El nexo está vacío.')
   return { titulo: t, texto: x }
 }
 
@@ -218,8 +218,8 @@ function ponerAvisos(idea: Idea, avisos: Date[]): void {
 
 function limpiarTexto(texto: string): string {
   const t = texto.replace(/\r\n/g, '\n').trim()
-  if (!t) throw new Error('La idea está vacía.')
-  if (t.length > MAX_TEXTO) throw new Error(`Como mucho ${MAX_TEXTO} caracteres por idea.`)
+  if (!t) throw new Error('El nodo está vacío.')
+  if (t.length > MAX_TEXTO) throw new Error(`Como mucho ${MAX_TEXTO} caracteres por nodo.`)
   return t
 }
 
@@ -538,7 +538,7 @@ export class Almacen {
 
   crearSintesis(titulo: string, texto: string, de: string[], ahora = new Date(), auto = false, app?: boolean): Sintesis {
     const suyas = [...new Set(de)].filter((id) => this.ideas.has(id))
-    if (suyas.length < 2) throw new Error('Para unir hacen falta al menos dos nodos.')
+    if (suyas.length < 2) throw new Error('Hacen falta al menos dos nodos.')
     const s: Sintesis = {
       id: nuevoId(ahora),
       ...limpiarSintesis(titulo, texto),
@@ -554,7 +554,7 @@ export class Almacen {
   /** Retocada a mano (se rehace igual si sus notas cambian). */
   cambiarSintesis(id: string, titulo: string, texto: string): Sintesis {
     const s = this.sintesis.get(id)
-    if (!s) throw new Error('Esa síntesis ya no existe.')
+    if (!s) throw new Error('Ese nexo ya no existe.')
     const nueva = { ...s, ...limpiarSintesis(titulo, texto), ...(s.auto ? { editada: true } : {}) }
     this.escribirSintesis(nueva)
     return structuredClone(nueva)
@@ -567,7 +567,7 @@ export class Almacen {
    */
   rehacerSintesis(id: string, titulo: string, texto: string, de?: string[], app?: boolean, marca?: string): Sintesis {
     const s = this.sintesis.get(id)
-    if (!s) throw new Error('Esa síntesis ya no existe.')
+    if (!s) throw new Error('Ese nexo ya no existe.')
     const suyas = de ? [...new Set(de)].filter((x) => this.ideas.has(x)) : s.de
     // Una que ya tiene proyecto sigue siéndolo aunque Claude ahora diga que no.
     const nueva: Sintesis = { ...s, ...limpiarSintesis(titulo, texto), de: suyas, ...(app !== undefined ? { app: app || !!s.proyecto } : {}) }
@@ -640,7 +640,7 @@ export class Almacen {
   /** «Desarrollar»: la unión ya tiene su proyecto en esta carpeta. */
   ponerProyecto(id: string, carpeta: string, ahora = new Date()): Sintesis {
     const s = this.sintesis.get(id)
-    if (!s) throw new Error('Esa unión ya no existe.')
+    if (!s) throw new Error('Ese nexo ya no existe.')
     const nueva: Sintesis = { ...s, app: true, proyecto: { carpeta, desde: ahora.toISOString() } }
     this.escribirSintesis(nueva)
     return structuredClone(nueva)
@@ -709,7 +709,7 @@ export class Almacen {
 
   crearCumbre(titulo: string, texto: string, uniones: string[], app: boolean, ahora = new Date()): Sintesis {
     const suyas = uniones.filter((u) => this.sintesis.has(u) && !this.sintesis.get(u)!.uniones)
-    if (suyas.length < 2) throw new Error('Para unir hacen falta al menos dos uniones.')
+    if (suyas.length < 2) throw new Error('Hacen falta al menos dos nexos.')
     const s: Sintesis = { id: nuevoId(ahora), ...limpiarSintesis(titulo, texto), fecha: ahora.toISOString(), de: this.notasDeUniones(suyas), auto: true, app, uniones: suyas }
     this.escribirSintesis(s)
     this.enlaces.cumbres[s.id] = this.firmaUniones(suyas)
@@ -719,7 +719,7 @@ export class Almacen {
 
   rehacerCumbre(id: string, titulo: string, texto: string, uniones: string[], app: boolean): Sintesis {
     const s = this.sintesis.get(id)
-    if (!s?.uniones) throw new Error('Esa unión ya no existe.')
+    if (!s?.uniones) throw new Error('Ese nexo ya no existe.')
     const suyas = uniones.filter((u) => this.sintesis.has(u) && !this.sintesis.get(u)!.uniones)
     const nueva: Sintesis = { ...s, ...limpiarSintesis(titulo, texto), de: this.notasDeUniones(suyas), uniones: suyas, app: app || !!s.proyecto }
     delete nueva.editada
@@ -748,7 +748,7 @@ export class Almacen {
   /** Las notas de una síntesis que aún existen. */
   notasDe(id: string): Idea[] {
     const s = this.sintesis.get(id)
-    if (!s) throw new Error('Esa síntesis ya no existe.')
+    if (!s) throw new Error('Ese nexo ya no existe.')
     return s.de.map((x) => this.ideas.get(x)).filter((i): i is Idea => !!i).map((i) => structuredClone(i))
   }
 
@@ -861,7 +861,7 @@ export class Almacen {
   /** Cambia el texto. Sus temas se quedan como estaban; el aviso se lee otra vez. */
   editar(id: string, texto: string, ahora = new Date()): Idea {
     const idea = this.ideas.get(id)
-    if (!idea) throw new Error('Esa idea ya no existe.')
+    if (!idea) throw new Error('Ese nodo ya no existe.')
     const nueva: Idea = { ...idea, texto: limpiarTexto(texto) }
     if (nueva.texto !== idea.texto) {
       if (idea.evento) {
@@ -961,7 +961,7 @@ export class Almacen {
 
   private cambiarIdea(id: string, fn: (n: Idea) => void): Idea {
     const idea = this.ideas.get(id)
-    if (!idea) throw new Error('Esa idea ya no existe.')
+    if (!idea) throw new Error('Ese nodo ya no existe.')
     const nueva: Idea = { ...idea }
     fn(nueva)
     this.escribirIdea(nueva)
@@ -971,7 +971,7 @@ export class Almacen {
   /** La marca para que Claude Code la lea otra vez; mientras, se queda en su tema. */
   reclasificar(id: string): Idea {
     const idea = this.ideas.get(id)
-    if (!idea) throw new Error('Esa idea ya no existe.')
+    if (!idea) throw new Error('Ese nodo ya no existe.')
     const nueva: Idea = idea.temas.length > 0 ? { ...idea, reclasificar: true } : idea
     this.escribirIdea(nueva)
     // Con su tema nuevo, sus hilos se revisan.
@@ -983,7 +983,7 @@ export class Almacen {
   /** Marcarla como hecha o quitarle la marca. */
   marcarHecha(id: string, hecha: boolean): Idea {
     const idea = this.ideas.get(id)
-    if (!idea) throw new Error('Esa idea ya no existe.')
+    if (!idea) throw new Error('Ese nodo ya no existe.')
     const nueva: Idea = { ...idea }
     if (hecha) nueva.hecha = true
     else delete nueva.hecha
@@ -999,7 +999,7 @@ export class Almacen {
    */
   cambiarCategoria(id: string, viejo: string | null, tema: string, subtema = ''): Idea {
     const idea = this.ideas.get(id)
-    if (!idea) throw new Error('Esa idea ya no existe.')
+    if (!idea) throw new Error('Ese nodo ya no existe.')
     if (!nombreLimpio(tema)) throw new Error('Falta el nombre de la categoría.')
     const nuevo = this.temaPorNombre(tema)
     nuevo.aMano = true

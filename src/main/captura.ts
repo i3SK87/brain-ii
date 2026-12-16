@@ -48,7 +48,7 @@ export function crearCaptura(cargar: (v: BrowserWindow, pagina: 'captura') => vo
     skipTaskbar: true,
     alwaysOnTop: true,
     hasShadow: false,
-    title: 'Apuntar una idea',
+    title: 'Nuevo nodo',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,

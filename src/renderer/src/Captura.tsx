@@ -247,7 +247,7 @@ export function Captura(): React.JSX.Element {
         lang="es"
         // La etiqueta no cuenta para el límite.
         maxLength={MAX_TEXTO + (etiqueta?.largo ?? 0)}
-        placeholder="Añade un concepto o una idea..."
+        placeholder="Añade un concepto o una idea…"
         value={texto}
         aria-autocomplete="list"
         aria-controls="categorias"
@@ -373,7 +373,7 @@ export function Captura(): React.JSX.Element {
       {mas && (
         <div className="mas-opciones" id="mas-opciones">
           <button type="button" className="seguir" disabled={!texto.trim()} onMouseDown={(e) => e.preventDefault()} onClick={() => void guardar(true)}>
-            Guardar y apuntar otra <kbd>{aTexto(seguir).replace('Enter', '↵')}</kbd>
+            Guardar y apuntar otro <kbd>{aTexto(seguir).replace('Enter', '↵')}</kbd>
           </button>
           <span>{pendientes === 1 ? '1 sin clasificar' : `${pendientes} sin clasificar`}</span>
         </div>

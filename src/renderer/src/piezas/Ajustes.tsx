@@ -34,7 +34,7 @@ function SeccionCalendario(): React.JSX.Element | null {
               Conectar
             </button>
           </div>
-          <div className="nota">Copia los recordatorios y los nodos que dicen cuándo a un calendario «BRAIN II» de tu Google, con los mismos avisos, para que el móvil avise aunque el PC esté apagado.</div>
+          <div className="nota">Pasa los recordatorios a un calendario «BRAIN II» de tu Google: el móvil avisa aunque el PC esté apagado.</div>
         </>
       )}
       {estado.fase === 'conectando' && (
@@ -174,7 +174,7 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Pro
                   role="switch"
                   aria-checked={avisarRed}
                   aria-labelledby="avisar-red"
-                  title="Uniones nuevas y las que se pueden desarrollar"
+                  title="Nexos nuevos y los que se pueden desarrollar"
                   className={avisarRed ? 'interruptor si' : 'interruptor'}
                   onClick={() => window.brain.ajustes.ponerAvisarRed(!avisarRed).then(setAvisarRed, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))}
                 />
@@ -186,10 +186,10 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Pro
             </div>
             {claude && !(claude.encontrado && claude.sesion) && (
               <button type="button" className="cambiar como-instalar" onClick={alTutorial}>
-                Cómo instalarlo, paso a paso
+                Cómo instalarlo
               </button>
             )}
-            <div className="nota">Clasifica los nodos al guardarlos, junta temas repetidos, resume los de voz y teje la red sola: une nodos que tienen que ver, propone ideas que salen de ellos y junta en algo mayor los que forman grupo. Lo que hace se manda a Anthropic; para la red, también tus nodos más recientes de todos los temas.</div>
+            <div className="nota">Clasifica los nodos, resume los de voz y teje la red: hilos, ideas y nexos. Tus nodos se mandan a Anthropic para eso.</div>
           </>
         ) : (
           <>
@@ -197,7 +197,7 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Pro
               <i style={{ background: '#5d5d66' }} />
               Sin conexión: ningún nodo sale del ordenador
             </div>
-            <div className="nota">Las categorías se ponen a mano, con #Tema# o desde el chip. Los nodos de voz se pasan a texto en el PC, sin resumir.</div>
+            <div className="nota">Categorías a mano, con #Tema# o desde el chip. La voz se pasa a texto en el PC, sin resumir.</div>
           </>
         )}
       </section>
@@ -216,13 +216,13 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Pro
       <section>
         <h3>Nodos</h3>
         <div className="fila">
-          <span>Guardadas en este ordenador</span>
+          <span>Guardados en este ordenador</span>
           <button type="button" className="boton-sec" onClick={() => window.brain.notas.abrirCarpeta().catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
             Abrir la carpeta
           </button>
         </div>
         <div className="fila">
-          <b id="ocultar-hechas">Ocultar las hechas</b>
+          <b id="ocultar-hechas">Ocultar los hechos</b>
           <button
             type="button"
             role="switch"

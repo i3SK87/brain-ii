@@ -377,12 +377,12 @@ export function interpretarUnir(salida: string): { titulo: string; texto: string
   const so = leerSalida(salida, 'unir los nodos') as { titulo?: unknown; texto?: unknown; app?: unknown } | undefined
   const titulo = limpio(so?.titulo).slice(0, MAX_TITULO)
   const texto = typeof so?.texto === 'string' ? so.texto.replace(/\r\n/g, '\n').trim().slice(0, MAX_SINTESIS) : ''
-  if (!titulo || !texto) throw new Error('Claude Code no ha devuelto la unión.')
+  if (!titulo || !texto) throw new Error('Claude Code no ha devuelto el nexo.')
   return { titulo, texto, app: so?.app === true }
 }
 
 export async function unir(notas: Nota[], cwd: string, antes: AntesDeUnir = {}, lanzar: Lanzador = lanzarClaude, exe = buscarClaude()): Promise<{ titulo: string; texto: string; app: boolean }> {
-  if (notas.length < 2) throw new Error('Para unir hacen falta al menos dos nodos.')
+  if (notas.length < 2) throw new Error('Hacen falta al menos dos nodos.')
   const ruta = preparar(cwd, exe)
   return interpretarUnir(await lanzar(ruta, argumentosPara('pensar', ESQUEMA_UNIR), promptUnir(notas, antes), cwd))
 }
@@ -417,7 +417,7 @@ export function promptApps(uniones: { id: string; titulo: string; texto: string 
 
 export function interpretarApps(salida: string, uniones: { id: string }[]): { id: string; app: boolean }[] {
   const lista = leerSalida(salida, 'mirar las uniones')?.uniones
-  if (!Array.isArray(lista)) throw new Error('Claude Code no ha dicho qué uniones se pueden desarrollar.')
+  if (!Array.isArray(lista)) throw new Error('Claude Code no ha dicho qué nexos se pueden desarrollar.')
   const ids = new Set(uniones.map((u) => u.id))
   const fuera: { id: string; app: boolean }[] = []
   for (const x of lista as Array<{ id?: unknown; app?: unknown }>) {
@@ -475,7 +475,7 @@ export function promptEnlaces(uniones: UnionParaClaude[]): string {
 
 export function interpretarEnlaces(salida: string, uniones: { id: string }[]): { a: string; b: string; motivo: string }[] {
   const lista = leerSalida(salida, 'relacionar las uniones')?.enlaces
-  if (!Array.isArray(lista)) throw new Error('Claude Code no ha dicho qué uniones se relacionan.')
+  if (!Array.isArray(lista)) throw new Error('Claude Code no ha dicho qué nexos se relacionan.')
   const ids = new Set(uniones.map((u) => u.id))
   const fuera: { a: string; b: string; motivo: string }[] = []
   for (const x of lista as Array<{ a?: unknown; b?: unknown; motivo?: unknown }>) {
@@ -521,7 +521,7 @@ export function promptUnirUniones(uniones: { titulo: string; texto: string }[], 
 }
 
 export async function unirUniones(uniones: { titulo: string; texto: string }[], enlaces: string[], cwd: string, antes: AntesDeUnir = {}, lanzar: Lanzador = lanzarClaude, exe = buscarClaude()): Promise<{ titulo: string; texto: string; app: boolean }> {
-  if (uniones.length < 2) throw new Error('Para unir hacen falta al menos dos uniones.')
+  if (uniones.length < 2) throw new Error('Hacen falta al menos dos nexos.')
   const ruta = preparar(cwd, exe)
   return interpretarUnir(await lanzar(ruta, argumentosPara('pensar', ESQUEMA_UNIR), promptUnirUniones(uniones, enlaces, antes), cwd))
 }

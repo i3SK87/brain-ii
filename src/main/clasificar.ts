@@ -98,7 +98,7 @@ export function construirPrompt(temas: Tema[], ideas: Idea[]): string {
 }
 
 /** La respuesta JSON de `claude -p`: lo que haya en `structured_output`, o el error convertido en uno legible. */
-export function leerSalida(salida: string, queHacia = 'clasificar las ideas'): Record<string, unknown> | undefined {
+export function leerSalida(salida: string, queHacia = 'clasificar los nodos'): Record<string, unknown> | undefined {
   let json: Record<string, unknown>
   try {
     // En stream-json, la línea del resultado; si no, el último objeto JSON (por si algo escribe delante).
@@ -133,7 +133,7 @@ export function interpretar(salida: string): Clasificacion {
   return { asignaciones, cambios }
 }
 
-export function errorLegible(texto: string, queHacia = 'clasificar las ideas'): string {
+export function errorLegible(texto: string, queHacia = 'clasificar los nodos'): string {
   if (/usage credits|extra usage|requires .*credits/i.test(texto)) return 'Ese modelo no entra en tu plan: necesita créditos de uso aparte. Elige otro en Ajustes.'
   if (/model/i.test(texto) && /not (available|found|supported)|no access|invalid model/i.test(texto)) return 'Tu plan no incluye ese modelo. Elige otro en Ajustes.'
   if (/limit|usage/i.test(texto) && /reach|exceed|hit/i.test(texto)) return 'Has llegado al límite de uso de Claude. Prueba cuando se reinicie.'

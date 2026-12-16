@@ -223,6 +223,13 @@ export function App(): React.JSX.Element {
   /** Eligiendo notas para unirlas: al pulsar una nota, entra o sale. */
   /** La síntesis abierta en su panel. */
   const [abierta, setAbierta] = useState<string | null>(null)
+  // Las líneas entre nexos se pueden ocultar con el botón de la red (16/12, él); se recuerda.
+  const [entreNexos, setEntreNexos] = useState(() => localStorage.getItem('red:entreNexos') !== '0')
+  const cambiarEntreNexos = (): void =>
+    setEntreNexos((v) => {
+      localStorage.setItem('red:entreNexos', v ? '0' : '1')
+      return !v
+    })
   /** La nota de «Unida a» o «Sale de» con el ratón encima: su nodo brilla más (14/12). */
   const [encendida, setEncendida] = useState<string | null>(null)
   useEffect(() => setEncendida(null), [sel, abierta])
@@ -550,20 +557,15 @@ export function App(): React.JSX.Element {
   const hexDe = new Map(sintesisPintadas.map((s) => [s.id, s]))
   const cumbres = (galaxia.sintesis ?? []).filter((s) => s.uniones)
   const enlacesPintados =
-    modo === 'galaxia'
+    modo === 'galaxia' && entreNexos
       ? (galaxia.enlaces ?? []).flatMap((e) => {
           const a = hexDe.get(e.a)
           const b = hexDe.get(e.b)
           if (!a || !b) return []
           const suyo = abierta === e.a || abierta === e.b || cumbres.some((c) => c.id === abierta && c.uniones!.includes(e.a) && c.uniones!.includes(e.b))
           const op = suyo ? 0.95 : abierta || sel ? 0.08 : 0.55 * Math.min(a.o, b.o)
-          // El porqué, en medio y un poco hacia la calavera: por fuera va la unión de arriba.
-          const mx = (a.x + b.x) / 2
-          const my = (a.y + b.y) / 2
-          const l = Math.hypot(esc.sol.x - mx, esc.sol.y - my) || 1
-          const tx = mx + ((esc.sol.x - mx) / l) * 14 * lupa
-          const ty = my + ((esc.sol.y - my) / l) * 14 * lupa
-          return [{ clave: `${e.a}|${e.b}`, x1: a.x, y1: a.y, x2: b.x, y2: b.y, tx, ty, motivo: e.motivo, op, suyo }]
+          // Sin el porqué encima (16/12, él): se lee en el panel, en «Conectado con».
+          return [{ clave: `${e.a}|${e.b}`, x1: a.x, y1: a.y, x2: b.x, y2: b.y, op, suyo }]
         })
       : []
   // Las uniones de uniones: más grandes, por fuera de las suyas, unidas a ellas con puntos dorados.
@@ -1112,7 +1114,7 @@ export function App(): React.JSX.Element {
         viewBox={`0 0 ${ANCHO} ${ALTO}`}
         preserveAspectRatio="xMidYMid meet"
         role="img"
-        aria-label="Red de ideas"
+        aria-label="Red de nodos"
         onPointerMove={alMover}
         onPointerDown={alPulsar}
         onPointerUp={alSoltar}
@@ -1376,35 +1378,26 @@ export function App(): React.JSX.Element {
           </g>
         )}
         {/* Las líneas doradas entre uniones, y las de cada unión de uniones a las suyas. */}
-        {cumbresPintadas.map((c) =>
-          c.hijas.map((h, k) => (
-            <line
-              key={`${c.id}-${k}`}
-              x1={c.x}
-              y1={c.y}
-              x2={h.x}
-              y2={h.y}
-              stroke={ORO}
-              strokeWidth={2}
-              strokeDasharray="0 5"
-              strokeLinecap="round"
-              aria-hidden="true"
-              style={{ strokeOpacity: c.abierta ? 0.9 : abierta || sel ? 0.06 : 0.45 * c.o, transition: 'stroke-opacity .4s ease' }}
-            />
-          ))
-        )}
+        {entreNexos &&
+          cumbresPintadas.map((c) =>
+            c.hijas.map((h, k) => (
+              <line
+                key={`${c.id}-${k}`}
+                x1={c.x}
+                y1={c.y}
+                x2={h.x}
+                y2={h.y}
+                stroke={ORO}
+                strokeWidth={2}
+                strokeDasharray="0 5"
+                strokeLinecap="round"
+                aria-hidden="true"
+                style={{ strokeOpacity: c.abierta ? 0.9 : abierta || sel ? 0.06 : 0.45 * c.o, transition: 'stroke-opacity .4s ease' }}
+              />
+            ))
+          )}
         {enlacesPintados.map((e) => (
-          <g key={e.clave} aria-hidden="true" style={{ opacity: e.op, transition: 'opacity .4s ease' }}>
-            <line x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke={ORO} strokeWidth={1.5} />
-            <text
-              transform={`translate(${e.tx.toFixed(1)} ${e.ty.toFixed(1)}) scale(${lupa.toFixed(3)})`}
-              y={3}
-              textAnchor="middle"
-              className="rotulo-enlace"
-            >
-              {acortar(e.motivo, 30)}
-            </text>
-          </g>
+          <line key={e.clave} aria-hidden="true" x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke={ORO} strokeWidth={1.5} style={{ opacity: e.op, transition: 'opacity .4s ease' }} />
         ))}
         {cumbresPintadas.map((s) => (
           <g
@@ -1413,7 +1406,7 @@ export function App(): React.JSX.Element {
             data-nodo={s.id}
             role="button"
             tabIndex={0}
-            aria-label={`Unión de uniones: ${s.titulo}`}
+            aria-label={`Nexo de nexos: ${s.titulo}`}
             onClick={() => pulsarHex(s.id, s, notasDeCumbre(s.id), s.hijas)}
             onContextMenu={(e) => abrirMenuCosa(e, 'hex', s.id, () => pulsarHex(s.id, s, notasDeCumbre(s.id), s.hijas))}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarHex(s.id, s, notasDeCumbre(s.id), s.hijas)}
@@ -1444,7 +1437,7 @@ export function App(): React.JSX.Element {
               data-nodo={s.id}
               role="button"
               tabIndex={0}
-              aria-label={`Síntesis: ${s.titulo}`}
+              aria-label={`Nexo: ${s.titulo}`}
               onClick={() => pulsarHex(s.id, s, s.notas)}
               onContextMenu={(e) => abrirMenuCosa(e, 'hex', s.id, () => pulsarHex(s.id, s, s.notas))}
               onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarHex(s.id, s, s.notas)}
@@ -1558,7 +1551,7 @@ export function App(): React.JSX.Element {
             type="button"
             className={modo === 'lista' ? 'rueda abierta' : 'rueda'}
             title={modo === 'lista' ? 'Ver la red' : 'Ver la lista'}
-            aria-label={modo === 'lista' ? 'Ver la red' : 'Ver las categorías y las uniones en una lista'}
+            aria-label={modo === 'lista' ? 'Ver la red' : 'Ver como lista'}
             aria-pressed={modo === 'lista'}
             onClick={() => setModo((v) => (v === 'lista' ? 'galaxia' : 'lista'))}
           >
@@ -1663,7 +1656,7 @@ export function App(): React.JSX.Element {
               }
             }
             return (
-              <div className="menu-tema" ref={menu} role="menu" aria-label={idea ? `Nodo ${titulo}` : `Unión ${titulo}`} style={{ left: menuTema.x, top: menuTema.y }}>
+              <div className="menu-tema" ref={menu} role="menu" aria-label={idea ? `Nodo ${titulo}` : `Nexo ${titulo}`} style={{ left: menuTema.x, top: menuTema.y }}>
                 <div className="menu-titulo" style={{ color }}>
                   {acortar(titulo, 30).toLocaleUpperCase('es-ES')}
                 </div>
@@ -1688,7 +1681,7 @@ export function App(): React.JSX.Element {
                   className={menuTema.confirmar ? 'peligro' : undefined}
                   onClick={() => (menuTema.confirmar ? void borrar() : setMenuTema({ ...menuTema, confirmar: true }))}
                 >
-                  {menuTema.confirmar ? '¿Seguro? Va a la papelera' : idea ? 'Borrar nodo' : 'Borrar unión'}
+                  {menuTema.confirmar ? '¿Seguro? Va a la papelera' : idea ? 'Borrar nodo' : 'Borrar nexo'}
                 </button>
                 {errorMenu && <div className="menu-nota aviso">{errorMenu}</div>}
               </div>
@@ -1768,16 +1761,16 @@ export function App(): React.JSX.Element {
           <button
             type="button"
             className="enlace revisar"
-            title="Claude busca una unión distinta con los nodos que quedan, sin repetir las que borraste"
+            title="Otro nexo con los nodos que quedan, sin repetir los borrados"
             onClick={() => window.brain.red.pensarOtras().catch((e: unknown) => setClas({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))}
           >
-            {galaxia.descartadas === 1 ? 'Pensar otra unión' : `Pensar otras uniones · ${galaxia.descartadas}`}
+            {galaxia.descartadas === 1 ? 'Pensar otro nexo' : `Pensar otros nexos · ${galaxia.descartadas}`}
           </button>
         )}
         {faltaClaude && clas.fase !== 'clasificando' ? (
           // Sin Claude Code: en vez del error de cada vez, un recordatorio que abre el tutorial.
           <button type="button" className="enlace falta-claude" onClick={() => setBienvenida(true)}>
-            Sin Claude Code la red no crece sola · Cómo instalarlo
+            Sin Claude Code la red no crece · Instalarlo
           </button>
         ) : usarClaude && textoEstado(clas) ? (
           <span className={clas.fase === 'error' ? 'estado error' : 'estado'} role="status">
@@ -1813,6 +1806,20 @@ export function App(): React.JSX.Element {
         <button type="button" title="Encuadrar (0)" aria-label="Encuadrar" onClick={encuadrar}>
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
             <path d="M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9" stroke="currentColor" fill="none" strokeWidth="1.3" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className={entreNexos ? 'lineas-nexos' : 'lineas-nexos apagado'}
+          title={entreNexos ? 'Ocultar las líneas entre nexos' : 'Ver las líneas entre nexos'}
+          aria-label="Líneas entre nexos"
+          aria-pressed={entreNexos}
+          onClick={cambiarEntreNexos}
+        >
+          <svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true">
+            <polygon points="3.5,3.2 6,4.6 6,7.4 3.5,8.8 1,7.4 1,4.6" fill="none" stroke="currentColor" strokeWidth="1.2" transform="translate(0 1)" />
+            <polygon points="12.5,3.2 15,4.6 15,7.4 12.5,8.8 10,7.4 10,4.6" fill="none" stroke="currentColor" strokeWidth="1.2" transform="translate(0 1)" />
+            <path d="M6 7h4" stroke="currentColor" strokeWidth="1.2" strokeDasharray={entreNexos ? undefined : '1 1.5'} />
           </svg>
         </button>
       </div>

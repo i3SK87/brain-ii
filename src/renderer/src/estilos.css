@@ -301,6 +301,8 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .lista .notas-de { margin: 0 0 6px 18px; padding-left: 4px; border-left: 1px solid var(--borde); }
 .lista .nada { margin: 40px 0; text-align: center; font: 400 12px var(--mono); color: var(--apagado); }
 .zoom[hidden] { display: none; }
+.zoom .lineas-nexos { margin-top: 8px; color: #f0c674; }
+.zoom .lineas-nexos.apagado { color: var(--apagado); }
 
 /* Recordatorios: elegir cuándo avisa, en el cuadro de apuntar y en la ventanita de voz. */
 .cuadro textarea.con-recordatorio { height: 96px; }
@@ -576,6 +578,5 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .motivos { margin: 8px 0 0; font: 400 11px var(--mono); color: #c9a95e; }
 /* Las ramas de subcategoría y las líneas doradas entre uniones (15/12). */
 .rotulo-subtema { font: 500 10px var(--mono); letter-spacing: .04em; fill-opacity: .8; }
-.rotulo-enlace { font: 400 9.5px var(--mono); fill: #f0c674; fill-opacity: .85; }
 .rotulo-cumbre { font-size: 11.5px; }
 .menu-tema .menu-de { color: var(--apagado); letter-spacing: 0; }

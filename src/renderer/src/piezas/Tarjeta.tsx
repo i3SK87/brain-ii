@@ -287,7 +287,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
       {editando ? (
         <>
           <label htmlFor="editar" className="sr">
-            Texto de la idea
+            Texto del nodo
           </label>
           <textarea
             id="editar"
@@ -353,7 +353,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
           <button type="button" className="enlace" onClick={() => alVer(parecida.id)}>
             Ver
           </button>
-          <button type="button" className="enlace" title="No es la misma: quitar el aviso" aria-label="No es la misma: quitar el aviso" onClick={() => void hacer(() => window.brain.ideas.quitarParecida(idea.id))}>
+          <button type="button" className="enlace" title="No es el mismo: quitar el aviso" aria-label="No es el mismo: quitar el aviso" onClick={() => void hacer(() => window.brain.ideas.quitarParecida(idea.id))}>
             ×
           </button>
         </div>
@@ -395,7 +395,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
                 <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeOpacity=".25" strokeWidth="1.6" fill="none" />
                 <path d="M7 1.5a5.5 5.5 0 0 1 5.5 5.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
               </svg>
-              Pensando ideas que salgan de esta…
+              Pensando ideas…
             </span>
           )}
           {red.ramas.error && <span className="error">{red.ramas.error}</span>}
@@ -410,7 +410,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
                   type="button"
                   className="si"
                   disabled={aceptando}
-                  title="Apuntarla como nodo, unido a este"
+                  title="Apuntarla como nodo"
                   aria-label={`Apuntar: ${p.texto}`}
                   onClick={async () => {
                     setAceptando(true)
@@ -505,7 +505,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
           </>
         ) : (
           <>
-            <button type="button" className="enlace" title="A la papelera: se puede recuperar durante 24 h" onClick={() => void borrar()}>
+            <button type="button" className="enlace" title="A la papelera (24 h)" onClick={() => void borrar()}>
               Borrar
             </button>
             <button type="button" className="enlace" onClick={() => void marcarHecha()}>
