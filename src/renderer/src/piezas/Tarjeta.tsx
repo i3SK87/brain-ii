@@ -105,30 +105,35 @@ const HILOS_VISIBLES = 4
 export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, enLista, grupo, red }: Props): React.JSX.Element | null {
   /** Enseñar todos los hilos, no solo los primeros. */
   const [todos, setTodos] = useState(false)
-  /** La tarjeta de una categoría enseña sus nodos enteros, uno a uno, desde el primero (16/12, él); la lista, con ☰. */
-  const [leyendo, setLeyendo] = useState<string | null>(null)
-  const [verLista, setVerLista] = useState(false)
-  const listaGrupo = grupo ? [...grupo.nodos.map((n) => ({ ...n, seccion: null as string | null })), ...grupo.secciones.flatMap((x) => x.nodos.map((n) => ({ ...n, seccion: x.nombre })))] : []
-  const enLector = idea || verLista || listaGrupo.length === 0 ? -1 : Math.max(0, listaGrupo.findIndex((n) => n.id === leyendo))
-  const moverLector = (paso: number): void => {
-    if (enLector < 0 || listaGrupo.length < 2) return
-    setLeyendo(listaGrupo[(enLector + paso + listaGrupo.length) % listaGrupo.length].id)
+  /**
+   * La tarjeta de una categoría (16/12, él): un bloque con los nodos de la categoría y
+   * debajo uno por subcategoría, cada uno con su nodo entero a la vista y sus flechas.
+   * ← y → mueven el último bloque tocado (al principio, el de arriba).
+   */
+  const bloques = grupo ? [{ id: '', nombre: grupo.nombre, nodos: grupo.nodos }, ...grupo.secciones].filter((b) => b.nodos.length > 0) : []
+  const [pos, setPos] = useState<Record<string, number>>({})
+  const [activo, setActivo] = useState<string | null>(null)
+  const bloqueActivo = bloques.find((b) => b.id === activo) ?? bloques[0]
+  const enBloque = (b: { id: string; nodos: NodoDeGrupo[] }): number => Math.min(pos[b.id] ?? 0, b.nodos.length - 1)
+  const mover = (b: { id: string; nodos: NodoDeGrupo[] }, paso: number): void => {
+    setActivo(b.id)
+    if (b.nodos.length < 2) return
+    setPos((p) => ({ ...p, [b.id]: (Math.min(p[b.id] ?? 0, b.nodos.length - 1) + paso + b.nodos.length) % b.nodos.length }))
   }
-  // Otra categoría o subcategoría: desde su primer nodo.
+  // Otra categoría o subcategoría: cada bloque desde su primer nodo.
   useEffect(() => {
-    setLeyendo(null)
-    setVerLista(false)
+    setPos({})
+    setActivo(null)
   }, [grupo?.nombre])
-  // Leyendo, ← y → pasan de nodo y Esc vuelve a la lista (antes que los atajos de la red).
+  // ← y → pasan de nodo en el bloque activo (antes que los atajos de la red).
   useEffect(() => {
-    if (enLector < 0) return
+    if (idea || !bloqueActivo) return
     const tecla = (e: KeyboardEvent): void => {
       const el = e.target as HTMLElement | null
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
       if (e.ctrlKey || e.altKey || e.metaKey) return
-      if (e.key === 'ArrowLeft') moverLector(-1)
-      else if (e.key === 'ArrowRight') moverLector(1)
-      else if (e.key === 'Escape') setVerLista(true)
+      if (e.key === 'ArrowLeft') mover(bloqueActivo, -1)
+      else if (e.key === 'ArrowRight') mover(bloqueActivo, 1)
       else return
       e.preventDefault()
       e.stopPropagation()
@@ -174,79 +179,48 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
     if (!hayIdeas) return null
     const total = grupo ? grupo.nodos.length + grupo.secciones.reduce((t, x) => t + x.nodos.length, 0) : 0
     if (grupo && total > 0) {
-      const fila = (n: NodoDeGrupo): React.JSX.Element => (
-        <div className={n.hecha ? 'hilo hecha' : 'hilo'} key={n.id}>
-          <i style={{ background: grupo.color }} />
-          <button
-            type="button"
-            className="ir"
-            onClick={() => {
-              setLeyendo(n.id)
-              setVerLista(false)
-            }}
-            onMouseEnter={() => alEncender?.(n.id)} onMouseLeave={() => alEncender?.(null)} onFocus={() => alEncender?.(n.id)} onBlur={() => alEncender?.(null)}>
-            <span className="t">{n.texto}</span>
-          </button>
-        </div>
-      )
-      const n = enLector >= 0 ? listaGrupo[enLector] : null
-      if (n)
-        return (
-          <div className="tarjeta grupo lector" role="region" aria-label={`Leyendo ${n.texto}, de ${grupo.nombre}`} onMouseEnter={() => alEncender?.(n.id)} onMouseLeave={() => alEncender?.(null)}>
-            <div className="cabeza-grupo">
-              <button type="button" className="flecha volver" aria-label="Ver la lista (Esc)" title="Ver la lista (Esc)" onClick={() => setVerLista(true)}>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                  <path d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-              </button>
-              <i style={{ background: grupo.color }} />
-              <span className="nombre">
-                {enFrase(grupo.nombre)}
-                {n.seccion && <span className="seccion-de"> › {n.seccion}</span>}
-              </span>
-              {listaGrupo.length > 1 && (
-                <div className="pasar">
-                  <button type="button" className="flecha" aria-label="Nodo anterior (←)" title="Anterior (←)" onClick={() => moverLector(-1)}>
-                    ‹
-                  </button>
-                  <span>
-                    {enLector + 1} / {listaGrupo.length}
-                  </span>
-                  <button type="button" className="flecha" aria-label="Nodo siguiente (→)" title="Siguiente (→)" onClick={() => moverLector(1)}>
-                    ›
+      return (
+        <div className="tarjeta grupo lector" role="region" aria-label={`Nodos de ${grupo.nombre}`}>
+          {bloques.map((b, k) => {
+            const n = b.nodos[enBloque(b)]
+            return (
+              <div
+                key={b.id || '_'}
+                className={k > 0 ? 'bloque seccion' : 'bloque'}
+                onMouseEnter={() => alEncender?.(n.id)}
+                onMouseLeave={() => alEncender?.(null)}
+                onMouseDown={() => setActivo(b.id)}
+              >
+                <div className="cabeza-grupo">
+                  <i style={{ background: grupo.color }} />
+                  <span className="nombre">{k === 0 ? enFrase(b.nombre) : b.nombre}</span>
+                  {b.nodos.length > 1 ? (
+                    <div className="pasar">
+                      <button type="button" className="flecha" aria-label={`Nodo anterior de ${b.nombre}`} title="Anterior (←)" onClick={() => mover(b, -1)}>
+                        ‹
+                      </button>
+                      <span>
+                        {enBloque(b) + 1} / {b.nodos.length}
+                      </span>
+                      <button type="button" className="flecha" aria-label={`Nodo siguiente de ${b.nombre}`} title="Siguiente (→)" onClick={() => mover(b, 1)}>
+                        ›
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="cuenta">1</span>
+                  )}
+                </div>
+                <div className="fecha">
+                  {fechaCorta(n.fecha)}
+                  {n.hecha && <span className="hecha">✓ Hecho</span>}
+                  <button type="button" className="enlace abrir" onClick={() => alVer(n.id)}>
+                    Abrir en la red
                   </button>
                 </div>
-              )}
-            </div>
-            <div className="fecha">
-              {fechaCorta(n.fecha)}
-              {n.hecha && <span className="hecha">✓ Hecho</span>}
-            </div>
-            {n.completo ? <TextoConEnlaces texto={n.completo} /> : <span className="texto vacio">Nodo de voz</span>}
-            <div className="pie">
-              <button type="button" className="enlace" onClick={() => alVer(n.id)}>
-                Abrir en la red
-              </button>
-            </div>
-          </div>
-        )
-      return (
-        <div className="tarjeta grupo" role="region" aria-label={`Nodos de ${grupo.nombre}`}>
-          <div className="cabeza-grupo">
-            <i style={{ background: grupo.color }} />
-            <span className="nombre">{enFrase(grupo.nombre)}</span>
-            <span className="cuenta">{total}</span>
-          </div>
-          {grupo.nodos.length > 0 && <div className="hilos">{grupo.nodos.map(fila)}</div>}
-          {grupo.secciones.map((x) => (
-            <div className="hilos seccion" key={x.id}>
-              <h4>
-                {x.nombre}
-                <span className="cuenta">{x.nodos.length}</span>
-              </h4>
-              {x.nodos.map(fila)}
-            </div>
-          ))}
+                {n.completo ? <TextoConEnlaces texto={n.completo} /> : <span className="texto vacio">Nodo de voz</span>}
+              </div>
+            )
+          })}
         </div>
       )
     }
