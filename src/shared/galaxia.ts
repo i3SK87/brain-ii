@@ -201,6 +201,8 @@ export interface Escena {
   /** Para el polvo de fondo: gira con todo y se acerca menos que la galaxia. */
   giro: { cos: number; sin: number }
   polvo: string
+  /** Dónde está cada nodo y cada cúmulo respecto al centro de su tema, en el plano: de ahí parte una transición. */
+  planos: Map<string, Punto>
 }
 
 /** Lo que separa, como mínimo, dos ideas vecinas de un tema (en el plano, sin abrir). */
@@ -396,6 +398,19 @@ export interface Entrada {
   sujetas?: Map<string, Sujeta>
   /** La rama (subcategoría) en la que se ha entrado: lo demás de su tema se apaga. */
   focoRama?: string | null
+  /**
+   * Al absorber o soltar los nodos de un nexo (16/12: «hace que el nodo salte»), lo de su categoría se
+   * recoloca: cada nodo y cada cúmulo va de donde estaba (`desde`, respecto al centro de su tema) a su
+   * sitio nuevo, en `dura` segundos, girando con todo.
+   */
+  transicion?: Transicion | null
+}
+
+export interface Transicion {
+  t0: number
+  dura: number
+  /** Dónde estaba cada cosa respecto al centro de su tema, en el plano: `Escena.planos` de antes. */
+  desde: Map<string, Punto>
 }
 
 export interface Sujeta {
@@ -587,8 +602,20 @@ function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, 
 /** Lo que brilla una idea hecha, respecto a las demás. */
 export const APAGADA = 0.3
 
-export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomRelativo, sujetas, focoRama }: Entrada): Escena {
+export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomRelativo, sujetas, focoRama, transicion }: Entrada): Escena {
   const { t } = reloj
+  const planos = new Map<string, Punto>()
+  const pt = transicion ? ease(limitar((t - transicion.t0) / transicion.dura)) : 1
+  /** Lo que está respecto a `base` en `p`, a medio camino de donde estaba si hay transición; lo apunta en `planos`. */
+  const deCamino = (clave: string, p: Punto, base: Punto, suyas: string[] = []): Punto => {
+    const ahora = { x: p.x - base.x, y: p.y - base.y }
+    // Un cúmulo que no estaba sale de donde estaban sus nodos (al soltarlos, del hexágono).
+    const previas = pt < 1 && !transicion!.desde.has(clave) ? suyas.map((id) => transicion!.desde.get(id)).filter((q) => !!q) : []
+    const antes = pt >= 1 ? undefined : (transicion!.desde.get(clave) ?? (previas.length ? { x: previas.reduce((s, q) => s + q!.x, 0) / previas.length, y: previas.reduce((s, q) => s + q!.y, 0) / previas.length } : undefined))
+    const o = antes ? { x: antes.x + (ahora.x - antes.x) * pt, y: antes.y + (ahora.y - antes.y) * pt } : ahora
+    planos.set(clave, o)
+    return { x: base.x + o.x, y: base.y + o.y }
+  }
   const vivos = circulos(galaxia, reloj)
   const k = escalaParaCaber(vivos.fuera)
   const pantalla = (p: Punto): Punto => {
@@ -642,11 +669,12 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
   const ordenadas = [...galaxia.ideas].sort(ordenPorFecha)
   const validosDe = (i: Idea): string[] => i.temas.filter((id) => indice.has(id))
   for (const tema of galaxia.temas) {
-    const d = disponer(galaxia, tema.id, enPlano.get(tema.id)!, quietos[indice.get(tema.id)!], reloj, aire, plegados)
-    const centros = new Map(d.ramas.map((r) => [r.id, pantalla(r.centro)]))
-    const centrosNexo = new Map(d.nexos.map((n) => [n.id, pantalla(n.centro)]))
+    const base = enPlano.get(tema.id)!
+    const d = disponer(galaxia, tema.id, base, quietos[indice.get(tema.id)!], reloj, aire, plegados)
+    const centros = new Map(d.ramas.map((r) => [r.id, pantalla(deCamino(`rama:${r.id}`, r.centro, base, r.notas))]))
+    const centrosNexo = new Map(d.nexos.map((n) => [n.id, pantalla(deCamino(`nexo:${n.id}`, n.centro, base, n.notas))]))
     for (const { idea, p, rama, nexo } of d.ideas)
-      colocar(idea, nexo ? validosDe(idea) : [tema.id], pantalla(p), rama ? { id: rama, centro: centros.get(rama)! } : nexo ? { id: nexo, centro: centrosNexo.get(nexo)!, nexo: true } : undefined)
+      colocar(idea, nexo ? validosDe(idea) : [tema.id], pantalla(deCamino(idea.id, p, base)), rama ? { id: rama, centro: centros.get(rama)! } : nexo ? { id: nexo, centro: centrosNexo.get(nexo)!, nexo: true } : undefined)
     radioTema.set(tema.id, d.alcance * aPantalla)
     for (const r of d.ramas) ramasPuestas.push({ id: r.id, tema: tema.id, sub: r.sub, nucleo: r.nucleo, notas: r.notas, centro: centros.get(r.id)!, fijo: pantalla(r.fijo), radio: r.alcance * aPantalla })
     for (const n of d.nexos) nexos.push({ id: n.id, tema: tema.id, notas: n.notas, ...centrosNexo.get(n.id)!, radio: n.alcance * aPantalla, fijo: pantalla(n.fijo) })
@@ -743,6 +771,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
     borde: elipse(vivos.fuera + 20),
     solEscala,
     giro: { cos: Math.cos(g), sin: Math.sin(g) },
+    planos,
     polvo: `translate(${CX} ${CY}) scale(${dz.toFixed(3)}) translate(${(-dfx).toFixed(1)} ${(-dfy).toFixed(1)})`
   }
 }

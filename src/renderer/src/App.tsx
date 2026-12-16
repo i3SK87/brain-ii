@@ -17,6 +17,7 @@ import {
   sinCamara,
   sujetar,
   type Sujeta,
+  type Transicion,
   ZOOM_MAX,
   ZOOM_MIN,
   anclaTema,
@@ -118,6 +119,8 @@ interface Absorcion {
   plegar: boolean
   desde: Punto
   tam: number
+  /** Cuántos guardaba al empezar: al soltarlos, el número baja desde ahí. */
+  cuenta: number
   fantasmas: Array<{ id: string; x: number; y: number; color: string; r: number }>
 }
 const suave = (p: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3)
@@ -310,7 +313,9 @@ export function App(): React.JSX.Element {
   const fugaces = useRef<Fugaz[]>([])
   const absorciones = useRef<Record<string, Absorcion>>({})
   /** Dónde y de qué tamaño se pintó cada hexágono en el último fotograma: de ahí sale su animación. */
-  const hexPintados = useRef(new Map<string, { x: number; y: number; tam: number }>())
+  const hexPintados = useRef(new Map<string, { x: number; y: number; tam: number; guarda: number }>())
+  /** Lo de la categoría recolocándose tras absorber o soltar: de dónde viene cada cosa (16/12). */
+  const transicion = useRef<Transicion | null>(null)
   const lienzo = useRef<SVGSVGElement>(null)
   const buscador = useRef<HTMLInputElement>(null)
   const estado = useRef({ galaxia, foco, subfoco, abierta })
@@ -347,8 +352,9 @@ export function App(): React.JSX.Element {
         const plegar = !!s.plegada
         const fantasmas = plegar ? (ultimaEscena.current?.ideas ?? []).filter((n) => s.de.includes(n.id) && !n.nexo).map((n) => ({ id: n.id, x: n.x, y: n.y, color: n.color, r: n.r })) : []
         const dura = plegar ? ABSORBER + ABSORBER_PASO * Math.max(0, fantasmas.length - 1) : VIAJE
-        absorciones.current[s.id] = { t0: reloj.current.t, dura, plegar, desde: { x: hex.x, y: hex.y }, tam: hex.tam, fantasmas }
-        if (!plegar) for (const id of s.de) llegadas.current[id] = { t0: reloj.current.t, x: hex.x, y: hex.y, conColor: true }
+        absorciones.current[s.id] = { t0: reloj.current.t, dura, plegar, desde: { x: hex.x, y: hex.y }, tam: hex.tam, cuenta: hex.guarda, fantasmas }
+        // Lo demás de su categoría se recoloca sin saltos: al soltar, sus nodos salen del hexágono.
+        if (ultimaEscena.current) transicion.current = { t0: reloj.current.t, dura: VIAJE, desde: ultimaEscena.current.planos }
       }
     }
     anterior.current = g
@@ -553,7 +559,8 @@ export function App(): React.JSX.Element {
   const buscadas = useMemo(() => coincidencias(galaxia, consulta), [galaxia, consulta])
   // Dentro de un hexágono, solo brillan sus notas (como al buscar).
   const resaltar = subfoco?.tipo === 'hex' ? new Set(subfoco.notas) : buscadas
-  const esc = escena({ galaxia, reloj: reloj.current, foco: subfoco?.tipo === 'hex' ? null : foco, focoRama: subfoco?.tipo === 'rama' ? subfoco.id : null, camara: camara.current, llegadas: llegadas.current, resaltar, zoomRelativo: zoomDeAire(), sujetas: sujetas.current })
+  const esc = escena({ galaxia, reloj: reloj.current, foco: subfoco?.tipo === 'hex' ? null : foco, focoRama: subfoco?.tipo === 'rama' ? subfoco.id : null, camara: camara.current, llegadas: llegadas.current, resaltar, zoomRelativo: zoomDeAire(), sujetas: sujetas.current, transicion: transicion.current })
+  if (transicion.current && reloj.current.t > transicion.current.t0 + transicion.current.dura) transicion.current = null
   ultimaEscena.current = esc
   for (const i of esc.ideas) if (i.hueco !== null) enFila.current[i.id] = { x: i.x, y: i.y }
   for (const [id, ll] of Object.entries(llegadas.current)) if (reloj.current.t > ll.t0 + VIAJE + 1) delete llegadas.current[id]
@@ -687,14 +694,21 @@ export function App(): React.JSX.Element {
     // Crece con lo que guarda plegado (16/12): poco a poco, sin pisar su cúmulo.
     const tamFinal = guarda > 0 ? 1 + Math.min(0.9, Math.sqrt(guarda) * 0.2) : 1
     const tam = anim && pa < 1 ? anim.tam + (tamFinal - anim.tam) * pa : tamFinal
+    // El número cuenta a la vez (16/12): al absorber, sube con cada nodo que entra; al soltar, baja.
+    const cuenta =
+      anim && pa < 1
+        ? anim.plegar
+          ? guarda - anim.fantasmas.filter((_, k) => reloj.current.t - anim.t0 - k * ABSORBER_PASO < ABSORBER).length
+          : Math.round(anim.cuenta * (1 - pa))
+        : guarda
     // Al entrar en uno plegado (sus notas no están en el lienzo), la cámara se acerca a él y lo deja en el
     // centro de lo que queda libre. El aire va en medidas del lienzo, no de la pantalla: así el zoom es
     // siempre el mismo, se esté cerca o lejos (16/12: «¿por qué no se hace zoom en los nexos al pinchar?»).
     const aire = 50 * camara.current.z
     const marco: Punto[] = plegado ? [{ x: sitio.x - aire, y: sitio.y - aire * 0.5 }, { x: sitio.x + aire, y: sitio.y + aire * 0.5 }] : []
-    return [{ id: s.id, titulo: s.titulo, notas: s.de, ...sitio, curvas, abierta: abierta === s.id, o, fuera, guarda, tam, pa, marco, app: usarClaude && !!s.app && !s.proyecto, proyecto: (usarClaude || !!s.proyecto?.terminado) && !!s.proyecto, terminado: !!s.proyecto?.terminado }]
+    return [{ id: s.id, titulo: s.titulo, notas: s.de, ...sitio, curvas, abierta: abierta === s.id, o, fuera, guarda, cuenta, tam, marco, app: usarClaude && !!s.app && !s.proyecto, proyecto: (usarClaude || !!s.proyecto?.terminado) && !!s.proyecto, terminado: !!s.proyecto?.terminado }]
   })
-  hexPintados.current = new Map(sintesisPintadas.map((s) => [s.id, { x: s.x, y: s.y, tam: s.tam }]))
+  hexPintados.current = new Map(sintesisPintadas.map((s) => [s.id, { x: s.x, y: s.y, tam: s.tam, guarda: s.cuenta }]))
   // Las líneas doradas entre uniones que tienen que ver (15/12), con su porqué en medio.
   const hexDe = new Map(sintesisPintadas.map((s) => [s.id, s]))
   const cumbres = (galaxia.sintesis ?? []).filter((s) => s.uniones)
@@ -1730,9 +1744,9 @@ export function App(): React.JSX.Element {
                 <circle r={22 * tam} fill={ORO} fillOpacity={s.abierta ? 0.18 : 0.1} />
                 <polygon points={HEXAGONO} fill={ORO} transform={`scale(${((s.abierta ? 1.2 : 1) * tam).toFixed(3)})`} />
                 {/* Cuántos nodos guarda dentro, para no olvidar lo que hay. */}
-                {s.guarda > 0 && (
-                  <text y={3.6} textAnchor="middle" className="cuenta-nexo" aria-hidden="true" opacity={s.pa}>
-                    {s.guarda}
+                {s.cuenta > 0 && (
+                  <text key={s.cuenta} y={3.6} textAnchor="middle" className="cuenta-nexo late" aria-hidden="true">
+                    {s.cuenta}
                   </text>
                 )}
                 {/* Una app que se puede desarrollar lleva su «</>»; una con proyecto, un anillo que gira. */}

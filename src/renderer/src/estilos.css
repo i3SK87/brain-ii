@@ -351,6 +351,10 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .rotulo-sintesis { font: 600 10px var(--mono); letter-spacing: .12em; fill: #f0c674; }
 /* Cuántos nodos guarda plegados un nexo, dentro de su hexágono (16/12). */
 .cuenta-nexo { font: 700 10px var(--mono); fill: #0b0b0d; pointer-events: none; }
+/* El número late al cambiar, cuando entra o sale un nodo (16/12). */
+.cuenta-nexo.late { transform-box: fill-box; transform-origin: center; animation: late-cuenta .35s ease-out; }
+@keyframes late-cuenta { from { transform: scale(1.6); opacity: .3; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cuenta-nexo.late { animation: none; } }
 .motivo-hilo { font: 400 10.5px var(--mono); fill: var(--texto); pointer-events: none; }
 .pastilla-hilo { fill: #1b1b20; stroke: #2f2f36; stroke-width: 1; }
 

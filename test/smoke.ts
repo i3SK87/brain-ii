@@ -593,6 +593,31 @@ async function main(): Promise<void> {
       const dos: Galaxia = { ...g, sintesis: [...g.sintesis!, { id: 'M', titulo: 'Otro', texto: '', fecha: '2026-12-02T00:00:00Z', de: ['a3', 'b1', 'b2'], plegada: true }, { id: 'C', titulo: 'Arriba', texto: '', fecha: '2026-12-03T00:00:00Z', de: ['c1'], uniones: ['N', 'M'] }] }
       igual(nexosPlegados(dos).map((x) => [x.id, x.notas]), [['N', ['a1', 'a2', 'a3', 'h1']], ['M', ['b1', 'b2']]])
     })
+    await prueba('absorber sin saltos: lo de la categoría va de donde estaba a su sitio nuevo (16/12)', () => {
+      const g: Galaxia = {
+        ideas: [...['a1', 'a2', 'a3'].map((x) => idea(x, 'a')), ...['b1', 'b2'].map((x) => idea(x, 'b')), ...['c1', 'c2'].map((x) => idea(x, 'c')), idea('s1')],
+        temas: [{ id: 't', nombre: 'Cocina', color: '#f0a070', subtemas: [{ id: 'a', nombre: 'Panadería' }, { id: 'b', nombre: 'Compra' }, { id: 'c', nombre: 'Cena' }] }],
+        hilos: [h('a1', 'a2'), h('a2', 'a3'), h('b1', 'b2'), h('c1', 'c2')].map((x) => ({ ...x, motivo: 'm' })),
+        sintesis: [{ id: 'N', titulo: 'Pan', texto: '', fecha: '2026-12-01T00:00:00Z', de: ['a1', 'a2', 'a3'], auto: true }]
+      }
+      const reloj = (t: number): Reloj => ({ t, giro: 0, fases: { t: 0 }, abiertos: {} }) as Reloj
+      const antes = escena({ galaxia: g, reloj: reloj(5), foco: null, camara: CAMARA_NORMAL, llegadas: {} })
+      const plegada: Galaxia = { ...g, sintesis: [{ ...g.sintesis![0], plegada: true }] }
+      const transicion = { t0: 5, dura: 1, desde: antes.planos }
+      const sitio = (e: typeof antes, id: string): [number, number] => {
+        const x = e.ideas.find((i) => i.id === id) ?? e.ramas.find((r) => r.id === id)!
+        return [Math.round(x.x), Math.round(x.y)]
+      }
+      const nada = escena({ galaxia: plegada, reloj: reloj(5), foco: null, camara: CAMARA_NORMAL, llegadas: {} })
+      const alEmpezar = escena({ galaxia: plegada, reloj: reloj(5), foco: null, camara: CAMARA_NORMAL, llegadas: {}, transicion })
+      const alAcabar = escena({ galaxia: plegada, reloj: reloj(6), foco: null, camara: CAMARA_NORMAL, llegadas: {}, transicion })
+      const sinTransicion = escena({ galaxia: plegada, reloj: reloj(6), foco: null, camara: CAMARA_NORMAL, llegadas: {} })
+      cierto(['b1', 'c1', 's1', 't/b1', 't/c1'].some((id) => sitio(nada, id).join() !== sitio(antes, id).join()), 'sin transición, algo salta (si no, la prueba no prueba nada)')
+      for (const id of ['b1', 'b2', 'c1', 'c2', 's1', 't/b1', 't/c1']) {
+        igual(sitio(alEmpezar, id), sitio(antes, id), `${id} salta al absorber`)
+        igual(sitio(alAcabar, id), sitio(sinTransicion, id), `${id} no llega a su sitio`)
+      }
+    })
     await prueba('de cerca no se abre nada: solo se acerca (15/12)', () => {
       igual([aireDe(0.5), aireDe(1), aireDe(ZOOM_ENTRAR)], [1, 1, 1])
       const g: Galaxia = { ideas: ['a', 'b', 'c', 'd', 'e'].map((x) => idea(x)), temas: [{ id: 't', nombre: 'Cocina', color: '#f0a070', subtemas: [] }] }
