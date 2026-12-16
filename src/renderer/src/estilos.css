@@ -582,3 +582,9 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .rotulo-subtema { font: 500 10px var(--mono); letter-spacing: .04em; fill-opacity: .8; }
 .rotulo-cumbre { font-size: 11.5px; }
 .menu-tema .menu-de { color: var(--apagado); letter-spacing: 0; }
+
+/* El lector de la tarjeta de una categoría: un nodo entero, con ‹ › para pasar (16/12). */
+.tarjeta.lector .cabeza-grupo .volver { margin-left: -4px; }
+.tarjeta.lector .cabeza-grupo .nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tarjeta.lector .seccion-de { color: var(--apagado); font-weight: 400; }
+.tarjeta.lector .pie { display: flex; justify-content: flex-end; margin: 0 -8px -8px 0; }

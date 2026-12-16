@@ -46,7 +46,7 @@ import { sinHechas } from '@shared/vista'
 import { Atajo } from './piezas/Atajo'
 import { Buscador } from './piezas/Buscador'
 import { Logo } from './piezas/Logo'
-import { Tarjeta } from './piezas/Tarjeta'
+import { Tarjeta, type NodoDeGrupo } from './piezas/Tarjeta'
 import calavera from './recursos/calavera.webp'
 
 const POLVO = crearPolvo()
@@ -907,11 +907,11 @@ export function App(): React.JSX.Element {
     const tema = galaxia.temas.find((t) => t.id === foco)
     if (!tema) return null
     const enRama = new Map(esc.ideas.filter((n) => n.rama).map((n) => [n.id, n.rama!]))
-    const nodosDe = (filtro: (id: string) => boolean): Array<{ id: string; texto: string; hecha: boolean }> =>
+    const nodosDe = (filtro: (id: string) => boolean): NodoDeGrupo[] =>
       galaxia.ideas
         .filter((i) => i.temas.includes(foco) && filtro(i.id))
         .sort((a, b) => -ordenPorFecha(a, b))
-        .map((i) => ({ id: i.id, texto: galaxia.titulos?.[i.id] ?? (i.texto || 'Nodo de voz'), hecha: !!i.hecha }))
+        .map((i) => ({ id: i.id, texto: galaxia.titulos?.[i.id] ?? (i.texto || 'Nodo de voz'), hecha: !!i.hecha, completo: i.texto, fecha: i.fecha }))
     if (subfoco?.tipo === 'rama') {
       const rama = esc.ramas.find((r) => r.id === subfoco.id)
       return { nombre: rama?.nombre ?? tema.nombre, color: tema.color, nodos: nodosDe((id) => enRama.get(id) === subfoco.id), secciones: [] }

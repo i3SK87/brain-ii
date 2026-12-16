@@ -18,7 +18,7 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
   - Clic derecho en un nodo o un hexágono: Acercar (o Alejar) y Borrar, como en las categorías.
   - El panel de un hexágono enseña sus nodos por categoría, los nexos con los que está conectado (con el porqué) y el nexo de nexos del que forma parte; pulsar uno lleva a él.
   - El botón de la lista enseña las categorías, cerradas, y los nexos. Al pulsar una categoría se despliegan sus nodos; al buscar, se abren solas las que tienen algo que coincide.
-  - Dentro de una categoría, la tarjeta de abajo a la derecha enseña sus nodos: primero los de la categoría y luego cada subcategoría con los suyos. Dentro de una subcategoría, solo los suyos. Pulsar uno lo abre.
+  - Dentro de una categoría, la tarjeta de abajo a la derecha enseña sus nodos: primero los de la categoría y luego cada subcategoría con los suyos. Dentro de una subcategoría, solo los suyos. Pulsar uno lo enseña entero en la misma tarjeta, sin mover la red: **‹ ›** o **← →** pasan por todos los del grupo, Esc vuelve a la lista y «Abrir en la red» lo abre en su sitio.
   - En la tarjeta de una idea, **← →** pasan por las demás de su tema. Al borrarla, sale disparada como una estrella fugaz.
 - Con el ratón encima de un nodo, un hexágono, una categoría o una subcategoría, se para su grupo entero (sin estirar líneas ni volver a ningún sitio); las demás categorías siguen girando. Al quitar el ratón, sigue girando desde ahí.
 - Al arrancar mira si hay versión nueva; como suele arrancar escondida en la bandeja, avisa con una notificación de Windows.

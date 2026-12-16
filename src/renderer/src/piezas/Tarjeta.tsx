@@ -16,6 +16,40 @@ function fechaCorta(iso: string): string {
   return `${d.getDate()} ${mes}${año} · ${hora}`
 }
 
+/** Un nodo en la tarjeta de una categoría: su título, y lo que enseña el lector. */
+export interface NodoDeGrupo {
+  id: string
+  texto: string
+  hecha: boolean
+  completo: string
+  fecha: string
+}
+
+/** El texto de un nodo con sus enlaces pulsables. */
+function TextoConEnlaces({ texto }: { texto: string }): React.JSX.Element {
+  return (
+    <span className="texto">
+      {trozosConEnlaces(texto).map((t, i) =>
+        t.enlace ? (
+          <a
+            key={i}
+            href={t.url}
+            title={t.url}
+            onClick={(e) => {
+              e.preventDefault()
+              void window.brain.abrirEnlace(t.url).catch(() => undefined)
+            }}
+          >
+            {t.texto}
+          </a>
+        ) : (
+          t.texto
+        )
+      )}
+    </span>
+  )
+}
+
 /** El tema en minúsculas salvo la primera letra, como en la maqueta: «APPS PROPIAS» → «Apps propias». */
 function enFrase(nombre: string): string {
   const t = nombre.toLocaleLowerCase('es-ES')
@@ -46,9 +80,9 @@ interface Props {
     nombre: string
     color: string
     /** Los de la categoría misma (o los de la subcategoría, si se está en una). */
-    nodos: Array<{ id: string; texto: string; hecha: boolean }>
+    nodos: NodoDeGrupo[]
     /** Cada subcategoría con los suyos, debajo. */
-    secciones: Array<{ id: string; nombre: string; nodos: Array<{ id: string; texto: string; hecha: boolean }> }>
+    secciones: Array<{ id: string; nombre: string; nodos: NodoDeGrupo[] }>
   } | null
   /** La red: sus hilos y lo que propone Claude al expandirla. */
   red: {
@@ -71,6 +105,33 @@ const HILOS_VISIBLES = 4
 export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, enLista, grupo, red }: Props): React.JSX.Element | null {
   /** Enseñar todos los hilos, no solo los primeros. */
   const [todos, setTodos] = useState(false)
+  /** El lector de la tarjeta de una categoría (16/12, él): el nodo que se lee, o la lista. */
+  const [leyendo, setLeyendo] = useState<string | null>(null)
+  const listaGrupo = grupo ? [...grupo.nodos.map((n) => ({ ...n, seccion: null as string | null })), ...grupo.secciones.flatMap((x) => x.nodos.map((n) => ({ ...n, seccion: x.nombre })))] : []
+  const enLector = !idea && leyendo ? listaGrupo.findIndex((n) => n.id === leyendo) : -1
+  const moverLector = (paso: number): void => {
+    if (enLector < 0 || listaGrupo.length < 2) return
+    setLeyendo(listaGrupo[(enLector + paso + listaGrupo.length) % listaGrupo.length].id)
+  }
+  // Otra categoría o subcategoría: vuelve a la lista.
+  useEffect(() => setLeyendo(null), [grupo?.nombre])
+  // Leyendo, ← y → pasan de nodo y Esc vuelve a la lista (antes que los atajos de la red).
+  useEffect(() => {
+    if (enLector < 0) return
+    const tecla = (e: KeyboardEvent): void => {
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
+      if (e.ctrlKey || e.altKey || e.metaKey) return
+      if (e.key === 'ArrowLeft') moverLector(-1)
+      else if (e.key === 'ArrowRight') moverLector(1)
+      else if (e.key === 'Escape') setLeyendo(null)
+      else return
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    window.addEventListener('keydown', tecla, true)
+    return () => window.removeEventListener('keydown', tecla, true)
+  })
   /** Aceptando una propuesta: no se puede pulsar otra a la vez. */
   const [aceptando, setAceptando] = useState(false)
   const [editando, setEditando] = useState(false)
@@ -109,14 +170,55 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
     if (!hayIdeas) return null
     const total = grupo ? grupo.nodos.length + grupo.secciones.reduce((t, x) => t + x.nodos.length, 0) : 0
     if (grupo && total > 0) {
-      const fila = (n: { id: string; texto: string; hecha: boolean }): React.JSX.Element => (
+      const fila = (n: NodoDeGrupo): React.JSX.Element => (
         <div className={n.hecha ? 'hilo hecha' : 'hilo'} key={n.id}>
           <i style={{ background: grupo.color }} />
-          <button type="button" className="ir" onClick={() => alVer(n.id)} onMouseEnter={() => alEncender?.(n.id)} onMouseLeave={() => alEncender?.(null)} onFocus={() => alEncender?.(n.id)} onBlur={() => alEncender?.(null)}>
+          <button type="button" className="ir" onClick={() => setLeyendo(n.id)} onMouseEnter={() => alEncender?.(n.id)} onMouseLeave={() => alEncender?.(null)} onFocus={() => alEncender?.(n.id)} onBlur={() => alEncender?.(null)}>
             <span className="t">{n.texto}</span>
           </button>
         </div>
       )
+      const n = enLector >= 0 ? listaGrupo[enLector] : null
+      if (n)
+        return (
+          <div className="tarjeta grupo lector" role="region" aria-label={`Leyendo ${n.texto}, de ${grupo.nombre}`} onMouseEnter={() => alEncender?.(n.id)} onMouseLeave={() => alEncender?.(null)}>
+            <div className="cabeza-grupo">
+              <button type="button" className="flecha volver" aria-label="Volver a la lista (Esc)" title="Volver a la lista (Esc)" onClick={() => setLeyendo(null)}>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+              </button>
+              <i style={{ background: grupo.color }} />
+              <span className="nombre">
+                {enFrase(grupo.nombre)}
+                {n.seccion && <span className="seccion-de"> › {n.seccion}</span>}
+              </span>
+              {listaGrupo.length > 1 && (
+                <div className="pasar">
+                  <button type="button" className="flecha" aria-label="Nodo anterior (←)" title="Anterior (←)" onClick={() => moverLector(-1)}>
+                    ‹
+                  </button>
+                  <span>
+                    {enLector + 1} / {listaGrupo.length}
+                  </span>
+                  <button type="button" className="flecha" aria-label="Nodo siguiente (→)" title="Siguiente (→)" onClick={() => moverLector(1)}>
+                    ›
+                  </button>
+                </div>
+              )}
+            </div>
+            <div className="fecha">
+              {fechaCorta(n.fecha)}
+              {n.hecha && <span className="hecha">✓ Hecho</span>}
+            </div>
+            {n.completo ? <TextoConEnlaces texto={n.completo} /> : <span className="texto vacio">Nodo de voz</span>}
+            <div className="pie">
+              <button type="button" className="enlace" onClick={() => alVer(n.id)}>
+                Abrir en la red
+              </button>
+            </div>
+          </div>
+        )
       return (
         <div className="tarjeta grupo" role="region" aria-label={`Nodos de ${grupo.nombre}`}>
           <div className="cabeza-grupo">
@@ -309,25 +411,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
           />
         </>
       ) : idea.texto ? (
-        <span className="texto">
-          {trozosConEnlaces(idea.texto).map((t, i) =>
-            t.enlace ? (
-              <a
-                key={i}
-                href={t.url}
-                title={t.url}
-                onClick={(e) => {
-                  e.preventDefault()
-                  void window.brain.abrirEnlace(t.url).catch(() => undefined)
-                }}
-              >
-                {t.texto}
-              </a>
-            ) : (
-              t.texto
-            )
-          )}
-        </span>
+        <TextoConEnlaces texto={idea.texto} />
       ) : (
         <span className="texto vacio">Nodo de voz</span>
       )}
