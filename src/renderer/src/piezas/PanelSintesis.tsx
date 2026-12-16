@@ -135,6 +135,44 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
     .map((e) => ({ union: galaxia.sintesis?.find((x) => x.id === (e.a === sintesis.id ? e.b : e.a)), motivo: e.motivo }))
     .filter((x) => !!x.union)
   const encima = (galaxia.sintesis ?? []).filter((x) => x.uniones?.includes(sintesis.id))
+  // Las flechitas de la cabecera (16/12, él) pasan por los nexos que se tocan por líneas
+  // doradas, este incluido: el grupo entero, en el mismo orden desde cualquiera de ellos.
+  const cadena = (() => {
+    const visto = new Set([sintesis.id])
+    const cola = [sintesis.id]
+    while (cola.length > 0) {
+      const id = cola.shift()!
+      for (const e of galaxia.enlaces ?? []) {
+        const otro = e.a === id ? e.b : e.b === id ? e.a : null
+        if (otro && !visto.has(otro) && galaxia.sintesis?.some((x) => x.id === otro)) {
+          visto.add(otro)
+          cola.push(otro)
+        }
+      }
+    }
+    const titulo = (id: string): string => galaxia.sintesis?.find((x) => x.id === id)?.titulo ?? ''
+    return [...visto].sort((x, y) => titulo(x).localeCompare(titulo(y), 'es'))
+  })()
+  const enCadena = cadena.indexOf(sintesis.id)
+  const pasarNexo = (paso: number): void => {
+    if (cadena.length < 2) return
+    alVerUnion?.(cadena[(enCadena + paso + cadena.length) % cadena.length])
+  }
+  useEffect(() => {
+    if (cadena.length < 2 || editando) return
+    const tecla = (e: KeyboardEvent): void => {
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
+      if (e.ctrlKey || e.altKey || e.metaKey) return
+      if (e.key === 'ArrowLeft') pasarNexo(-1)
+      else if (e.key === 'ArrowRight') pasarNexo(1)
+      else return
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    window.addEventListener('keydown', tecla, true)
+    return () => window.removeEventListener('keydown', tecla, true)
+  })
   const chipUnion = (u: { id: string; titulo: string }, motivo?: string): React.JSX.Element => (
     <button type="button" key={u.id} className="chip union" title={motivo ? `${u.titulo}: ${motivo}` : u.titulo} onClick={() => alVerUnion?.(u.id)}>
       <svg width="10" height="10" viewBox="-6 -6 12 12" aria-hidden="true">
@@ -151,15 +189,22 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
           <svg width="11" height="12" viewBox="-6 -6.5 12 13" aria-hidden="true">
             <polygon points="0,-6 5.2,-3 5.2,3 0,6 -5.2,3 -5.2,-3" fill="currentColor" />
           </svg>
-          {sintesis.uniones ? (
-            <>Junta {sintesis.uniones.length} nexos · sigue a sus nexos</>
-          ) : (
-            <>
-              Junta {sintesis.de.length} {sintesis.de.length === 1 ? 'nodo' : 'nodos'}
-              {sintesis.auto ? ' · sigue a sus nodos' : sintesis.desfasada ? ' · desfasado: pulsa Rehacer' : ''}
-            </>
-          )}
+          {sintesis.uniones ? 'Nexo de nexos' : 'Nexo'}
+          {!sintesis.uniones && !sintesis.auto && sintesis.desfasada ? ' · desfasado: pulsa Rehacer' : ''}
         </span>
+        {cadena.length > 1 && !editando && (
+          <div className="pasar-nexos">
+            <button type="button" className="enlace flecha" aria-label="Nexo conectado anterior (←)" title="Anterior conectado (←)" onClick={() => pasarNexo(-1)}>
+              ‹
+            </button>
+            <span>
+              {enCadena + 1} / {cadena.length}
+            </span>
+            <button type="button" className="enlace flecha" aria-label="Nexo conectado siguiente (→)" title="Siguiente conectado (→)" onClick={() => pasarNexo(1)}>
+              ›
+            </button>
+          </div>
+        )}
         {!editando && (
           <button
             type="button"

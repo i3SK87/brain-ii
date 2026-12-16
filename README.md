@@ -16,6 +16,7 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
   - **Ctrl+F** busca nodos, categorías y nexos.
   - El botón del enlace, bajo los del zoom, oculta o enseña los hilos entre nodos, las líneas de cada nodo a su nexo y las de entre nexos; se recuerda.
   - Clic derecho en un nodo o un hexágono: Acercar (o Alejar) y Borrar, como en las categorías.
+  - En la cabecera del panel de un nexo, **‹ ›** (o **← →**) pasan por los nexos que se tocan por líneas doradas.
   - El panel de un hexágono enseña sus nodos por categoría, los nexos con los que está conectado (el porqué, al pasar el ratón) y el nexo de nexos del que forma parte; pulsar uno lleva a él.
   - El botón de la lista enseña las categorías, cerradas, y los nexos. Al pulsar una categoría se despliegan sus nodos; al buscar, se abren solas las que tienen algo que coincide.
   - Dentro de una categoría, la tarjeta de abajo a la derecha enseña sus nodos: primero los de la categoría y luego cada subcategoría con los suyos. Dentro de una subcategoría, solo los suyos. Pulsar uno lo enseña entero en la misma tarjeta, sin mover la red: **‹ ›** o **← →** pasan por todos los del grupo, Esc vuelve a la lista y «Abrir en la red» lo abre en su sitio.
