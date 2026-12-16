@@ -174,10 +174,14 @@ if (!app.requestSingleInstanceLock()) {
       raiz: datos,
       carpetaClaude,
       guardar: (texto, fecha, recordatorio) => {
-        if (recordatorio) almacen.guardarVoz(texto, fecha, recordatorio)
-        else almacen.guardar(texto, fecha)
+        const idea = recordatorio ? almacen.guardarVoz(texto, fecha, recordatorio) : almacen.guardar(texto, fecha)
         for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('galaxia:cambio')
         trasGuardar()
+        return idea
+      },
+      adjuntar: (id, nombre, datos) => {
+        almacen.adjuntar(id, nombre, datos)
+        for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('galaxia:cambio')
       },
       usarClaude: () => ajustes.get().usarClaude,
       avisar: (e) => {

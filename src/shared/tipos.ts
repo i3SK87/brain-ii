@@ -19,6 +19,8 @@ export interface Idea {
   audio?: string
   /** Lo que dura su audio, en segundos. */
   duracion?: number
+  /** Archivos adjuntos (de Telegram), en `ideas/adjuntos/<id>/`: sus nombres. */
+  adjuntos?: string[]
   /** Fijada: brilla más en la galaxia y sale la primera de su tema. */
   fijada?: boolean
   /** Cuándo avisa (ISO), si su texto dice cuándo. */

@@ -7,7 +7,9 @@
  * demás se ignoran.
  *
  * Los audios se pasan a texto en el PC con Whisper y Claude los resume en un
- * nodo, como las notas de voz de la app; el audio no se guarda.
+ * nodo, como las notas de voz de la app; el audio no se guarda. Las fotos y
+ * los archivos se guardan con el nodo; su texto es el pie de foto o, si no hay,
+ * lo que Claude ve en la imagen. Un álbum (varias fotos de una vez) es un nodo.
  *
  * Lo que pasa de 140 caracteres lo reescribe Claude en 140; si no puede en ese
  * momento, el mensaje espera en `telegram-pendientes.json` y se reintenta.
@@ -24,7 +26,8 @@ import { partirMensaje } from '@shared/telegram'
 import { recortarNota } from '@shared/voz'
 import { buscarAviso } from '@shared/avisos'
 import { leerRecordatorio } from '@shared/recordatorios'
-import { acortar, resumir } from './resumir'
+import { acortar, describirImagen, resumir } from './resumir'
+import { tipoImagen } from '@shared/adjuntos'
 import { audioAWav, prepararModelo, transcribir } from './voz'
 
 /** Lo que espera Telegram con la pregunta abierta antes de contestar que no hay nada. */
@@ -48,6 +51,10 @@ interface Mensaje {
   voz?: string
   /** El audio ya está pasado a texto (en `texto`): falta resumirlo. */
   dicho?: boolean
+  /** Fotos y archivos: su `file_id` y el nombre con el que se guardan. */
+  adjuntos?: { fileId: string; nombre: string }[]
+  /** El álbum de Telegram al que pertenece: los de un mismo álbum van al mismo nodo. */
+  grupo?: string
   /** Cuándo se escribió, en ms: el nodo lleva esa fecha y «mañana» cuenta desde ahí. */
   fecha: number
 }
@@ -62,7 +69,9 @@ export interface OpcionesTelegram {
   raiz: string
   carpetaClaude: string
   /** Con `recordatorio`, un audio que empezaba por «Recordatorio»: la fecha, de lo dicho. */
-  guardar: (texto: string, fecha: Date, recordatorio?: { evento: Date | null }) => void
+  guardar: (texto: string, fecha: Date, recordatorio?: { evento: Date | null }) => { id: string }
+  /** Guarda un archivo con el nodo. */
+  adjuntar: (id: string, nombre: string, datos: Uint8Array) => void
   usarClaude: () => boolean
   avisar: (e: EstadoTelegram) => void
 }
@@ -75,6 +84,8 @@ let estado: EstadoTelegram = { fase: 'desconectado', bot: null, pendientes: 0, m
 let generacion = 0
 let peticion: AbortController | null = null
 let procesando = false
+/** El mensaje que se está pasando a nodo: a ese ya no se le añaden fotos de su álbum. */
+let enCurso: Mensaje | null = null
 let reintento: NodeJS.Timeout | null = null
 
 const rutaToken = (): string => join(opciones!.raiz, 'telegram.bin')
@@ -108,7 +119,14 @@ function leerCola(): Cola {
     const mensajes = Array.isArray(c.mensajes)
       ? c.mensajes
           .filter((m) => m && typeof m.texto === 'string' && typeof m.fecha === 'number')
-          .map((m) => ({ texto: m.texto, fecha: m.fecha, ...(typeof m.voz === 'string' ? { voz: m.voz } : {}), ...(m.dicho === true ? { dicho: true } : {}) }))
+          .map((m) => ({
+            texto: m.texto,
+            fecha: m.fecha,
+            ...(typeof m.voz === 'string' ? { voz: m.voz } : {}),
+            ...(m.dicho === true ? { dicho: true } : {}),
+            ...(Array.isArray(m.adjuntos) ? { adjuntos: m.adjuntos.filter((a) => a && typeof a.fileId === 'string' && typeof a.nombre === 'string') } : {}),
+            ...(typeof m.grupo === 'string' ? { grupo: m.grupo } : {})
+          }))
       : []
     return { offset: typeof c.offset === 'number' ? c.offset : 0, mensajes }
   } catch {
@@ -151,8 +169,8 @@ function esperar(motivo: string, e: unknown): void {
   poner({})
 }
 
-/** Un audio de Telegram, bajado (sin guardarlo). Sin conexión, lanza: se reintenta. */
-async function bajarAudio(fileId: string): Promise<Uint8Array> {
+/** Un archivo de Telegram, bajado a memoria. Sin conexión, lanza: se reintenta. */
+async function bajarArchivo(fileId: string): Promise<Uint8Array> {
   const g = guardado
   if (!g) throw new Error('Telegram desconectado')
   const f = await llamar<{ file_path?: string }>(g.token, 'getFile', { file_id: fileId }, AbortSignal.timeout(20_000))
@@ -169,6 +187,16 @@ function siguiente(): void {
   poner({})
 }
 
+/** Guarda el nodo y sus archivos. Lo que el almacén no acepta no se reintenta: se queda en el chat. */
+function guardarConAdjuntos(texto: string, fecha: Date, bajados: { nombre: string; datos: Uint8Array }[]): void {
+  try {
+    const idea = opciones!.guardar(texto, fecha)
+    for (const b of bajados) opciones!.adjuntar(idea.id, b.nombre, b.datos)
+  } catch (e) {
+    console.error('[telegram] mensaje no guardado', e)
+  }
+}
+
 /** Pasa a nodos los mensajes en cola, en orden. El que no puede hacerse ahora (sin red, sin Claude) se queda, y los de detrás esperan con él. */
 async function procesar(): Promise<void> {
   if (procesando || !opciones) return
@@ -176,10 +204,11 @@ async function procesar(): Promise<void> {
   try {
     while (cola.mensajes.length > 0) {
       const m = cola.mensajes[0]
+      enCurso = m
       if (m.voz && !m.dicho) {
         let audio: Uint8Array
         try {
-          audio = await bajarAudio(m.voz)
+          audio = await bajarArchivo(m.voz)
         } catch (e) {
           return esperar('no se ha podido bajar el audio', e)
         }
@@ -222,6 +251,36 @@ async function procesar(): Promise<void> {
         siguiente()
         continue
       }
+      // Fotos y archivos: se bajan antes de nada; si no hay red, el mensaje entero espera.
+      const bajados: { nombre: string; datos: Uint8Array }[] = []
+      for (const a of m.adjuntos ?? []) {
+        try {
+          bajados.push({ nombre: a.nombre, datos: await bajarArchivo(a.fileId) })
+        } catch (e) {
+          if (!(e instanceof ErrorTelegram && e.codigo === 400)) return esperar('no se ha podido bajar un adjunto', e)
+          console.error('[telegram] adjunto sin bajar', e)
+          mandarTelegram(`No he podido guardar «${a.nombre}»: Telegram no deja a los bots bajar archivos de más de 20 MB.`)
+        }
+      }
+      if (m.adjuntos?.length && !m.texto) {
+        if (bajados.length === 0) {
+          siguiente()
+          continue
+        }
+        // Sin pie de foto: lo que Claude ve en la primera imagen; sin imagen (o sin Claude), los nombres.
+        const imagen = bajados.find((b) => tipoImagen(b.nombre))
+        let texto = imagen ? 'Imagen' : recortarNota(bajados.map((b) => b.nombre).join(', '))
+        if (imagen && opciones.usarClaude()) {
+          try {
+            texto = await describirImagen(imagen.datos, tipoImagen(imagen.nombre)!, opciones.carpetaClaude)
+          } catch (e) {
+            return esperar('no se ha podido describir la imagen', e)
+          }
+        }
+        guardarConAdjuntos(texto, new Date(m.fecha), bajados)
+        siguiente()
+        continue
+      }
       const { delante, cuerpo } = partirMensaje(m.texto)
       let texto = m.texto
       if (cuerpo.length > MAX_TEXTO) {
@@ -233,22 +292,48 @@ async function procesar(): Promise<void> {
           }
         } else texto = delante + recortarNota(cuerpo)
       }
-      try {
-        if (cuerpo) opciones.guardar(texto, new Date(m.fecha))
-      } catch (e) {
-        // Lo que el almacén no acepta (vacío, por ejemplo) no se reintenta: se queda en el chat.
-        console.error('[telegram] mensaje no guardado', e)
-      }
+      if (cuerpo) guardarConAdjuntos(texto, new Date(m.fecha), bajados)
       siguiente()
     }
   } finally {
     procesando = false
+    enCurso = null
   }
 }
 
 interface Update {
   update_id: number
-  message?: { message_id: number; date: number; text?: string; voice?: { file_id: string }; audio?: { file_id: string }; chat: { id: number; type: string } }
+  message?: {
+    message_id: number
+    date: number
+    text?: string
+    caption?: string
+    media_group_id?: string
+    voice?: { file_id: string }
+    photo?: { file_id: string }[]
+    document?: Archivo
+    audio?: Archivo
+    video?: Archivo
+    chat: { id: number; type: string }
+  }
+}
+
+interface Archivo {
+  file_id: string
+  file_name?: string
+  mime_type?: string
+}
+
+/** La extensión de un archivo que llega sin nombre, por su tipo. */
+const EXT_DE_TIPO: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'video/mp4': 'mp4', 'audio/mpeg': 'mp3', 'application/pdf': 'pdf' }
+
+/** El adjunto de un mensaje, si trae foto o archivo. */
+function adjuntoDe(m: NonNullable<Update['message']>): { fileId: string; nombre: string } | null {
+  if (m.photo?.length) return { fileId: m.photo[m.photo.length - 1].file_id, nombre: `foto-${m.message_id}.jpg` }
+  const a = m.document ?? m.video ?? m.audio
+  if (!a) return null
+  const ext = a.mime_type ? EXT_DE_TIPO[a.mime_type] : undefined
+  return { fileId: a.file_id, nombre: a.file_name || `archivo-${m.message_id}${ext ? `.${ext}` : ''}` }
 }
 
 /** Pregunta a Telegram sin parar mientras siga conectado con esta generación. */
@@ -272,13 +357,19 @@ async function bucle(gen: number): Promise<void> {
           escribirGuardado()
         }
         if (m.chat.id !== guardado.chat) continue
-        const texto = (m.text ?? '').trim()
-        const voz = (m.voice ?? m.audio)?.file_id
-        if (voz) cola.mensajes.push({ texto: '', voz, fecha: m.date * 1000 })
+        const texto = (m.text ?? m.caption ?? '').trim()
+        const adjunto = adjuntoDe(m)
+        const ultimo = cola.mensajes[cola.mensajes.length - 1]
+        if (m.voice) cola.mensajes.push({ texto: '', voz: m.voice.file_id, fecha: m.date * 1000 })
+        else if (adjunto && m.media_group_id && ultimo?.grupo === m.media_group_id && ultimo !== enCurso) {
+          // Otra foto del mismo álbum (el pie suele ir solo en una).
+          ultimo.adjuntos = [...(ultimo.adjuntos ?? []), adjunto]
+          if (!ultimo.texto && texto) ultimo.texto = texto
+        } else if (adjunto) cola.mensajes.push({ texto, fecha: m.date * 1000, adjuntos: [adjunto], ...(m.media_group_id ? { grupo: m.media_group_id } : {}) })
         // «/start» y demás órdenes del bot no son nodos.
         else if (texto) {
           if (!texto.startsWith('/')) cola.mensajes.push({ texto, fecha: m.date * 1000 })
-        } else mandarTelegram('Solo entiendo texto y audios.')
+        } else mandarTelegram('Solo entiendo texto, audios, fotos y archivos.')
       }
       if (updates.length > 0) escribirCola()
       poner({ fase: guardado.chat === null ? 'esperando' : 'conectado', mensaje: null })

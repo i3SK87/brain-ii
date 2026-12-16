@@ -1,5 +1,6 @@
 import { BrowserWindow, ipcMain, shell } from 'electron'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { esPeligroso, tipoImagen } from '@shared/adjuntos'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Almacen } from './almacen'
@@ -97,9 +98,26 @@ export function registrarIpc(
   })
 
   /**
+   * Junta en uno dos nodos que dicen casi lo mismo, sin preguntar (16/12: «que
+   * lo haga Claude automático, sin decir nada»). Se queda el que ya estaba, con
+   * el texto que escribe Claude y los adjuntos de los dos; el otro va a la papelera.
+   */
+  const juntarNodos = async (quedaId: string, vaId: string): Promise<void> => {
+    const g = almacen.galaxia()
+    const queda = g.ideas.find((i) => i.id === quedaId)
+    const va = g.ideas.find((i) => i.id === vaId)
+    if (!queda || !va || queda.id === va.id) return
+    const texto = await juntar(queda.texto, va.texto, carpetaClaude)
+    almacen.editar(queda.id, texto)
+    almacen.pasarAdjuntos(va.id, queda.id)
+    almacen.borrar(va.id)
+  }
+
+  /**
    * Tras clasificar: mira si alguna de las recién clasificadas repite una nota
-   * que ya estaba, enseñándole a Claude solo las de sus mismos temas. Devuelve
-   * cuántas se repiten.
+   * que ya estaba, enseñándole a Claude solo las de sus mismos temas, y las
+   * junta. Si juntarlas falla, se quedan marcadas como parecidas. Devuelve
+   * cuántas se han juntado.
    */
   const repasarParecidas = async (ids: string[]): Promise<number> => {
     const g = almacen.galaxia()
@@ -113,9 +131,27 @@ export function registrarIpc(
     )
     const unicas = [...new Map(existentes.map((i) => [i.id, i])).values()]
     const parejas = await buscarParecidas(nuevas, unicas, carpetaClaude)
-    for (const p of parejas) almacen.marcarParecida(p.id, p.parecida)
+    // También las marcadas de antes (de cuando había que juntarlas a mano).
+    const g2 = almacen.galaxia()
+    for (const i of g2.ideas) if (i.parecida && !parejas.some((p) => p.id === i.id)) parejas.push({ id: i.id, parecida: i.parecida })
+    let juntadas = 0
+    for (const p of parejas) {
+      // Las de voz guardan su audio: esas solo se marcan.
+      const va = almacen.galaxia().ideas.find((i) => i.id === p.id)
+      if (!va || va.audio) {
+        if (va) almacen.marcarParecida(p.id, p.parecida)
+        continue
+      }
+      try {
+        await juntarNodos(p.parecida, p.id)
+        juntadas++
+      } catch (e) {
+        console.error('[juntar parecidas]', e)
+        if (almacen.galaxia().ideas.some((i) => i.id === p.id)) almacen.marcarParecida(p.id, p.parecida)
+      }
+    }
     if (parejas.length > 0) cambio()
-    return parejas.length
+    return juntadas
   }
 
   /**
@@ -503,11 +539,10 @@ export function registrarIpc(
         cambio()
         if (hechas === 0) return poner({ fase: 'error', mensaje: 'Claude Code no ha clasificado ningún nodo.' })
         const avisos = juntados.length > 0 ? [`Temas: ${juntados.join('; ')}.`] : []
-        const repetidas = await repasarParecidas(pendientes.map((p) => p.id)).catch((e: unknown) => {
+        await repasarParecidas(pendientes.map((p) => p.id)).catch((e: unknown) => {
           console.error('[parecidas]', e)
           return 0
         })
-        if (repetidas > 0) avisos.push(repetidas === 1 ? 'Un nodo nuevo se parece a otro.' : `${repetidas} nodos nuevos se parecen a otros.`)
         avisos.push(...(await crecer(pendientes.map((p) => p.id))))
         poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join(' ') } : { fase: 'quieto' })
         if (otraVez) {
@@ -588,19 +623,18 @@ export function registrarIpc(
     cambio()
     return idea
   })
-  /** Junta un nodo con el parecido: Claude escribe uno con lo de los dos, este se queda con ese texto y el otro va a la papelera. */
-  manejar('ideas:juntar', async (id: string) => {
-    conClaude()
-    const g = almacen.galaxia()
-    const idea = g.ideas.find((i) => i.id === String(id))
-    const otra = idea?.parecida ? g.ideas.find((i) => i.id === idea.parecida) : undefined
-    if (!idea || !otra) throw new Error('Ya no hay otro nodo parecido con el que juntarlo.')
-    const texto = await juntar(otra.texto, idea.texto, carpetaClaude)
-    const junta = almacen.editar(idea.id, texto)
-    almacen.borrar(otra.id)
-    cambio()
-    trasGuardar()
-    return junta
+  /** Un adjunto de imagen, para enseñarlo en la tarjeta (como data: URL: la página no carga archivos). */
+  manejar('ideas:imagen', (id: string, archivo: string) => {
+    const tipo = tipoImagen(String(archivo))
+    if (!tipo) throw new Error('Ese adjunto no es una imagen.')
+    return `data:${tipo};base64,${readFileSync(almacen.rutaAdjunto(String(id), String(archivo))).toString('base64')}`
+  })
+  /** Abre un adjunto con su programa; los ejecutables, solo se enseñan en su carpeta. */
+  manejar('ideas:abrirAdjunto', async (id: string, archivo: string) => {
+    const ruta = almacen.rutaAdjunto(String(id), String(archivo))
+    if (esPeligroso(ruta)) return shell.showItemInFolder(ruta)
+    const error = await shell.openPath(ruta)
+    if (error) throw new Error(error)
   })
   manejar('ideas:porAbrir', () => porAbrir())
 

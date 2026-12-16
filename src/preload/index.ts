@@ -72,8 +72,10 @@ const api = {
     quitarParecida: (id: string) => llamar<Idea>('ideas:quitarParecida', id),
     /** Cuándo avisa un recordatorio: 'dia', 'hora', 'ambos' o 'ninguno'. */
     elegirAviso: (id: string, antes: string) => llamar<Idea>('ideas:elegirAviso', id, antes),
-    /** Lo junta con el parecido en un solo nodo (lo escribe Claude); el otro va a la papelera. */
-    juntar: (id: string) => llamar<Idea>('ideas:juntar', id),
+    /** Un adjunto de imagen como data: URL, para la tarjeta. */
+    imagen: (id: string, archivo: string) => llamar<string>('ideas:imagen', id, archivo),
+    /** Abre un adjunto con su programa (los ejecutables, en su carpeta). */
+    abrirAdjunto: (id: string, archivo: string) => llamar<void>('ideas:abrirAdjunto', id, archivo),
     /** La nota de un aviso pulsado antes de que cargara la galaxia. */
     porAbrir: () => llamar<string | null>('ideas:porAbrir'),
     /** Al pulsar el aviso de una nota con la galaxia ya abierta. */

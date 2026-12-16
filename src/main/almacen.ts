@@ -15,6 +15,7 @@
  *   evento: 2026-12-17T…    (los recordatorios: cuándo es lo que recuerdan)
  *   aviso-luego: 2026-…     (su segundo aviso, si se eligieron los dos)
  *   parecida: <id>          (otra nota que dice casi lo mismo)
+ *   adjunto: foto.jpg       (uno por línea: archivos en `adjuntos/<id>/`)
  *   ---
  *   El texto de la idea, tal cual.
  *
@@ -36,6 +37,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash, randomBytes } from 'node:crypto'
+import { esNombreAdjunto, extension, nombreAdjunto } from '@shared/adjuntos'
 import { HORAS_PAPELERA, MAX_TEXTO, type Asignacion, type Cambio, type EnlaceUnion, type EnPapelera, type Galaxia, type Hilo, type Idea, type Propuesta, type Sintesis, type Subtema, type Tema } from '@shared/tipos'
 import { MIN_GRUPO, grupos, mismoHilo, objetivoDe } from '@shared/red'
 import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@shared/temas'
@@ -61,7 +63,8 @@ export function aArchivo(idea: Idea): string {
     (idea.aviso ? `aviso: ${idea.aviso}\n` + (idea.avisada ? 'avisada: sí\n' : '') : '') +
     (idea.evento ? `evento: ${idea.evento}\n` : '') +
     (idea.avisoLuego ? `aviso-luego: ${idea.avisoLuego}\n` : '') +
-    (idea.parecida ? `parecida: ${idea.parecida}\n` : '')
+    (idea.parecida ? `parecida: ${idea.parecida}\n` : '') +
+    (idea.adjuntos ?? []).map((a) => `adjunto: ${a}\n`).join('')
   return `---\nfecha: ${idea.fecha}\ntemas: ${temas.join(', ')}\n${marca}---\n${idea.texto}\n`
 }
 
@@ -82,6 +85,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
   let parecida = ''
   let evento = ''
   let avisoLuego = ''
+  const adjuntos: string[] = []
   const temas: string[] = []
   const subtemas: Record<string, string> = {}
   for (const linea of m[1].split('\n')) {
@@ -101,6 +105,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
     if (clave === 'evento' && !Number.isNaN(Date.parse(valor))) evento = valor
     if (clave === 'aviso-luego' && !Number.isNaN(Date.parse(valor))) avisoLuego = valor
     if (clave === 'parecida' && /^[\w-]+$/.test(valor)) parecida = valor
+    if (clave === 'adjunto' && esNombreAdjunto(valor) && !adjuntos.includes(valor)) adjuntos.push(valor)
     if (clave === 'temas')
       for (const trozo of valor.split(',')) {
         const [tema, sub] = trozo.split('/').map((s) => s.trim())
@@ -125,6 +130,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
   if (parecida && parecida !== id) idea.parecida = parecida
   if (evento) idea.evento = evento
   if (avisoLuego && idea.aviso) idea.avisoLuego = avisoLuego
+  if (adjuntos.length > 0) idea.adjuntos = adjuntos
   return idea
 }
 
@@ -822,6 +828,49 @@ export class Almacen {
     return idea
   }
 
+  /** La carpeta con los adjuntos de un nodo (esté o no en la papelera). */
+  private carpetaAdjuntos(id: string, enPapelera = false): string {
+    return join(enPapelera ? this.carpetaPapelera : this.carpeta, 'adjuntos', id)
+  }
+
+  /** Guarda un archivo junto al nodo (con otro nombre si ya hay uno igual). Devuelve el nodo. */
+  adjuntar(id: string, nombre: string, datos: Uint8Array): Idea {
+    const idea = this.ideas.get(id)
+    if (!idea) throw new Error('Ese nodo ya no existe.')
+    const carpeta = this.carpetaAdjuntos(id)
+    mkdirSync(carpeta, { recursive: true })
+    const limpio = nombreAdjunto(nombre)
+    const ext = extension(limpio)
+    const base = ext ? limpio.slice(0, -(ext.length + 1)) : limpio
+    let final = limpio
+    for (let n = 2; (idea.adjuntos ?? []).includes(final) || existsSync(join(carpeta, final)); n++) final = ext ? `${base}-${n}.${ext}` : `${base}-${n}`
+    writeFileSync(join(carpeta, final), datos)
+    return this.cambiarIdea(id, (n) => {
+      n.adjuntos = [...(n.adjuntos ?? []), final]
+    })
+  }
+
+  /** La ruta de un adjunto del nodo; solo de los suyos. */
+  rutaAdjunto(id: string, archivo: string): string {
+    const idea = this.ideas.get(id)
+    if (!idea?.adjuntos?.includes(archivo)) throw new Error('Ese archivo ya no está.')
+    const ruta = join(this.carpetaAdjuntos(id), archivo)
+    if (!existsSync(ruta)) throw new Error('Ese archivo ya no está en la carpeta.')
+    return ruta
+  }
+
+  /** Pasa los adjuntos de un nodo a otro (al juntarlos). */
+  pasarAdjuntos(de: string, a: string): void {
+    const origen = this.ideas.get(de)
+    if (!origen?.adjuntos?.length || !this.ideas.has(a)) return
+    for (const archivo of origen.adjuntos) {
+      const ruta = join(this.carpetaAdjuntos(de), archivo)
+      if (existsSync(ruta)) this.adjuntar(a, archivo, new Uint8Array(readFileSync(ruta)))
+    }
+    rmSync(this.carpetaAdjuntos(de), { recursive: true, force: true })
+    this.cambiarIdea(de, (n) => delete n.adjuntos)
+  }
+
   /** El audio de una nota de voz. */
   leerAudio(id: string): Uint8Array {
     const idea = this.ideas.get(id)
@@ -1143,6 +1192,10 @@ export class Almacen {
       if (nueva.temas.length === 0) delete nueva.soloSubtema
       renameSync(ruta, join(this.carpeta, `${id}.md`))
       if (e.audio && existsSync(join(this.carpetaPapelera, e.audio))) renameSync(join(this.carpetaPapelera, e.audio), join(this.carpeta, e.audio))
+      if (existsSync(this.carpetaAdjuntos(id, true))) {
+        mkdirSync(join(this.carpeta, 'adjuntos'), { recursive: true })
+        renameSync(this.carpetaAdjuntos(id, true), this.carpetaAdjuntos(id))
+      }
       this.papelera = this.papelera.filter((x) => x.id !== id)
       this.escribirIdea(nueva)
       hilosVuelta.push(...(e.hilos ?? []))
@@ -1196,6 +1249,7 @@ export class Almacen {
     for (const e of fuera) {
       rmSync(join(this.carpetaPapelera, `${e.id}.md`), { force: true })
       if (e.audio) rmSync(join(this.carpetaPapelera, e.audio), { force: true })
+      rmSync(this.carpetaAdjuntos(e.id, true), { recursive: true, force: true })
     }
     this.papelera = this.papelera.filter((e) => !fuera.includes(e))
     this.guardarPapelera()
@@ -1215,6 +1269,11 @@ export class Almacen {
     if (existsSync(archivo)) renameSync(archivo, join(this.carpetaPapelera, `${id}.md`))
     else writeFileSync(join(this.carpetaPapelera, `${id}.md`), aArchivo(idea), 'utf8')
     if (idea.audio && existsSync(join(this.carpeta, idea.audio))) renameSync(join(this.carpeta, idea.audio), join(this.carpetaPapelera, idea.audio))
+    if (existsSync(this.carpetaAdjuntos(id))) {
+      rmSync(this.carpetaAdjuntos(id, true), { recursive: true, force: true })
+      mkdirSync(join(this.carpetaPapelera, 'adjuntos'), { recursive: true })
+      renameSync(this.carpetaAdjuntos(id), this.carpetaAdjuntos(id, true))
+    }
     const temas: EnPapelera['temas'] = []
     for (const t of idea.temas) {
       const tema = this.temas.find((x) => x.id === t)

@@ -21,7 +21,7 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
   - Dentro de una categoría, la tarjeta de abajo a la derecha enseña sus nodos: primero los de la categoría y luego cada subcategoría con los suyos. Dentro de una subcategoría, solo los suyos. Pulsar uno lo enseña entero en la misma tarjeta, sin mover la red: **‹ ›** o **← →** pasan por todos los del grupo, Esc vuelve a la lista y «Abrir en la red» lo abre en su sitio.
   - En la tarjeta de una idea, **← →** pasan por las demás de su tema. Al borrarla, sale disparada como una estrella fugaz.
   - En la tarjeta de un recordatorio con la cita por venir se cambia cuándo avisa: 1 día antes, 1 hora antes o los dos; pulsar la elegida lo deja sin aviso.
-  - Si un nodo dice casi lo mismo que otro, la tarjeta avisa («Parecida a otra en…»): **Ver** abre el otro, **Juntar** hace que Claude los escriba en uno solo (el otro va a la papelera) y **×** quita el aviso.
+  - Si un nodo nuevo dice casi lo mismo que otro, Claude los junta solo, sin avisar: se queda el que ya estaba, con un texto que recoge lo de los dos y los adjuntos de ambos; el nuevo va a la papelera. Las notas de voz solo se marcan («Parecida a otra en…», con **Ver** y **×**).
 - Con el ratón encima de un nodo, un hexágono, una categoría o una subcategoría, se para su grupo entero (sin estirar líneas ni volver a ningún sitio); las demás categorías siguen girando. Al quitar el ratón, sigue girando desde ahí.
 - Al arrancar mira si hay versión nueva; como suele arrancar escondida en la bandeja, avisa con una notificación de Windows.
 - Con BRAIN II en la bandeja, avisa con una notificación de lo nuevo en la red: nexos nuevos y los que se pueden desarrollar (un aviso por tanda; pulsarlo abre el nexo). Se apaga en Ajustes.
@@ -57,7 +57,12 @@ BRAIN II no tiene servidor: los nodos se guardan en tu equipo, en
   le pregunta a Telegram por los mensajes nuevos y cada mensaje de texto de tu
   chat es un nodo, también con «#Tema#» y «Recordatorio…». Los audios se pasan a
   texto en el PC con Whisper y Claude los resume, como las notas de voz; el audio
-  no se guarda. Si no entiende un audio, o le mandas otra cosa, te lo dice en el chat. Solo vale el chat
+  no se guarda. Las fotos y los archivos (hasta 20 MB, el límite de Telegram para los bots) se
+  guardan con el nodo en `ideas/adjuntos/`; las imágenes se ven en la tarjeta y
+  cualquier adjunto se abre con un clic (los ejecutables solo se enseñan en su
+  carpeta). El texto del nodo es el pie de foto o, si no hay, lo que Claude ve en
+  la imagen; las fotos de un mismo álbum van al mismo nodo. Si no entiende un
+  audio, o le mandas algo que no puede guardar, te lo dice en el chat. Solo vale el chat
   que le escribe primero tras conectar. Si pasa de 140 caracteres, Claude lo
   reescribe en 140; si no puede en ese momento, el mensaje espera y se
   reintenta. Los mensajes entran con BRAIN II abierta; con el PC apagado,

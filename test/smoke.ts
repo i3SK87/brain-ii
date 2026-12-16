@@ -17,8 +17,9 @@ import { avisoDeNovedades } from '../src/shared/novedades'
 import { permisoConcedido } from '../src/main/permisos'
 import { SEGUIR_POR_DEFECTO, aAcelerador, aAtajoCuadro, aTexto, esAtajo } from '../src/shared/atajos'
 import { aWav, haySonido, limpiarTranscripcion, recortarNota, vigilarSilencio } from '../src/shared/voz'
-import { acortar, juntar, promptJuntar, interpretarNota, promptAcortar, promptResumen, resumir } from '../src/main/resumir'
+import { acortar, entradaImagen, juntar, promptJuntar, interpretarNota, promptAcortar, promptResumen, resumir } from '../src/main/resumir'
 import { mensajeNexo, partirMensaje } from '../src/shared/telegram'
+import { esNombreAdjunto, esPeligroso, nombreAdjunto, tipoImagen } from '../src/shared/adjuntos'
 import type { Galaxia, Hilo, Idea, Sintesis } from '../src/shared/tipos'
 import { esEnlaceWeb, sinHechas, trozosConEnlaces } from '../src/shared/vista'
 import { buscarAviso, textoAviso } from '../src/shared/avisos'
@@ -320,6 +321,40 @@ async function main(): Promise<void> {
     igual(antesElegido({ evento, aviso: '2026-12-18T08:00:00.000Z' }), 'hora')
     igual(antesElegido({ evento, aviso: '2026-12-17T09:00:00.000Z', avisoLuego: '2026-12-18T08:00:00.000Z' }), 'ambos')
     igual(antesElegido({ evento, aviso: '2026-12-18T07:00:00.000Z' }), 'ninguno', 'a otra hora:')
+  })
+  await prueba('adjuntos: nombres seguros, imágenes y ejecutables', () => {
+    igual(nombreAdjunto('C:\\fotos\\Café en Málaga?.JPG'), 'Cafe en Malaga-.jpg')
+    igual(nombreAdjunto('../../etc/passwd'), 'passwd')
+    igual(nombreAdjunto('...'), 'archivo')
+    cierto(esNombreAdjunto(nombreAdjunto('Factura luz (dic).pdf')), 'no lo relee')
+    cierto(!esNombreAdjunto('../x.pdf') && !esNombreAdjunto('a/b.pdf'), 'deja pasar rutas')
+    igual([tipoImagen('a.JPG'), tipoImagen('b.webp'), tipoImagen('c.pdf')], ['image/jpeg', 'image/webp', null])
+    cierto(esPeligroso('setup.exe') && esPeligroso('x.PS1') && !esPeligroso('factura.pdf'), 'ejecutables')
+  })
+  await prueba('adjuntos: van con el nodo a la papelera y vuelven con él', () => {
+    const al = new Almacen(join(carpeta, 'adjuntos'))
+    const n = al.guardar('Factura de la luz', new Date('2026-12-16T10:00:00Z'))
+    al.adjuntar(n.id, 'factura.pdf', new Uint8Array([1, 2, 3]))
+    const con = al.adjuntar(n.id, 'factura.pdf', new Uint8Array([4]))
+    igual(con.adjuntos, ['factura.pdf', 'factura-2.pdf'])
+    igual([...readFileSync(al.rutaAdjunto(n.id, 'factura-2.pdf'))], [4])
+    // Se leen igual al volver a abrir el almacén.
+    igual(new Almacen(join(carpeta, 'adjuntos')).galaxia().ideas.find((i) => i.id === n.id)?.adjuntos, ['factura.pdf', 'factura-2.pdf'])
+    al.borrar(n.id)
+    cierto(!existsSync(join(carpeta, 'adjuntos', 'ideas', 'adjuntos', n.id)), 'se quedan fuera de la papelera')
+    al.recuperar([n.id])
+    igual([...readFileSync(al.rutaAdjunto(n.id, 'factura.pdf'))], [1, 2, 3])
+    // Al juntar dos nodos, los adjuntos pasan al que queda.
+    const otra = al.guardar('Pagar la luz', new Date('2026-12-16T10:05:00Z'))
+    al.pasarAdjuntos(n.id, otra.id)
+    igual(al.galaxia().ideas.find((i) => i.id === otra.id)?.adjuntos, ['factura.pdf', 'factura-2.pdf'])
+    igual(al.galaxia().ideas.find((i) => i.id === n.id)?.adjuntos, undefined)
+    lanza(() => al.rutaAdjunto(otra.id, '../../ajustes.json'), /ya no está/)
+  })
+  await prueba('una imagen a Claude va en el JSON de la entrada, con su texto', () => {
+    const linea = JSON.parse(entradaImagen(new Uint8Array([255, 216]), 'image/jpeg')) as { message: { content: { type: string; source?: { data: string; media_type: string } }[] } }
+    igual(linea.message.content.map((c) => c.type), ['image', 'text'])
+    igual(linea.message.content[0].source, { type: 'base64', media_type: 'image/jpeg', data: '/9g=' } as never)
   })
   await prueba('juntar dos parecidas: las dos van en el prompt y vuelve una de 140', async () => {
     let entrada = ''

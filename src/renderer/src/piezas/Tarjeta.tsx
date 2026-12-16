@@ -6,7 +6,8 @@ import { Reproductor } from './Reproductor'
 import { trozosConEnlaces } from '@shared/vista'
 import { textoAvisoCorto } from '@shared/avisos'
 import { antesElegido, opcionesAviso } from '@shared/recordatorios'
-import { Campana, Chincheta } from './Iconos'
+import { Campana, Chincheta, Clip } from './Iconos'
+import { tipoImagen } from '@shared/adjuntos'
 
 function fechaCorta(iso: string): string {
   const d = new Date(iso)
@@ -103,6 +104,49 @@ interface Props {
 const HILOS_VISIBLES = 4
 
 /** La tarjeta de abajo a la derecha: la idea elegida, con Editar y Borrar. */
+/**
+ * Los adjuntos de un nodo (de Telegram): las imágenes en miniatura y los demás
+ * archivos por su nombre. Un clic abre cada uno con su programa.
+ */
+function Adjuntos({ id, archivos, alError }: { id: string; archivos: string[]; alError: (e: string) => void }): React.JSX.Element {
+  const [imagenes, setImagenes] = useState<Record<string, string>>({})
+  useEffect(() => {
+    let vivo = true
+    for (const a of archivos.filter((x) => tipoImagen(x)))
+      window.brain.ideas.imagen(id, a).then(
+        (url) => vivo && setImagenes((antes) => ({ ...antes, [a]: url })),
+        () => undefined
+      )
+    return () => {
+      vivo = false
+    }
+  }, [id, archivos])
+  const abrir = (a: string): void => {
+    window.brain.ideas.abrirAdjunto(id, a).catch((e: unknown) => alError(e instanceof Error ? e.message : String(e)))
+  }
+  const fotos = archivos.filter((a) => tipoImagen(a))
+  const otros = archivos.filter((a) => !tipoImagen(a))
+  return (
+    <div className="adjuntos">
+      {fotos.length > 0 && (
+        <div className="fotos">
+          {fotos.map((a) => (
+            <button type="button" key={a} className="foto" title={`Abrir ${a}`} aria-label={`Abrir la imagen ${a}`} onClick={() => abrir(a)}>
+              {imagenes[a] ? <img src={imagenes[a]} alt="" /> : <span className="cargando" />}
+            </button>
+          ))}
+        </div>
+      )}
+      {otros.map((a) => (
+        <button type="button" key={a} className="archivo" title={`Abrir ${a}`} onClick={() => abrir(a)}>
+          <Clip />
+          <span>{a}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, enLista, grupo, red }: Props): React.JSX.Element | null {
   /** Enseñar todos los hilos, no solo los primeros. */
   const [todos, setTodos] = useState(false)
@@ -144,8 +188,6 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
   const opcionesCita = idea?.evento && !idea.hecha && !idea.avisada ? opcionesAviso(idea.evento) : []
   const cambiarAviso = opcionesCita.length > 0
   const elegido = idea ? antesElegido(idea) : 'ninguno'
-  /** Mientras Claude junta este nodo con el parecido. */
-  const [juntando, setJuntando] = useState(false)
   /** Recién copiada: el icono pasa a ser una marca un momento. */
   const [copiada, setCopiada] = useState(false)
   /** Cambiando la categoría desde un chip: el id del tema que se cambia ('' si estaba sin clasificar). */
@@ -423,6 +465,7 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
         <span className="texto vacio">Nodo de voz</span>
       )}
       {idea.audio && !editando && <Reproductor key={idea.id} id={idea.id} duracion={idea.duracion ?? 0} />}
+      {idea.adjuntos?.length && !editando ? <Adjuntos key={idea.id} id={idea.id} archivos={idea.adjuntos} alError={setError} /> : null}
       {cambiarAviso && !editando ? (
         <div className="linea-nota con-opciones">
           <Campana />
@@ -463,20 +506,6 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
           <button type="button" className="enlace" onClick={() => alVer(parecida.id)}>
             Ver
           </button>
-          {red.usarClaude && (
-            <button
-              type="button"
-              className="enlace"
-              disabled={juntando}
-              title="Claude los junta en un solo nodo; el otro va a la papelera"
-              onClick={() => {
-                setJuntando(true)
-                void hacer(() => window.brain.ideas.juntar(idea.id)).finally(() => setJuntando(false))
-              }}
-            >
-              {juntando ? 'Juntando…' : 'Juntar'}
-            </button>
-          )}
           <button type="button" className="enlace" title="No es el mismo: quitar el aviso" aria-label="No es el mismo: quitar el aviso" onClick={() => void hacer(() => window.brain.ideas.quitarParecida(idea.id))}>
             ×
           </button>
