@@ -19,6 +19,8 @@ interface Props {
   alVerUnion?: (id: string) => void
   /** El nodo que se lee en el carrusel brilla más en la galaxia; null al salir. */
   alEncender?: (id: string | null) => void
+  /** La categoría o subcategoría que enseña el chip de sitios: su puntito brilla en el lienzo (16/12). */
+  alEncenderSitio?: (id: string | null) => void
   /** Llevar la cámara a una de sus categorías (con sus nodos), o de vuelta al nexo con null, sin cerrar el panel (16/12). */
   alMirar?: (temaId: string | null, nodos: string[], ramaId?: string) => void
   /** Las subcategorías de una categoría, con sus nodos (16/12). */
@@ -45,7 +47,7 @@ function Linea({ trozos }: { trozos: Trozo[] }): React.JSX.Element {
 }
 
 /** Varias notas unidas en algo mayor: se lee, se edita, se rehace con Claude o se borra. */
-export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion, alEncender, alMirar, nodosDeCategoria, subcategoriasDe, empezarEn, alCerrar }: Props): React.JSX.Element {
+export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion, alEncender, alEncenderSitio, alMirar, nodosDeCategoria, subcategoriasDe, empezarEn, alCerrar }: Props): React.JSX.Element {
   const [editando, setEditando] = useState(false)
   const [titulo, setTitulo] = useState('')
   const [texto, setTexto] = useState('')
@@ -186,6 +188,12 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
     setLeyendo(0)
     alMirar?.(x.tema, x.nodos, x.rama)
   }
+  const sitioVisto = sitios.length ? (sitios[kSitio].rama ?? sitios[kSitio].tema) : undefined
+  useEffect(() => {
+    if (!sitioVisto) return
+    alEncenderSitio?.(sitioVisto)
+    return () => alEncenderSitio?.(null)
+  }, [sitioVisto])
   const nLeyendo = enOrden.length ? ((leyendo % enOrden.length) + enOrden.length) % enOrden.length : 0
   const actual = enOrden[nLeyendo]
   const pasar = (paso: number): void => setLeyendo((n) => n + paso)

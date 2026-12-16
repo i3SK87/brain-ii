@@ -255,9 +255,11 @@ export function App(): React.JSX.Element {
   /** La nota de «Unida a» o «Sale de» con el ratón encima: su nodo brilla más (14/12). */
   const [encendida, setEncendida] = useState<string | null>(null)
   useEffect(() => setEncendida(null), [sel, abierta])
-  /** La subcategoría que enseña el chip de la tarjeta: sus nodos y su centro brillan en el lienzo (16/12). */
-  const [ramaEncendida, setRamaEncendida] = useState<string | null>(null)
-  useEffect(() => setRamaEncendida(null), [sel, abierta])
+  /**
+   * La categoría o subcategoría que enseña un chip (el de la tarjeta o el de sitios del nexo): su puntito
+   * brilla en el lienzo; sus nodos no, que ya brillan cuando toca (16/12). Lo apaga quien lo enciende.
+   */
+  const [sitioEncendido, setSitioEncendido] = useState<string | null>(null)
   const [foco, setFoco] = useState<string | null>(null)
   /** Dentro de la categoría elegida, la subcategoría (rama) o el hexágono en el que se ha entrado. */
   const [subfoco, setSubfoco] = useState<Subfoco>(null)
@@ -1543,9 +1545,9 @@ export function App(): React.JSX.Element {
             onClick={() => pulsarNota(n.id)}
             onContextMenu={(e) => abrirMenuCosa(e, 'nodo', n.id, () => elegirIdea(n.id))}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarNota(n.id)}
-            style={{ opacity: encendida === n.id || (!!n.rama && n.rama === ramaEncendida) ? 1 : n.o, transition: 'opacity .6s ease' }}
+            style={{ opacity: encendida === n.id ? 1 : n.o, transition: 'opacity .6s ease' }}
           >
-            {(encendida === n.id || (!!n.rama && n.rama === ramaEncendida)) && (
+            {encendida === n.id && (
               <g className="encendida" aria-hidden="true">
                 <circle r={26} fill={n.color} fillOpacity={0.22} />
                 <circle r={12} fill="none" stroke={n.color} strokeWidth={1.6} />
@@ -1594,7 +1596,7 @@ export function App(): React.JSX.Element {
             style={{ opacity: m.o, transition: 'opacity .6s ease' }}
           >
             <circle r={14} fill="#ffffff" fillOpacity={0} />
-            {m.rama && m.rama === ramaEncendida && (
+            {m.clave === sitioEncendido && (
               <g className="encendida" aria-hidden="true">
                 <circle r={18} fill={m.color} fillOpacity={0.18} />
                 <circle r={9} fill="none" stroke={m.color} strokeWidth={1.4} />
@@ -2203,6 +2205,7 @@ export function App(): React.JSX.Element {
           }}
           alVerUnion={irANexo}
           empezarEn={empezarEn}
+          alEncenderSitio={setSitioEncendido}
           alEncender={setEncendida}
           nodosDeCategoria={(t) => {
             const enRama = new Set(esc.ideas.filter((n) => n.rama).map((n) => n.id))
@@ -2236,7 +2239,7 @@ export function App(): React.JSX.Element {
           parecida={parecida}
           alVer={setSel}
           alEncender={setEncendida}
-          alEncenderRama={setRamaEncendida}
+          alEncenderRama={setSitioEncendido}
           enLista={modo === 'lista'}
           grupo={grupoTarjeta}
           alIrCategoria={(t) => {
