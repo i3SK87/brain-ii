@@ -527,6 +527,10 @@ export function App(): React.JSX.Element {
     .filter((s) => !s.uniones)
     .sort((x, y) => (x.fecha < y.fecha ? -1 : x.fecha > y.fecha ? 1 : x.id < y.id ? -1 : 1))
   const casas = new Map(listaSintesis.map((s) => [s.id, casaDe(s)]))
+  // Los nexos conectados por una línea dorada con el hexágono en el que se está.
+  const conectadosAlHex = new Set(
+    subfoco?.tipo === 'hex' ? (galaxia.enlaces ?? []).flatMap((e) => (e.a === subfoco.id ? [e.b] : e.b === subfoco.id ? [e.a] : [])) : []
+  )
   const sintesisPintadas = listaSintesis.flatMap((s) => {
     const notas = s.de.map((id) => enEscena.get(id)).filter((n) => !!n)
     const casa = casas.get(s.id)
@@ -546,8 +550,12 @@ export function App(): React.JSX.Element {
       const propia = !tema || casaNota(n!) === casa
       return { d: curvaFija(sitio, n!, propia ? g : tema.fijo, g, esc.sol, radioSol, `${s.id}|${n!.id}`, 0.06).d, nota: n!.id }
     })
-    // Dentro de un hexágono, los demás se apagan (salvo los que junta, si es una unión de uniones).
-    const enHex = subfoco?.tipo === 'hex' ? subfoco.id === s.id || !!galaxia.sintesis?.find((x) => x.id === subfoco.id)?.uniones?.includes(s.id) : null
+    // Dentro de un hexágono, los demás se apagan, salvo los suyos: los que junta (si es
+    // un nexo de nexos) y los conectados con él por una línea dorada (16/12, él).
+    const enHex =
+      subfoco?.tipo === 'hex'
+        ? subfoco.id === s.id || !!galaxia.sintesis?.find((x) => x.id === subfoco.id)?.uniones?.includes(s.id) || conectadosAlHex.has(s.id)
+        : null
     const o = enHex !== null ? (enHex ? 1 : 0.2) : foco ? (notas.some((n) => n!.o > 0.5) ? 1 : 0.25) : 1
     // El nombre, al lado del hexágono y hacia fuera del tema: debajo pisaba las notas.
     const fuera: 'izquierda' | 'derecha' | 'abajo' = tema ? (sitio.x >= tema.x ? 'derecha' : 'izquierda') : 'abajo'
@@ -580,7 +588,8 @@ export function App(): React.JSX.Element {
           const dy = cy - esc.sol.y
           const l = Math.hypot(dx, dy) || 1
           const sitio = sujetar(s.id, { x: cx + (dx / l) * 90 * lupa, y: cy + (dy / l) * 90 * lupa }, sujetas.current, camara.current)
-          const o = subfoco?.tipo === 'hex' && subfoco.id !== s.id ? 0.2 : Math.max(...hijas.map((h) => h!.o))
+          // El nexo de nexos del que forma parte el hexágono abierto no se apaga: es de los suyos.
+          const o = subfoco?.tipo === 'hex' && subfoco.id !== s.id && !s.uniones!.includes(subfoco.id) ? 0.2 : Math.max(...hijas.map((h) => h!.o))
           return [{ id: s.id, titulo: s.titulo, ...sitio, hijas: hijas.map((h) => ({ x: h!.x, y: h!.y })), abierta: abierta === s.id, o, app: usarClaude && !!s.app && !s.proyecto, proyecto: usarClaude && !!s.proyecto }]
         })
       : []
