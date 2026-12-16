@@ -70,6 +70,8 @@ const api = {
     fijar: (id: string, si: boolean) => llamar<Idea>('ideas:fijar', id, si),
     quitarAviso: (id: string) => llamar<Idea>('ideas:quitarAviso', id),
     quitarParecida: (id: string) => llamar<Idea>('ideas:quitarParecida', id),
+    /** Cuándo avisa un recordatorio: 'dia', 'hora', 'ambos' o 'ninguno'. */
+    elegirAviso: (id: string, antes: string) => llamar<Idea>('ideas:elegirAviso', id, antes),
     /** Lo junta con el parecido en un solo nodo (lo escribe Claude); el otro va a la papelera. */
     juntar: (id: string) => llamar<Idea>('ideas:juntar', id),
     /** La nota de un aviso pulsado antes de que cargara la galaxia. */

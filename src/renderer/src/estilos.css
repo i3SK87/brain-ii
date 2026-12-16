@@ -272,6 +272,8 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta .linea-nota { display: flex; align-items: center; gap: 7px; font: 400 11.5px var(--mono); color: #f0c674; }
 .tarjeta .linea-nota.pasada { color: var(--apagado); }
 .tarjeta .linea-nota.parecida { color: var(--claro); }
+.tarjeta .linea-nota.con-opciones { flex-wrap: wrap; row-gap: 6px; }
+.tarjeta .linea-nota.con-opciones .opciones { margin-left: auto; }
 .tarjeta .linea-nota .igual { width: 11px; text-align: center; font-size: 13px; }
 .tarjeta .linea-nota .enlace { padding: 2px 4px; font-size: 11px; }
 .tarjeta .linea-nota span:not(.igual) { flex: 0 1 auto; }

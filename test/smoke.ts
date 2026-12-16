@@ -22,7 +22,7 @@ import { mensajeNexo, partirMensaje } from '../src/shared/telegram'
 import type { Galaxia, Hilo, Idea, Sintesis } from '../src/shared/tipos'
 import { esEnlaceWeb, sinHechas, trozosConEnlaces } from '../src/shared/vista'
 import { buscarAviso, textoAviso } from '../src/shared/avisos'
-import { leerRecordatorio, opcionesAviso, textoAlDia, textoAntes } from '../src/shared/recordatorios'
+import { antesElegido, leerRecordatorio, opcionesAviso, textoAlDia, textoAntes } from '../src/shared/recordatorios'
 import { interpretarParecidas, promptParecidas } from '../src/main/clasificar'
 import { fijadasPrimero } from '../src/shared/galaxia'
 import { bloques, curva, curvaFija, grupos, hilosDe, ramas, sitioJuntoATema, sitioSintesis, trozos, vecinas } from '../src/shared/red'
@@ -312,6 +312,14 @@ async function main(): Promise<void> {
       'Nexo nuevo: Huerto en la terraza\nJunta 10 nodos\n\nUn huerto pequeño en la terraza; lo que sobre, en conservas.\n\nSiguiente paso: Mirar qué se planta en marzo.'
     )
     igual(mensajeNexo({ titulo: 'Ciclo del café', texto: '', nodos: 2, deNexos: true, app: true }), 'Nexo de nexos: Ciclo del café\nJunta 2 nexos · se puede desarrollar')
+  })
+  await prueba('el aviso elegido de un recordatorio se lee de sus avisos', () => {
+    const evento = '2026-12-18T09:00:00.000Z'
+    igual(antesElegido({ evento }), 'ninguno')
+    igual(antesElegido({ evento, aviso: '2026-12-17T09:00:00.000Z' }), 'dia')
+    igual(antesElegido({ evento, aviso: '2026-12-18T08:00:00.000Z' }), 'hora')
+    igual(antesElegido({ evento, aviso: '2026-12-17T09:00:00.000Z', avisoLuego: '2026-12-18T08:00:00.000Z' }), 'ambos')
+    igual(antesElegido({ evento, aviso: '2026-12-18T07:00:00.000Z' }), 'ninguno', 'a otra hora:')
   })
   await prueba('juntar dos parecidas: las dos van en el prompt y vuelve una de 140', async () => {
     let entrada = ''

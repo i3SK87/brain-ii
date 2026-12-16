@@ -576,6 +576,13 @@ export function registrarIpc(
     cambio()
     return idea
   })
+  /** Cambia cuándo avisa un recordatorio: las mismas opciones que al apuntarlo. */
+  manejar('ideas:elegirAviso', (id: string, antes: Antes) => {
+    if (!esAntes(antes)) throw new Error('Esa opción de aviso no existe.')
+    const idea = almacen.elegirAviso(String(id), antes)
+    cambio()
+    return idea
+  })
   manejar('ideas:quitarParecida', (id: string) => {
     const idea = almacen.marcarParecida(String(id), null)
     cambio()

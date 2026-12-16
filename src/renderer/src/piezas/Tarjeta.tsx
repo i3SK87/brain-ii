@@ -5,6 +5,7 @@ import { ElegirCategoria } from './ElegirCategoria'
 import { Reproductor } from './Reproductor'
 import { trozosConEnlaces } from '@shared/vista'
 import { textoAvisoCorto } from '@shared/avisos'
+import { antesElegido, opcionesAviso } from '@shared/recordatorios'
 import { Campana, Chincheta } from './Iconos'
 
 function fechaCorta(iso: string): string {
@@ -139,6 +140,10 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
   /** Tras editar una idea con tema: ¿se vuelve a clasificar o se queda donde está? */
   const [preguntar, setPreguntar] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Un recordatorio con cita por venir: su aviso se cambia aquí, con las opciones de siempre.
+  const opcionesCita = idea?.evento && !idea.hecha && !idea.avisada ? opcionesAviso(idea.evento) : []
+  const cambiarAviso = opcionesCita.length > 0
+  const elegido = idea ? antesElegido(idea) : 'ninguno'
   /** Mientras Claude junta este nodo con el parecido. */
   const [juntando, setJuntando] = useState(false)
   /** Recién copiada: el icono pasa a ser una marca un momento. */
@@ -418,7 +423,26 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
         <span className="texto vacio">Nodo de voz</span>
       )}
       {idea.audio && !editando && <Reproductor key={idea.id} id={idea.id} duracion={idea.duracion ?? 0} />}
-      {idea.aviso && !editando && (
+      {cambiarAviso && !editando ? (
+        <div className="linea-nota con-opciones">
+          <Campana />
+          <span>{elegido === 'ninguno' || !idea.aviso ? 'Sin aviso' : `${textoAvisoCorto(idea.aviso)}${idea.avisoLuego ? ` y ${textoAvisoCorto(idea.avisoLuego)}` : ''}`}</span>
+          <span className="opciones">
+            {opcionesCita.map((o) => (
+              <button
+                key={o.clave}
+                type="button"
+                aria-pressed={o.clave === elegido}
+                className={o.clave === elegido ? 'opcion elegida' : 'opcion'}
+                // Pulsar la elegida la quita: sin aviso, como al apuntarlo.
+                onClick={() => void hacer(() => window.brain.ideas.elegirAviso(idea.id, o.clave === elegido ? 'ninguno' : o.clave))}
+              >
+                {o.texto}
+              </button>
+            ))}
+          </span>
+        </div>
+      ) : idea.aviso && !editando && (
         <div className={idea.avisada ? 'linea-nota pasada' : 'linea-nota'}>
           <Campana />
           <span>

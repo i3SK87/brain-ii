@@ -58,6 +58,16 @@ export function opcionesAviso(evento: Date | string, ahora = new Date()): Array<
   return ANTES.filter((a) => avisosPara(evento, a.clave, ahora).length === a.ms.length).map(({ clave, texto }) => ({ clave, texto }))
 }
 
+/** Qué se eligió en un recordatorio, mirando sus avisos frente a la cita: 'ninguno' si no avisa (o avisa a otra hora). */
+export function antesElegido(r: { evento?: string; aviso?: string; avisoLuego?: string }): Antes {
+  if (!r.evento || !r.aviso) return 'ninguno'
+  const antes = [r.aviso, r.avisoLuego]
+    .filter((a): a is string => !!a)
+    .map((a) => Date.parse(r.evento!) - Date.parse(a))
+    .sort((a, b) => b - a)
+  return ANTES.find((o) => o.ms.length === antes.length && o.ms.every((ms, i) => ms === antes[i]))?.clave ?? 'ninguno'
+}
+
 /** «1 día antes», «1 hora antes» o nada, comparando un aviso con su evento. */
 export function textoAntes(evento: string, aviso: string): string {
   const ms = Date.parse(evento) - Date.parse(aviso)
