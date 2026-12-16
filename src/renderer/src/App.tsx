@@ -109,6 +109,9 @@ const PASO_ZOOM = 1.4
 const AVISO_DURA = 12000
 /** El verde del check de las ideas hechas. */
 const VERDE_HECHA = '#6fd08c'
+/** El id del degradado del brillo de un color (16/12). */
+const brilloDe = (color: string): string => `brillo-${color.replace(/[^a-z0-9]/gi, '')}`
+
 /** Lo que tarda cada nodo en entrar en su nexo al absorberlo, y lo que se retrasa uno tras otro (16/12). */
 const ABSORBER = 0.75
 const ABSORBER_PASO = 0.06
@@ -1395,6 +1398,18 @@ export function App(): React.JSX.Element {
         }}
         onWheel={alRodar}
       >
+        {/* El brillo de los nodos (16/12: «demasiado grande y plano; un glow coqueto»): un degradado por
+            color, intenso en el centro y que se apaga enseguida. */}
+        <defs>
+          {[...new Set([...galaxia.temas.map((t) => t.color), '#5d5d66'])].map((c) => (
+            <radialGradient key={c} id={brilloDe(c)}>
+              <stop offset="0" stopColor={c} stopOpacity={0.85} />
+              <stop offset="0.22" stopColor={c} stopOpacity={0.5} />
+              <stop offset="0.5" stopColor={c} stopOpacity={0.16} />
+              <stop offset="1" stopColor={c} stopOpacity={0} />
+            </radialGradient>
+          ))}
+        </defs>
         <g aria-hidden="true" transform={esc.polvo}>
           <g transform={giroPolvo(esc.giro)}>
             <Polvo />
@@ -1549,11 +1564,13 @@ export function App(): React.JSX.Element {
           >
             {encendida === n.id && (
               <g className="encendida" aria-hidden="true">
-                <circle r={26} fill={n.color} fillOpacity={0.22} />
-                <circle r={12} fill="none" stroke={n.color} strokeWidth={1.6} />
+                <circle r={24} fill={`url(#${brilloDe(n.color)})`} opacity={0.8} />
+                <circle r={10} fill="none" stroke={n.color} strokeOpacity={0.8} strokeWidth={1.1} />
               </g>
             )}
-            <circle r={n.fijada ? 17 : 14} fill={n.color} style={{ fillOpacity: n.hecha ? 0 : n.fijada ? 0.26 : 0.1, transition: 'fill 1s ease' }} />
+            {!n.hecha && <circle r={n.fijada ? 15 : 12} fill={`url(#${brilloDe(n.color)})`} style={{ opacity: n.fijada ? 1 : 0.75, transition: 'opacity 1s ease' }} />}
+            {/* Para pinchar: el mismo tamaño que tenía el halo de antes, sin verse. */}
+            <circle r={14} fill="#ffffff" fillOpacity={0} />
             {n.fijada && !n.hecha && <circle r={7} fill={n.color} fillOpacity={0.35} />}
             <circle
               className="punto"
