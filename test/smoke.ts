@@ -37,7 +37,7 @@ import { terminalesLinux } from '../src/main/desarrollar'
 import { PRIMER_ENCARGO, abrirClaude, archivosDelProyecto, argumentosTerminal, carpetaPropuesta, nombreDeCarpeta, prepararProyecto } from '../src/main/desarrollar'
 import { rematar, sintesisAArchivo, sintesisDeArchivo, soloCorrige } from '../src/main/almacen'
 import { sucesos, tandas } from '../src/shared/historial'
-import { cuentaHitos, hitosAMarkdown, hitosAlDia, hitosDelPlan, leerHitos } from '../src/shared/hitos'
+import { cuentaHitos, hitosAMarkdown, hitosAlDia, hitosDelPlan, hitosEnOrden, leerHitos } from '../src/shared/hitos'
 import { corregir, interpretarCorregir, promptCorregir } from '../src/main/red'
 import { cambiosPendientes, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
 
@@ -1619,6 +1619,26 @@ async function red(): Promise<void> {
     igual(hitos.map((h) => h.fecha), [new Date('2026-12-16T12:00:00').toISOString(), ahora.toISOString(), undefined, undefined], 'otro día, a mediodía; sin fecha, la de ahora')
     igual(hitosAlDia(leerHitos('- [x] Dos — 17-12-2026'), [{ texto: 'Dos', estado: 'hecho', fecha: '2026-12-17T09:00:00.000Z' }], new Date())[0].fecha, '2026-12-17T09:00:00.000Z', 'uno ya visto conserva su fecha')
     igual(cuentaHitos(hitos), { hechos: 3, total: 4 }, 'los descartados cuentan como resueltos')
+    // En el «Orden» (17/12): cada hito, en el punto que más palabras suyas tiene; aguanta acortarlos o partir un punto.
+    const puntos = [
+      'Entrada y salida seguras: sacar un nodo no lo borra.',
+      'Mover nodos de un nexo a otro conservando memoria y enlaces.',
+      'Absorción de nodos dentro del nexo.',
+      'Fusión de dos nexos solo si antes se propone.',
+      'Navegación: historial atrás/adelante al nexo o nodo previo, y cámara/zoom que sigue al nodo recién creado.',
+      'Enlaces externos tras una búsqueda web.'
+    ]
+    const marcas = hitosEnOrden(puntos, [
+      { texto: 'Entrada y salida seguras', estado: 'hecho' },
+      { texto: 'Mover nodos de un nexo a otro', estado: 'hecho' },
+      { texto: 'Absorción de nodos dentro del nexo', estado: 'pendiente' },
+      { texto: 'Fusión de dos nexos', estado: 'descartado' },
+      { texto: 'Historial atrás/adelante al nexo o nodo previo', estado: 'hecho' },
+      { texto: 'La cámara sigue al nodo recién creado', estado: 'pendiente' },
+      { texto: 'Algo que no está en el plan', estado: 'hecho' }
+    ])
+    igual(marcas.map((m) => m?.estado ?? null), ['hecho', 'hecho', 'pendiente', 'descartado', 'parcial', null])
+    igual(marcas[4]?.hitos.length, 2, 'un punto partido en dos hitos')
     // En el almacén: se leen del hitos.md del proyecto, van y vuelven en el archivo del nexo y sobreviven a concluirlo.
     const dir = mkdtempSync(join(tmpdir(), 'hitos-'))
     const proyecto = join(dir, 'proyecto')

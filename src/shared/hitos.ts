@@ -113,3 +113,49 @@ export function cuentaHitos(hitos: Hito[] | undefined): { hechos: number; total:
   const lista = hitos ?? []
   return { hechos: lista.filter((h) => h.estado !== 'pendiente').length, total: lista.length }
 }
+
+/** Cómo está un punto del «Orden»: según sus hitos; «parcial» si unos están resueltos y otros no. */
+export type EstadoPunto = EstadoHito | 'parcial'
+
+/** Las palabras que cuentan para reconocer un hito en un punto del plan: sin tildes y de 4 letras o más. */
+function palabras(texto: string): Set<string> {
+  return new Set(
+    texto
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .split(/[^a-z0-9ñ]+/)
+      .filter((p) => p.length >= 4)
+  )
+}
+
+/**
+ * Los hitos marcados sobre los puntos del «Orden» (17/12, él: «el apartado Orden ya tiene los hitos»).
+ * Cada hito va al punto que más palabras suyas tiene (al menos la mitad): así aguanta que Claude
+ * Code los acorte o parta un punto en dos. Para cada punto: su estado y sus hitos; sin hitos, null.
+ */
+export function hitosEnOrden(puntos: string[], hitos: Hito[] | undefined): Array<{ estado: EstadoPunto; hitos: Hito[] } | null> {
+  const suyos: Hito[][] = puntos.map(() => [])
+  const dePuntos = puntos.map(palabras)
+  for (const h of hitos ?? []) {
+    const p = palabras(h.texto)
+    if (p.size === 0) continue
+    let mejor = -1
+    let nota = 0.5
+    dePuntos.forEach((d, k) => {
+      const n = [...p].filter((x) => d.has(x)).length / p.size
+      if (n > nota || (n === nota && mejor < 0)) {
+        nota = n
+        mejor = k
+      }
+    })
+    if (mejor >= 0) suyos[mejor].push(h)
+  }
+  return suyos.map((hs) => {
+    if (hs.length === 0) return null
+    const resueltos = hs.filter((h) => h.estado !== 'pendiente')
+    const estado: EstadoPunto =
+      resueltos.length === 0 ? 'pendiente' : resueltos.length < hs.length ? 'parcial' : hs.every((h) => h.estado === 'descartado') ? 'descartado' : 'hecho'
+    return { estado, hitos: hs }
+  })
+}

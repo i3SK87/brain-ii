@@ -8,7 +8,7 @@ import { TextoConEnlaces, fechaCorta } from './Tarjeta'
 import { ordenPorFecha } from '@shared/galaxia'
 import { Hexagono } from './Hexagono'
 import { Subcategorias } from './Subcategorias'
-import { cuentaHitos } from '@shared/hitos'
+import { cuentaHitos, hitosEnOrden, type EstadoPunto } from '@shared/hitos'
 
 interface Props {
   sintesis: Sintesis
@@ -48,6 +48,10 @@ function Linea({ trozos }: { trozos: Trozo[] }): React.JSX.Element {
 }
 
 /** Varias notas unidas en algo mayor: se lee, se edita, se rehace con Claude o se borra. */
+/** La marca de un punto del «Orden» según sus hitos. */
+const MARCA: Record<EstadoPunto, string> = { hecho: '✓', descartado: '–', parcial: '◐', pendiente: '' }
+const NOMBRE_PUNTO: Record<EstadoPunto, string> = { hecho: 'Hecho', descartado: 'Descartado', parcial: 'Hecho en parte', pendiente: 'Por hacer' }
+
 export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion, alEncender, alEncenderSitio, alMirar, nodosDeCategoria, subcategoriasDe, empezarEn, alCerrar }: Props): React.JSX.Element {
   const [editando, setEditando] = useState(false)
   const [titulo, setTitulo] = useState('')
@@ -343,21 +347,35 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
             </div>
           )}
           <div className={rehaciendo ? 'cuerpo rehaciendo' : 'cuerpo'}>
-            {bloques(sintesis.texto).map((b, i) =>
-              b.tipo === 'parrafo' ? (
-                <p key={i}>
-                  <Linea trozos={b.trozos} />
-                </p>
-              ) : (
-                <ul key={i}>
-                  {b.elementos.map((el, j) => (
-                    <li key={j}>
-                      <Linea trozos={el} />
-                    </li>
-                  ))}
+            {bloques(sintesis.texto).map((b, i, todos) => {
+              if (b.tipo === 'parrafo')
+                return (
+                  <p key={i}>
+                    <Linea trozos={b.trozos} />
+                  </p>
+                )
+              // La lista del «Orden», con sus hitos marcados (17/12): lo que Claude Code ya ha hecho, en cada punto.
+              const antes = todos[i - 1]
+              const esOrden = antes?.tipo === 'parrafo' && /^\s*Orden\.?\s*$/i.test(antes.trozos.map((t) => t.texto).join(''))
+              const marcas = esOrden && sintesis.proyecto?.hitos ? hitosEnOrden(b.elementos.map((el) => el.map((t) => t.texto).join('')), sintesis.proyecto.hitos) : []
+              return (
+                <ul key={i} className={marcas.some((m) => m) ? 'con-hitos' : undefined}>
+                  {b.elementos.map((el, j) => {
+                    const m = marcas[j]
+                    return (
+                      <li key={j} className={m ? `punto-${m.estado}` : undefined} title={m ? m.hitos.map((h) => `${MARCA[h.estado]} ${h.texto}${h.fecha ? ` (${fechaCorta(h.fecha)})` : ''}`).join('\n') : undefined}>
+                        {marcas.some((x) => x) && (
+                          <span className={`marca-hito ${m ? m.estado : 'sin'}`} aria-label={m ? NOMBRE_PUNTO[m.estado] : undefined}>
+                            {m ? MARCA[m.estado] : '•'}
+                          </span>
+                        )}
+                        <Linea trozos={el} />
+                      </li>
+                    )
+                  })}
                 </ul>
               )
-            )}
+            })}
           </div>
           {sintesis.uniones && hijas.length > 0 && (
             <>
@@ -507,26 +525,6 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
           </>
         )}
       </div>
-      {/* Los hitos (17/12): las partes del desarrollo, como las marca Claude Code. Todas hechas: se propone concluir. */}
-      {!editando && (usarClaude || !!sintesis.proyecto?.terminado) && sintesis.proyecto?.hitos && sintesis.proyecto.hitos.length > 0 && (
-        <div className="hitos">
-          <div className="hitos-cabeza">
-            HITOS · {hitos.hechos} DE {hitos.total}
-          </div>
-          <ul>
-            {sintesis.proyecto.hitos.map((h) => (
-              <li key={h.texto} className={`hito ${h.estado}`} title={h.estado === 'hecho' ? 'Hecho' : h.estado === 'descartado' ? 'Descartado' : 'Por hacer'}>
-                <span className="marca" aria-hidden="true">
-                  {h.estado === 'hecho' ? '✓' : h.estado === 'descartado' ? '–' : ''}
-                </span>
-                <span className="texto">{h.texto}</span>
-                {h.fecha && <span className="cuando">{fechaCorta(h.fecha)}</span>}
-              </li>
-            ))}
-          </ul>
-          {todosHechos && <div className="hitos-listo">Están todos hechos: ¿lo das por concluido?</div>}
-        </div>
-      )}
       {/* Concluido (16/12): «Desarrollo concluido» en vez de «Abrir el proyecto»; la carpeta sigue ahí y se puede reabrir. */}
       {sintesis.proyecto?.terminado && !editando ? (
         <div className="desarrollo">
@@ -544,6 +542,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
         (sintesis.proyecto ? (
           // Intercambiados (16/12): el botón grande da el desarrollo por concluido; abrirlo, en la línea de debajo.
           <div className="desarrollo">
+            {todosHechos && <span className="hitos-listo">Están todos los hitos hechos: ¿lo das por concluido?</span>}
             <button type="button" className={todosHechos ? 'abrir-proyecto listo' : 'abrir-proyecto'} onClick={() => void hacer(() => window.brain.red.terminarProyecto(sintesis.id, true))}>
               CONCLUIR DESARROLLO
             </button>
