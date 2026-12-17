@@ -1927,6 +1927,29 @@ export function App(): React.JSX.Element {
               }}
             />
           )}
+          <Buscador
+            ref={buscador}
+            galaxia={galaxia}
+            consulta={consulta}
+            alCambiar={setConsulta}
+            // Elegir en el buscador lleva al sitio, con zoom, como pincharlo en el lienzo (16/12).
+            alElegirTema={(id) => {
+              setConsulta('')
+              setSel(null)
+              setAbierta(null)
+              setDespejada(false)
+              enfocar(id)
+            }}
+            alElegirIdea={(id) => {
+              setConsulta('')
+              irAIdea(id)
+            }}
+            alElegirUnion={(id) => {
+              setConsulta('')
+              setDespejada(false)
+              irANexo(id)
+            }}
+          />
           <button
             type="button"
             className={modo === 'lista' ? 'rueda abierta' : 'rueda'}
@@ -1967,6 +1990,22 @@ export function App(): React.JSX.Element {
           </button>
           <button
             type="button"
+            className={papelera ? 'rueda boton-papelera abierta' : 'rueda boton-papelera'}
+            title="Papelera"
+            aria-label="Papelera"
+            aria-expanded={papelera}
+            onClick={() => {
+              setAjustes(false)
+              setManual(false)
+              setPapelera((p) => !p)
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2.5 4h11M6.2 4V2.4h3.6V4M3.8 4l.8 9.6h6.8l.8-9.6M6.6 6.6v4.8M9.4 6.6v4.8" fill="none" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <button
+            type="button"
             className={manual ? 'rueda boton-manual abierta' : 'rueda boton-manual'}
             title="Cómo funciona"
             aria-label="Cómo funciona BRAIN II"
@@ -1983,22 +2022,6 @@ export function App(): React.JSX.Element {
               <circle cx="8" cy="4.9" r=".85" fill="currentColor" />
             </svg>
           </button>
-          <button
-            type="button"
-            className={papelera ? 'rueda boton-papelera abierta' : 'rueda boton-papelera'}
-            title="Papelera"
-            aria-label="Papelera"
-            aria-expanded={papelera}
-            onClick={() => {
-              setAjustes(false)
-              setManual(false)
-              setPapelera((p) => !p)
-            }}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M2.5 4h11M6.2 4V2.4h3.6V4M3.8 4l.8 9.6h6.8l.8-9.6M6.6 6.6v4.8M9.4 6.6v4.8" fill="none" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
           <button type="button" className={ajustes ? 'rueda abierta' : 'rueda'} title="Ajustes" aria-label="Ajustes" aria-expanded={ajustes} onClick={() => {
               setPapelera(false)
               setManual(false)
@@ -2009,29 +2032,6 @@ export function App(): React.JSX.Element {
               <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.15" />
             </svg>
           </button>
-          <Buscador
-            ref={buscador}
-            galaxia={galaxia}
-            consulta={consulta}
-            alCambiar={setConsulta}
-            // Elegir en el buscador lleva al sitio, con zoom, como pincharlo en el lienzo (16/12).
-            alElegirTema={(id) => {
-              setConsulta('')
-              setSel(null)
-              setAbierta(null)
-              setDespejada(false)
-              enfocar(id)
-            }}
-            alElegirIdea={(id) => {
-              setConsulta('')
-              irAIdea(id)
-            }}
-            alElegirUnion={(id) => {
-              setConsulta('')
-              setDespejada(false)
-              irANexo(id)
-            }}
-          />
         </div>
       </header>
 

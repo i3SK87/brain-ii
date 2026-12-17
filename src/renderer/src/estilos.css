@@ -805,3 +805,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .accion.icono { width: 30px; padding: 0; justify-content: center; }
 .accion.icono.confirmar { width: auto; padding: 0 10px; color: var(--aviso); border-color: rgba(240, 164, 135, .55); }
 .sintesis .pie { gap: 6px; margin: 4px 0 0; }
+/* La barra de arriba, por grupos (17/12): buscar y ver · lo que ha pasado · ayuda y ajustes. */
+.acciones .boton-historial, .acciones .boton-manual { margin-left: 10px; }
+@media (max-width: 760px) { .acciones .boton-historial, .acciones .boton-manual { margin-left: 0; } }
