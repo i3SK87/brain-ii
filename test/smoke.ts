@@ -12,6 +12,7 @@ import { Almacen, aArchivo, deArchivo } from '../src/main/almacen'
 import { buscarClaude, clasificar, construirPrompt, interpretar, type Lanzador } from '../src/main/clasificar'
 import { ALTO, ANCHO, CAMARA_NORMAL, PX, PY, ZOOM_ENTRAR, ZOOM_TEMA, aireDe, anclaTema, circulos, escena, nexosPlegados, ramasDe, type Reloj } from '../src/shared/galaxia'
 import { PALETA, aId, colorLibre, leerEtiqueta, nombreLimpio } from '../src/shared/temas'
+import { avisoNodosNuevos } from '../src/shared/red'
 import { MAX_GRUPO, gruposDeUniones, notasCongeladas, objetivoDe, planCumbres, planUniones, planVacio, ramasParaNexo } from '../src/shared/red'
 import { avisoDeNovedades } from '../src/shared/novedades'
 import { permisoConcedido } from '../src/main/permisos'
@@ -1746,6 +1747,22 @@ async function red(): Promise<void> {
     const ideas = promptExpandir({ id: 'h', texto: 'Huerto en la terraza' }, [], [])
     cierto(!ideas.includes('preguntas que le conviene') && ideas.includes('Ninguna pregunta') && !ideas.includes('«pregunta»'), 'las ideas de un nodo: ninguna pregunta')
     igual(lineaDecidida({ pregunta: 'Lo sacado va a la papelera', respuesta: ACEPTADA }), 'Lo sacado va a la papelera', 'un «Sí» deja la decisión tal cual')
+    {
+      const g: Galaxia = {
+        temas: [
+          { id: 't', nombre: 'Trabajo', color: '#fff', subtemas: [{ id: 's', nombre: 'Clientes' }] },
+          { id: 'c', nombre: 'Casa', color: '#fff', subtemas: [] }
+        ],
+        ideas: [
+          { id: 'a', texto: 'Llamar a Marta por el presupuesto de la web nueva del bar', fecha: '', temas: ['t'], subtemas: { t: 's' }, hilos: [] },
+          { id: 'b', texto: 'Pintar el salón', fecha: '', temas: ['c'], subtemas: {}, hilos: [] },
+          { id: 'z', texto: 'Sin clasificar', fecha: '', temas: [], subtemas: {}, hilos: [] }
+        ]
+      } as unknown as Galaxia
+      igual(avisoNodosNuevos(g, ['a']), 'Nodo nuevo en «Trabajo / Clientes»: «Llamar a Marta por el presupuesto de la…».')
+      igual(avisoNodosNuevos(g, ['a', 'b', 'z']), '2 nodos nuevos, en «Trabajo» y «Casa».')
+      igual(avisoNodosNuevos(g, ['z']), null, 'sin clasificar, nada')
+    }
     const conAvance = promptUnir([{ id: 'a', texto: 'a' }], { orden: ['Uno'], hechos: ['Uno'], descartados: ['La fusión'] })
     cierto(conAvance.includes('Ya está hecho: ["Uno"]') && conAvance.includes('no hacer esto') && conAvance.includes('no forma parte del plan'), 'el encargo lleva lo hecho, lo descartado y que lo de fuera del «Orden» no entra')
     lanza(() => a.responder(n.id, '¿Cuánto dura la papelera?', '  '), /Falta la respuesta/)

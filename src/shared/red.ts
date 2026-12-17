@@ -525,6 +525,27 @@ export function acortar(texto: string, max = 34): string {
   return t.length <= max ? t : `${t.slice(0, max - 1).trimEnd()}…`
 }
 
+/**
+ * El aviso de los nodos recién clasificados (17/12, él: «sale un aviso de nexo nuevo; también me gustaría
+ * uno de nodo nuevo»): uno, con su sitio y su texto; varios, cuántos y en qué categorías.
+ */
+export function avisoNodosNuevos(g: Galaxia, ids: string[]): string | null {
+  const nuevas = ids.map((id) => g.ideas.find((i) => i.id === id)).filter((i) => !!i && i.temas.length > 0) as Galaxia['ideas']
+  if (nuevas.length === 0) return null
+  const donde = (i: Galaxia['ideas'][number]): string => {
+    const t = g.temas.find((x) => x.id === i.temas[0])
+    const sub = t?.subtemas.find((s) => s.id === i.subtemas[i.temas[0]])
+    return t ? (sub ? `${t.nombre} / ${sub.nombre}` : t.nombre) : ''
+  }
+  if (nuevas.length === 1) {
+    const i = nuevas[0]
+    return `Nodo nuevo en «${donde(i)}»: «${acortar(i.texto || 'Nodo de voz', 40)}».`
+  }
+  const sitios = [...new Set(nuevas.map((i) => g.temas.find((t) => t.id === i.temas[0])?.nombre).filter((n): n is string => !!n))]
+  const lista = sitios.length > 3 ? `${sitios.slice(0, 3).map((s) => `«${s}»`).join(', ')}…` : sitios.map((s) => `«${s}»`).join(', ').replace(/, ([^,]*)$/, ' y $1')
+  return `${nuevas.length} nodos nuevos, en ${lista}.`
+}
+
 /** Un trozo de Markdown sencillo, para pintarlo sin librerías ni HTML crudo. */
 export type Bloque = { tipo: 'parrafo'; trozos: Trozo[] } | { tipo: 'lista'; elementos: Trozo[][] }
 export type Trozo = { texto: string; negrita: boolean }

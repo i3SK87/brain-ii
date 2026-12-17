@@ -23,7 +23,7 @@ import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, corregir, expandir, expandir
 import { juntar } from './resumir'
 import { abrirClaude, archivosDelProyecto, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
 import { ordenPorFecha } from '@shared/galaxia'
-import { MIN_GRUPO, hilosDe, planCumbres, planUniones, planVacio } from '@shared/red'
+import { MIN_GRUPO, avisoNodosNuevos, hilosDe, planCumbres, planUniones, planVacio } from '@shared/red'
 
 /** Notas que expande Claude sola, como mucho, en cada tanda. */
 const MAX_EXPANDIR_SOLAS = 3
@@ -654,7 +654,10 @@ export function registrarIpc(
         const hechas = almacen.aplicar(asignaciones)
         cambio()
         if (hechas === 0) return poner({ fase: 'error', mensaje: 'Claude Code no ha clasificado ningún nodo.' })
-        const avisos = juntados.length > 0 ? [`Temas: ${juntados.join('; ')}.`] : []
+        const nuevos = avisoNodosNuevos(almacen.galaxia(), pendientes.map((p) => p.id))
+        const avisos = [...(nuevos ? [nuevos] : []), ...(juntados.length > 0 ? [`Temas: ${juntados.join('; ')}.`] : [])]
+        // Mientras Claude sigue tejiendo la red, el nodo nuevo ya se cuenta (17/12).
+        if (nuevos) poner({ fase: 'quieto', aviso: nuevos })
         await repasarParecidas(pendientes.map((p) => p.id)).catch((e: unknown) => {
           console.error('[parecidas]', e)
           return 0
