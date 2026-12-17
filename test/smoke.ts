@@ -35,7 +35,7 @@ import { errorLegible, leerSalida } from '../src/main/clasificar'
 import { escritorioDeArranque } from '../src/main/escritorio'
 import { terminalesLinux } from '../src/main/desarrollar'
 import { PRIMER_ENCARGO, abrirClaude, archivosDelProyecto, argumentosTerminal, carpetaPropuesta, nombreDeCarpeta, prepararProyecto } from '../src/main/desarrollar'
-import { sintesisAArchivo, sintesisDeArchivo, soloCorrige } from '../src/main/almacen'
+import { rematar, sintesisAArchivo, sintesisDeArchivo, soloCorrige } from '../src/main/almacen'
 import { corregir, interpretarCorregir, promptCorregir } from '../src/main/red'
 import { cambiosPendientes, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
 
@@ -1452,8 +1452,19 @@ async function red(): Promise<void> {
     igual(leidas.find((i) => i.id === vieja.id)?.texto, '¿Qué tal está la abuela?')
     igual(leidas.find((i) => i.id === nueva.id)?.texto, 'comprar pan', 'la reescrita no se pone')
     igual(new Almacen(join(carpeta, 'corregir')).porCorregir().map((i) => i.id), [otra.id], 'la que cambió mientras, otra vez; las demás, vistas')
-    a.editar(otra.id, 'ir al cine el sábado')
-    igual(a.porCorregir(), [], 'lo escrito a mano no se corrige')
+    a.editar(otra.id, 'ir al cine con Ana')
+    igual(a.porCorregir().map((i) => i.id), [otra.id], 'editada, se corrige otra vez (17/12)')
+    // Mayúscula al principio y punto al final, siempre.
+    igual(rematar('comprar pan'), 'Comprar pan.')
+    igual(rematar('¿qué tal está la abuela?'), '¿Qué tal está la abuela?')
+    igual(rematar('iPhone nuevo para mamá'), 'iPhone nuevo para mamá.')
+    igual(rematar('mira esto https://ejemplo.com/a'), 'Mira esto https://ejemplo.com/a')
+    igual(rematar('qué ganas 🎉'), 'Qué ganas 🎉')
+    igual(rematar('«hola»'), '«Hola».')
+    igual(rematar('Ya está.'), 'Ya está.')
+    igual(rematar('Lista: pan, leche…'), 'Lista: pan, leche…')
+    igual(a.corregir([{ id: otra.id, de: 'ir al cine con Ana', texto: 'ir al cine con Ana' }]), 1, 'aunque Claude la devuelva igual')
+    igual(a.galaxia().ideas.find((i) => i.id === otra.id)?.texto, 'Ir al cine con Ana.')
   })
   await prueba('APPCEPTION: qué uniones se pueden desarrollar, y su proyecto', async () => {
     // Las uniones de antes: Claude dice sí o no, solo de las que existen y una vez.

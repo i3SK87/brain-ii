@@ -492,7 +492,8 @@ export class Almacen {
     for (const x of lista) {
       const idea = this.ideas.get(x.id)
       if (!idea || idea.texto !== x.de) continue
-      const texto = limpiarTexto(x.texto)
+      // Mayúscula al principio y punto al final, siempre (17/12), lo haya hecho Claude o no.
+      const texto = rematar(limpiarTexto(x.texto))
       if (texto && texto !== idea.texto && texto.length <= MAX_TEXTO && soloCorrige(idea.texto, texto)) {
         this.escribirIdea({ ...idea, texto })
         this.corregidas.set(x.id, texto)
@@ -1059,9 +1060,6 @@ export class Almacen {
         this.porRevisar.propuestas.add(id)
       }
       this.guardarPorRevisar()
-      // Lo escrito a mano se respeta: no se vuelve a corregir.
-      this.corregidas.set(id, nueva.texto)
-      this.guardarCorregidas()
     }
     this.escribirIdea(nueva)
     return nueva
@@ -1595,7 +1593,23 @@ export class Almacen {
 }
 
 /** La versión de las reglas del corrector: al cambiarla, todas las notas se repasan otra vez. */
-const VERSION_CORRECTOR = '_reglas-2'
+const VERSION_CORRECTOR = '_reglas-3'
+
+/**
+ * Mayúscula en la primera letra y punto al final (17/12: «la primera letra de la primera palabra
+ * siempre en mayúsculas y que siempre acabe la frase en punto»). La primera palabra no se toca si ya
+ * lleva mayúsculas dentro («iPhone», «eBay»). No se pone punto tras «?», «!», «…», otro signo de
+ * cierre de frase, un enlace o algo que no sea letra, número, paréntesis o comillas (un emoji).
+ */
+export function rematar(texto: string): string {
+  let t = texto.trim()
+  if (!t) return t
+  const m = /^([¿¡«"'“(\s]*)(\p{L})(\S*)/u.exec(t)
+  if (m && !/\p{Lu}/u.test(m[3]) && !/^(https?:\/\/|www\.)/i.test(t.slice(m[1].length))) t = m[1] + m[2].toLocaleUpperCase('es-ES') + t.slice(m[1].length + 1)
+  const ultima = t.split(/\s+/).at(-1) ?? ''
+  if (/[\p{L}\p{N})»"'”]$/u.test(t) && !/^(https?:\/\/|www\.)/i.test(ultima) && !/[.?!…:;]["'”»)]?$/.test(t)) t += '.'
+  return t
+}
 
 /**
  * Si una corrección solo corrige (16/12): sin tildes, mayúsculas, puntuación ni espacios, las
