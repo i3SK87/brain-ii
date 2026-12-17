@@ -9,7 +9,10 @@ import type { Galaxia } from './tipos'
  * tampoco se pinta (vuelve al enseñarlas otra vez, en su sitio de siempre).
  */
 export function sinHechas(g: Galaxia): Galaxia {
-  const ideas = g.ideas.filter((i) => !i.hecha)
+  // Las de un nexo plegado se quedan (18/12): no se ven sueltas, y sin ellas el nexo no sabe de qué
+  // categoría es y se queda «flotando él solo» (un desarrollo concluido solo guarda hechas).
+  const plegadas = new Set((g.sintesis ?? []).filter((s) => !s.uniones && s.plegada).flatMap((s) => s.de))
+  const ideas = g.ideas.filter((i) => !i.hecha || plegadas.has(i.id))
   const temas = g.temas
     .filter((t) => ideas.some((i) => i.temas.includes(t.id)))
     .map((t) => ({ ...t, subtemas: t.subtemas.filter((s) => ideas.some((i) => i.temas.includes(t.id) && i.subtemas[t.id] === s.id)) }))

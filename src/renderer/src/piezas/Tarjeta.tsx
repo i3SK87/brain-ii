@@ -744,7 +744,16 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
           nodo se queda con lo suyo, sin crecer hasta tener que desplazarse. */}
       {red.ramas && !editando && (
         <div className="tarjeta propuestas propone" role="region" aria-label="Claude propone" aria-live="polite">
-          <h4>Claude propone</h4>
+          {/* «Otras ideas» cambia toda la lista: va arriba, con el título (18/12); abajo, descartar y aceptar, en una fila. */}
+          <div className="propone-cabeza">
+            <h4>Claude propone</h4>
+            {red.usarClaude && (
+              <button type="button" className="accion mini" disabled={red.ramas.cargando || aceptando} onClick={red.alOtras} title="Pedirle a Claude otras ideas">
+                <Icono que="ideas" tam={12} />
+                Otras ideas
+              </button>
+            )}
+          </div>
           {red.ramas.cargando && (
             <span className="pensando">
               <svg className="carga" width="12" height="12" viewBox="0 0 14 14" aria-hidden="true">
@@ -790,12 +799,6 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
               <Icono que="cerrar" tam={13} />
               Descartarlas
             </button>
-                      {red.usarClaude && (
-              <button type="button" className="accion" disabled={red.ramas.cargando || aceptando} onClick={red.alOtras}>
-                <Icono que="ideas" tam={13} />
-                Otras ideas
-              </button>
-            )}
             <button
               type="button"
               className="accion principal"

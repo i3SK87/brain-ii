@@ -819,3 +819,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis ul.orden .acciones-punto .enlace.icono.peligro { width: auto; padding: 0 6px; color: var(--aviso); border-color: rgba(240, 164, 135, .55); }
 .sintesis ul.por-decidir { list-style: none; padding-left: 0; display: flex; flex-direction: column; gap: 8px; }
 .sintesis ul.por-decidir li { padding: 9px 10px 8px 12px; background: #16161a; border: 1px solid var(--borde); border-left: 2px solid rgba(240, 198, 116, .55); border-radius: 8px; }
+/* «Claude propone» (18/12): «Otras ideas» arriba, con el título; abajo, una sola fila. */
+.tarjeta.propuestas .propone-cabeza { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tarjeta.propuestas .propone-acciones { flex-wrap: nowrap; }
