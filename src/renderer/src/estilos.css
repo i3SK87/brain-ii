@@ -853,3 +853,8 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 /* Descartar lo grabado (18/12): a la izquierda de Parar, en rojo al pasar. */
 .pildora .descartar { flex: none; height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 12px; background: transparent; color: var(--claro); border: 1px solid var(--borde); border-radius: 16px; font: 600 11px var(--mono); cursor: pointer; }
 .pildora .descartar:hover { color: var(--aviso); border-color: rgba(240, 113, 107, .55); }
+/* El hilo encendido desde «Unido a» (18/12): sus puntos corren hacia el otro nodo. */
+.hilo-encendido { animation: hilo-corre .8s linear infinite; filter: drop-shadow(0 0 3px rgba(255, 255, 255, .55)); }
+@keyframes hilo-corre { to { stroke-dashoffset: -14; } }
+/* Los botones de la tarjeta, siempre a la vista (18/12, él: «no quiero hacer scroll para encontrarlos»): pegados abajo. */
+.tarjeta .pie, .tarjeta .propone-acciones { position: sticky; bottom: -16px; z-index: 1; padding: 10px 8px 16px 0; margin-bottom: -16px !important; background: var(--panel); box-shadow: 0 -10px 12px -8px var(--panel); }

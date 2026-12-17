@@ -640,7 +640,7 @@ export function App(): React.JSX.Element {
     // Con una síntesis abierta, casi apagados: manda la síntesis (14/12, pedido por él).
     // Con una nota abierta, igual: solo destacan las suyas (15/12, él: «pinchar en cualquier nodo»).
     const op = activo ? 0.75 : sel || abierta ? 0.04 : 0.24 * Math.min(a.o, b.o)
-    return [{ clave, d, activo, op }]
+    return [{ clave, d, activo, op, a: h.a, b: h.b }]
   })
   // Lo que no debe tapar una síntesis: las notas y los
   // nombres de los temas (16 px por encima de su centro; 8 px por letra, más o menos).
@@ -1547,19 +1547,24 @@ export function App(): React.JSX.Element {
         {/* La red: los hilos entre notas, curvos y punteados, por encima de las rectas de los temas. */}
         {modo === 'galaxia' &&
           entreNexos &&
-          hilosPintados.map((h) => (
-            <path
-              key={h.clave}
-              d={h.d}
-              fill="none"
-              stroke="#e6e6ea"
-              strokeWidth={h.activo ? 1.3 : 1}
-              strokeDasharray="3 4"
-              strokeLinecap="round"
-              style={{ strokeOpacity: h.op, transition: 'stroke-opacity .4s ease' }}
-              aria-hidden="true"
-            />
-          ))}
+          hilosPintados.map((h) => {
+            // Con el ratón en uno de «Unido a», su hilo con el nodo de la tarjeta se enciende (18/12, él).
+            const luz = !!encendida && !!ideaVista && ((h.a === encendida && h.b === ideaVista.id) || (h.b === encendida && h.a === ideaVista.id))
+            return (
+              <path
+                key={h.clave}
+                d={h.d}
+                fill="none"
+                stroke={luz ? '#ffffff' : '#e6e6ea'}
+                strokeWidth={luz ? 2.2 : h.activo ? 1.3 : 1}
+                strokeDasharray="3 4"
+                strokeLinecap="round"
+                className={luz ? 'hilo-encendido' : undefined}
+                style={{ strokeOpacity: luz ? 1 : h.op, transition: 'stroke-opacity .25s ease, stroke-width .25s ease' }}
+                aria-hidden="true"
+              />
+            )
+          })}
         {modo === 'galaxia' &&
           entreNexos &&
           sintesisPintadas.map((s) =>
