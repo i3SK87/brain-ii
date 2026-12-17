@@ -105,6 +105,11 @@ export interface Sintesis {
    */
   rama?: string
   /**
+   * El «Orden» fijado a mano (17/12): sus puntos, uno a uno. Se conserva tal cual cuando Claude reescribe
+   * el nexo, y es lo que cuenta para sus hitos. Vacío: lo quitó entero.
+   */
+  orden?: string[]
+  /**
    * Una unión de uniones (15/12): sale de juntar estas uniones, que se
    * relacionan entre sí. Sus notas (`de`) son las de todas ellas.
    */

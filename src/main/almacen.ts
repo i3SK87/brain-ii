@@ -42,7 +42,7 @@ import { HORAS_PAPELERA, MAX_TEXTO, type Asignacion, type Cambio, type EnlaceUni
 import { MIN_GRUPO, grupos, mismoHilo, objetivoDe, ramasParaNexo, type RamaParaNexo } from '@shared/red'
 import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@shared/temas'
 import { buscarAviso } from '@shared/avisos'
-import { ARCHIVO_HITOS, hitosAlDia, leerHitos, type EstadoHito, type Hito } from '@shared/hitos'
+import { ARCHIVO_HITOS, conOrden, hitosAlDia, leerHitos, puntosDelOrden, type EstadoHito, type Hito } from '@shared/hitos'
 import { CARPETA_BRAIN } from './desarrollar'
 import { ANTES_POR_DEFECTO, TEMA_RECORDATORIOS, avisosPara, cuandoEs, leerRecordatorio, textoAlDia, type Antes } from '@shared/recordatorios'
 
@@ -161,6 +161,7 @@ export function sintesisAArchivo(s: Sintesis): string {
     (s.absorber ? `absorber: ${s.absorber.replace(/\n/g, ' ')}\n` : '') +
     (s.absorberVisto ? `absorber-visto: ${s.absorberVisto}\n` : '') +
     (s.rama ? `rama: ${s.rama}\n` : '') +
+    (s.orden ? `orden-fijo: sí\n${s.orden.map((p) => `orden: ${p.replace(/\n/g, ' ')}\n`).join('')}` : '') +
     (s.uniones?.length ? `uniones: ${s.uniones.join(', ')}\n` : '')
   return `---\nfecha: ${s.fecha}\ntitulo: ${s.titulo.replace(/\n/g, ' ')}\nde: ${s.de.join(', ')}\n${marcas}---\n${s.texto}\n`
 }
@@ -189,6 +190,8 @@ export function sintesisDeArchivo(id: string, contenido: string): Sintesis | nul
     if (clave === 'absorber' && valor) s.absorber = valor
     if (clave === 'absorber-visto' && /^[\w-]+$/.test(valor)) s.absorberVisto = valor
     if (clave === 'rama' && /^[\w-]+\/[\w-]+$/.test(valor)) s.rama = valor
+    if (clave === 'orden-fijo' && valor === 'sí') s.orden = s.orden ?? []
+    if (clave === 'orden' && valor) s.orden = [...(s.orden ?? []), valor]
     if (clave === 'hito') {
       const h = /^(hecho|pendiente|descartado)(?: (\d{4}-\d{2}-\d{2}T\S+))? (.+)$/.exec(valor)
       if (h && !Number.isNaN(Date.parse(h[2] ?? '0'))) hitos.push({ texto: h[3], estado: h[1] as EstadoHito, ...(h[2] && h[1] === 'hecho' ? { fecha: h[2] } : {}) })
@@ -436,6 +439,8 @@ export class Almacen {
         try {
           const s = sintesisDeArchivo(nombre.slice(0, -3), readFileSync(join(this.carpetaUniones, nombre), 'utf8'))
           if (s) this.sintesis.set(s.id, s)
+          // Retocado a mano antes de poder fijar el «Orden» (17/12): el suyo de ahora se conserva.
+          if (s?.editada && s.proyecto && !s.orden && puntosDelOrden(s.texto).length > 0) this.escribirSintesis({ ...s, orden: puntosDelOrden(s.texto) })
         } catch (e) {
           console.error('[almacén] no se ha podido leer', nombre, e)
         }
@@ -656,6 +661,22 @@ export class Almacen {
     const nueva: Sintesis = { ...s, ...limpiarSintesis(titulo, texto), de: suyas, ...(app !== undefined ? { app: app || !!s.proyecto } : {}) }
     delete nueva.editada
     if (marca === undefined || nueva.desfasada === marca) delete nueva.desfasada
+    // Su «Orden» fijado a mano se queda tal cual (17/12).
+    if (s.orden) nueva.texto = conOrden(nueva.texto, s.orden)
+    this.escribirSintesis(nueva)
+    return structuredClone(nueva)
+  }
+
+  /**
+   * Fijar el «Orden» a mano (17/12, él: «solo editables los hitos dentro del orden, individualmente, con
+   * opción de borrarlos»): sus puntos, uno a uno. Lo demás del texto lo sigue escribiendo Claude.
+   */
+  fijarOrden(id: string, puntos: string[]): Sintesis {
+    const s = this.sintesis.get(id)
+    if (!s) throw new Error('Ese nexo ya no existe.')
+    if (s.proyecto?.terminado) throw new Error('Su desarrollo está concluido: reanúdalo para cambiarlo.')
+    const orden = puntos.map((p) => p.replace(/\s+/g, ' ').trim().slice(0, 300)).filter((p) => p.length > 0)
+    const nueva: Sintesis = { ...s, texto: conOrden(s.texto, orden), orden }
     this.escribirSintesis(nueva)
     return structuredClone(nueva)
   }
@@ -943,6 +964,7 @@ export class Almacen {
     const nueva: Sintesis = { ...s, ...limpiarSintesis(titulo, texto), de: this.notasDeUniones(suyas), uniones: suyas, app: app || !!s.proyecto }
     delete nueva.editada
     delete nueva.desfasada
+    if (s.orden) nueva.texto = conOrden(nueva.texto, s.orden)
     this.escribirSintesis(nueva)
     this.enlaces.cumbres[id] = this.firmaUniones(suyas)
     this.guardarEnlaces()

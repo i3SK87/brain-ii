@@ -8,7 +8,7 @@ import { TextoConEnlaces, fechaCorta } from './Tarjeta'
 import { ordenPorFecha } from '@shared/galaxia'
 import { Hexagono } from './Hexagono'
 import { Subcategorias } from './Subcategorias'
-import { cuentaHitos, hitosEnOrden, type EstadoPunto } from '@shared/hitos'
+import { avanceDelOrden, hitosEnOrden, puntosDelOrden, type EstadoPunto } from '@shared/hitos'
 
 interface Props {
   sintesis: Sintesis
@@ -73,6 +73,10 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
   /** La subcategoría que enseña el chip y si el carrusel lee sus nodos (16/12). */
   const [sub, setSub] = useState(0)
   const [enSub, setEnSub] = useState(false)
+  /** El punto del «Orden» que se está editando, y su texto; el que pide confirmar para borrarse. */
+  const [puntoEditado, setPuntoEditado] = useState<number | null>(null)
+  const [textoPunto, setTextoPunto] = useState('')
+  const [puntoABorrar, setPuntoABorrar] = useState<number | null>(null)
 
   useEffect(() => {
     setEditando(false)
@@ -84,7 +88,15 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
     setDonde(null)
     setSub(0)
     setEnSub(false)
+    setPuntoEditado(null)
+    setPuntoABorrar(null)
   }, [sintesis.id])
+
+  useEffect(() => {
+    if (puntoABorrar === null) return
+    const reloj = setTimeout(() => setPuntoABorrar(null), 3000)
+    return () => clearTimeout(reloj)
+  }, [puntoABorrar])
   // Desde el buscador: el carrusel, en el nodo buscado.
   useEffect(() => {
     if (!empezarEn || !sintesis.de.includes(empezarEn)) return
@@ -155,7 +167,21 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
 
   // Se puede desarrollar si Claude dice que es una app (y Claude está encendido: es quien la programa).
   const desarrollable = usarClaude && !editando && (sintesis.app || !!sintesis.proyecto)
-  const hitos = cuentaHitos(sintesis.proyecto?.hitos)
+  const hitos = avanceDelOrden(sintesis.texto, sintesis.proyecto?.hitos)
+  // El «Orden», punto a punto (17/12): lo único que se edita a mano, salvo con el desarrollo concluido.
+  const puntos = puntosDelOrden(sintesis.texto)
+  const ordenEditable = !sintesis.proyecto?.terminado
+  const guardarPuntos = (lista: string[]): Promise<void> =>
+    hacer(async () => {
+      await window.brain.red.fijarOrden(sintesis.id, lista)
+      setPuntoEditado(null)
+      setPuntoABorrar(null)
+    })
+  const guardarPunto = (j: number): void => {
+    const nuevo = textoPunto.replace(/\s+/g, ' ').trim()
+    if (!nuevo || nuevo === puntos[j]) return setPuntoEditado(null)
+    void guardarPuntos(puntos.map((p, k) => (k === j ? nuevo : p)))
+  }
   const todosHechos = hitos.total > 0 && hitos.hechos === hitos.total && !sintesis.proyecto?.terminado
   const notas = sintesis.de.map((id) => galaxia.ideas.find((i) => i.id === id)).filter((i) => !!i)
   // Las categorías de las que parten sus nodos.
@@ -357,19 +383,80 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
               // La lista del «Orden», con sus hitos marcados (17/12): lo que Claude Code ya ha hecho, en cada punto.
               const antes = todos[i - 1]
               const esOrden = antes?.tipo === 'parrafo' && /^\s*Orden\.?\s*$/i.test(antes.trozos.map((t) => t.texto).join(''))
-              const marcas = esOrden && sintesis.proyecto?.hitos ? hitosEnOrden(b.elementos.map((el) => el.map((t) => t.texto).join('')), sintesis.proyecto.hitos) : []
+              if (!esOrden)
+                return (
+                  <ul key={i}>
+                    {b.elementos.map((el, j) => (
+                      <li key={j}>
+                        <Linea trozos={el} />
+                      </li>
+                    ))}
+                  </ul>
+                )
+              const marcas = sintesis.proyecto ? hitosEnOrden(puntos, sintesis.proyecto.hitos) : []
+              const editable = ordenEditable && puntos.length === b.elementos.length
               return (
-                <ul key={i} className={marcas.some((m) => m) ? 'con-hitos' : undefined}>
+                <ul key={i} className="orden">
                   {b.elementos.map((el, j) => {
                     const m = marcas[j]
                     return (
                       <li key={j} className={m ? `punto-${m.estado}` : undefined} title={m ? m.hitos.map((h) => `${MARCA[h.estado]} ${h.texto}${h.fecha ? ` (${fechaCorta(h.fecha)})` : ''}`).join('\n') : undefined}>
-                        {marcas.some((x) => x) && (
-                          <span className={`marca-hito ${m ? m.estado : 'sin'}`} aria-label={m ? NOMBRE_PUNTO[m.estado] : undefined}>
-                            {m ? MARCA[m.estado] : '•'}
+                        <span className={`marca-hito ${m ? m.estado : sintesis.proyecto ? 'pendiente' : 'sin'}`} aria-label={m ? NOMBRE_PUNTO[m.estado] : undefined}>
+                          {m ? MARCA[m.estado] : sintesis.proyecto ? '' : '•'}
+                        </span>
+                        {puntoEditado === j ? (
+                          <textarea
+                            className="punto-editar"
+                            aria-label="Este punto del orden"
+                            spellCheck
+                            lang="es"
+                            rows={2}
+                            autoFocus
+                            value={textoPunto}
+                            onChange={(e) => setTextoPunto(e.target.value)}
+                            onBlur={() => guardarPunto(j)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') {
+                                e.preventDefault()
+                                e.stopPropagation()
+                                setPuntoEditado(null)
+                              } else if (e.key === 'Enter' && !e.shiftKey) {
+                                e.preventDefault()
+                                guardarPunto(j)
+                              }
+                            }}
+                          />
+                        ) : (
+                          <span className="texto-punto">
+                            <Linea trozos={el} />
                           </span>
                         )}
-                        <Linea trozos={el} />
+                        {editable && puntoEditado !== j && (
+                          <span className="acciones-punto">
+                            <button
+                              type="button"
+                              className="enlace icono"
+                              title="Editar este punto"
+                              aria-label="Editar este punto"
+                              onClick={() => {
+                                setPuntoABorrar(null)
+                                setTextoPunto(puntos[j])
+                                setPuntoEditado(j)
+                              }}
+                            >
+                              <Icono que="editar" />
+                            </button>
+                            <button
+                              type="button"
+                              className={puntoABorrar === j ? 'enlace icono peligro' : 'enlace icono'}
+                              title={puntoABorrar === j ? 'Pulsa otra vez para borrarlo' : 'Borrar este punto'}
+                              aria-label={puntoABorrar === j ? '¿Seguro? Pulsa otra vez para borrarlo' : 'Borrar este punto'}
+                              onClick={() => (puntoABorrar === j ? void guardarPuntos(puntos.filter((_, k) => k !== j)) : setPuntoABorrar(j))}
+                            >
+                              <Icono que="borrar" />
+                            </button>
+                          </span>
+                        )}
                       </li>
                     )
                   })}
@@ -508,19 +595,6 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
             )}
             <button type="button" className="enlace icono" title={copiada ? 'Copiado' : 'Copiar'} aria-label={copiada ? 'Copiado' : 'Copiar'} onClick={() => void copiar()}>
               <Icono que={copiada ? 'copiado' : 'copiar'} />
-            </button>
-            <button
-              type="button"
-              className="enlace icono"
-              title="Editar"
-              aria-label="Editar"
-              onClick={() => {
-                setTitulo(sintesis.titulo)
-                setTexto(sintesis.texto)
-                setEditando(true)
-              }}
-            >
-              <Icono que="editar" />
             </button>
           </>
         )}

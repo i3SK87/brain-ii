@@ -159,3 +159,57 @@ export function hitosEnOrden(puntos: string[], hitos: Hito[] | undefined): Array
     return { estado, hitos: hs }
   })
 }
+
+const ES_ORDEN = /^\s*\*\*Orden\.?\*\*/i
+const PUNTO = /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/
+
+/** Dónde empieza y acaba el apartado «Orden» (líneas), hasta la siguiente etiqueta en negrita. */
+function apartadoOrden(lineas: string[]): { desde: number; hasta: number } | null {
+  const desde = lineas.findIndex((l) => ES_ORDEN.test(l))
+  if (desde < 0) return null
+  let hasta = desde + 1
+  while (hasta < lineas.length && !/^\s*\*\*/.test(lineas[hasta])) hasta++
+  return { desde, hasta }
+}
+
+/** Los puntos del «Orden» tal cual (en Markdown), si es una lista; si es un párrafo, ninguno. */
+export function puntosDelOrden(texto: string): string[] {
+  const lineas = texto.replace(/\r\n/g, '\n').split('\n')
+  const a = apartadoOrden(lineas)
+  if (!a) return []
+  return lineas
+    .slice(a.desde + 1, a.hasta)
+    .map((l) => PUNTO.exec(l.trim())?.[1]?.trim() ?? '')
+    .filter((x) => x.length > 0)
+}
+
+/**
+ * El texto con este «Orden» (17/12, él: «que mande el orden y que conserve mi edición»): el apartado se
+ * cambia entero por la lista; si no lo había, va tras el primer párrafo; sin puntos, se quita.
+ */
+export function conOrden(texto: string, puntos: string[]): string {
+  const lineas = texto.replace(/\r\n/g, '\n').split('\n')
+  const lista = puntos.map((p) => p.replace(/\s*\n\s*/g, ' ').trim()).filter((p) => p.length > 0)
+  const bloque = lista.length > 0 ? ['**Orden.**', ...lista.map((p) => `- ${p}`)] : []
+  const a = apartadoOrden(lineas)
+  let fuera: string[]
+  if (a) fuera = [...lineas.slice(0, a.desde), ...bloque, '', ...lineas.slice(a.hasta)]
+  else if (bloque.length === 0) return texto
+  else {
+    const hueco = lineas.findIndex((l) => !l.trim())
+    const k = hueco < 0 ? lineas.length : hueco
+    fuera = [...lineas.slice(0, k), '', ...bloque, '', ...lineas.slice(k)]
+  }
+  return fuera.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+}
+
+/**
+ * Lo hecho de un desarrollo: manda el «Orden» (17/12). Cada punto cuenta una vez; está hecho si sus hitos
+ * están resueltos (hechos o descartados). Sin «Orden» en lista, cuentan los hitos de `hitos.md`.
+ */
+export function avanceDelOrden(texto: string, hitos: Hito[] | undefined): { hechos: number; total: number } {
+  const puntos = puntosDelOrden(texto)
+  if (puntos.length === 0) return cuentaHitos(hitos)
+  const marcas = hitosEnOrden(puntos, hitos)
+  return { hechos: marcas.filter((m) => m && (m.estado === 'hecho' || m.estado === 'descartado')).length, total: puntos.length }
+}

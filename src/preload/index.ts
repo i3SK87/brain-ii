@@ -39,6 +39,7 @@ const api = {
     descartar: (id: string, texto: string | null) => llamar<void>('red:descartar', id, texto),
     rehacer: (id: string) => llamar<Sintesis>('red:rehacer', id),
     cambiarSintesis: (id: string, titulo: string, texto: string) => llamar<Sintesis>('red:cambiarSintesis', id, titulo, texto),
+    fijarOrden: (id: string, puntos: string[]) => llamar<Sintesis>('red:fijarOrden', id, puntos),
     borrarSintesis: (id: string) => llamar<void>('red:borrarSintesis', id),
     pensarOtras: () => llamar<void>('red:pensarOtras'),
     carpetaProyecto: (id: string) => llamar<string>('red:carpetaProyecto', id),

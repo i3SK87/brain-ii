@@ -226,7 +226,7 @@ export function registrarIpc(
       const notas = notasDe(g, r.de)
       if (!s || notas.length < 2) continue
       try {
-        const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(r.de) })
+        const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(r.de), orden: s.orden })
         // Rehecha sola, conserva su título (15/12): solo cambia el plan. Con «Rehacer» a mano sí puede cambiar.
         almacen.rehacerSintesis(s.id, s.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, s.desfasada)
         avisos.push(`«${s.titulo}» se ha rehecho con ${notas.length} nodos.`)
@@ -494,7 +494,7 @@ export function registrarIpc(
       const notas = de.map((id) => ahora.ideas.find((i) => i.id === id)).filter((i): i is Idea => !!i && !!i.texto.trim())
       if (notas.length < 2) continue
       try {
-        const hecho = await unir(notas.map((i) => comoNota(i, ahora)), carpetaClaude, { rechazadas: almacen.rechazadasPara(de) })
+        const hecho = await unir(notas.map((i) => comoNota(i, ahora)), carpetaClaude, { rechazadas: almacen.rechazadasPara(de), orden: r.nexo?.orden })
         almacen.sacarDeNexos(x.nodos, r.nexo?.id)
         if (r.nexo) almacen.rehacerSintesis(r.nexo.id, r.nexo.titulo, hecho.texto, notas.map((i) => i.id), hecho.app)
         else {
@@ -785,17 +785,23 @@ export function registrarIpc(
     if (s.uniones) {
       const hijas = s.uniones.map((u) => g.sintesis?.find((x) => x.id === u)).filter((x): x is Sintesis => !!x)
       if (hijas.length < 2) throw new Error('Le quedan menos de dos nexos.')
-      const hecho = await unirUniones(hijas, motivosEntre(g, s.uniones), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasCumbre(s.uniones) })
+      const hecho = await unirUniones(hijas, motivosEntre(g, s.uniones), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasCumbre(s.uniones), orden: s.orden })
       const nueva = almacen.rehacerCumbre(s.id, hecho.titulo, hecho.texto, s.uniones, hecho.app)
       cambio()
       return nueva
     }
     const notas = almacen.notasDe(s.id).filter((i) => i.texto.trim())
     if (notas.length < 2) throw new Error('Le quedan menos de dos nodos.')
-    const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasPara(s.de) })
+    const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasPara(s.de), orden: s.orden })
     const nueva = almacen.rehacerSintesis(s.id, hecho.titulo, hecho.texto, undefined, hecho.app)
     cambio()
     return nueva
+  })
+  // El «Orden» de un nexo, punto a punto (17/12): lo único que se edita a mano.
+  manejar('red:fijarOrden', (id: string, puntos: string[]) => {
+    const s = almacen.fijarOrden(String(id), Array.isArray(puntos) ? puntos.map(String) : [])
+    cambio()
+    return s
   })
   manejar('red:cambiarSintesis', (id: string, titulo: string, texto: string) => {
     const s = almacen.cambiarSintesis(String(id), String(titulo), String(texto))

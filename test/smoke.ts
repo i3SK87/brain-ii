@@ -37,7 +37,7 @@ import { terminalesLinux } from '../src/main/desarrollar'
 import { PRIMER_ENCARGO, abrirClaude, archivosDelProyecto, argumentosTerminal, carpetaPropuesta, nombreDeCarpeta, prepararProyecto } from '../src/main/desarrollar'
 import { rematar, sintesisAArchivo, sintesisDeArchivo, soloCorrige } from '../src/main/almacen'
 import { sucesos, tandas } from '../src/shared/historial'
-import { cuentaHitos, hitosAMarkdown, hitosAlDia, hitosDelPlan, hitosEnOrden, leerHitos } from '../src/shared/hitos'
+import { avanceDelOrden, conOrden, cuentaHitos, hitosAMarkdown, hitosAlDia, hitosDelPlan, hitosEnOrden, leerHitos, puntosDelOrden } from '../src/shared/hitos'
 import { corregir, interpretarCorregir, promptCorregir } from '../src/main/red'
 import { cambiosPendientes, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
 
@@ -1639,6 +1639,15 @@ async function red(): Promise<void> {
     ])
     igual(marcas.map((m) => m?.estado ?? null), ['hecho', 'hecho', 'pendiente', 'descartado', 'parcial', null])
     igual(marcas[4]?.hitos.length, 2, 'un punto partido en dos hitos')
+    // Manda el «Orden» (17/12): cuentan sus puntos; un hito que ya no está en él no cuenta.
+    const texto = '**Qué es.** Algo.\n\n**Orden.**\n- Entrada y salida seguras: sin perder nada.\n- **Navegación**: historial atrás/adelante.\n\n**Por decidir.**\n- ¿Una?'
+    igual(puntosDelOrden(texto), ['Entrada y salida seguras: sin perder nada.', '**Navegación**: historial atrás/adelante.'])
+    igual(avanceDelOrden(texto, [{ texto: 'Entrada y salida seguras', estado: 'hecho' }, { texto: 'Historial atrás/adelante', estado: 'hecho' }, { texto: 'La cámara sigue al nodo recién creado', estado: 'pendiente' }]), { hechos: 2, total: 2 }, 'el que se quitó del «Orden» ya no cuenta')
+    igual(avanceDelOrden('**Orden.** Un párrafo.', [{ texto: 'Uno', estado: 'hecho' }, { texto: 'Dos', estado: 'pendiente' }]), { hechos: 1, total: 2 }, 'sin lista, cuentan los hitos')
+    igual(conOrden(texto, ['Uno', 'Dos']), '**Qué es.** Algo.\n\n**Orden.**\n- Uno\n- Dos\n\n**Por decidir.**\n- ¿Una?')
+    igual(conOrden(texto, []), '**Qué es.** Algo.\n\n**Por decidir.**\n- ¿Una?', 'sin puntos, se quita')
+    igual(conOrden('**Qué es.** Algo.\n\n**Por decidir.**\n- ¿Una?', ['Uno']), '**Qué es.** Algo.\n\n**Orden.**\n- Uno\n\n**Por decidir.**\n- ¿Una?', 'sin «Orden», tras el primer párrafo')
+    igual(conOrden('**Orden.** Un solo día. Marca las tiendas.\n\n**Fin.** x', ['Marcar tiendas']), '**Orden.**\n- Marcar tiendas\n\n**Fin.** x', 'un «Orden» en párrafo pasa a lista')
     // En el almacén: se leen del hitos.md del proyecto, van y vuelven en el archivo del nexo y sobreviven a concluirlo.
     const dir = mkdtempSync(join(tmpdir(), 'hitos-'))
     const proyecto = join(dir, 'proyecto')
@@ -1665,6 +1674,29 @@ async function red(): Promise<void> {
     writeFileSync(join(otro, 'brain-ii', 'hitos.md'), '- [x] Mío')
     prepararProyecto(otro, archivos, false)
     igual(readFileSync(join(otro, 'brain-ii', 'hitos.md'), 'utf8'), '- [x] Mío', 'al abrir, hitos.md no se pisa')
+    // Fijar el «Orden» a mano: se queda al rehacerlo Claude, va y vuelve en el archivo, y no con el desarrollo concluido.
+    const b = new Almacen(join(dir, 'datos2'))
+    const [p, q] = ['Uno', 'Dos'].map((t) => b.guardar(t))
+    const n = b.crearSintesis('Nexo', texto, [p.id, q.id], new Date(), true)
+    const fijado = b.fijarOrden(n.id, ['Entrada y salida seguras', '  ', 'Mover   nodos'])
+    igual([fijado.orden, puntosDelOrden(fijado.texto)], [['Entrada y salida seguras', 'Mover nodos'], ['Entrada y salida seguras', 'Mover nodos']])
+    igual(sintesisDeArchivo(fijado.id, sintesisAArchivo(fijado)), fijado, 'con «Orden» fijado: el archivo va y vuelve igual')
+    const rehecho = b.rehacerSintesis(n.id, 'Nexo', '**Qué es.** Otro.\n\n**Orden.**\n- Otra cosa\n\n**Siguiente paso.** Algo.', undefined, true)
+    igual(puntosDelOrden(rehecho.texto), ['Entrada y salida seguras', 'Mover nodos'], 'Claude lo rehace y el «Orden» se queda')
+    cierto(rehecho.texto.startsWith('**Qué es.** Otro.') && rehecho.texto.endsWith('**Siguiente paso.** Algo.'), 'lo demás sí cambia')
+    const vacio = b.fijarOrden(n.id, [])
+    igual([vacio.orden, sintesisDeArchivo(vacio.id, sintesisAArchivo(vacio))?.orden], [[], []], 'quitado entero, también se recuerda')
+    b.ponerProyecto(n.id, proyecto)
+    b.terminarProyecto(n.id, true)
+    lanza(() => b.fijarOrden(n.id, ['x']), /concluido/)
+    // Retocado a mano antes (con proyecto): al cargar, su «Orden» de ahora queda fijado.
+    const c = new Almacen(join(dir, 'datos3'))
+    const [r1, r2] = ['Uno', 'Dos'].map((t) => c.guardar(t))
+    const viejo = c.crearSintesis('Viejo', 'x', [r1.id, r2.id], new Date(), true)
+    c.ponerProyecto(viejo.id, proyecto)
+    c.cambiarSintesis(viejo.id, 'Viejo', texto)
+    igual(new Almacen(join(dir, 'datos3')).galaxia().sintesis!.find((z) => z.id === viejo.id)!.orden, puntosDelOrden(texto))
+    cierto(promptUnir([{ id: 'a', texto: 'a' }, { id: 'b', texto: 'b' }], { orden: ['Uno'] }).includes('["Uno"]') && promptUnir([{ id: 'a', texto: 'a' }], {}).includes('siempre como lista'), 'el encargo lleva el «Orden» fijado')
     rmSync(dir, { recursive: true, force: true })
   })
   await prueba('modelos: cada tarea con el suyo, en las llamadas y guardado en los ajustes', async () => {

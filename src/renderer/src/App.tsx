@@ -46,7 +46,7 @@ import { Bienvenida, type EstadoClaude, type PasoTutorial } from './piezas/Bienv
 import { MedidorUso } from './piezas/Uso'
 import { Lista } from './piezas/Lista'
 import { sinHechas } from '@shared/vista'
-import { cuentaHitos } from '@shared/hitos'
+import { avanceDelOrden } from '@shared/hitos'
 import { Atajo } from './piezas/Atajo'
 import { Buscador } from './piezas/Buscador'
 import { Logo } from './piezas/Logo'
@@ -178,7 +178,7 @@ function enFrase(nombre: string): string {
 }
 /** Lo hecho de un desarrollo, de 0 a 1, según sus hitos (17/12). Sin hitos, 0. */
 const avanceDe = (s: Sintesis): number => {
-  const { hechos, total } = cuentaHitos(s.proyecto?.hitos)
+  const { hechos, total } = avanceDelOrden(s.texto, s.proyecto?.hitos)
   return total > 0 ? hechos / total : 0
 }
 const HEXAGONO = [0, 60, 120, 180, 240, 300].map((g) => `${(9 * Math.sin((g * Math.PI) / 180)).toFixed(2)},${(-9 * Math.cos((g * Math.PI) / 180)).toFixed(2)}`).join(' ')

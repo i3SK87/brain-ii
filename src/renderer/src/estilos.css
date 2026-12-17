@@ -456,12 +456,18 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .abrir-proyecto { height: 40px; background: none; border: 1px solid rgba(240, 198, 116, .55); border-radius: 8px; color: #f0c674; font: 600 12px var(--mono); letter-spacing: .08em; cursor: pointer; }
 .abrir-proyecto:hover { background: rgba(240, 198, 116, .08); }
 /* Los hitos de un desarrollo (17/12), marcados en los puntos del «Orden»: hechos en verde, descartados tachados. */
-.sintesis .cuerpo ul.con-hitos { list-style: none; padding-left: 0; }
-.sintesis .cuerpo ul.con-hitos li { display: grid; grid-template-columns: 14px 1fr; column-gap: 8px; }
+.sintesis .cuerpo ul.orden { list-style: none; padding-left: 0; }
+.sintesis .cuerpo ul.orden li { display: flex; align-items: flex-start; gap: 8px; }
+.sintesis .cuerpo ul.orden .texto-punto { flex: 1; min-width: 0; }
+/* Editar o borrar un punto (17/12): sus botones salen al pasar por encima. */
+.sintesis .acciones-punto { display: flex; gap: 0; opacity: 0; transition: opacity .15s ease; }
+.sintesis ul.orden li:hover .acciones-punto, .sintesis ul.orden li:focus-within .acciones-punto { opacity: 1; }
+.sintesis .acciones-punto .enlace.icono { height: 20px; padding: 0 3px; }
+.sintesis .punto-editar { flex: 1; min-width: 0; resize: vertical; box-sizing: border-box; padding: 4px 6px; background: #111114; border: 1px solid rgba(240, 198, 116, .45); border-radius: 6px; color: var(--texto); font: inherit; line-height: 1.45; }
 .sintesis .marca-hito { width: 12px; height: 12px; margin-top: .3em; display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, .25); border-radius: 3px; font-size: 9.5px; line-height: 1; color: var(--apagado); }
 .sintesis .marca-hito.hecho { border-color: #6fd08c; background: rgba(111, 208, 140, .14); color: #6fd08c; }
 .sintesis .marca-hito.parcial { border-color: rgba(111, 208, 140, .6); color: #6fd08c; }
-.sintesis .marca-hito.sin { border-color: transparent; }
+.sintesis .marca-hito.sin { border-color: transparent; font-size: 12px; color: var(--claro); }
 .sintesis .cuerpo li.punto-descartado { color: var(--apagado); text-decoration: line-through; }
 .sintesis .hitos-listo { text-align: center; font: 500 11px var(--mono); color: #6fd08c; }
 .abrir-proyecto.listo { border-color: #6fd08c; color: #6fd08c; box-shadow: 0 0 14px rgba(111, 208, 140, .25); }
