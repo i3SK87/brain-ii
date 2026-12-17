@@ -184,12 +184,20 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
   // El «Orden», punto a punto (17/12): lo único que se edita a mano, salvo con el desarrollo concluido.
   const puntos = puntosDelOrden(sintesis.texto)
   const ordenEditable = !sintesis.proyecto?.terminado
-  const guardarPuntos = (lista: string[]): Promise<void> =>
-    hacer(async () => {
-      await window.brain.red.fijarOrden(sintesis.id, lista)
-      setPuntoEditado(null)
-      setPuntoABorrar(null)
-    })
+  // Lo demás del nexo lo reescribe Claude a continuación: mientras, el texto se ve apagado.
+  const guardarPuntos = async (lista: string[]): Promise<void> => {
+    setPuntoEditado(null)
+    setPuntoABorrar(null)
+    setRehaciendo(true)
+    await hacer(() => window.brain.red.fijarOrden(sintesis.id, lista))
+    setRehaciendo(false)
+  }
+  const quitarPregunta = async (j: number): Promise<void> => {
+    setPreguntaABorrar(null)
+    setRehaciendo(true)
+    await hacer(() => window.brain.red.quitarPregunta(sintesis.id, preguntas[j]))
+    setRehaciendo(false)
+  }
   // «Por decidir», pregunta a pregunta (17/12): se responde sin crear nodos, o se quita.
   const preguntas = puntosDe(sintesis.texto, 'Por decidir')
   const responder = async (j: number): Promise<void> => {
@@ -437,7 +445,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
                                 className={preguntaABorrar === j ? 'enlace icono peligro' : 'enlace icono'}
                                 title={preguntaABorrar === j ? 'Pulsa otra vez para quitarla' : 'Quitar esta pregunta'}
                                 aria-label={preguntaABorrar === j ? '¿Seguro? Pulsa otra vez para quitarla' : 'Quitar esta pregunta'}
-                                onClick={() => (preguntaABorrar === j ? void hacer(() => window.brain.red.quitarPregunta(sintesis.id, preguntas[j])) : setPreguntaABorrar(j))}
+                                onClick={() => (preguntaABorrar === j ? void quitarPregunta(j) : setPreguntaABorrar(j))}
                               >
                                 <Icono que="borrar" />
                               </button>
@@ -520,7 +528,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
                             <Linea trozos={el} />
                           </span>
                         )}
-                        {editable && puntoEditado !== j && (
+                        {editable && puntoEditado !== j && !rehaciendo && (
                           <span className="acciones-punto">
                             <button
                               type="button"

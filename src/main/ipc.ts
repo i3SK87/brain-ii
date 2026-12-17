@@ -806,6 +806,14 @@ export function registrarIpc(
   manejar('red:responder', async (id: string, pregunta: string, respuesta: string) => {
     const s = almacen.responder(String(id), String(pregunta), String(respuesta))
     cambio()
+    return reescribir(s, 'La respuesta')
+  })
+  /**
+   * Tras tocar lo suyo (responder, editar o borrar un punto del «Orden», quitar una pregunta), Claude
+   * reescribe lo demás del nexo en el momento (17/12, él: «se reconfigurará todo lo demás»), con el
+   * mismo título. Si falla, lo tocado ya está guardado.
+   */
+  const reescribir = async (s: Sintesis, queSeGuardo: string): Promise<Sintesis> => {
     if (!ajustes.get().usarClaude) return s
     const g = almacen.galaxia()
     try {
@@ -824,19 +832,19 @@ export function registrarIpc(
       cambio()
       return nueva
     } catch (e) {
-      throw new Error(`La respuesta está guardada, pero Claude no ha podido reescribir el nexo: ${e instanceof Error ? e.message : String(e)}`)
+      throw new Error(`${queSeGuardo} está guardada, pero Claude no ha podido reescribir el nexo: ${e instanceof Error ? e.message : String(e)}`)
     }
-  })
-  manejar('red:quitarPregunta', (id: string, pregunta: string) => {
+  }
+  manejar('red:quitarPregunta', async (id: string, pregunta: string) => {
     const s = almacen.quitarPregunta(String(id), String(pregunta))
     cambio()
-    return s
+    return reescribir(s, 'La pregunta quitada')
   })
   // El «Orden» de un nexo, punto a punto (17/12): lo único que se edita a mano.
-  manejar('red:fijarOrden', (id: string, puntos: string[]) => {
+  manejar('red:fijarOrden', async (id: string, puntos: string[]) => {
     const s = almacen.fijarOrden(String(id), Array.isArray(puntos) ? puntos.map(String) : [])
     cambio()
-    return s
+    return reescribir(s, 'El orden')
   })
   manejar('red:cambiarSintesis', (id: string, titulo: string, texto: string) => {
     const s = almacen.cambiarSintesis(String(id), String(titulo), String(texto))
