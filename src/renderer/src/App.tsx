@@ -260,6 +260,8 @@ export function App(): React.JSX.Element {
   const [errorMenu, setErrorMenu] = useState<string | null>(null)
   const menu = useRef<HTMLDivElement>(null)
   const [sel, setSel] = useState<string | null>(null)
+  /** El nodo que se lee en la tarjeta de una categoría, sin elegir ninguno (18/12). */
+  const [leyendoCat, setLeyendoCat] = useState<string | null>(null)
   /**
    * Expandir a mano una nota: mientras Claude piensa, y lo ya propuesto (para
    * que «Otras ideas» no repita). Lo propuesto se guarda en la nota y llega con
@@ -1229,6 +1231,21 @@ export function App(): React.JSX.Element {
     const conRama = new Set(secciones.map((x) => x.id))
     return { nombre: tema.nombre, color: tema.color, nodos: nodosDe((id) => !conRama.has(enRama.get(id) ?? '')), secciones }
   })()
+  // Leyendo una categoría (18/12, él: «ver nodos desde una categoría pierde todos los controles»): su nodo,
+  // con la tarjeta entera, como al pincharlo; ‹ › pasan por los de la categoría.
+  const listaLector = !ideaSel && grupoTarjeta ? grupoTarjeta.nodos : []
+  const idLector = listaLector.find((n) => n.id === leyendoCat)?.id ?? listaLector[0]?.id
+  const ideaLector = idLector ? (galaxia.ideas.find((i) => i.id === idLector) ?? null) : null
+  const posLector = ideaLector ? listaLector.findIndex((n) => n.id === ideaLector.id) : -1
+  const ideaVista = ideaSel ?? ideaLector
+  const propuestasVista = ideaVista ? (galaxia.propuestas?.[ideaVista.id] ?? []) : []
+  const pensandoVista = !!ramas && !!ideaVista && ramas.origen === ideaVista.id && ramas.cargando
+  // El nodo que se lee brilla en la galaxia, como en el carrusel de antes.
+  useEffect(() => {
+    if (!ideaLector) return
+    setEncendida(ideaLector.id)
+    return () => setEncendida(null)
+  }, [ideaLector?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   // En qué subcategoría (rama) está cada nota del lienzo; la clave cambia solo si cambian las ramas.
   const ramaDeNota = new Map(esc.ideas.filter((n) => n.rama).map((n) => [n.id, n.rama!]))
   const claveRamas = [...ramaDeNota].map(([n, r]) => `${n}:${r}`).join(',')
@@ -1250,10 +1267,14 @@ export function App(): React.JSX.Element {
   const parecida = otra ? { id: otra.id, tema: galaxia.temas.find((t) => t.id === otra.temas[0])?.nombre ?? null } : null
   const pasar = useCallback(
     (paso: number) => {
+      if (!ideaSel && posLector >= 0) {
+        if (listaLector.length > 1) setLeyendoCat(listaLector[(posLector + paso + listaLector.length) % listaLector.length].id)
+        return
+      }
       if (posicion < 0 || hermanas.length < 2) return
       setSel(hermanas[(posicion + paso + hermanas.length) % hermanas.length].id)
     },
-    [hermanas, posicion]
+    [hermanas, posicion, ideaSel, posLector, listaLector]
   )
 
   const elegirIdea = useCallback(
@@ -2338,12 +2359,13 @@ export function App(): React.JSX.Element {
 
       {!sintesisAbierta && (
         <Tarjeta
-          idea={ideaSel}
-          titulo={ideaSel ? galaxia.titulos?.[ideaSel.id] : undefined}
+          idea={ideaVista}
+          titulo={ideaVista ? galaxia.titulos?.[ideaVista.id] : undefined}
           temas={galaxia.temas}
           hayIdeas={galaxia.ideas.length > 0}
-          posicion={posicion}
-          total={hermanas.length}
+          posicion={ideaSel ? posicion : posLector}
+          total={ideaSel ? hermanas.length : listaLector.length}
+          enCategoria={!ideaSel && !!ideaLector}
           alPasar={pasar}
           alBorrar={borrarIdea}
           parecida={parecida}
@@ -2363,8 +2385,8 @@ export function App(): React.JSX.Element {
             enfocarRama(foco, r)
           }}
           red={{
-            hilos: ideaSel
-              ? hilosDe(galaxia, ideaSel.id).map((h) => {
+            hilos: ideaVista
+              ? hilosDe(galaxia, ideaVista.id).map((h) => {
                   const otra = galaxia.ideas.find((i) => i.id === h.otra)!
                   // Con su título corto, si es larga: entera, sin «…» (14/12).
                   return { otra: { ...otra, texto: galaxia.titulos?.[otra.id] ?? otra.texto }, motivo: h.motivo, color: galaxia.temas.find((t) => t.id === otra.temas[0])?.color ?? '#5d5d66' }
@@ -2372,19 +2394,19 @@ export function App(): React.JSX.Element {
               : [],
             usarClaude,
             ramas:
-              ideaSel && (propuestasSel.length > 0 || (ramas && ramas.origen === ideaSel.id))
-                ? { propuestas: pensandoSel ? [] : propuestasSel, cargando: pensandoSel, error: ramas && ramas.origen === ideaSel.id ? ramas.error : null }
+              ideaVista && (propuestasVista.length > 0 || (ramas && ramas.origen === ideaVista.id))
+                ? { propuestas: pensandoVista ? [] : propuestasVista, cargando: pensandoVista, error: ramas && ramas.origen === ideaVista.id ? ramas.error : null }
                 : null,
-            alOtras: () => ideaSel && void expandir(ideaSel.id, [...(ramas && ramas.origen === ideaSel.id ? ramas.vistas : []), ...propuestasSel.map((p) => p.texto)]),
+            alOtras: () => ideaVista && void expandir(ideaVista.id, [...(ramas && ramas.origen === ideaVista.id ? ramas.vistas : []), ...propuestasVista.map((p) => p.texto)]),
             alAceptar: async (p) => {
-              if (ideaSel) await aceptar(ideaSel.id, p)
+              if (ideaVista) await aceptar(ideaVista.id, p)
             },
-            alDescartar: (p) => ideaSel && void window.brain.red.descartar(ideaSel.id, p.texto),
+            alDescartar: (p) => ideaVista && void window.brain.red.descartar(ideaVista.id, p.texto),
             alAceptarTodas: async () => {
-              if (ideaSel) for (const p of [...propuestasSel]) await aceptar(ideaSel.id, p)
+              if (ideaVista) for (const p of [...propuestasVista]) await aceptar(ideaVista.id, p)
             },
             alCerrarRamas: () => {
-              if (ideaSel) void window.brain.red.descartar(ideaSel.id, null)
+              if (ideaVista) void window.brain.red.descartar(ideaVista.id, null)
               setRamas(null)
             }
           }}

@@ -96,6 +96,8 @@ interface Props {
     /** En una subcategoría: su categoría, para volver a ella (16/12). */
     padre?: { id: string; nombre: string }
   } | null
+  /** Leyendo un nodo desde la tarjeta de su categoría (18/12): arriba, la categoría y sus subcategorías. */
+  enCategoria?: boolean
   /** Volver a la categoría desde una de sus subcategorías. */
   alIrCategoria?: (id: string) => void
   /** Entrar en una subcategoría desde su chip, como al pincharla en el lienzo. */
@@ -161,7 +163,7 @@ function Adjuntos({ id, archivos, alError }: { id: string; archivos: string[]; a
   )
 }
 
-export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, alEncenderRama, enLista, grupo, alIrCategoria, alIrSubcategoria, red }: Props): React.JSX.Element | null {
+export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, alEncenderRama, enLista, grupo, alIrCategoria, alIrSubcategoria, red, enCategoria }: Props): React.JSX.Element | null {
   /** Enseñar todos los hilos, no solo los primeros. */
   const [todos, setTodos] = useState(false)
   /** El lector de la tarjeta de una categoría (16/12, él): el nodo que se lee, o la lista. */
@@ -192,7 +194,7 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
   }, [idLeyendo])
   // La subcategoría del chip brilla en la galaxia, y cambia con ‹ › (16/12: «al cambiar entre
   // subcategorías no veo que se iluminen en el lienzo»).
-  const ramaVista = !idea ? grupo?.secciones[subVista]?.id : undefined
+  const ramaVista = !idea || enCategoria ? grupo?.secciones[subVista]?.id : undefined
   useEffect(() => {
     if (!ramaVista) return
     alEncenderRama?.(ramaVista)
@@ -427,7 +429,31 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
 
   return (
     <>
-    <div className="tarjeta">
+    <div className={enCategoria ? 'tarjeta en-categoria' : 'tarjeta'}>
+      {enCategoria && grupo && (
+        <div className="desde-categoria">
+          <div className="cabeza-grupo">
+            <i style={{ background: grupo.color }} />
+            <span className="nombre">{enFrase(grupo.nombre)}</span>
+          </div>
+          {grupo.padre && (
+            <div className="subcategorias">
+              <button type="button" className="chip-sub" style={{ '--tema': grupo.color } as React.CSSProperties} title={`Volver a ${enFrase(grupo.padre.nombre)}`} onClick={() => alIrCategoria?.(grupo.padre!.id)}>
+                <i style={{ background: grupo.color }} />
+                <span className="corta">{enFrase(grupo.padre.nombre)}</span>
+              </button>
+            </div>
+          )}
+          <Subcategorias
+            subs={grupo.secciones.map((x) => ({ id: x.id, nombre: x.nombre, n: x.nodos.length }))}
+            i={subVista}
+            activa={false}
+            color={grupo.color}
+            alPulsar={(k) => alIrSubcategoria?.(grupo.secciones[k].id)}
+            alCambiar={setSubVista}
+          />
+        </div>
+      )}
       <div className="cabeza">
         <span className="fecha">
           {fechaCorta(idea.fecha)}
