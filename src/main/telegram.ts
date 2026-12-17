@@ -25,8 +25,8 @@ import { MAX_TEXTO, type EstadoTelegram } from '@shared/tipos'
 import { partirMensaje } from '@shared/telegram'
 import { recortarNota } from '@shared/voz'
 import { buscarAviso } from '@shared/avisos'
-import { leerRecordatorio } from '@shared/recordatorios'
-import { acortar, describirImagen, resumir } from './resumir'
+import { DICE_HORA, leerRecordatorio } from '@shared/recordatorios'
+import { acortar, describirImagen, resumirVoz } from './resumir'
 import { tipoImagen } from '@shared/adjuntos'
 import { audioAWav, prepararModelo, transcribir } from './voz'
 
@@ -235,16 +235,19 @@ async function procesar(): Promise<void> {
         const recordatorio = leerRecordatorio(m.texto)
         const dicho = recordatorio ?? m.texto
         let nota = recortarNota(dicho)
+        // Una cita sin decir «Recordatorio» (17/12) también lo es: lo dice Claude al resumir; sin Claude, que diga la hora.
+        let cita = !opciones.usarClaude() && DICE_HORA.test(dicho)
         if (opciones.usarClaude()) {
           try {
-            nota = await resumir(dicho, opciones.carpetaClaude)
+            ;({ nota, cita } = await resumirVoz(dicho, opciones.carpetaClaude))
           } catch (e) {
             return esperar('no se ha podido resumir el audio', e)
           }
         }
         const fecha = new Date(m.fecha)
+        const cuando = buscarAviso(dicho, fecha) ?? buscarAviso(nota, fecha)
         try {
-          opciones.guardar(nota, fecha, recordatorio === null ? undefined : { evento: buscarAviso(dicho, fecha) ?? buscarAviso(nota, fecha) })
+          opciones.guardar(nota, fecha, recordatorio !== null || (cita && cuando) ? { evento: cuando } : undefined)
         } catch (e) {
           console.error('[telegram] audio no guardado', e)
         }

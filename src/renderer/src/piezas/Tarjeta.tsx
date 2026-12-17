@@ -583,7 +583,7 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
       {cambiarAviso && !editando ? (
         <div className="linea-nota con-opciones">
           <Campana />
-          <span>{elegido === 'ninguno' || !idea.aviso ? 'Sin aviso' : `${textoAvisoCorto(idea.aviso)}${idea.avisoLuego ? ` y ${textoAvisoCorto(idea.avisoLuego)}` : ''}`}</span>
+          <span>{!idea.aviso ? 'Sin aviso' : `${textoAvisoCorto(idea.aviso)}${idea.avisoLuego ? ` y ${textoAvisoCorto(idea.avisoLuego)}` : ''}`}</span>
           <span className="opciones">
             {opcionesCita.map((o) => (
               <button

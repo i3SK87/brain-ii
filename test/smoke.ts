@@ -17,7 +17,8 @@ import { avisoDeNovedades } from '../src/shared/novedades'
 import { permisoConcedido } from '../src/main/permisos'
 import { SEGUIR_POR_DEFECTO, aAcelerador, aAtajoCuadro, aTexto, esAtajo } from '../src/shared/atajos'
 import { aWav, haySonido, limpiarTranscripcion, recortarNota, vigilarSilencio } from '../src/shared/voz'
-import { acortar, entradaImagen, juntar, promptJuntar, interpretarNota, promptAcortar, promptResumen, resumir } from '../src/main/resumir'
+import { acortar, entradaImagen, juntar, promptJuntar, interpretarNota, promptAcortar, promptResumen, resumir, resumirVoz } from '../src/main/resumir'
+import { DICE_HORA } from '../src/shared/recordatorios'
 import { mensajeNexo, partirMensaje } from '../src/shared/telegram'
 import { esNombreAdjunto, esPeligroso, nombreAdjunto, tipoImagen } from '../src/shared/adjuntos'
 import type { Galaxia, Hilo, Idea, Sintesis } from '../src/shared/tipos'
@@ -1722,6 +1723,32 @@ async function red(): Promise<void> {
     igual(conLoSuyo('**Por decidir.** ¿Una en párrafo?', { quitadas: ['x'] }), '**Por decidir.** ¿Una en párrafo?', 'un «Por decidir» en párrafo no se toca')
     cierto(promptUnir([{ id: 'a', texto: 'a' }, { id: 'b', texto: 'b' }], { decididas: [{ pregunta: '¿P?', respuesta: 'R' }], quitadas: ['¿Q?'] }).includes('Ya ha decidido esto') , 'el encargo lleva lo decidido y lo quitado')
     lanza(() => a.responder(n.id, '¿Cuánto dura la papelera?', '  '), /Falta la respuesta/)
+    rmSync(dir, { recursive: true, force: true })
+  })
+  await prueba('citas sin decir «Recordatorio»: por voz lo dice Claude al resumir; escritas, al clasificar', async () => {
+    const dice = (cita: boolean): Lanzador => async () => JSON.stringify({ is_error: false, structured_output: { nota: 'Dentista el día 30 a las 19:00.', cita } })
+    igual(await resumirVoz('tengo dentista el día 30 a las 7 de la tarde', carpeta, dice(true), 'claude.exe'), { nota: 'Dentista el día 30 a las 19:00.', cita: true })
+    igual((await resumirVoz('lo que sea', carpeta, async () => JSON.stringify({ is_error: false, structured_output: { nota: 'Algo.' } }), 'claude.exe')).cita, false, 'sin decirlo, no es cita')
+    cierto(promptResumen('x').includes('«cita»') && construirPrompt([], []).includes('«cita»'), 'la regla, al resumir y al clasificar')
+    cierto(DICE_HORA.test('partido el domingo a las 4') && DICE_HORA.test('dentista el 30, 19:00') && !DICE_HORA.test('las compras, el sábado'), 'sin Claude: que diga la hora')
+    igual(interpretar(JSON.stringify({ is_error: false, structured_output: { asignaciones: [{ id: 'a', cita: true, temas: [{ tema: 'Recordatorios', subtema: 'Deporte' }] }, { id: 'b', cita: false, temas: [{ tema: 'Compras', subtema: '' }] }], cambios: [] } })).asignaciones.map((x) => x.cita), [true, undefined])
+    // Al clasificar: una cita con fecha pasa a Recordatorios con su cita y un aviso a esa hora; sin fecha, se queda donde dijo.
+    const dir = mkdtempSync(join(tmpdir(), 'citas-'))
+    const a = new Almacen(dir)
+    const ahora = new Date()
+    const partido = a.guardar('Partido de fútbol el domingo a las 4.', ahora)
+    const idea = a.guardar('Montar un club de lectura.', ahora)
+    a.aplicar([
+      { id: partido.id, cita: true, temas: [{ tema: 'Deportes', subtema: 'Fútbol' }] },
+      { id: idea.id, cita: true, temas: [{ tema: 'Ocio', subtema: 'Lectura' }] }
+    ])
+    const g = a.galaxia()
+    const p = g.ideas.find((i) => i.id === partido.id)!
+    igual(g.temas.find((t) => t.id === p.temas[0])?.nombre, 'Recordatorios')
+    igual(g.temas.find((t) => t.id === p.temas[0])?.subtemas.find((s) => s.id === p.subtemas[p.temas[0]])?.nombre, 'Fútbol', 'con el subtema que dio Claude')
+    cierto(!!p.evento && p.aviso === p.evento && new Date(p.evento).getDay() === 0 && new Date(p.evento).getHours() === 16, `la cita, el domingo a las 16: ${p.evento}`)
+    const i = g.ideas.find((x) => x.id === idea.id)!
+    igual([g.temas.find((t) => t.id === i.temas[0])?.nombre, i.evento], ['Ocio', undefined], 'sin fecha no es recordatorio')
     rmSync(dir, { recursive: true, force: true })
   })
   await prueba('modelos: cada tarea con el suyo, en las llamadas y guardado en los ajustes', async () => {

@@ -191,6 +191,8 @@ export interface EstadoActualizacion {
 export interface Asignacion {
   id: string
   temas: { tema: string; subtema: string }[]
+  /** Es una cita (17/12): algo con día y hora que recordar. Con fecha, pasa a ser un recordatorio. */
+  cita?: boolean
 }
 
 /**

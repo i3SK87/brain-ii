@@ -6,7 +6,7 @@ const CADA_MS = 14_000
 /** Los trucos de la app que no se ven a simple vista. Los de Claude, solo con Claude. */
 const TODOS: Array<{ texto: string; claude?: boolean }> = [
   { texto: 'Empieza un nodo con «#Tema#» o «#Tema/Subtema#» para elegir su categoría.' },
-  { texto: 'Empieza con «Recordatorio» y di cuándo («mañana a las 10»): te avisará.' },
+  { texto: 'Una cita con su día («dentista el 30 a las 7») va sola a Recordatorios: te avisará.' },
   { texto: 'Un nodo con fecha («el viernes», «en 2 horas») avisa ese día.' },
   { texto: 'Clic derecho en una categoría, un nodo o un nexo para acercarte o borrarlo.' },
   { texto: 'Lo borrado pasa 24 h en la papelera, arriba a la derecha.' },

@@ -6,6 +6,16 @@
 
 export const TEMA_RECORDATORIOS = 'Recordatorios'
 
+/**
+ * Si el texto dice una hora («a las 7», «19:00», «a las 5h»). Sin Claude, una nota de voz que dice cuándo
+ * y a qué hora se toma por una cita (17/12, él: «dando un día y una hora, se sobreentiende»).
+ */
+export const DICE_HORA = /\ba\s+las?\s+\d{1,2}\b|\b\d{1,2}[:.]\d{2}\b|\b\d{1,2}\s*h\b/i
+
+/** La regla de qué es una cita, la misma al resumir una nota de voz y al clasificar (17/12). */
+export const REGLA_CITA =
+  '«cita»: true si es algo que va a pasar en un día o un momento concreto y conviene recordar (el dentista, un partido, una reunión, un cumpleaños, un vuelo), aunque no diga «recordatorio». false si es una idea, una tarea sin momento o un plan general (como «las compras, el sábado»).'
+
 /** Cuándo avisa un recordatorio: un día antes, una hora antes, los dos o ninguno. */
 export type Antes = 'dia' | 'hora' | 'ambos' | 'ninguno'
 

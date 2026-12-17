@@ -13,6 +13,7 @@ import { argumentosPara, avisarUso } from './modelos'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { delimiter, dirname, join, posix } from 'node:path'
 import type { Asignacion, Cambio, Clasificacion, Idea, Tema } from '@shared/tipos'
+import { REGLA_CITA } from '@shared/recordatorios'
 
 const LIMITE_MS = 180_000
 /** El modelo que clasifica. Haiku para empezar; si se queda corto, «sonnet» u «opus». */
@@ -27,6 +28,7 @@ export const ESQUEMA = {
         type: 'object',
         properties: {
           id: { type: 'string' },
+          cita: { type: 'boolean' },
           temas: {
             type: 'array',
             minItems: 1,
@@ -39,7 +41,7 @@ export const ESQUEMA = {
             }
           }
         },
-        required: ['id', 'temas'],
+        required: ['id', 'cita', 'temas'],
         additionalProperties: false
       }
     },
@@ -80,6 +82,7 @@ export function construirPrompt(temas: Tema[], ideas: Idea[]): string {
     '- Usa un subtema existente de ese tema siempre que encaje; si no, crea uno que pueda juntar más ideas parecidas, no uno a medida de esta idea.',
     '- El subtema no puede llamarse igual que su tema.',
     '- Si una idea trae «tema», ese tema lo ha elegido la persona: devuélvelo tal cual, solo ese, y dale un subtema dentro de él.',
+    `- ${REGLA_CITA} Una cita va al tema «Recordatorios», salvo si la idea trae «tema».`,
     '- Devuelve todas las ideas nuevas, con su id tal cual.',
     '',
     'Antes de asignar, repasa los temas existentes por parejas, para que la galaxia no acabe con temas repetidos. Lo que haya que arreglar va en «cambios»:',
@@ -125,6 +128,7 @@ export function interpretar(salida: string): Clasificacion {
     .filter((a): a is Asignacion => !!a && typeof a.id === 'string' && Array.isArray(a.temas))
     .map((a) => ({
       id: a.id,
+      ...((a as { cita?: unknown }).cita === true ? { cita: true } : {}),
       temas: (a.temas as unknown[])
         .map((t) => (typeof t === 'string' ? { tema: t, subtema: '' } : (t as { tema?: unknown; subtema?: unknown })))
         .filter((t) => typeof t?.tema === 'string')

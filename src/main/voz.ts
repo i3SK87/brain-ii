@@ -19,10 +19,10 @@ import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MUESTREO, aWav, limpiarTranscripcion, recortarNota, type EstadoVoz } from '@shared/voz'
 import { buscarAviso, textoAviso } from '@shared/avisos'
-import { leerRecordatorio, opcionesAviso, type Antes } from '@shared/recordatorios'
+import { DICE_HORA, leerRecordatorio, opcionesAviso, type Antes } from '@shared/recordatorios'
 import type { Idea } from '@shared/tipos'
 import { AtajoGlobal } from './atajo'
-import { resumir } from './resumir'
+import { resumirVoz } from './resumir'
 
 /** El modelo de Whisper: large-v3-turbo comprimido, el mejor en español por lo que pesa. */
 export const MODELO_VOZ = {
@@ -299,23 +299,28 @@ export async function recibirAudio(_audio: Uint8Array, wav: Uint8Array, _duracio
     poner({ fase: 'transcribiendo' })
     const texto = await transcribir(wav, modelo)
     if (!texto) throw new Error('No se ha oído nada.')
-    // «Recordatorio, …»: se guarda lo de detrás y se pregunta cuándo avisar.
+    // «Recordatorio, …»: se guarda lo de detrás y se pregunta cuándo avisar. Sin decirlo (17/12): si es una
+    // cita («tengo dentista el 30 a las 7»), también; lo dice Claude al resumir o, sin Claude, que diga la hora.
     const recordatorio = leerRecordatorio(texto)
     const dicho = recordatorio ?? texto
     let nota = recortarNota(dicho)
+    let cita = !usarClaude() && DICE_HORA.test(dicho)
     if (usarClaude()) {
       poner({ fase: 'resumiendo' })
-      nota = await resumir(dicho, carpetaClaude).catch((e: unknown) => {
+      const r = await resumirVoz(dicho, carpetaClaude).catch((e: unknown) => {
         console.error('[resumir]', e)
-        return nota
+        return { nota, cita: DICE_HORA.test(dicho) }
       })
+      nota = r.nota
+      cita = r.cita
     }
-    if (recordatorio === null) {
+    // La fecha, mejor de lo dicho tal cual que del resumen.
+    const cuando = recordatorio !== null || cita ? (buscarAviso(dicho) ?? buscarAviso(nota)) : null
+    if (recordatorio === null && !cuando) {
       guardar(nota)
       return poner({ fase: 'hecha', nota })
     }
-    // La fecha, mejor de lo dicho tal cual que del resumen.
-    const evento = buscarAviso(recordatorio) ?? buscarAviso(nota)
+    const evento = cuando
     const idea = guardar(nota, { evento })
     if (evento && opcionesAviso(evento).length > 0) poner({ fase: 'avisar', id: idea.id, nota, evento: evento.toISOString() })
     else poner({ fase: 'hecha', nota: evento ? `En Recordatorios: es en menos de una hora, sin aviso. ${nota}` : `En Recordatorios: ${nota}` })
