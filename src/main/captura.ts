@@ -83,6 +83,20 @@ export function fijarPrincipal(fn: () => BrowserWindow | null): void {
 }
 
 /**
+ * Con la galaxia abierta, el centro de algo de `alto` píxeles puesto como el cuadro: bajo la calavera,
+ * sin tapar Clasificar. Con ella minimizada o en la bandeja, null (18/12: la ventanita de voz, igual).
+ */
+export function centroBajoCalavera(alto: number): { x: number; y: number } | null {
+  const g = principal()
+  if (!g || g.isDestroyed() || !g.isVisible() || g.isMinimized()) return null
+  const c = g.getContentBounds()
+  const k = Math.min(c.width / LIENZO.ancho, c.height / LIENZO.alto)
+  const pie = (c.height - LIENZO.alto * k) / 2 + LIENZO.pieCalavera * k
+  const arriba = Math.min(pie + HUECO, c.height - ZONA_CLASIFICAR - HUECO - alto)
+  return { x: c.x + c.width / 2, y: c.y + Math.max(HUECO, arriba) + alto / 2 }
+}
+
+/**
  * Con la galaxia abierta, el cuadro sale centrado bajo la calavera; con ella
  * minimizada o en la bandeja, en el centro de la pantalla donde está el ratón.
  */

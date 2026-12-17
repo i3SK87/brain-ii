@@ -838,3 +838,9 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .cuadro .pie kbd { padding: 1px 5px; font-size: 10px; }
 .cuadro .pie .guardada { margin-right: 0; }
 .cuadro .error-captura { padding: 6px 16px 0 24px; font: 400 11px var(--mono); color: var(--aviso); }
+/* La ventanita de voz, un poco más grande y con las ondas (18/12). */
+.pildora { max-width: 564px; min-height: 56px; padding: 0 10px 0 20px; gap: 12px; border-radius: 28px; font-size: 13px; }
+.pildora.grabando { width: 564px; }
+.pildora .ondas { flex: 1; min-width: 0; height: 30px; }
+.pildora .rojo { width: 10px; height: 10px; }
+.pildora .parar { height: 32px; border-radius: 16px; }

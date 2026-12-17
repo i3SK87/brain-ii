@@ -12,6 +12,7 @@
  * se baja la primera vez que se graba, mientras se habla.
  */
 import { app, BrowserWindow, net, screen } from 'electron'
+import { centroBajoCalavera } from './captura'
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -37,13 +38,13 @@ export const MODELO_VOZ = {
  * para la sombra (lo transparente también tapa los clics). Más alta solo con
  * la nota guardada o un error, que ocupan hasta tres líneas.
  */
-const ANCHO = 460
-const ALTO = 62
-const ALTO_LARGO = 104
+const ANCHO = 580
+const ALTO = 76
+const ALTO_LARGO = 112
 /** Lo que se queda «Nota guardada» a la vista antes de irse, y un error. */
 const DURA_HECHA = 4000
 const DURA_ERROR = 9000
-const ALTO_AVISAR = 116
+const ALTO_AVISAR = 124
 
 let ventana: BrowserWindow | null = null
 let estado: EstadoVoz = { fase: 'quieta' }
@@ -135,11 +136,14 @@ export function crearVoz(cargar: (v: BrowserWindow, pagina: 'grabacion') => void
   cargar(ventana, 'grabacion')
 }
 
-/** En el centro de la pantalla del ratón, sin quitar el foco a lo que se esté usando. */
+/**
+ * Con la app abierta, dentro de ella, bajo la calavera, como el cuadro de apuntar (18/12, él); si no, en el
+ * centro de la pantalla del ratón. Sin quitar el foco a lo que se esté usando.
+ */
 function mostrarVentana(): void {
   if (!ventana) return
   const p = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
-  centro = { x: p.x + p.width / 2, y: p.y + p.height / 2 }
+  centro = centroBajoCalavera(ALTO) ?? { x: p.x + p.width / 2, y: p.y + p.height / 2 }
   const sitio = { x: Math.round(centro.x - ANCHO / 2), y: Math.round(centro.y - ALTO / 2), width: ANCHO, height: ALTO }
   ventana.setBounds(sitio)
   ventana.showInactive()

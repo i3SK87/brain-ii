@@ -15,6 +15,65 @@ interface EnCurso {
   oido: { ctx: AudioContext; reloj: ReturnType<typeof setInterval> }
 }
 
+/** El analizador de la grabación en curso: de él beben las ondas (18/12). */
+let analizadorEnCurso: AnalyserNode | null = null
+
+/** Las barras de la voz (18/12, él: «esas típicas líneas que se ven si estoy hablando alto o bajo»). */
+const BARRAS = 44
+export function Ondas(): React.JSX.Element {
+  const lienzo = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const c = lienzo.current
+    if (!c) return
+    const dpr = window.devicePixelRatio || 1
+    const ancho = c.clientWidth
+    const alto = c.clientHeight
+    c.width = ancho * dpr
+    c.height = alto * dpr
+    const g = c.getContext('2d')!
+    g.scale(dpr, dpr)
+    const niveles = new Array<number>(BARRAS).fill(0)
+    let datos = new Float32Array(1024)
+    let ultimo = 0
+    let marco = 0
+    const pintar = (t: number): void => {
+      marco = requestAnimationFrame(pintar)
+      const a = analizadorEnCurso
+      // Una barra nueva cada 60 ms, de derecha a izquierda.
+      if (t - ultimo >= 60) {
+        ultimo = t
+        let nivel = 0
+        if (a) {
+          if (datos.length !== a.fftSize) datos = new Float32Array(a.fftSize)
+          a.getFloatTimeDomainData(datos)
+          let suma = 0
+          for (const v of datos) suma += v * v
+          const db = 20 * Math.log10(Math.sqrt(suma / datos.length) || 1e-6)
+          nivel = Math.max(0, Math.min(1, (db + 58) / 46))
+        }
+        niveles.shift()
+        niveles.push(nivel)
+      }
+      g.clearRect(0, 0, ancho, alto)
+      const paso = ancho / BARRAS
+      const grueso = Math.max(2, paso * 0.5)
+      niveles.forEach((n, i) => {
+        const h = Math.max(2, n * (alto - 2))
+        const x = i * paso + (paso - grueso) / 2
+        // Lo más reciente, más vivo; lo de atrás se apaga.
+        g.globalAlpha = 0.35 + 0.65 * (i / (BARRAS - 1))
+        g.fillStyle = n > 0.05 ? '#f0716b' : '#4a4a52'
+        g.beginPath()
+        g.roundRect(x, (alto - h) / 2, grueso, h, grueso / 2)
+        g.fill()
+      })
+    }
+    marco = requestAnimationFrame(pintar)
+    return () => cancelAnimationFrame(marco)
+  }, [])
+  return <canvas ref={lienzo} className="ondas" aria-hidden="true" />
+}
+
 /**
  * Escucha el volumen del micrófono cada 100 ms: tras hablar y quedarse
  * callado unos segundos (o sin oír nada en los primeros ocho), para la grabación como el botón Parar.
@@ -24,6 +83,7 @@ function escucharSilencio(pista: MediaStream, alCallar: () => void): EnCurso['oi
   const analizador = ctx.createAnalyser()
   analizador.fftSize = 2048
   ctx.createMediaStreamSource(pista).connect(analizador)
+  analizadorEnCurso = analizador
   const datos = new Float32Array(analizador.fftSize)
   const vigilar = vigilarSilencio()
   let parado = false
@@ -85,6 +145,7 @@ export function Grabacion(): React.JSX.Element | null {
       }
       grabacion.current = null
       clearInterval(g.oido.reloj)
+      analizadorEnCurso = null
       void g.oido.ctx.close()
       g.grabadora.stop()
       await g.acabado
@@ -151,8 +212,8 @@ export function Grabacion(): React.JSX.Element | null {
       {estado.fase === 'grabando' && (
         <>
           <span className="rojo" aria-hidden="true" />
-          <span className="que">Grabando</span>
           <span className="tiempo">{minutos(ahora - estado.desde)}</span>
+          <Ondas />
           {descarga !== null && <span className="descarga" title="El modelo de voz se baja solo la primera vez">· modelo {descarga} %</span>}
           <button type="button" className="parar" onClick={() => void window.brain.voz.alternar()}>
             Parar {atajo && <kbd>{atajo}</kbd>}
