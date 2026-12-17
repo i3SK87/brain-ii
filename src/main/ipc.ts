@@ -896,6 +896,7 @@ export function registrarIpc(
       .map((id) => g.ideas.find((i) => i.id === id))
       .filter((i): i is Idea => !!i && !!i.texto.trim())
       .map((i) => ({
+        id: i.id,
         texto: i.texto,
         tema: g.temas.find((t) => t.id === i.temas[0])?.nombre,
         hilos: (g.hilos ?? [])

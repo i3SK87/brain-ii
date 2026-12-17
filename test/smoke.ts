@@ -39,6 +39,7 @@ import { PRIMER_ENCARGO, abrirClaude, archivosDelProyecto, argumentosTerminal, c
 import { rematar, sintesisAArchivo, sintesisDeArchivo, soloCorrige } from '../src/main/almacen'
 import { sucesos, tandas } from '../src/shared/historial'
 import { conLoSuyo, mismaPregunta, puntosDe } from '../src/shared/apartados'
+import { leerHechas } from '../src/shared/hitos'
 import { avanceDelOrden, conOrden, cuentaHitos, hitosAMarkdown, hitosAlDia, hitosDelPlan, hitosEnOrden, leerHitos, puntosDelOrden } from '../src/shared/hitos'
 import { corregir, interpretarCorregir, promptCorregir } from '../src/main/red'
 import { cambiosPendientes, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
@@ -1678,6 +1679,22 @@ async function red(): Promise<void> {
     writeFileSync(join(otro, 'brain-ii', 'hitos.md'), '- [x] Mío')
     prepararProyecto(otro, archivos, false)
     igual(readFileSync(join(otro, 'brain-ii', 'hitos.md'), 'utf8'), '- [x] Mío', 'al abrir, hitos.md no se pisa')
+    cierto(existsSync(join(otro, 'brain-ii', 'hechas.md')) && archivos.claude.includes('brain-ii/hechas.md'), 'hechas.md y su regla')
+    cierto(archivosDelProyecto('X', plan, [{ id: '20261217-110120-29ae', texto: 'Hitos', hilos: [] }]).notas.includes('`20261217-110120-29ae`'), 'notas.md lleva el id de cada nota')
+    // Las notas que Claude Code deja hechas: BRAIN II las marca una vez; desmarcadas a mano, se quedan así.
+    igual(leerHechas('# Notas\n- 20261217-110120-29ae — Hitos\n- 20261217-110120-29ae otra vez\n20261216-090324-017e'), ['20261217-110120-29ae', '20261216-090324-017e'])
+    const d = new Almacen(join(dir, 'datos4'))
+    const [h1, h2] = ['Uno', 'Dos'].map((t) => d.guardar(t))
+    const nx = d.crearSintesis('Nexo', plan, [h1.id, h2.id])
+    d.ponerProyecto(nx.id, otro)
+    writeFileSync(join(otro, 'brain-ii', 'hechas.md'), `- ${h1.id} — Uno\n- 20990101-000000-zzzz — no existe\n`)
+    igual(d.sincronizarHitos(), true)
+    igual([d.galaxia().ideas.find((i) => i.id === h1.id)?.hecha, d.galaxia().ideas.find((i) => i.id === h2.id)?.hecha], [true, undefined], 'la apuntada, hecha; un id que no existe no rompe nada')
+    d.marcarHecha(h1.id, false)
+    writeFileSync(join(otro, 'brain-ii', 'hechas.md'), `- ${h1.id} — Uno\n- ${h2.id} — Dos\n`)
+    d.sincronizarHitos()
+    const vistas = new Almacen(join(dir, 'datos4')).galaxia().ideas
+    igual([vistas.find((i) => i.id === h1.id)?.hecha, vistas.find((i) => i.id === h2.id)?.hecha], [undefined, true], 'la desmarcada a mano se queda desmarcada; la nueva, hecha')
     // Fijar el «Orden» a mano: se queda al rehacerlo Claude, va y vuelve en el archivo, y no con el desarrollo concluido.
     const b = new Almacen(join(dir, 'datos2'))
     const [p, q] = ['Uno', 'Dos'].map((t) => b.guardar(t))

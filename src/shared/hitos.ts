@@ -172,3 +172,26 @@ export function avanceDelOrden(texto: string, hitos: Hito[] | undefined): { hech
   const marcas = hitosEnOrden(puntos, hitos)
   return { hechos: marcas.filter((m) => m && (m.estado === 'hecho' || m.estado === 'descartado')).length, total: puntos.length }
 }
+
+/**
+ * Las notas ya programadas (17/12, él: «lo que se hace en la terminal tiene que volver al mapa»): Claude
+ * Code apunta en `brain-ii/hechas.md` el id de cada nota que deja hecha, y BRAIN II la marca como hecha.
+ */
+export const ARCHIVO_HECHAS = 'hechas.md'
+
+/** Los ids de notas que hay en el archivo, sin repetir (cualquier línea que lleve uno). */
+export function leerHechas(md: string): string[] {
+  return [...new Set([...md.matchAll(/\b(\d{8}-\d{6}-[0-9a-z]{4})\b/g)].map((m) => m[1]))]
+}
+
+/** El `hechas.md` de un proyecto nuevo, vacío y con cómo se usa. */
+export function hechasAMarkdown(titulo: string): string {
+  return [
+    `# Notas hechas de «${titulo}»`,
+    '',
+    'Claude Code: cuando programes algo que sale de una nota de BRAIN II, apunta aquí su id (el que lleva',
+    'en `notas.md`), una por línea: «- 20261217-110120-29ae — Hitos del desarrollo». BRAIN II la marca',
+    'como hecha. No borres líneas: si él la desmarca en BRAIN II, se queda desmarcada.',
+    ''
+  ].join('\n')
+}

@@ -42,7 +42,7 @@ import { HORAS_PAPELERA, MAX_TEXTO, type Asignacion, type Cambio, type EnlaceUni
 import { MIN_GRUPO, grupos, mismoHilo, objetivoDe, ramasParaNexo, type RamaParaNexo } from '@shared/red'
 import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@shared/temas'
 import { buscarAviso } from '@shared/avisos'
-import { ARCHIVO_HITOS, conOrden, hitosAlDia, leerHitos, puntosDelOrden, type EstadoHito, type Hito } from '@shared/hitos'
+import { ARCHIVO_HECHAS, ARCHIVO_HITOS, conOrden, hitosAlDia, leerHechas, leerHitos, puntosDelOrden, type EstadoHito, type Hito } from '@shared/hitos'
 import { CARPETA_BRAIN } from './desarrollar'
 import { conApartado, conLoSuyo, mismaPregunta, puntosDe } from '@shared/apartados'
 import { ANTES_POR_DEFECTO, TEMA_RECORDATORIOS, avisosPara, cuandoEs, leerRecordatorio, textoAlDia, type Antes } from '@shared/recordatorios'
@@ -305,6 +305,9 @@ export class Almacen {
   private ramasVistas: Record<string, string> = {}
   /** El `hitos.md` de cada desarrollo tal como se leyó la última vez (ruta y fecha del archivo). */
   private hitosLeidos = new Map<string, string>()
+  /** Las notas que ya se marcaron como hechas desde un `hechas.md` (17/12): una vez, aunque luego se desmarquen. */
+  private hechasAplicadas = new Set<string>()
+  private readonly rutaHechasAplicadas: string
   private readonly rutaRamasVistas: string
   private readonly rutaPropuestas: string
   private readonly rutaDescartadas: string
@@ -341,6 +344,7 @@ export class Almacen {
     this.rutaTitulos = join(raiz, 'titulos.json')
     this.rutaCorregidas = join(raiz, 'corregidas.json')
     this.rutaRamasVistas = join(raiz, 'nexos-por-subcategoria.json')
+    this.rutaHechasAplicadas = join(raiz, 'hechas-desde-proyectos.json')
     this.carpetaPapelera = join(raiz, 'papelera')
     this.rutaPapelera = join(raiz, 'papelera.json')
     mkdirSync(this.carpeta, { recursive: true })
@@ -439,6 +443,7 @@ export class Almacen {
     this.titulos.clear()
     for (const [id, t] of Object.entries(leerJson<Record<string, { titulo?: unknown; de?: unknown }>>(this.rutaTitulos, {})))
       if (this.ideas.has(id) && typeof t?.titulo === 'string' && t.titulo && typeof t.de === 'string') this.titulos.set(id, { titulo: t.titulo, de: t.de })
+    this.hechasAplicadas = new Set(leerJson<unknown[]>(this.rutaHechasAplicadas, []).filter((x): x is string => typeof x === 'string'))
     this.ramasVistas = Object.fromEntries(Object.entries(leerJson<Record<string, unknown>>(this.rutaRamasVistas, {})).filter((e): e is [string, string] => typeof e[1] === 'string'))
     this.corregidas.clear()
     // Con reglas nuevas en el corrector, todas se repasan otra vez (una vez).
@@ -903,6 +908,7 @@ export class Almacen {
     let cambia = false
     for (const s of [...this.sintesis.values()]) {
       if (!s.proyecto) continue
+      if (this.sincronizarHechas(s.id, join(s.proyecto.carpeta, CARPETA_BRAIN, ARCHIVO_HECHAS))) cambia = true
       const ruta = join(s.proyecto.carpeta, CARPETA_BRAIN, ARCHIVO_HITOS)
       let md: string
       try {
@@ -921,6 +927,33 @@ export class Almacen {
       cambia = true
     }
     return cambia
+  }
+
+  /**
+   * Las notas que Claude Code apuntó como programadas en el `hechas.md` de un proyecto (17/12): se marcan
+   * como hechas una sola vez; si luego se desmarcan a mano, se quedan así. Devuelve si ha marcado alguna.
+   */
+  private sincronizarHechas(nexo: string, ruta: string): boolean {
+    let md: string
+    try {
+      const marca = `${ruta}|${statSync(ruta).mtimeMs}`
+      if (this.hitosLeidos.get(`hechas:${nexo}`) === marca) return false
+      md = readFileSync(ruta, 'utf8')
+      this.hitosLeidos.set(`hechas:${nexo}`, marca)
+    } catch {
+      return false
+    }
+    let n = 0
+    for (const id of leerHechas(md)) {
+      if (this.hechasAplicadas.has(id) || !this.ideas.has(id)) continue
+      this.hechasAplicadas.add(id)
+      if (!this.ideas.get(id)!.hecha) {
+        this.marcarHecha(id, true)
+        n++
+      }
+    }
+    escribir(this.rutaHechasAplicadas, JSON.stringify([...this.hechasAplicadas], null, 2) + '\n')
+    return n > 0
   }
 
   /** Su carpeta ya no está: vuelve a poder desarrollarse. */
