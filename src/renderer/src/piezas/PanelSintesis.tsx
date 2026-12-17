@@ -672,20 +672,25 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
       <div className="pie">
         {editando ? (
           <>
-            <button type="button" className="enlace" onClick={() => setEditando(false)}>
+            <button type="button" className="accion" onClick={() => setEditando(false)}>
               Cancelar
             </button>
-            <button type="button" className="enlace" onClick={() => void guardar()}>
+            <button type="button" className="accion principal" onClick={() => void guardar()}>
+              <Icono que="copiado" tam={13} />
               Guardar
             </button>
           </>
         ) : (
           <>
+            <button type="button" className={confirmar ? 'accion icono peligro aparte confirmar' : 'accion icono peligro aparte'} title={confirmar ? 'Pulsa otra vez para borrarlo' : 'Borrar'} aria-label={confirmar ? '¿Seguro? Pulsa otra vez para borrar' : 'Borrar'} onClick={() => void borrar()}>
+              {confirmar && <span>¿Seguro?</span>}
+              <Icono que="borrar" />
+            </button>
             {/* Absorber sus nodos en el hexágono o soltarlos en el lienzo (16/12): lo elige él, nexo a nexo. */}
             {!sintesis.uniones && (
               <button
                 type="button"
-                className="enlace icono"
+                className="accion icono"
                 title={sintesis.plegada ? 'Soltar sus nodos en el lienzo' : 'Absorber sus nodos en el hexágono'}
                 aria-label={sintesis.plegada ? 'Soltar sus nodos' : 'Absorber sus nodos'}
                 onClick={() => void hacer(() => window.brain.red.plegarNexo(sintesis.id, !sintesis.plegada))}
@@ -693,18 +698,14 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
                 <Icono que={sintesis.plegada ? 'desplegar' : 'plegar'} />
               </button>
             )}
-            <button type="button" className={confirmar ? 'enlace icono peligro' : 'enlace icono'} title={confirmar ? 'Pulsa otra vez para borrarlo' : 'Borrar'} aria-label={confirmar ? '¿Seguro? Pulsa otra vez para borrar' : 'Borrar'} onClick={() => void borrar()}>
-              {confirmar && <span>¿Seguro?</span>}
-              <Icono que="borrar" />
+            <button type="button" className="accion icono" title={copiada ? 'Copiado' : 'Copiar'} aria-label={copiada ? 'Copiado' : 'Copiar'} onClick={() => void copiar()}>
+              <Icono que={copiada ? 'copiado' : 'copiar'} />
             </button>
             {usarClaude && (
-              <button type="button" className="enlace icono" disabled={rehaciendo} title={rehaciendo ? 'Rehaciendo…' : 'Rehacer'} aria-label={rehaciendo ? 'Rehaciendo…' : 'Rehacer'} onClick={() => void rehacer()}>
+              <button type="button" className="accion icono" disabled={rehaciendo} title={rehaciendo ? 'Rehaciendo…' : 'Rehacer'} aria-label={rehaciendo ? 'Rehaciendo…' : 'Rehacer'} onClick={() => void rehacer()}>
                 <Icono que="rehacer" />
               </button>
             )}
-            <button type="button" className="enlace icono" title={copiada ? 'Copiado' : 'Copiar'} aria-label={copiada ? 'Copiado' : 'Copiar'} onClick={() => void copiar()}>
-              <Icono que={copiada ? 'copiado' : 'copiar'} />
-            </button>
           </>
         )}
       </div>

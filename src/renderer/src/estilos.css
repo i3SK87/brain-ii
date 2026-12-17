@@ -800,3 +800,8 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta .pie, .tarjeta .propone-acciones { gap: 6px; margin: 2px 0 0; flex-wrap: wrap; }
 .clasificar .actividad.sale { animation: actividad-sale .32s ease forwards; }
 @keyframes actividad-sale { to { opacity: 0; transform: translateY(4px); } }
+/* El orden (17/12): lo que borra o descarta, aparte a la izquierda; la acción principal, a la derecha del todo. */
+.accion.aparte { margin-right: auto; }
+.accion.icono { width: 30px; padding: 0; justify-content: center; }
+.accion.icono.confirmar { width: auto; padding: 0 10px; color: var(--aviso); border-color: rgba(240, 164, 135, .55); }
+.sintesis .pie { gap: 6px; margin: 4px 0 0; }

@@ -715,13 +715,9 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
           </>
         ) : (
           <>
-            <button type="button" className="accion peligro" title="A la papelera (24 h)" onClick={() => void borrar()}>
+            <button type="button" className="accion peligro aparte" title="A la papelera (24 h)" onClick={() => void borrar()}>
               <Icono que="borrar" tam={13} />
               Borrar
-            </button>
-            <button type="button" className={idea.hecha ? 'accion hecho activo' : 'accion hecho'} aria-pressed={!!idea.hecha} onClick={() => void marcarHecha()}>
-              <Icono que={idea.hecha ? 'deshacer' : 'copiado'} tam={13} />
-              {idea.hecha ? 'Sin hacer' : 'Hecho'}
             </button>
             {idea.texto && (
               <button
@@ -736,6 +732,10 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
                 Editar
               </button>
             )}
+            <button type="button" className={idea.hecha ? 'accion hecho activo' : 'accion hecho'} aria-pressed={!!idea.hecha} onClick={() => void marcarHecha()}>
+              <Icono que={idea.hecha ? 'deshacer' : 'copiado'} tam={13} />
+              {idea.hecha ? 'Sin hacer' : 'Hecho'}
+            </button>
           </>
         )}
       </div>
@@ -764,6 +764,9 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
                   {p.texto}
                   <span className="m">{p.motivo}</span>
                 </span>
+                <button type="button" className="no" disabled={aceptando} title="Descartarla" aria-label={`Descartar: ${p.texto}`} onClick={() => red.alDescartar(p)}>
+                  ×
+                </button>
                 <button
                   type="button"
                   className="si"
@@ -778,15 +781,16 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
                 >
                   ✓
                 </button>
-                <button type="button" className="no" disabled={aceptando} title="Descartarla" aria-label={`Descartar: ${p.texto}`} onClick={() => red.alDescartar(p)}>
-                  ×
-                </button>
               </div>
             ))}
           </div>
           {/* Las acciones de las ideas, en su caja (15/12): el pie se queda con Borrar, Hecha y Editar. */}
           <div className="propone-acciones">
-            {red.usarClaude && (
+            <button type="button" className="accion aparte" disabled={red.ramas.cargando || aceptando} onClick={red.alCerrarRamas}>
+              <Icono que="cerrar" tam={13} />
+              Descartarlas
+            </button>
+                      {red.usarClaude && (
               <button type="button" className="accion" disabled={red.ramas.cargando || aceptando} onClick={red.alOtras}>
                 <Icono que="ideas" tam={13} />
                 Otras ideas
@@ -805,11 +809,7 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
               <Icono que="todas" tam={13} />
               Aceptar todas
             </button>
-            <button type="button" className="accion" disabled={red.ramas.cargando || aceptando} onClick={red.alCerrarRamas}>
-              <Icono que="cerrar" tam={13} />
-              Descartarlas
-            </button>
-          </div>
+</div>
         </div>
       )}
     </>
