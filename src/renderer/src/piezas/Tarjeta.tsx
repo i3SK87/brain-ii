@@ -104,7 +104,7 @@ interface Props {
   alIrSubcategoria?: (id: string) => void
   /** La red: sus hilos y lo que propone Claude al expandirla. */
   red: {
-    hilos: Array<{ otra: Idea; motivo: string; color: string }>
+    hilos: Array<{ otra: Idea; motivo: string; color: string; enNexo?: string }>
     usarClaude: boolean
     /** Lo propuesto al expandir esta nota, si se ha pedido. */
     ramas: { propuestas: Propuesta[]; cargando: boolean; error: string | null } | null
@@ -818,6 +818,7 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
               <button type="button" className="ir" title="Abrir ese nodo" onClick={() => alVer(h.otra.id)} onMouseEnter={() => alEncender?.(h.otra.id)} onMouseLeave={() => alEncender?.(null)} onFocus={() => alEncender?.(h.otra.id)} onBlur={() => alEncender?.(null)}>
                 <span className="t">{h.otra.texto || 'Nodo de voz'}</span>
                 {h.motivo && <span className="m">{h.motivo}</span>}
+                {h.enNexo && <span className="en-nexo">⬢ dentro de «{h.enNexo}»</span>}
               </button>
               <button
                 type="button"

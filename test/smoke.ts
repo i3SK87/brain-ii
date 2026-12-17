@@ -1012,9 +1012,11 @@ async function main(): Promise<void> {
       const v = sinHechas(g)
       igual(v.ideas.map((i) => i.id), ['a'])
       igual(v.temas.map((t) => [t.id, t.subtemas.map((s) => s.id)]), [['casa', ['luz']]])
-      // Las de un nexo plegado se quedan, para que el nexo siga en su categoría (18/12).
+      // Las de un nexo se quedan, plegado o no, para que el nexo siga en su categoría (18/12).
       const conNexo = sinHechas({ ...g, sintesis: [{ id: 'n', titulo: 'Viaje hecho', texto: '', fecha: '2026-12-02T10:00:00.000Z', de: ['b', 'c'], plegada: true }] })
       igual(conNexo.ideas.map((i) => i.id), ['a', 'b', 'c'])
+      const desplegado = sinHechas({ ...g, sintesis: [{ id: 'n', titulo: 'Viaje hecho', texto: '', fecha: '2026-12-02T10:00:00.000Z', de: ['b', 'c'] }] })
+      igual(desplegado.ideas.map((i) => i.id), ['a', 'b', 'c'])
     })
     await prueba('los enlaces se separan del texto, sin el punto de la frase', () => {
       igual(trozosConEnlaces('Mira https://ejemplo.com/a?b=1. Y www.otro.es, vale'), [

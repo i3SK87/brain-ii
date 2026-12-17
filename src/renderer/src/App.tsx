@@ -640,7 +640,7 @@ export function App(): React.JSX.Element {
     // Con una síntesis abierta, casi apagados: manda la síntesis (14/12, pedido por él).
     // Con una nota abierta, igual: solo destacan las suyas (15/12, él: «pinchar en cualquier nodo»).
     const op = activo ? 0.75 : sel || abierta ? 0.04 : 0.24 * Math.min(a.o, b.o)
-    return [{ clave, d, activo, op, a: h.a, b: h.b }]
+    return [{ clave, d, activo, op, a: h.a, b: h.b, ca: a.clave, cb: b.clave }]
   })
   // Lo que no debe tapar una síntesis: las notas y los
   // nombres de los temas (16 px por encima de su centro; 8 px por letra, más o menos).
@@ -1549,7 +1549,10 @@ export function App(): React.JSX.Element {
           entreNexos &&
           hilosPintados.map((h) => {
             // Con el ratón en uno de «Unido a», su hilo con el nodo de la tarjeta se enciende (18/12, él).
-            const luz = !!encendida && !!ideaVista && ((h.a === encendida && h.b === ideaVista.id) || (h.b === encendida && h.a === ideaVista.id))
+            // Por sus puntas: la de una nota plegada es su hexágono, que lleva una sola línea por pareja.
+            const ce = encendida ? punta(encendida)?.clave : undefined
+            const cv = ideaVista ? punta(ideaVista.id)?.clave : undefined
+            const luz = !!ce && !!cv && ((h.ca === ce && h.cb === cv) || (h.cb === ce && h.ca === cv))
             return (
               <path
                 key={h.clave}
@@ -2394,7 +2397,10 @@ export function App(): React.JSX.Element {
               ? hilosDe(galaxia, ideaVista.id).map((h) => {
                   const otra = galaxia.ideas.find((i) => i.id === h.otra)!
                   // Con su título corto, si es larga: entera, sin «…» (14/12).
-                  return { otra: { ...otra, texto: galaxia.titulos?.[otra.id] ?? otra.texto }, motivo: h.motivo, color: galaxia.temas.find((t) => t.id === otra.temas[0])?.color ?? '#5d5d66' }
+                  // Si está plegada en un nexo, se dice en cuál: su línea va a ese hexágono (18/12).
+                  const suNexo = nexoDeNota.get(otra.id)
+                  const enNexo = suNexo ? galaxia.sintesis?.find((s) => s.id === suNexo)?.titulo : undefined
+                  return { otra: { ...otra, texto: galaxia.titulos?.[otra.id] ?? otra.texto }, motivo: h.motivo, color: galaxia.temas.find((t) => t.id === otra.temas[0])?.color ?? '#5d5d66', ...(enNexo ? { enNexo } : {}) }
                 })
               : [],
             usarClaude,
