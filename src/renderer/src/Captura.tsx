@@ -6,7 +6,7 @@ import { normalizar } from '@shared/galaxia'
 import { Contador } from './piezas/Contador'
 import { Campana } from './piezas/Iconos'
 import { buscarAviso, textoAvisoCorto } from '@shared/avisos'
-import { leerRecordatorio, opcionesAviso, type Antes } from '@shared/recordatorios'
+import { ANTES_POR_DEFECTO, leerRecordatorio, opcionesAviso, type Antes } from '@shared/recordatorios'
 
 /** Las sugerencias que caben a la vez bajo la etiqueta. */
 const VISIBLES = 3
@@ -29,7 +29,7 @@ const comparable = (s: string): string => normalizar(s).replace(/\s*\/\s*/g, '/'
 export function Captura(): React.JSX.Element {
   const [texto, setTexto] = useState('')
   /** Si es un recordatorio: cuándo avisa (sin elegir, no avisa). */
-  const [antes, setAntes] = useState<Antes | null>(null)
+  const [antes, setAntes] = useState<Antes | null>(ANTES_POR_DEFECTO)
   const [cursor, setCursor] = useState(0)
   const [pendientes, setPendientes] = useState(0)
   const [temas, setTemas] = useState<Tema[]>([])
@@ -161,7 +161,7 @@ export function Captura(): React.JSX.Element {
     try {
       await window.brain.ideas.guardar(texto, elegido ?? 'ninguno')
       setTexto('')
-      setAntes(null)
+      setAntes(ANTES_POR_DEFECTO)
       setCursor(0)
       setError(null)
       setSinLista(false)
@@ -303,7 +303,7 @@ export function Captura(): React.JSX.Element {
                   className={o.clave === elegido ? 'opcion elegida' : 'opcion'}
                   // Sin quitar el foco al cuadro de texto.
                   onMouseDown={(e) => e.preventDefault()}
-                  // Pulsar la elegida la quita: sin elegir, no avisa.
+                  // Pulsar la elegida la quita: así, sin aviso. Sin tocar nada, una hora antes.
                   onClick={() => setAntes(o.clave === elegido ? null : o.clave)}
                 >
                   {o.texto}

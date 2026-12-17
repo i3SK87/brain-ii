@@ -929,9 +929,10 @@ async function main(): Promise<void> {
       igual([idea.evento, idea.aviso, idea.avisoLuego], [jueves.toISOString(), new Date(2026, 11, 16, 19, 30).toISOString(), undefined])
       igual(textoAntes(idea.evento!, idea.aviso!), '1 día antes')
     })
-    await prueba('sin elegir no avisa, y los dos avisan uno detrás de otro', () => {
+    await prueba('sin elegir avisa una hora antes (17/12), y los dos avisan uno detrás de otro', () => {
       const r = al.guardar(frase, ahora)
-      igual([r.evento, r.aviso], [jueves.toISOString(), undefined])
+      igual([r.evento, r.aviso], [jueves.toISOString(), new Date(2026, 11, 17, 18, 30).toISOString()])
+      igual(al.guardar(frase, ahora, 'ninguno').aviso, undefined, 'quitado a propósito, sin aviso')
       const d = al.elegirAviso(r.id, 'ambos', ahora)
       igual([d.aviso, d.avisoLuego], [new Date(2026, 11, 16, 19, 30).toISOString(), new Date(2026, 11, 17, 18, 30).toISOString()])
       const leida = new Almacen(otra).galaxia().ideas.find((i) => i.id === r.id)!
@@ -940,10 +941,11 @@ async function main(): Promise<void> {
       igual([tras.aviso, tras.avisoLuego, tras.avisada], [new Date(2026, 11, 17, 18, 30).toISOString(), undefined, undefined])
       igual(al.marcarAvisada(r.id).avisada, true)
     })
-    await prueba('de voz: sin aviso hasta elegir, y luego una hora antes', () => {
+    await prueba('de voz: una hora antes mientras no se elija otra cosa; la × lo quita', () => {
       const v = al.guardarVoz('Cita con el dentista el jueves a las 19:30', ahora, { evento: jueves })
-      igual(v.aviso, undefined)
-      igual(al.elegirAviso(v.id, 'hora', ahora).aviso, new Date(2026, 11, 17, 18, 30).toISOString())
+      igual(v.aviso, new Date(2026, 11, 17, 18, 30).toISOString())
+      igual(al.elegirAviso(v.id, 'dia', ahora).aviso, new Date(2026, 11, 16, 19, 30).toISOString())
+      igual(al.elegirAviso(v.id, 'ninguno', ahora).aviso, undefined)
     })
     await prueba('al editar la fecha se mantiene lo elegido', () => {
       const r = al.guardar('Recordatorio: llamar a Carolina el viernes a las 10', ahora, 'hora')
@@ -1748,7 +1750,8 @@ async function red(): Promise<void> {
     const p = g.ideas.find((i) => i.id === partido.id)!
     igual(g.temas.find((t) => t.id === p.temas[0])?.nombre, 'Recordatorios')
     igual(g.temas.find((t) => t.id === p.temas[0])?.subtemas.find((s) => s.id === p.subtemas[p.temas[0]])?.nombre, 'Fútbol', 'con el subtema que dio Claude')
-    cierto(!!p.evento && p.aviso === p.evento && new Date(p.evento).getDay() === 0 && new Date(p.evento).getHours() === 16, `la cita, el domingo a las 16: ${p.evento}`)
+    cierto(!!p.evento && new Date(p.evento).getDay() === 0 && new Date(p.evento).getHours() === 16, `la cita, el domingo a las 16: ${p.evento}`)
+    igual(p.aviso, new Date(Date.parse(p.evento!) - 3_600_000).toISOString(), 'sin elegir, una hora antes')
     const i = g.ideas.find((x) => x.id === idea.id)!
     igual([g.temas.find((t) => t.id === i.temas[0])?.nombre, i.evento], ['Ocio', undefined], 'sin fecha no es recordatorio')
     rmSync(dir, { recursive: true, force: true })

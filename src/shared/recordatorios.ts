@@ -29,8 +29,8 @@ export const ANTES: Array<{ clave: Exclude<Antes, 'ninguno'>; texto: string; ms:
   { clave: 'ambos', texto: 'Los dos', ms: [DIA, HORA] }
 ]
 
-/** Si no se elige nada (se cierra la pregunta o no se toca): sin aviso. */
-export const ANTES_POR_DEFECTO: Antes = 'ninguno'
+/** Si no se elige nada (17/12, él: «por defecto, que me avise siempre una hora antes»). La × de la pregunta sí lo quita. */
+export const ANTES_POR_DEFECTO: Antes = 'hora'
 
 export function esAntes(v: unknown): v is Antes {
   return v === 'dia' || v === 'hora' || v === 'ambos' || v === 'ninguno'

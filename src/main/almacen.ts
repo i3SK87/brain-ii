@@ -1688,7 +1688,7 @@ export class Almacen {
       delete nueva.reclasificar
       delete nueva.soloSubtema
       // Una cita sin decir «Recordatorio» (17/12): con fecha, es un recordatorio. Va a Recordatorios (con el
-      // subtema que le dio Claude) y, mientras se elige cuándo avisar en su tarjeta, avisa a la hora de la cita.
+      // subtema que le dio Claude) y avisa una hora antes, salvo que se elija otra cosa en su tarjeta.
       const cuando = a.cita && !idea.evento ? buscarAviso(idea.texto, new Date(idea.fecha)) : null
       if (cuando && cuando.getTime() > Date.now()) {
         const rec = this.temaPorNombre(TEMA_RECORDATORIOS)
@@ -1697,7 +1697,9 @@ export class Almacen {
         nueva.temas = [rec.id]
         nueva.subtemas = sub.trim() && !mismoNombre(sub, rec.nombre) ? { [rec.id]: this.subtemaPorNombre(rec, sub).id } : {}
         nueva.evento = cuando.toISOString()
-        if (!nueva.aviso) nueva.aviso = cuando.toISOString()
+        // Sin elegir nada, una hora antes; si ya no da tiempo, a la hora de la cita.
+        const avisos = avisosPara(cuando, ANTES_POR_DEFECTO)
+        ponerAvisos(nueva, avisos.length > 0 ? avisos : [cuando])
       }
       this.escribirIdea(nueva)
       hechas++
