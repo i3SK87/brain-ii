@@ -463,6 +463,22 @@ export class Almacen {
           console.error('[almacén] no se ha podido leer', nombre, e)
         }
       }
+    // Los concluidos de antes (17/12): sus notas pendientes salen, como al concluir ahora.
+    for (const s of [...this.sintesis.values()]) {
+      if (!s.proyecto?.terminado) continue
+      const de = this.notasQueSeQuedan(s)
+      if (de.length < s.de.length) this.escribirSintesis({ ...s, de })
+    }
+  }
+
+  /**
+   * Al concluir un desarrollo (17/12, él: «quedan dos notas que no están en los hitos y el desarrollo ha
+   * concluido; queda raro»): se quedan las notas hechas, y las pendientes salen para que la red las
+   * junte con otras. Si no hay ninguna marcada como hecha, no se sabe cuáles fueron: se quedan todas.
+   */
+  private notasQueSeQuedan(s: Sintesis): string[] {
+    const hechas = s.de.filter((id) => this.ideas.get(id)?.hecha)
+    return hechas.length > 0 ? hechas : s.de
   }
 
   /** Todo lo que se ve. El texto de las notas que dicen cuándo, con el día dicho desde hoy («mañana» → «hoy»). */
@@ -810,7 +826,7 @@ export class Almacen {
     if (!s?.proyecto) throw new Error('Este nexo no tiene proyecto.')
     const proyecto = { carpeta: s.proyecto.carpeta, desde: s.proyecto.desde, ...(terminado ? { terminado: ahora.toISOString() } : {}), ...(s.proyecto.hitos ? { hitos: s.proyecto.hitos } : {}) }
     // Concluido, se pliega solo; reanudado, se despliega: lo que está vivo se ve (16/12).
-    const nueva: Sintesis = { ...s, proyecto, plegada: terminado }
+    const nueva: Sintesis = { ...s, proyecto, plegada: terminado, ...(terminado ? { de: this.notasQueSeQuedan(s) } : {}) }
     if (!terminado) delete nueva.plegada
     else delete nueva.absorber
     this.escribirSintesis(nueva)

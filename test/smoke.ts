@@ -1763,6 +1763,19 @@ async function red(): Promise<void> {
       igual(avisoNodosNuevos(g, ['a', 'b', 'z']), '2 nodos nuevos, en «Trabajo» y «Casa».')
       igual(avisoNodosNuevos(g, ['z']), null, 'sin clasificar, nada')
     }
+    {
+      // Al concluir, las pendientes salen del nexo; las hechas se quedan (17/12).
+      const c = new Almacen(join(dir, 'concluir'))
+      const [h1, h2, h3] = ['Hecha una', 'Hecha dos', 'Pendiente'].map((t) => c.guardar(t))
+      c.marcarHecha(h1.id, true)
+      c.marcarHecha(h2.id, true)
+      const nx = c.crearSintesis('Nexo', '**Orden.**\n- Uno', [h1.id, h2.id, h3.id])
+      c.ponerProyecto(nx.id, join(dir, 'concluir-carpeta'))
+      igual(c.terminarProyecto(nx.id, true).de, [h1.id, h2.id], 'la pendiente sale')
+      const sinMarcar = c.crearSintesis('Otro', '**Orden.**\n- Uno', [c.guardar('a').id, c.guardar('b').id])
+      c.ponerProyecto(sinMarcar.id, join(dir, 'concluir-carpeta2'))
+      igual(c.terminarProyecto(sinMarcar.id, true).de.length, 2, 'sin ninguna hecha, se quedan todas')
+    }
     const conAvance = promptUnir([{ id: 'a', texto: 'a' }], { orden: ['Uno'], hechos: ['Uno'], descartados: ['La fusión'] })
     cierto(conAvance.includes('Ya está hecho: ["Uno"]') && conAvance.includes('no hacer esto') && conAvance.includes('no forma parte del plan'), 'el encargo lleva lo hecho, lo descartado y que lo de fuera del «Orden» no entra')
     lanza(() => a.responder(n.id, '¿Cuánto dura la papelera?', '  '), /Falta la respuesta/)
