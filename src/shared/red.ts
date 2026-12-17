@@ -315,35 +315,46 @@ export function planUniones(g: Galaxia, descartado: (ids: string[]) => boolean, 
 
 /**
  * Un grupo con varias uniones, repartido entre ellas (16/12): cada una se queda con las suyas (las que
- * comparten dos, en las dos: ninguna se queda sin nada); las demás, con la que tienen más cerca por
- * sus hilos dentro del grupo (a igual distancia, la que más comparte, que va antes en `suyas`). Una
- * parte por unión, en el orden de `suyas`.
+ * comparten dos, en las dos: ninguna se queda sin nada); las demás, con la de su misma categoría que
+ * tienen más cerca por sus hilos dentro del grupo (17/12: una nota de BRAIN II no se va al nexo de
+ * Compras por un hilo puente) y, si no hay ninguna de su categoría, con la más cercana. A igual
+ * distancia, la que más comparte, que va antes en `suyas`. Una parte por unión, en el orden de `suyas`.
  */
 export function repartir(g: Galaxia, grupo: string[], suyas: { de: string[] }[]): string[][] {
   const dentro = new Set(grupo)
-  const dueño = new Map<string, number>()
-  const cola: string[] = []
-  suyas.forEach((s, k) => {
-    for (const id of s.de)
-      if (dentro.has(id) && !dueño.has(id)) {
-        dueño.set(id, k)
-        cola.push(id)
-      }
-  })
   const vecinos = new Map<string, string[]>()
   for (const h of g.hilos ?? [])
     if (dentro.has(h.a) && dentro.has(h.b)) {
       vecinos.set(h.a, [...(vecinos.get(h.a) ?? []), h.b])
       vecinos.set(h.b, [...(vecinos.get(h.b) ?? []), h.a])
     }
-  // Por capas desde las de cada una: la primera que llega se la queda.
-  for (let q = 0; q < cola.length; q++)
-    for (const v of vecinos.get(cola[q]) ?? [])
-      if (!dueño.has(v)) {
-        dueño.set(v, dueño.get(cola[q])!)
-        cola.push(v)
-      }
-  return suyas.map((s, k) => grupo.filter((id) => s.de.includes(id) || (!suyas.some((o) => o.de.includes(id)) && (dueño.get(id) ?? 0) === k)))
+  const temaDe = new Map(g.ideas.map((i) => [i.id, i.temas[0] ?? '']))
+  // La categoría de cada unión: la de la mayoría de sus notas.
+  const categoria = suyas.map((s) => {
+    const cuenta = new Map<string, number>()
+    for (const id of s.de) if (dentro.has(id)) cuenta.set(temaDe.get(id) ?? '', (cuenta.get(temaDe.get(id) ?? '') ?? 0) + 1)
+    return [...cuenta].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
+  })
+  // Lo lejos que está cada nota de cada unión, por sus hilos.
+  const distancias = suyas.map((s) => {
+    const d = new Map<string, number>()
+    const cola = s.de.filter((id) => dentro.has(id))
+    for (const id of cola) d.set(id, 0)
+    for (let q = 0; q < cola.length; q++)
+      for (const v of vecinos.get(cola[q]) ?? [])
+        if (!d.has(v)) {
+          d.set(v, d.get(cola[q])! + 1)
+          cola.push(v)
+        }
+    return d
+  })
+  const dueño = (id: string): number => {
+    const llegan = suyas.map((_, k) => k).filter((k) => distancias[k].has(id))
+    const suyasCat = llegan.filter((k) => categoria[k] === temaDe.get(id))
+    const entre = suyasCat.length ? suyasCat : llegan
+    return entre.reduce((m, k) => (distancias[k].get(id)! < distancias[m].get(id)! ? k : m), entre[0] ?? 0)
+  }
+  return suyas.map((s, k) => grupo.filter((id) => s.de.includes(id) || (!suyas.some((o) => o.de.includes(id)) && dueño(id) === k)))
 }
 
 export const planVacio = (p: PlanUniones): boolean => p.rehacer.length + p.retirar.length + p.crear.length === 0

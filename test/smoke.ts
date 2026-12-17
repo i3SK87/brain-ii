@@ -459,6 +459,15 @@ async function main(): Promise<void> {
     // Las que llegan van con la que tienen más cerca por sus hilos.
     const conNuevas = planUniones(g(['a', 'b', 'c', 'd', 'x', 'e', 'f', 'h', 'y'], cadena(['a', 'b', 'c', 'd', 'x', 'e', 'f', 'h', 'y']), [union('U', ['a', 'b', 'c', 'd']), union('V', ['e', 'f', 'h'])]), sin)
     igual([conNuevas.rehacer, conNuevas.retirar], [[{ id: 'U', de: ['a', 'b', 'c', 'd', 'x'] }, { id: 'V', de: ['e', 'f', 'h', 'y'] }], []])
+    // Una nota que llega por un hilo puente va con el nexo de su categoría, aunque el otro esté más cerca (17/12).
+    const dosTemas: Galaxia = {
+      ideas: [...['a', 'b', 'c', 'z', 'p'].map((x) => ({ ...idea(x), temas: ['brain'] })), ...['d', 'e', 'f'].map((x) => ({ ...idea(x), temas: ['compras'] }))],
+      temas: [],
+      hilos: cadena(['a', 'b', 'c', 'z', 'p', 'd', 'e', 'f']),
+      sintesis: [union('B', ['a', 'b', 'c']), union('C', ['d', 'e', 'f'])]
+    }
+    const puente = planUniones(dosTemas, sin)
+    igual([puente.rehacer.map((r) => [r.id, [...r.de].sort()]), puente.retirar], [[['B', ['a', 'b', 'c', 'p', 'z']]], []], 'p, de BRAIN, con B aunque C esté más cerca')
     // Dos que comparten notas: ninguna se queda sin ellas, y ninguna se va.
     cierto(planVacio(planUniones(g(['a', 'b', 'c', 'd'], cadena(['a', 'b', 'c', 'd']), [union('U', ['a', 'b', 'c', 'd']), union('V', ['b', 'c'])]), sin)), 'compartidas: las dos siguen')
     // Un grupo nuevo sin unión: se crea; si se borró la suya, no (salvo «Pensar otra»).
