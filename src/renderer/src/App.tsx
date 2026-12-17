@@ -46,7 +46,7 @@ import { Manual } from './piezas/Manual'
 import { Bienvenida, type EstadoClaude, type PasoTutorial } from './piezas/Bienvenida'
 import { MedidorUso } from './piezas/Uso'
 import { Lista } from './piezas/Lista'
-import { sinHechas } from '@shared/vista'
+import { nexoHecho, sinHechas } from '@shared/vista'
 import { avanceDelOrden } from '@shared/hitos'
 import { Atajo } from './piezas/Atajo'
 import { Buscador } from './piezas/Buscador'
@@ -736,7 +736,7 @@ export function App(): React.JSX.Element {
     // siempre el mismo, se esté cerca o lejos (16/12: «¿por qué no se hace zoom en los nexos al pinchar?»).
     const aire = 50 * camara.current.z
     const marco: Punto[] = plegado ? [{ x: sitio.x - aire, y: sitio.y - aire * 0.5 }, { x: sitio.x + aire, y: sitio.y + aire * 0.5 }] : []
-    return [{ id: s.id, titulo: s.titulo, notas: s.de, ...sitio, curvas, abierta: abierta === s.id, o, fuera, guarda, cuenta, tam, marco, app: usarClaude && !!s.app && !s.proyecto, proyecto: (usarClaude || !!s.proyecto?.terminado) && !!s.proyecto, terminado: !!s.proyecto?.terminado, avance: avanceDe(s) }]
+    return [{ id: s.id, titulo: s.titulo, notas: s.de, ...sitio, curvas, abierta: abierta === s.id, o, fuera, guarda, cuenta, tam, marco, app: usarClaude && !!s.app && !s.proyecto && !nexoHecho(s, galaxia.ideas), proyecto: (usarClaude || !!s.proyecto?.terminado) && !!s.proyecto, terminado: !!s.proyecto?.terminado || nexoHecho(s, galaxia.ideas), avance: avanceDe(s) }]
   })
   hexPintados.current = new Map(sintesisPintadas.map((s) => [s.id, { x: s.x, y: s.y, tam: s.tam, guarda: s.cuenta }]))
   // Las líneas doradas entre uniones que tienen que ver (15/12), con su porqué en medio.

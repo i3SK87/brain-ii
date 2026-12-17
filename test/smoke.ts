@@ -23,7 +23,7 @@ import { DICE_HORA } from '../src/shared/recordatorios'
 import { mensajeNexo, partirMensaje } from '../src/shared/telegram'
 import { esNombreAdjunto, esPeligroso, nombreAdjunto, tipoImagen } from '../src/shared/adjuntos'
 import type { Galaxia, Hilo, Idea, Sintesis } from '../src/shared/tipos'
-import { esEnlaceWeb, sinHechas, trozosConEnlaces } from '../src/shared/vista'
+import { esEnlaceWeb, nexoHecho, sinHechas, trozosConEnlaces } from '../src/shared/vista'
 import { buscarAviso, textoAviso } from '../src/shared/avisos'
 import { antesElegido, leerRecordatorio, opcionesAviso, textoAlDia, textoAntes } from '../src/shared/recordatorios'
 import { interpretarParecidas, promptParecidas } from '../src/main/clasificar'
@@ -444,6 +444,10 @@ async function main(): Promise<void> {
     const sin = (): boolean => false
     const union = (id: string, de: string[], extra: Partial<Sintesis> = {}): Sintesis => ({ id, titulo: id, texto: 'x', fecha: '2026-12-01T00:00:00Z', de, auto: true, ...extra })
     const g = (ideas: string[], hilos: Hilo[], sintesis: Sintesis[]): Galaxia => ({ ideas: ideas.map((x) => idea(x)), temas: [], hilos, sintesis })
+    // Con todo hecho, no nace ningún nexo (18/12); con una por hacer, sí.
+    const hechas = (ids: string[], pendiente?: string): Galaxia => ({ ...g(ids, cadena(ids), []), ideas: ids.map((x) => ({ ...idea(x), ...(x === pendiente ? {} : { hecha: true }) })) })
+    igual(planUniones(hechas(['a', 'b', 'c']), sin).crear, [], 'de lo hecho no nace un nexo')
+    igual(planUniones(hechas(['a', 'b', 'c'], 'b'), sin).crear.length, 1, 'con algo por hacer, sí')
     // Al día: nada.
     cierto(planVacio(planUniones(g(['a', 'b', 'c'], cadena(['a', 'b', 'c']), [union('U', ['a', 'b', 'c'])]), sin)), 'al día')
     // Creció: se rehace con todo el grupo.
@@ -1015,6 +1019,9 @@ async function main(): Promise<void> {
       // Las de un nexo se quedan, plegado o no, para que el nexo siga en su categoría (18/12).
       const conNexo = sinHechas({ ...g, sintesis: [{ id: 'n', titulo: 'Viaje hecho', texto: '', fecha: '2026-12-02T10:00:00.000Z', de: ['b', 'c'], plegada: true }] })
       igual(conNexo.ideas.map((i) => i.id), ['a', 'b', 'c'])
+      igual(nexoHecho({ de: ['b', 'c'] }, g.ideas), true, 'un nexo con todos sus nodos hechos está hecho')
+      igual(nexoHecho({ de: ['a', 'b'] }, g.ideas), false, 'con uno pendiente, no')
+      igual(nexoHecho({ de: ['b', 'c'], proyecto: {} }, g.ideas), false, 'con proyecto manda el proyecto')
       const desplegado = sinHechas({ ...g, sintesis: [{ id: 'n', titulo: 'Viaje hecho', texto: '', fecha: '2026-12-02T10:00:00.000Z', de: ['b', 'c'] }] })
       igual(desplegado.ideas.map((i) => i.id), ['a', 'b', 'c'])
     })
@@ -1273,7 +1280,7 @@ async function red(): Promise<void> {
     const nueva = al.aceptarPropuesta(grifo.id, 'Pedir presupuesto al fontanero', 'siguiente paso')
     igual(nueva.temas, [])
     const h = new Almacen(otra).galaxia().hilos!.find((x) => x.b === nueva.id)!
-    igual([h.a, h.motivo, h.rama], [grifo.id, 'siguiente paso', true])
+    igual([h.a, h.motivo, h.rama], [grifo.id, 'propuesta de Claude: siguiente paso', true])
     lanza(() => al.aceptarPropuesta('no-existe', 'Algo', 'x'), /ya no existe/)
   })
   await prueba('una síntesis se guarda, se lee, se cambia y pierde las notas que se borran', () => {
@@ -1920,14 +1927,16 @@ async function red(): Promise<void> {
       salida([
         { id: 'a', titulo: ' «Tutoriales de GDScript.» ' },
         { id: 'b', titulo: 'Configurar LazyVim como editor externo de Godot' },
+        { id: 'c', titulo: 'Artifacts exportables a PDF' },
         { id: 'fantasma', titulo: 'No existe' },
         { id: 'a', titulo: 'Repetido' }
       ]),
-      [{ id: 'a' }, { id: 'b' }]
+      [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
     )
     igual(t, [
       { id: 'a', titulo: 'Tutoriales de GDScript' },
-      { id: 'b', titulo: 'Configurar LazyVim como' }
+      { id: 'b', titulo: 'Configurar LazyVim' },
+      { id: 'c', titulo: 'Artifacts exportables' }
     ])
     for (const x of t) cierto(x.titulo.length <= 24, `se pasa: ${x.titulo}`)
     const falso: Lanzador = async () => salida([{ id: 'a', titulo: 'Atajos de LazyVim' }])

@@ -5,6 +5,7 @@
  */
 import type { Galaxia, Hilo, Sintesis } from './tipos'
 import type { Punto } from './galaxia'
+import { nexoHecho } from './vista'
 
 /** Lo más cerca de la calavera que puede quedar una síntesis, en el lienzo. */
 export const LEJOS_DEL_SOL = 170
@@ -314,6 +315,8 @@ export function planUniones(g0: Galaxia, descartado: (ids: string[]) => boolean,
     if (cogidos.has(i)) return
     if (quedan.some((de) => de.some((id) => grupo.includes(id)))) return
     const de = objetivoDe(g, grupo)
+    // Con todo hecho no hay nada que desarrollar (18/12: nacían nexos de lo ya programado).
+    if (nexoHecho({ de }, g0.ideas)) return
     const d = descartado(de)
     if (d && !otras) return
     plan.crear.push({ de, descartado: d })
@@ -426,6 +429,8 @@ export function ramasParaNexo(g: Galaxia): RamaParaNexo[] {
       }
       const sueltos = nodos.filter((n) => !n.enNexo).length
       if (sueltos === 0 || (!nexo && nodos.length < MIN_GRUPO)) continue
+      // Un nexo nuevo solo con algo por hacer (18/12).
+      if (!nexo && nexoHecho({ de: nodos.map((n) => n.id) }, g.ideas)) continue
       const huella = [rama, nexo?.de.join(',') ?? '', ...nodos.map((n) => `${n.id}:${n.enNexo ?? ''}`).sort()].join('|')
       salida.push({ rama, categoria: t.nombre, subcategoria: sub.nombre, ...(nexo ? { nexo } : {}), nodos, huella })
     }
@@ -459,7 +464,8 @@ export function planCumbres(g: Galaxia, descartada: (uniones: string[]) => boole
   const plan: PlanCumbres = { crear: [], rehacer: [], iguales: [], retirar: [] }
   const todas = g.sintesis ?? []
   // Las concluidas no tienen líneas doradas (17/12).
-  const bases = todas.filter((s) => !s.uniones && !s.proyecto?.terminado).map((s) => s.id)
+  // Ni las que tienen todos sus nodos hechos (18/12): lo hecho no se junta en un nexo de nexos.
+  const bases = todas.filter((s) => !s.uniones && !s.proyecto?.terminado && !nexoHecho(s, g.ideas)).map((s) => s.id)
   const gs = gruposDeUniones(bases, g.enlaces ?? [])
   const cogidos = new Set<number>()
   const cumbres = todas

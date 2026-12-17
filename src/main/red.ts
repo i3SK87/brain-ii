@@ -313,6 +313,8 @@ export function interpretarTitulos(salida: string, textos: { id: string }[]): { 
     if (titulo.length > MAX_TITULO_CORTO) {
       const corte = titulo.slice(0, MAX_TITULO_CORTO + 1).lastIndexOf(' ')
       titulo = (corte > 0 ? titulo.slice(0, corte) : titulo.slice(0, MAX_TITULO_CORTO)).replace(/[\s,;:·-]+$/, '')
+      // Sin colgar en una palabra de enlace (18/12: «Artifacts exportables a»).
+      titulo = titulo.replace(/(\s+(a|al|de|del|en|con|y|o|e|u|la|el|los|las|para|por|sin|que|como))+$/i, '') || titulo
     }
     if (ids.has(id) && titulo && !fuera.some((f) => f.id === id)) fuera.push({ id, titulo })
   }

@@ -869,3 +869,4 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta.unidos .lista-unidos { flex: 0 0 auto; overflow-y: visible; margin-right: 0; padding-right: 0; }
 .tarjeta.unidos { overflow-y: auto; }
 .tarjeta .hilo .en-nexo { display: block; font: 400 11px var(--mono); color: #f0c674; opacity: .8; }
+.sintesis .se-puede.hecho-ya { color: #7fd29a; border-color: rgba(127, 210, 154, .45); }

@@ -653,7 +653,8 @@ export class Almacen {
   aceptarPropuesta(origen: string, texto: string, motivo: string, ahora = new Date()): Idea {
     if (!this.ideas.has(origen)) throw new Error('Ese nodo ya no existe.')
     const idea = this.guardar(texto, ahora, undefined, 'claude')
-    this.ponerHilos([{ a: origen, b: idea.id, motivo, rama: true }])
+    // Se lee desde las dos puntas (18/12: «siguiente paso» a secas confundía en «Unido a»).
+    this.ponerHilos([{ a: origen, b: idea.id, motivo: `propuesta de Claude: ${motivo}`, rama: true }])
     this.quitarPropuesta(origen, texto)
     return idea
   }
@@ -925,6 +926,8 @@ export class Almacen {
     for (const s of [...this.sintesis.values()]) {
       if (!s.proyecto) continue
       if (this.sincronizarHechas(s.id, join(s.proyecto.carpeta, CARPETA_BRAIN, ARCHIVO_HECHAS))) cambia = true
+      // Concluido, sus hitos se quedan como están (18/12): dos desarrollos pueden compartir carpeta.
+      if (s.proyecto.terminado) continue
       const ruta = join(s.proyecto.carpeta, CARPETA_BRAIN, ARCHIVO_HITOS)
       let md: string
       try {

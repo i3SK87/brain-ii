@@ -8,6 +8,16 @@ import type { Galaxia } from './tipos'
  * La galaxia sin las notas hechas. Un tema o subtema que se queda sin notas
  * tampoco se pinta (vuelve al enseñarlas otra vez, en su sitio de siempre).
  */
+/**
+ * Un nexo sin proyecto con todos sus nodos hechos ya está hecho (18/12, él: «si todos están completados, ¿por qué me da
+ * la opción de desarrollar?»): lo programó otro desarrollo. Se ve como concluido, sin «Desarrollar».
+ */
+export function nexoHecho(s: { de: string[]; uniones?: string[]; proyecto?: unknown }, ideas: Array<{ id: string; hecha?: boolean }>): boolean {
+  if (s.proyecto || s.uniones || s.de.length === 0) return false
+  const porId = new Map(ideas.map((i) => [i.id, i]))
+  return s.de.every((id) => porId.get(id)?.hecha)
+}
+
 export function sinHechas(g: Galaxia): Galaxia {
   // Las de un nexo se quedan, plegado o no (18/12, él: «orbitando solo… y al soltarlos no veo ningún nodo»):
   // sin ellas el nexo no sabe de qué categoría es y flota solo. Para despejar un nexo, se pliega.

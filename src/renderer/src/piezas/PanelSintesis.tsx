@@ -1,4 +1,5 @@
 import { Icono } from './Iconos'
+import { nexoHecho } from '@shared/vista'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Galaxia, Sintesis } from '@shared/tipos'
@@ -179,7 +180,8 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
   }
 
   // Se puede desarrollar si Claude dice que es una app (y Claude está encendido: es quien la programa).
-  const desarrollable = usarClaude && !editando && (sintesis.app || !!sintesis.proyecto)
+  const yaHecho = nexoHecho(sintesis, galaxia.ideas)
+  const desarrollable = usarClaude && !editando && !yaHecho && (sintesis.app || !!sintesis.proyecto)
   const hitos = avanceDelOrden(sintesis.texto, sintesis.proyecto?.hitos)
   // El «Orden», punto a punto (17/12): lo único que se edita a mano, salvo con el desarrollo concluido.
   const puntos = puntosDelOrden(sintesis.texto)
@@ -397,10 +399,17 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
           <h2 className="titulo" onClick={plegada ? () => setPlegada(false) : undefined}>
             {sintesis.titulo}
           </h2>
+          {yaHecho && (
+            <div className="se-puede hecho-ya" title="Todos sus nodos están hechos">
+              ✓ HECHO · TODOS SUS NODOS
+            </div>
+          )}
           {desarrollable && (
             <div className="se-puede">
               <IconoCodigo ancho={14} />
-              {sintesis.proyecto
+              {sintesis.proyecto?.terminado
+                ? `DESARROLLO CONCLUIDO · EL ${new Date(sintesis.proyecto.terminado).toLocaleDateString('es-ES', { day: 'numeric', month: 'numeric' })}`
+                : sintesis.proyecto
                 ? `EN DESARROLLO · DESDE EL ${new Date(sintesis.proyecto.desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'numeric' })}`
                 : 'SE PUEDE DESARROLLAR'}
             </div>

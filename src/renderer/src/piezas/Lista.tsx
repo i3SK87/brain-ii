@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Galaxia, Idea, Sintesis } from '@shared/tipos'
 import { normalizar, ordenPorFecha } from '@shared/galaxia'
+import { nexoHecho } from '@shared/vista'
 import { Campana, Chincheta } from './Iconos'
 import { Hexagono } from './Hexagono'
 
@@ -178,7 +179,7 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
                       <span className="texto">{s.titulo}</span>
                       <span className="meta">
                         {s.uniones ? `junta ${s.uniones.length} nexos` : `${s.de.length} nodos`}
-                        {s.proyecto ? ' · en desarrollo' : s.app ? ' · se puede desarrollar' : ''}
+                        {s.proyecto?.terminado || nexoHecho(s, galaxia.ideas) ? ' · hecho' : s.proyecto ? ' · en desarrollo' : s.app ? ' · se puede desarrollar' : ''}
                       </span>
                     </span>
                   </button>
