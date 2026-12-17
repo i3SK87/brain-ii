@@ -423,47 +423,48 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
                   <ul key={i} className="por-decidir">
                     {b.elementos.map((el, j) => (
                       <li key={j}>
-                        <span className="fila-pregunta">
-                          <span className="texto-punto">
-                            <Linea trozos={el} />
-                          </span>
-                          {editable && pregunta !== j && !rehaciendo && (
-                            <span className="acciones-punto">
-                              <button
-                                type="button"
-                                className="enlace responder"
-                                title="Sí: que se haga así"
-                                onClick={() => {
-                                  setPreguntaABorrar(null)
-                                  void responder(j, ACEPTADA)
-                                }}
-                              >
-                                Sí
-                              </button>
-                              <button
-                                type="button"
-                                className="enlace responder"
-                                title="Decir otra cosa"
-                                onClick={() => {
-                                  setPreguntaABorrar(null)
-                                  setRespuesta('')
-                                  setPregunta(j)
-                                }}
-                              >
-                                Otra cosa
-                              </button>
-                              <button
-                                type="button"
-                                className={preguntaABorrar === j ? 'enlace icono peligro' : 'enlace icono'}
-                                title={preguntaABorrar === j ? 'Pulsa otra vez para quitarla' : 'No: quitarla'}
-                                aria-label={preguntaABorrar === j ? '¿Seguro? Pulsa otra vez para quitarla' : 'No: quitarla'}
-                                onClick={() => (preguntaABorrar === j ? void quitarPregunta(j) : setPreguntaABorrar(j))}
-                              >
-                                <Icono que="borrar" />
-                              </button>
-                            </span>
-                          )}
+                        <span className="texto-punto">
+                          <Linea trozos={el} />
                         </span>
+                        {/* Botones de verdad, siempre a la vista (17/12): el «No» aparte a la izquierda, el «Sí» a la derecha. */}
+                        {editable && pregunta !== j && !rehaciendo && (
+                          <span className="botones-decision">
+                            <button
+                              type="button"
+                              className={preguntaABorrar === j ? 'accion mini peligro aparte confirmar' : 'accion mini peligro aparte'}
+                              title={preguntaABorrar === j ? 'Pulsa otra vez para quitarla' : 'No: quitarla, y Claude no la vuelve a proponer'}
+                              onClick={() => (preguntaABorrar === j ? void quitarPregunta(j) : setPreguntaABorrar(j))}
+                            >
+                              <Icono que="cerrar" tam={12} />
+                              {preguntaABorrar === j ? '¿Seguro?' : 'No'}
+                            </button>
+                            <button
+                              type="button"
+                              className="accion mini"
+                              title="Decir otra cosa"
+                              onClick={() => {
+                                setPreguntaABorrar(null)
+                                setRespuesta('')
+                                setPregunta(j)
+                              }}
+                            >
+                              <Icono que="editar" tam={12} />
+                              Otra cosa
+                            </button>
+                            <button
+                              type="button"
+                              className="accion mini principal"
+                              title="Sí: que se haga así"
+                              onClick={() => {
+                                setPreguntaABorrar(null)
+                                void responder(j, ACEPTADA)
+                              }}
+                            >
+                              <Icono que="copiado" tam={12} />
+                              Sí
+                            </button>
+                          </span>
+                        )}
                         {pregunta === j && (
                           <textarea
                             className="punto-editar"
@@ -486,6 +487,17 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
                               }
                             }}
                           />
+                        )}
+                        {pregunta === j && (
+                          <span className="botones-decision">
+                            <button type="button" className="accion mini" onClick={() => setPregunta(null)}>
+                              Cancelar
+                            </button>
+                            <button type="button" className="accion mini principal" disabled={!respuesta.trim()} onClick={() => void responder(j)}>
+                              <Icono que="copiado" tam={12} />
+                              Guardar
+                            </button>
+                          </span>
                         )}
                       </li>
                     ))}

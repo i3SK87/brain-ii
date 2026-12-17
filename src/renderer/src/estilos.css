@@ -808,3 +808,14 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 /* La barra de arriba, por grupos (17/12): buscar y ver · lo que ha pasado · ayuda y ajustes. */
 .acciones .boton-historial, .acciones .boton-manual { margin-left: 10px; }
 @media (max-width: 760px) { .acciones .boton-historial, .acciones .boton-manual { margin-left: 0; } }
+/* «Por decidir» (17/12): cada punto con sus botones debajo, siempre a la vista. */
+.accion.mini { height: 24px; padding: 0 9px; gap: 5px; font-size: 11px; border-radius: 7px; }
+.sintesis ul.por-decidir li { gap: 7px; padding-bottom: 4px; }
+.sintesis .botones-decision { display: flex; justify-content: flex-end; gap: 6px; }
+/* Los del «Orden» (editar y borrar un punto), al pasar el ratón: también con su caja. */
+.sintesis ul.orden .acciones-punto { gap: 4px; }
+.sintesis ul.orden .acciones-punto .enlace.icono { width: 22px; height: 22px; padding: 0; justify-content: center; background: #18181c; border: 1px solid var(--borde-fuerte); border-radius: 6px; }
+.sintesis ul.orden .acciones-punto .enlace.icono:hover { border-color: #4a4a52; color: var(--texto); }
+.sintesis ul.orden .acciones-punto .enlace.icono.peligro { width: auto; padding: 0 6px; color: var(--aviso); border-color: rgba(240, 164, 135, .55); }
+.sintesis ul.por-decidir { list-style: none; padding-left: 0; display: flex; flex-direction: column; gap: 8px; }
+.sintesis ul.por-decidir li { padding: 9px 10px 8px 12px; background: #16161a; border: 1px solid var(--borde); border-left: 2px solid rgba(240, 198, 116, .55); border-radius: 8px; }
