@@ -23,7 +23,7 @@ import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, corregir, expandir, expandir
 import { juntar } from './resumir'
 import { abrirClaude, archivosDelProyecto, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
 import { ordenPorFecha } from '@shared/galaxia'
-import { MIN_GRUPO, avisoNodosNuevos, hilosDe, planCumbres, planUniones, planVacio } from '@shared/red'
+import { MIN_GRUPO, acortar, avisoNodosNuevos, hilosDe, planCumbres, planUniones, planVacio } from '@shared/red'
 
 /** Notas que expande Claude sola, como mucho, en cada tanda. */
 const MAX_EXPANDIR_SOLAS = 3
@@ -791,8 +791,13 @@ export function registrarIpc(
   /** Otra versión de una síntesis, con otro enfoque. */
   manejar('red:rehacer', async (id: string) => {
     conClaude()
+    const s0 = almacen.galaxia().sintesis?.find((x) => x.id === String(id))
+    if (!s0) throw new Error('Ese nexo ya no existe.')
+    return conActividad(s0.titulo, () => rehacerYa(String(id)))
+  })
+  const rehacerYa = async (id: string): Promise<Sintesis> => {
     const g = almacen.galaxia()
-    const s = g.sintesis?.find((x) => x.id === String(id))
+    const s = g.sintesis?.find((x) => x.id === id)
     if (!s) throw new Error('Ese nexo ya no existe.')
     if (s.uniones) {
       const hijas = s.uniones.map((u) => g.sintesis?.find((x) => x.id === u)).filter((x): x is Sintesis => !!x)
@@ -808,7 +813,7 @@ export function registrarIpc(
     const nueva = almacen.rehacerSintesis(s.id, hecho.titulo, hecho.texto, undefined, hecho.app)
     cambio()
     return nueva
-  })
+  }
   /**
    * Responder una pregunta de «Por decidir» (17/12): se guarda en el nexo, sin nodos, y Claude reescribe
    * lo demás de acuerdo con ella en el momento. Si eso falla, la respuesta ya está guardada.
@@ -823,8 +828,28 @@ export function registrarIpc(
    * reescribe lo demás del nexo en el momento (17/12, él: «se reconfigurará todo lo demás»), con el
    * mismo título. Si falla, lo tocado ya está guardado.
    */
-  const reescribir = async (s: Sintesis, queSeGuardo: string): Promise<Sintesis> => {
-    if (!ajustes.get().usarClaude) return s
+  /**
+   * Lo que Claude hace con un nexo a petición suya, en el aviso de abajo (18/12, él: «no sé qué está
+   * cargando»): «Reescribiendo…» mientras, y «reescrito» al acabar. Si ya hay otra tarea en marcha, no la pisa.
+   */
+  const conActividad = async <T,>(titulo: string, fn: () => Promise<T>): Promise<T> => {
+    if (estado.fase === 'clasificando') return fn()
+    poner({ fase: 'clasificando', cuantas: 0, que: `Reescribiendo el nexo «${acortar(titulo, 40)}»…` })
+    try {
+      const r = await fn()
+      poner({ fase: 'quieto', aviso: `«${acortar(titulo, 40)}», reescrito.` })
+      return r
+    } catch (e) {
+      // El error ya lo enseña su panel.
+      poner({ fase: 'quieto' })
+      throw e
+    } finally {
+      // Lo que llegara mientras tanto, a clasificar.
+      if (almacen.porClasificar().length > 0) empezar()
+    }
+  }
+  const reescribir = (s: Sintesis, queSeGuardo: string): Promise<Sintesis> => (ajustes.get().usarClaude ? conActividad(s.titulo, () => reescribirYa(s, queSeGuardo)) : Promise.resolve(s))
+  const reescribirYa = async (s: Sintesis, queSeGuardo: string): Promise<Sintesis> => {
     const g = almacen.galaxia()
     // «Por decidir» no crece al responder o quitar (17/12, él: «si la contesto, ya basta»): quedan las que
     // había. Las nuevas solo salen cuando él mete notas nuevas.

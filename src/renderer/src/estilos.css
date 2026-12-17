@@ -844,3 +844,9 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .pildora .ondas { flex: 1; min-width: 0; height: 30px; }
 .pildora .rojo { width: 10px; height: 10px; }
 .pildora .parar { height: 32px; border-radius: 16px; }
+/* Escribir en un nexo (18/12, él: «el recuadro es muy pequeño»): ancho entero, cuatro líneas y crece con lo escrito. */
+.sintesis .punto-editar { display: block; width: 100%; min-height: 96px; max-height: 40vh; field-sizing: content; padding: 8px 10px; border-radius: 8px; font-size: 13px; line-height: 1.55; }
+.sintesis .punto-editar:focus { outline: none; border-color: #f0c674; }
+.sintesis .reescribiendo { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 8px 12px; background: rgba(240, 198, 116, .08); border: 1px solid rgba(240, 198, 116, .3); border-radius: 8px; font: 400 12px var(--mono); color: #f0c674; }
+.sintesis .reescribiendo .gira { flex: none; animation: gira-reescribe 1s linear infinite; }
+@keyframes gira-reescribe { to { transform: rotate(360deg); } }

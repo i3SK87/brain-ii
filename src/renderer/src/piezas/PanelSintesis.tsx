@@ -405,6 +405,16 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
                 : 'SE PUEDE DESARROLLAR'}
             </div>
           )}
+          {/* Mientras Claude reescribe, una señal clara de qué pasa (18/12, él: «no sé qué está cargando»). */}
+          {rehaciendo && (
+            <div className="reescribiendo" role="status">
+              <svg className="gira" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeOpacity=".25" strokeWidth="1.6" fill="none" />
+                <path d="M7 1.5a5.5 5.5 0 0 1 5.5 5.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+              </svg>
+              Claude está reescribiendo el nexo con tu cambio…
+            </div>
+          )}
           <div className={rehaciendo ? 'cuerpo rehaciendo' : 'cuerpo'}>
             {bloques(sintesis.texto).map((b, i, todos) => {
               if (b.tipo === 'parrafo')
@@ -472,7 +482,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
                             placeholder="Lo que decides tú (Intro para guardar)"
                             spellCheck
                             lang="es"
-                            rows={2}
+                            rows={4}
                             autoFocus
                             value={respuesta}
                             onChange={(e) => setRespuesta(e.target.value)}
@@ -531,7 +541,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
                             aria-label="Este punto del orden"
                             spellCheck
                             lang="es"
-                            rows={2}
+                            rows={4}
                             autoFocus
                             value={textoPunto}
                             onChange={(e) => setTextoPunto(e.target.value)}
