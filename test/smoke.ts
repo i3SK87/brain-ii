@@ -12,7 +12,7 @@ import { Almacen, aArchivo, deArchivo } from '../src/main/almacen'
 import { buscarClaude, clasificar, construirPrompt, interpretar, type Lanzador } from '../src/main/clasificar'
 import { ALTO, ANCHO, CAMARA_NORMAL, PX, PY, ZOOM_ENTRAR, ZOOM_TEMA, aireDe, anclaTema, circulos, escena, nexosPlegados, ramasDe, type Reloj } from '../src/shared/galaxia'
 import { PALETA, aId, colorLibre, leerEtiqueta, nombreLimpio } from '../src/shared/temas'
-import { MAX_GRUPO, gruposDeUniones, objetivoDe, planCumbres, planUniones, planVacio } from '../src/shared/red'
+import { MAX_GRUPO, gruposDeUniones, notasCongeladas, objetivoDe, planCumbres, planUniones, planVacio } from '../src/shared/red'
 import { avisoDeNovedades } from '../src/shared/novedades'
 import { permisoConcedido } from '../src/main/permisos'
 import { SEGUIR_POR_DEFECTO, aAcelerador, aAtajoCuadro, aTexto, esAtajo } from '../src/shared/atajos'
@@ -469,6 +469,13 @@ async function main(): Promise<void> {
     }
     const puente = planUniones(dosTemas, sin)
     igual([puente.rehacer.map((r) => [r.id, [...r.de].sort()]), puente.retirar], [[['B', ['a', 'b', 'c', 'p', 'z']]], []], 'p, de BRAIN, con B aunque C esté más cerca')
+    // Un nexo con el desarrollo concluido se congela (17/12): no crece, no se rehace, no se retira, y lo de al lado tiene su propio nexo.
+    const concluida: Sintesis = { ...union('K', ['a', 'b', 'c']), proyecto: { carpeta: 'C:/k', desde: '2026-12-01T00:00:00.000Z', terminado: '2026-12-10T00:00:00.000Z' } }
+    const alLado: Galaxia = { ideas: ['a', 'b', 'c', 'd', 'e', 'f'].map((x) => idea(x)), temas: [], hilos: cadena(['a', 'b', 'c', 'd', 'e', 'f']), sintesis: [concluida] }
+    igual(planUniones(alLado, sin), { rehacer: [], retirar: [], crear: [{ de: ['d', 'e', 'f'], descartado: false }] }, 'K quieto; d, e y f, un nexo nuevo')
+    cierto(planVacio(planUniones({ ...alLado, ideas: ['a', 'd'].map((x) => idea(x)), hilos: [] }, sin)), 'sin sus notas, K se queda')
+    igual(planUniones({ ...alLado, sintesis: [{ ...concluida, desfasada: 'x' }] }, sin).rehacer, [], 'con una nota editada, K no se rehace')
+    igual([...notasCongeladas(alLado)].sort(), ['a', 'b', 'c'])
     // Dos que comparten notas: ninguna se queda sin ellas, y ninguna se va.
     cierto(planVacio(planUniones(g(['a', 'b', 'c', 'd'], cadena(['a', 'b', 'c', 'd']), [union('U', ['a', 'b', 'c', 'd']), union('V', ['b', 'c'])]), sin)), 'compartidas: las dos siguen')
     // Un grupo nuevo sin unión: se crea; si se borró la suya, no (salvo «Pensar otra»).

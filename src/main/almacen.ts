@@ -534,8 +534,11 @@ export class Almacen {
   /** Añade hilos (sin repetir, y solo entre notas que existen). Devuelve cuántos son nuevos. */
   ponerHilos(nuevos: Hilo[]): number {
     let n = 0
+    // Sin hilos nuevos hacia los nodos de un nexo concluido (17/12), salvo las ramas (una idea aceptada sale de él).
+    const congeladas = this.notasCongeladas()
     for (const h of nuevos) {
       if (h.a === h.b || !this.ideas.has(h.a) || !this.ideas.has(h.b)) continue
+      if (!h.rama && (congeladas.has(h.a) || congeladas.has(h.b))) continue
       const motivo = h.motivo.replace(/\s+/g, ' ').trim().slice(0, MAX_MOTIVO)
       const ya = this.hilos.find((x) => mismoHilo(x, h.a, h.b))
       if (ya) {
@@ -668,9 +671,12 @@ export class Almacen {
    * se ponen los nuevos. Devuelve cuántos se han quitado y puesto.
    */
   revisarHilos(id: string, siguen: string[], nuevos: Hilo[]): { quitados: number; puestos: number } {
-    if (!this.ideas.has(id)) return { quitados: 0, puestos: 0 }
+    // En un nexo concluido, sus hilos se quedan como estaban (17/12).
+    if (!this.ideas.has(id) || this.notasCongeladas().has(id)) return { quitados: 0, puestos: 0 }
     const antes = this.hilos.length
-    this.hilos = this.hilos.filter((h) => h.rama || (h.a !== id && h.b !== id) || siguen.includes(h.a === id ? h.b : h.a))
+    // Los que tiene con un nexo concluido se quedan (17/12): ya no se podrían volver a poner.
+    const congeladas = this.notasCongeladas()
+    this.hilos = this.hilos.filter((h) => h.rama || (h.a !== id && h.b !== id) || siguen.includes(h.a === id ? h.b : h.a) || congeladas.has(h.a === id ? h.b : h.a))
     const quitados = antes - this.hilos.length
     if (quitados > 0) this.guardarHilos()
     const puestos = this.ponerHilos(nuevos.filter((h) => h.a === id || h.b === id))
@@ -792,7 +798,7 @@ export class Almacen {
 
   /** Las líneas entre uniones que siguen ahí (las dos, uniones de abajo). */
   private enlacesVivos(): EnlaceUnion[] {
-    const base = (id: string): boolean => !!this.sintesis.get(id) && !this.sintesis.get(id)!.uniones
+    const base = (id: string): boolean => !!this.sintesis.get(id) && !this.sintesis.get(id)!.uniones && !this.sintesis.get(id)!.proyecto?.terminado
     return this.enlaces.enlaces.filter((e) => base(e.a) && base(e.b))
   }
 
@@ -811,8 +817,14 @@ export class Almacen {
   }
 
   /** Las uniones de abajo (las que no juntan otras uniones). */
+  /** Las uniones de notas que pueden tener líneas doradas: las concluidas no (17/12). */
   unionesBase(): Sintesis[] {
-    return [...this.sintesis.values()].filter((s) => !s.uniones).map((s) => structuredClone(s))
+    return [...this.sintesis.values()].filter((s) => !s.uniones && !s.proyecto?.terminado).map((s) => structuredClone(s))
+  }
+
+  /** Las notas de los nexos concluidos: no reciben hilos nuevos (17/12). */
+  notasCongeladas(): Set<string> {
+    return new Set([...this.sintesis.values()].filter((s) => !s.uniones && s.proyecto?.terminado).flatMap((s) => s.de))
   }
 
   /** La firma con la que se pensaron los enlaces: si es la de ahora, no hace falta volver a preguntar. */

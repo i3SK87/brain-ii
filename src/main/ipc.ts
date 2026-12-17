@@ -163,8 +163,10 @@ export function registrarIpc(
     const g = almacen.galaxia()
     const nuevas = g.ideas.filter((i) => ids.includes(i.id) && i.texto.trim() && i.temas.length > 0)
     if (nuevas.length === 0) return 0
+    // Los nodos de un nexo concluido no reciben hilos nuevos (17/12): ni se le enseñan a Claude.
+    const congeladas = almacen.notasCongeladas()
     const guardadas = g.ideas
-      .filter((i) => !ids.includes(i.id) && i.texto.trim())
+      .filter((i) => !ids.includes(i.id) && i.texto.trim() && !congeladas.has(i.id))
       .sort((a, b) => ordenPorFecha(b, a))
       .slice(0, MAX_CONTEXTO_HILOS)
     const hilos = await buscarHilos(

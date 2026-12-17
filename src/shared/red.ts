@@ -240,13 +240,19 @@ const distintas = (a: string[], b: string[]): number => a.filter((x) => !b.inclu
  *   alguna de sus notas; con menos de dos, fuera.
  * - Los grupos que se quedan sin unión tienen una nueva, salvo si la que
  *   tuvieron se borró (o con `otras`, «Pensar otra unión»).
+ * - Una con el desarrollo concluido se congela (17/12: «no debe absorber más
+ *   información; debe nacer otro nexo nuevo»): ni se rehace ni se retira, y sus
+ *   notas y sus hilos no cuentan para los grupos, así que lo de alrededor puede
+ *   tener su propia unión.
  */
-export function planUniones(g: Galaxia, descartado: (ids: string[]) => boolean, otras = false): PlanUniones {
+export function planUniones(g0: Galaxia, descartado: (ids: string[]) => boolean, otras = false): PlanUniones {
   const plan: PlanUniones = { rehacer: [], retirar: [], crear: [] }
+  // Las uniones de uniones van aparte (planCumbres): no siguen a grupos de notas. Las concluidas, quietas.
+  const todas = (g0.sintesis ?? []).filter((s) => !s.uniones && !s.proyecto?.terminado)
+  const congeladas = notasCongeladas(g0)
+  const g: Galaxia = congeladas.size === 0 ? g0 : { ...g0, ideas: g0.ideas.filter((i) => !congeladas.has(i.id)), hilos: (g0.hilos ?? []).filter((h) => !congeladas.has(h.a) && !congeladas.has(h.b)) }
   const existe = new Set(g.ideas.filter((i) => i.texto.trim()).map((i) => i.id))
   const gs = grupos(g).filter((x) => x.length >= MIN_GRUPO)
-  // Las uniones de uniones van aparte (planCumbres): no siguen a grupos de notas.
-  const todas = (g.sintesis ?? []).filter((s) => !s.uniones)
   const cogidos = new Set<number>()
   const autos = todas
     .filter((s) => s.auto)
@@ -377,6 +383,11 @@ export function gruposDeUniones(ids: string[], enlaces: { a: string; b: string }
   return [...porRaiz.values()].filter((x) => x.length >= 2).map((x) => x.slice(0, MAX_CUMBRE))
 }
 
+/** Las notas de los nexos con el desarrollo concluido (17/12): congeladas, no cuentan para los grupos ni reciben hilos nuevos. */
+export function notasCongeladas(g: Galaxia): Set<string> {
+  return new Set((g.sintesis ?? []).filter((s) => !s.uniones && s.proyecto?.terminado).flatMap((s) => s.de))
+}
+
 /** Lo que hay que hacer para que las uniones de uniones sigan a sus líneas doradas. */
 export interface PlanCumbres {
   /** Grupos de uniones sin unión de arriba: una nueva. */
@@ -398,7 +409,8 @@ export interface PlanCumbres {
 export function planCumbres(g: Galaxia, descartada: (uniones: string[]) => boolean): PlanCumbres {
   const plan: PlanCumbres = { crear: [], rehacer: [], iguales: [], retirar: [] }
   const todas = g.sintesis ?? []
-  const bases = todas.filter((s) => !s.uniones).map((s) => s.id)
+  // Las concluidas no tienen líneas doradas (17/12).
+  const bases = todas.filter((s) => !s.uniones && !s.proyecto?.terminado).map((s) => s.id)
   const gs = gruposDeUniones(bases, g.enlaces ?? [])
   const cogidos = new Set<number>()
   const cumbres = todas
