@@ -317,7 +317,7 @@ export function registrarIpc(
       if (!s) continue
       try {
         // Rehecha sola conserva su título, como las de abajo.
-        const hecho = await unirUniones(hijas(g, r.uniones), motivosEntre(g, r.uniones), carpetaClaude)
+        const hecho = await unirUniones(hijas(g, r.uniones), motivosEntre(g, r.uniones), carpetaClaude, { rechazadas: almacen.rechazadasCumbre(r.uniones), ...loSuyo(s) })
         almacen.rehacerCumbre(s.id, s.titulo, hecho.texto, r.uniones, hecho.app)
         avisos.push(`«${s.titulo}» se ha rehecho con ${r.uniones.length} nexos.`)
         cambio()
