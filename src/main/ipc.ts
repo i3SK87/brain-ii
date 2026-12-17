@@ -262,7 +262,7 @@ export function registrarIpc(
   const loSuyo = (s: Sintesis): { orden?: string[]; decididas?: Sintesis['decididas']; quitadas?: string[]; hechos?: string[]; descartados?: string[] } => {
     const hitos = s.proyecto?.hitos ?? []
     const de = (estado: string): string[] | undefined => (hitos.some((h) => h.estado === estado) ? hitos.filter((h) => h.estado === estado).map((h) => h.texto) : undefined)
-    // Y las notas suyas ya hechas (17/12): que el «Siguiente paso» no proponga lo que ya está.
+    // Y las notas suyas ya hechas (17/12): que el «Orden» y «Por decidir» no propongan lo que ya está.
     const g = almacen.galaxia()
     const notasHechas = s.de.map((id) => g.ideas.find((i) => i.id === id)).filter((i) => !!i?.hecha && !!i.texto.trim()).map((i) => i!.texto.trim())
     const hechos = [...(de('hecho') ?? []), ...notasHechas]

@@ -413,7 +413,7 @@ export interface AntesDeUnir {
 /** Lo que se le dice a Claude de cómo va el desarrollo: lo hecho no se vuelve a proponer, lo descartado tampoco. */
 function reglaAvance(hechos: string[] | undefined, descartados: string[] | undefined): string[] {
   return [
-    ...(hechos?.length ? ['', `Ya está hecho: ${JSON.stringify(hechos)}. Que el «Siguiente paso» y «Por decidir» miren a lo que falta, no a esto.`] : []),
+    ...(hechos?.length ? ['', `Ya está hecho: ${JSON.stringify(hechos)}. Que el «Orden» y «Por decidir» miren a lo que falta, no a esto.`] : []),
     ...(descartados?.length ? ['', `Se decidió no hacer esto: no lo propongas ni lo metas en ningún apartado: ${JSON.stringify(descartados)}`] : [])
   ]
 }
@@ -425,7 +425,8 @@ function reglaAvance(hechos: string[] | undefined, descartados: string[] | undef
 const REGLA_POR_DECIDIR = [
   '- Tú llevas el criterio: no le hagas preguntas. Donde haya algo que decidir, decídelo tú y dilo afirmando.',
   '- «**Por decidir.**», solo si hace falta su visto bueno: como mucho 3 decisiones tuyas, en lista, afirmadas y con su porqué en pocas palabras («Lo sacado va a la papelera, no a deshacer: así no se pierde nada»). Nunca en forma de pregunta: él dirá sí o no. Si no hay nada así, no la pongas.',
-  '- Termina siempre con «**Siguiente paso.**» (uno solo, concreto y pequeño).'
+  // Sin «Siguiente paso» (17/12, él: «no le veo la utilidad: ¿dibuja en un papel? ¿qué mapa abro?»): el «Orden» ya dice por dónde seguir.
+  '- No pongas «Siguiente paso» ni le mandes tareas a él: el «Orden» ya dice por dónde seguir.'
 ]
 
 /** Lo que se le dice a Claude de lo que ya decidió o quitó de «Por decidir». */

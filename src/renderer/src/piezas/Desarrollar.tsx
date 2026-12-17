@@ -81,7 +81,7 @@ export function Desarrollar({ sintesis, alCerrar }: Props): React.JSX.Element {
         </div>
         <div className="recibe">
           <div className="etiqueta">CLAUDE CODE RECIBE</div>
-          <div className="punto">El plan del nexo: lo que falta por decidir y el siguiente paso.</div>
+          <div className="punto">El plan del nexo: su orden y lo que falta por decidir.</div>
           <div className="punto">
             {notas === 1 ? 'El nodo' : `Los ${notas} nodos`} de los que sale, con sus hilos.
           </div>

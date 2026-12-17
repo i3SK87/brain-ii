@@ -96,5 +96,11 @@ export function conLoSuyo(texto: string, s: Pick<Sintesis, 'orden' | 'decididas'
   const preguntas = puntosDe(t, 'Por decidir')
   if (fuera.length > 0 && preguntas.length > 0) t = conApartado(t, 'Por decidir', preguntas.filter((p) => !fuera.some((f) => mismaPregunta(p, f))))
   if (s.decididas?.length) t = conApartado(t, 'Decidido', s.decididas.map(lineaDecidida), ['Por decidir', 'Siguiente paso'])
-  return t
+  // Ya no hay «Siguiente paso» (17/12): si Claude lo pone igualmente, se quita.
+  return sinSiguientePaso(t)
+}
+
+/** El texto de un nexo sin el apartado «Siguiente paso» (17/12). */
+export function sinSiguientePaso(texto: string): string {
+  return conApartado(texto, 'Siguiente paso', [])
 }

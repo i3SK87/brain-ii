@@ -1432,9 +1432,9 @@ async function red(): Promise<void> {
     cierto(ideas[1].texto.length <= 140, 'se pasa de 140')
     await lanza(() => interpretarExpandir(JSON.stringify({ is_error: false, structured_output: { ideas: [{ texto: 'Riego por goteo', motivo: 'x' }] } }), ['riego por goteo']), /nada nuevo/)
   })
-  await prueba('unir pide orden, preguntas y un siguiente paso, y sin inventar datos', async () => {
+  await prueba('unir pide orden y decisiones, sin «Siguiente paso» y sin inventar datos', async () => {
     const p = promptUnir([{ id: 'a', texto: 'Quitar el alicatado', tema: 'Obras' }, { id: 'b', texto: 'Cambiar el grifo' }])
-    cierto(p.includes('**Por decidir.**') && p.includes('**Siguiente paso.**') && p.includes('No te inventes'), 'faltan reglas')
+    cierto(p.includes('**Por decidir.**') && p.includes('No pongas «Siguiente paso»') && p.includes('No te inventes'), 'faltan reglas')
     cierto(promptUnir(nuevas, { anterior: { titulo: 'Antes', texto: 'v1' } }).includes('otra distinta'), 'rehacer no pide otra versión')
     const conRechazo = promptUnir(nuevas, { rechazadas: [{ titulo: 'Reforma exprés', texto: 'Todo en un fin de semana' }] })
     cierto(conRechazo.includes('no le convencieron') && conRechazo.includes('Reforma exprés'), 'no dice qué uniones se borraron')
@@ -1705,7 +1705,7 @@ async function red(): Promise<void> {
     igual(sintesisDeArchivo(fijado.id, sintesisAArchivo(fijado)), fijado, 'con «Orden» fijado: el archivo va y vuelve igual')
     const rehecho = b.rehacerSintesis(n.id, 'Nexo', '**Qué es.** Otro.\n\n**Orden.**\n- Otra cosa\n\n**Siguiente paso.** Algo.', undefined, true)
     igual(puntosDelOrden(rehecho.texto), ['Entrada y salida seguras', 'Mover nodos'], 'Claude lo rehace y el «Orden» se queda')
-    cierto(rehecho.texto.startsWith('**Qué es.** Otro.') && rehecho.texto.endsWith('**Siguiente paso.** Algo.'), 'lo demás sí cambia')
+    cierto(rehecho.texto.startsWith('**Qué es.** Otro.') && !rehecho.texto.includes('Siguiente paso'), 'lo demás sí cambia, y sin «Siguiente paso»')
     const vacio = b.fijarOrden(n.id, [])
     igual([vacio.orden, sintesisDeArchivo(vacio.id, sintesisAArchivo(vacio))?.orden], [[], []], 'quitado entero, también se recuerda')
     b.ponerProyecto(n.id, proyecto)
