@@ -31,7 +31,6 @@ export function Captura(): React.JSX.Element {
   /** Si es un recordatorio: cuándo avisa (sin elegir, no avisa). */
   const [antes, setAntes] = useState<Antes | null>(ANTES_POR_DEFECTO)
   const [cursor, setCursor] = useState(0)
-  const [pendientes, setPendientes] = useState(0)
   const [temas, setTemas] = useState<Tema[]>([])
   const [activa, setActiva] = useState(0)
   /** Esc esconde la lista hasta que se vuelva a escribir. */
@@ -43,15 +42,6 @@ export function Captura(): React.JSX.Element {
   /** Esc con texto escrito pide un segundo Esc para descartarlo (15/12, él). */
   const [descartar, setDescartar] = useState(false)
   const quitarDescartar = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  /** La bandejita de abajo, con lo menos usado (15/12, él). Se recuerda abierta o cerrada. */
-  const [mas, setMas] = useState(() => localStorage.getItem('captura:mas') === '1')
-  const alternarMas = (): void => {
-    setMas((m) => {
-      localStorage.setItem('captura:mas', m ? '0' : '1')
-      return !m
-    })
-    campo.current?.focus()
-  }
   /** El atajo de la nota de voz, para enseñarlo junto al micrófono. */
   const [atajoVoz, setAtajoVoz] = useState('')
   /** El de guardar y apuntar otra (se cambia en Ajustes). */
@@ -78,7 +68,6 @@ export function Captura(): React.JSX.Element {
   useEffect(() => {
     const contar = (): void => {
       window.brain.galaxia.obtener().then((g) => {
-        setPendientes(g.ideas.filter((i) => i.temas.length === 0 || i.reclasificar || i.soloSubtema).length)
         setTemas(g.temas)
       }, () => undefined)
     }
@@ -241,7 +230,6 @@ export function Captura(): React.JSX.Element {
       <textarea
         id="idea"
         ref={campo}
-        className={[recordatorio !== null && 'con-recordatorio', mas && 'con-mas'].filter(Boolean).join(' ') || undefined}
         autoFocus
         spellCheck
         lang="es"
@@ -313,37 +301,22 @@ export function Captura(): React.JSX.Element {
           )}
         </div>
       )}
+      {/* El día que dice, en su línea, encima de los botones (18/12): en el pie no cabía entero. */}
+      {aviso && recordatorio === null && (
+        <div className="recordatorio aviso-nota" title="Te avisará ese día">
+          <Campana />
+          <span className="que">{textoAvisoCorto(aviso)}</span>
+        </div>
+      )}
+      {error && (
+        <div className="error-captura" role="alert">
+          {error}
+        </div>
+      )}
+      {/* Todo a la vista, en una fila (18/12, él: «no quiero tener que desplegar nada»): a la izquierda la voz y
+          lo escrito; a la derecha cerrar, guardar y apuntar otro, y guardar, el principal, al final. */}
       <div className="pie">
         <div className="estado">
-          <button
-            type="button"
-            className={mas ? 'mas abierta' : 'mas'}
-            aria-expanded={mas}
-            aria-controls="mas-opciones"
-            title={mas ? 'Esconder lo demás' : 'Más: guardar y apuntar otro, nodos sin clasificar'}
-            aria-label={mas ? 'Esconder lo demás' : 'Más opciones'}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={alternarMas}
-          >
-            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-              <path d="M2 3.5 5 6.5 8 3.5" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-          {error ? (
-            <span className="error">{error}</span>
-          ) : guardada && !texto ? (
-            <span className="guardada" role="status">
-              Guardado ✓
-            </span>
-          ) : aviso ? (
-            <span className="aviso-nota" title="Te avisará ese día">
-              <Campana />
-              {textoAvisoCorto(aviso)}
-            </span>
-          ) : null}
-        </div>
-        <div className="teclas">
-          <Contador largo={largo} />
           <button type="button" className="voz" title={`Nodo de voz${atajoVoz ? ` (${atajoVoz})` : ''}`} aria-label="Grabar un nodo de voz" onClick={() => void grabar()}>
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
               <rect x="4.6" y="1" width="4.8" height="8" rx="2.4" stroke="currentColor" strokeWidth="1.2" fill="none" />
@@ -351,6 +324,15 @@ export function Captura(): React.JSX.Element {
             </svg>
             {atajoVoz && <kbd>{atajoVoz}</kbd>}
           </button>
+          {guardada && !texto ? (
+            <span className="guardada" role="status">
+              Guardado ✓
+            </span>
+          ) : (
+            <Contador largo={largo} />
+          )}
+        </div>
+        <div className="teclas">
           {/* Tras un Esc con texto escrito, el botón pregunta (15/12, él): el segundo Esc, o el clic, descarta. */}
           <button
             type="button"
@@ -365,19 +347,14 @@ export function Captura(): React.JSX.Element {
               Pulsa Esc otra vez para descartar lo escrito
             </span>
           )}
+          <button type="button" className="seguir" disabled={!texto.trim()} title="Guardar y dejar el cuadro abierto para apuntar otro" onMouseDown={(e) => e.preventDefault()} onClick={() => void guardar(true)}>
+            Guardar y otro <kbd>{aTexto(seguir).replace('Enter', '↵')}</kbd>
+          </button>
           <button type="button" className="guardar" disabled={!texto.trim()} title="Guardar (Ctrl+Enter)" onClick={() => void guardar()}>
             Guardar <kbd>Ctrl+↵</kbd>
           </button>
         </div>
       </div>
-      {mas && (
-        <div className="mas-opciones" id="mas-opciones">
-          <button type="button" className="seguir" disabled={!texto.trim()} onMouseDown={(e) => e.preventDefault()} onClick={() => void guardar(true)}>
-            Guardar y apuntar otro <kbd>{aTexto(seguir).replace('Enter', '↵')}</kbd>
-          </button>
-          <span>{pendientes === 1 ? '1 sin clasificar' : `${pendientes} sin clasificar`}</span>
-        </div>
-      )}
     </div>
   )
 }

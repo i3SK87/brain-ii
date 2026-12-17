@@ -824,3 +824,17 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta.propuestas .propone-acciones { flex-wrap: nowrap; }
 /* La tarjeta de un nodo leído desde su categoría (18/12): arriba, la categoría y sus subcategorías. */
 .tarjeta.en-categoria .desde-categoria { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; margin-bottom: 2px; border-bottom: 1px solid var(--borde); }
+/* El cuadro de apuntar, sin bandeja (18/12): mide siempre lo mismo y el texto cede sitio a lo que salga. */
+.cuadro { height: 183px; }
+.cuadro textarea { flex: 1; min-height: 0; height: auto; }
+.cuadro .pie { padding: 9px 12px 11px 16px; gap: 10px; }
+.cuadro .pie .estado { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cuadro .pie .teclas { gap: 6px; }
+.cuadro .pie .seguir { height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; background: transparent; color: var(--texto); border: 1px solid var(--borde); border-radius: 7px; font: 600 11px var(--mono); cursor: pointer; white-space: nowrap; }
+.cuadro .pie .seguir:hover:not(:disabled) { border-color: #4a4a52; }
+.cuadro .pie .seguir:disabled { color: var(--apagado); cursor: default; }
+.cuadro .pie .seguir:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
+.cuadro .pie .cerrar, .cuadro .pie .guardar, .cuadro .pie .voz { white-space: nowrap; }
+.cuadro .pie kbd { padding: 1px 5px; font-size: 10px; }
+.cuadro .pie .guardada { margin-right: 0; }
+.cuadro .error-captura { padding: 6px 16px 0 24px; font: 400 11px var(--mono); color: var(--aviso); }
