@@ -262,7 +262,11 @@ export function registrarIpc(
   const loSuyo = (s: Sintesis): { orden?: string[]; decididas?: Sintesis['decididas']; quitadas?: string[]; hechos?: string[]; descartados?: string[] } => {
     const hitos = s.proyecto?.hitos ?? []
     const de = (estado: string): string[] | undefined => (hitos.some((h) => h.estado === estado) ? hitos.filter((h) => h.estado === estado).map((h) => h.texto) : undefined)
-    return { orden: s.orden, decididas: s.decididas, quitadas: s.quitadas, hechos: de('hecho'), descartados: de('descartado') }
+    // Y las notas suyas ya hechas (17/12): que el «Siguiente paso» no proponga lo que ya está.
+    const g = almacen.galaxia()
+    const notasHechas = s.de.map((id) => g.ideas.find((i) => i.id === id)).filter((i) => !!i?.hecha && !!i.texto.trim()).map((i) => i!.texto.trim())
+    const hechos = [...(de('hecho') ?? []), ...notasHechas]
+    return { orden: s.orden, decididas: s.decididas, quitadas: s.quitadas, hechos: hechos.length > 0 ? hechos : undefined, descartados: de('descartado') }
   }
   const motivosEntre = (g: Galaxia, uniones: string[]): string[] =>
     (g.enlaces ?? []).filter((e) => uniones.includes(e.a) && uniones.includes(e.b)).map((e) => e.motivo)
