@@ -78,8 +78,11 @@ export function mismaPregunta(a: string, b: string): boolean {
 }
 
 /** Una decisión, como se ve en «Decidido»: la pregunta y lo que respondió. */
+/** «Sí» a una decisión de Claude: la respuesta con la que se acepta tal cual. */
+export const ACEPTADA = 'Sí'
+
 export function lineaDecidida(d: { pregunta: string; respuesta: string }): string {
-  return `${d.pregunta} — ${d.respuesta}`
+  return d.respuesta === ACEPTADA ? d.pregunta : `${d.pregunta} — ${d.respuesta}`
 }
 
 /**

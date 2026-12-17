@@ -38,7 +38,7 @@ import { terminalesLinux } from '../src/main/desarrollar'
 import { PRIMER_ENCARGO, abrirClaude, archivosDelProyecto, argumentosTerminal, carpetaPropuesta, nombreDeCarpeta, prepararProyecto } from '../src/main/desarrollar'
 import { rematar, sintesisAArchivo, sintesisDeArchivo, soloCorrige } from '../src/main/almacen'
 import { sucesos, tandas } from '../src/shared/historial'
-import { conLoSuyo, mismaPregunta, puntosDe } from '../src/shared/apartados'
+import { ACEPTADA, conLoSuyo, lineaDecidida, mismaPregunta, puntosDe } from '../src/shared/apartados'
 import { leerHechas } from '../src/shared/hitos'
 import { avanceDelOrden, conOrden, cuentaHitos, hitosAMarkdown, hitosAlDia, hitosDelPlan, hitosEnOrden, leerHitos, puntosDelOrden } from '../src/shared/hitos'
 import { corregir, interpretarCorregir, promptCorregir } from '../src/main/red'
@@ -1741,6 +1741,11 @@ async function red(): Promise<void> {
     igual(puntosDe(rehecho.texto, 'Decidido').length, 1, 'y lo decidido sigue ahí')
     igual(conLoSuyo('**Por decidir.** ¿Una en párrafo?', { quitadas: ['x'] }), '**Por decidir.** ¿Una en párrafo?', 'un «Por decidir» en párrafo no se toca')
     cierto(promptUnir([{ id: 'a', texto: 'a' }, { id: 'b', texto: 'b' }], { decididas: [{ pregunta: '¿P?', respuesta: 'R' }], quitadas: ['¿Q?'] }).includes('Ya ha decidido esto') , 'el encargo lleva lo decidido y lo quitado')
+    const sinPreguntas = promptUnir([{ id: 'a', texto: 'a' }, { id: 'b', texto: 'b' }])
+    cierto(sinPreguntas.includes('no le hagas preguntas') && !sinPreguntas.includes('preguntas abiertas'), 'el nexo: Claude decide, no pregunta')
+    const ideas = promptExpandir({ id: 'h', texto: 'Huerto en la terraza' }, [], [])
+    cierto(!ideas.includes('preguntas que le conviene') && ideas.includes('Ninguna pregunta') && !ideas.includes('«pregunta»'), 'las ideas de un nodo: ninguna pregunta')
+    igual(lineaDecidida({ pregunta: 'Lo sacado va a la papelera', respuesta: ACEPTADA }), 'Lo sacado va a la papelera', 'un «Sí» deja la decisión tal cual')
     const conAvance = promptUnir([{ id: 'a', texto: 'a' }], { orden: ['Uno'], hechos: ['Uno'], descartados: ['La fusión'] })
     cierto(conAvance.includes('Ya está hecho: ["Uno"]') && conAvance.includes('no hacer esto') && conAvance.includes('no forma parte del plan'), 'el encargo lleva lo hecho, lo descartado y que lo de fuera del «Orden» no entra')
     lanza(() => a.responder(n.id, '¿Cuánto dura la papelera?', '  '), /Falta la respuesta/)

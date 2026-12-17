@@ -1,4 +1,5 @@
 import { BrowserWindow, ipcMain, shell } from 'electron'
+import { conApartado, mismaPregunta, puntosDe } from '@shared/apartados'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { esPeligroso, tipoImagen } from '@shared/adjuntos'
 import { homedir } from 'node:os'
@@ -820,19 +821,24 @@ export function registrarIpc(
   const reescribir = async (s: Sintesis, queSeGuardo: string): Promise<Sintesis> => {
     if (!ajustes.get().usarClaude) return s
     const g = almacen.galaxia()
+    // «Por decidir» no crece al responder o quitar (17/12, él: «si la contesto, ya basta»): quedan las que
+    // había. Las nuevas solo salen cuando él mete notas nuevas.
+    const fuera = [...(s.decididas ?? []).map((d) => d.pregunta), ...(s.quitadas ?? [])]
+    const pendientes = puntosDe(s.texto, 'Por decidir').filter((p) => !fuera.some((f) => mismaPregunta(p, f)))
+    const sinNuevas = (texto: string): string => conApartado(texto, 'Por decidir', pendientes, ['Siguiente paso'])
     try {
       if (s.uniones) {
         const hijas = s.uniones.map((u) => g.sintesis?.find((x) => x.id === u)).filter((x): x is Sintesis => !!x)
         if (hijas.length < 2) return s
         const hecho = await unirUniones(hijas, motivosEntre(g, s.uniones), carpetaClaude, { rechazadas: almacen.rechazadasCumbre(s.uniones), ...loSuyo(s) })
-        const nueva = almacen.rehacerCumbre(s.id, s.titulo, hecho.texto, s.uniones, hecho.app)
+        const nueva = almacen.rehacerCumbre(s.id, s.titulo, sinNuevas(hecho.texto), s.uniones, hecho.app)
         cambio()
         return nueva
       }
       const notas = almacen.notasDe(s.id).filter((i) => i.texto.trim())
       if (notas.length < 2) return s
       const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(s.de), ...loSuyo(s) })
-      const nueva = almacen.rehacerSintesis(s.id, s.titulo, hecho.texto, undefined, hecho.app)
+      const nueva = almacen.rehacerSintesis(s.id, s.titulo, sinNuevas(hecho.texto), undefined, hecho.app)
       cambio()
       return nueva
     } catch (e) {

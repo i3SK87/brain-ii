@@ -130,7 +130,7 @@ export interface EnlaceUnion {
 /** Una idea que propone Claude al expandir una nota: aún no es una nota. */
 export interface Propuesta {
   texto: string
-  /** Qué es respecto a la nota: «siguiente paso», «pregunta», «variante»… */
+  /** Qué es respecto a la nota: «siguiente paso», «solución», «variante»… */
   motivo: string
 }
 

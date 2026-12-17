@@ -9,7 +9,7 @@ import { ordenPorFecha } from '@shared/galaxia'
 import { Hexagono } from './Hexagono'
 import { Subcategorias } from './Subcategorias'
 import { avanceDelOrden, hitosEnOrden, puntosDelOrden, type EstadoPunto } from '@shared/hitos'
-import { puntosDe } from '@shared/apartados'
+import { ACEPTADA, puntosDe } from '@shared/apartados'
 
 interface Props {
   sintesis: Sintesis
@@ -200,8 +200,8 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
   }
   // «Por decidir», pregunta a pregunta (17/12): se responde sin crear nodos, o se quita.
   const preguntas = puntosDe(sintesis.texto, 'Por decidir')
-  const responder = async (j: number): Promise<void> => {
-    const r = respuesta.replace(/\s+/g, ' ').trim()
+  const responder = async (j: number, dada?: string): Promise<void> => {
+    const r = (dada ?? respuesta).replace(/\s+/g, ' ').trim()
     if (!r) return setPregunta(null)
     setRehaciendo(true)
     await hacer(async () => {
@@ -432,19 +432,31 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
                               <button
                                 type="button"
                                 className="enlace responder"
+                                title="Sí: que se haga así"
+                                onClick={() => {
+                                  setPreguntaABorrar(null)
+                                  void responder(j, ACEPTADA)
+                                }}
+                              >
+                                Sí
+                              </button>
+                              <button
+                                type="button"
+                                className="enlace responder"
+                                title="Decir otra cosa"
                                 onClick={() => {
                                   setPreguntaABorrar(null)
                                   setRespuesta('')
                                   setPregunta(j)
                                 }}
                               >
-                                Responder
+                                Otra cosa
                               </button>
                               <button
                                 type="button"
                                 className={preguntaABorrar === j ? 'enlace icono peligro' : 'enlace icono'}
-                                title={preguntaABorrar === j ? 'Pulsa otra vez para quitarla' : 'Quitar esta pregunta'}
-                                aria-label={preguntaABorrar === j ? '¿Seguro? Pulsa otra vez para quitarla' : 'Quitar esta pregunta'}
+                                title={preguntaABorrar === j ? 'Pulsa otra vez para quitarla' : 'No: quitarla'}
+                                aria-label={preguntaABorrar === j ? '¿Seguro? Pulsa otra vez para quitarla' : 'No: quitarla'}
                                 onClick={() => (preguntaABorrar === j ? void quitarPregunta(j) : setPreguntaABorrar(j))}
                               >
                                 <Icono que="borrar" />
@@ -456,7 +468,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
                           <textarea
                             className="punto-editar"
                             aria-label="Tu respuesta"
-                            placeholder="Tu respuesta (Intro para guardar)"
+                            placeholder="Lo que decides tú (Intro para guardar)"
                             spellCheck
                             lang="es"
                             rows={2}
