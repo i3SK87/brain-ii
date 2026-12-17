@@ -2377,7 +2377,12 @@ export function App(): React.JSX.Element {
           alPasar={pasar}
           alBorrar={borrarIdea}
           parecida={parecida}
-          alVer={setSel}
+          // Desde «Unido a» (o «Ver» de una parecida), la cámara va también a ese nodo o a su nexo (18/12, él).
+          alVer={(id) => {
+            setEncendida(null)
+            if (modo === 'galaxia') irAIdea(id)
+            else setSel(id)
+          }}
           alEncender={setEncendida}
           alEncenderRama={setSitioEncendido}
           enLista={modo === 'lista'}
