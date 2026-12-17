@@ -41,7 +41,8 @@ import { Actualizacion } from './piezas/Actualizacion'
 import { Ajustes } from './piezas/Ajustes'
 import { Papelera } from './piezas/Papelera'
 import { Historial } from './piezas/Historial'
-import { Consejos } from './piezas/Consejos'
+import { Actividad } from './piezas/Actividad'
+import { Manual } from './piezas/Manual'
 import { Bienvenida, type EstadoClaude, type PasoTutorial } from './piezas/Bienvenida'
 import { MedidorUso } from './piezas/Uso'
 import { Lista } from './piezas/Lista'
@@ -238,6 +239,9 @@ export function App(): React.JSX.Element {
   const cruda = useRef<Galaxia | null>(null)
   const cerrarAjustes = useCallback(() => setAjustes(false), [])
   const [papelera, setPapelera] = useState(false)
+  /** El manual ilustrado, bajo su botón de arriba (17/12). */
+  const [manual, setManual] = useState(false)
+  const cerrarManual = useCallback(() => setManual(false), [])
   const cerrarPapelera = useCallback(() => setPapelera(false), [])
   // El historial (17/12): oculto hasta que se abre con su botón; abierto, se puede seguir navegando.
   const [verHistorial, setHistorial] = useState(false)
@@ -1320,6 +1324,7 @@ export function App(): React.JSX.Element {
       else if (e.key === 'ArrowLeft') pasar(-1)
       else if (e.key === 'Escape') {
         if (ajustes) setAjustes(false)
+        else if (manual) setManual(false)
         else if (papelera) setPapelera(false)
         else if (abierta) setAbierta(null)
         else if (sel) setSel(null)
@@ -1331,7 +1336,7 @@ export function App(): React.JSX.Element {
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [zoom, alejar, encuadrar, pasar, enfocar, sel, ajustes, papelera, verHistorial, cerrarHistorial, modo, ramas, abierta])
+  }, [zoom, alejar, encuadrar, pasar, enfocar, sel, ajustes, manual, papelera, verHistorial, cerrarHistorial, modo, ramas, abierta])
 
   // El menú de una categoría se cierra con un clic fuera, Esc o la rueda.
   useEffect(() => {
@@ -1958,12 +1963,31 @@ export function App(): React.JSX.Element {
           </button>
           <button
             type="button"
+            className={manual ? 'rueda boton-manual abierta' : 'rueda boton-manual'}
+            title="Cómo funciona"
+            aria-label="Cómo funciona BRAIN II"
+            aria-expanded={manual}
+            onClick={() => {
+              setAjustes(false)
+              setPapelera(false)
+              setManual((m) => !m)
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" strokeWidth="1.15" />
+              <path d="M8 7.2v4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+              <circle cx="8" cy="4.9" r=".85" fill="currentColor" />
+            </svg>
+          </button>
+          <button
+            type="button"
             className={papelera ? 'rueda boton-papelera abierta' : 'rueda boton-papelera'}
             title="Papelera"
             aria-label="Papelera"
             aria-expanded={papelera}
             onClick={() => {
               setAjustes(false)
+              setManual(false)
               setPapelera((p) => !p)
             }}
           >
@@ -1973,6 +1997,7 @@ export function App(): React.JSX.Element {
           </button>
           <button type="button" className={ajustes ? 'rueda abierta' : 'rueda'} title="Ajustes" aria-label="Ajustes" aria-expanded={ajustes} onClick={() => {
               setPapelera(false)
+              setManual(false)
               setAjustes((a) => !a)
             }}>
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -2020,6 +2045,7 @@ export function App(): React.JSX.Element {
       )}
       {bienvenida && <Bienvenida estado={claude} alEstado={setClaude} inicio={inicioTutorial} alCerrar={cerrarBienvenida} alSinClaude={sinClaude} />}
       {papelera && <Papelera alCerrar={cerrarPapelera} />}
+      {manual && <Manual alCerrar={cerrarManual} />}
       {verHistorial && (
         <Historial
           galaxia={galaxia}
@@ -2192,9 +2218,7 @@ export function App(): React.JSX.Element {
             Sin Claude Code la red no crece · Instalarlo
           </button>
         ) : usarClaude && textoEstado(clas) ? (
-          <span className={clas.fase === 'error' ? 'estado error' : 'estado'} role="status">
-            {textoEstado(clas)}
-          </span>
+          <Actividad clas={clas} />
         ) : porAbsorber ? (
           // Claude cree que es momento de absorber un nexo (16/12): lo dice con su porqué y decide él.
           <span className="estado absorber" role="status">
@@ -2211,9 +2235,7 @@ export function App(): React.JSX.Element {
               </button>
             </span>
           </span>
-        ) : (
-          <Consejos usarClaude={usarClaude} />
-        )}
+        ) : null}
       </div>
 
       {modo === 'lista' && <Lista

@@ -1,0 +1,417 @@
+import { useEffect, useRef, useState } from 'react'
+import calavera from '../recursos/calavera.webp'
+
+/**
+ * El manual, bajo su botón de arriba (17/12, él: «un manual muy breve pero bien ilustrado: qué es un nodo,
+ * un nexo, cómo se forman, qué son las líneas discontinuas, las categorías, las subcategorías, qué es
+ * desarrollar… y un puntito de información para saber cómo hacer cosas»). Los trucos que antes salían
+ * abajo, uno cada rato, están ahora en «Cómo se hace».
+ */
+
+const ORO = '#f0c674'
+const AZUL = '#8ea8ff'
+const AMBAR = '#f2b880'
+const VIOLETA = '#c79bf2'
+const VERDE = '#7fd1b9'
+const ROSA = '#f29bb0'
+
+function hex(r: number): string {
+  return [0, 60, 120, 180, 240, 300].map((g) => `${(r * Math.sin((g * Math.PI) / 180)).toFixed(2)},${(-r * Math.cos((g * Math.PI) / 180)).toFixed(2)}`).join(' ')
+}
+
+/** El lienzo de cada dibujo: el fondo de la red. */
+function Lienzo({ alto = 120, children, etiqueta }: { alto?: number; children: React.ReactNode; etiqueta: string }): React.JSX.Element {
+  return (
+    <svg className="dibujo" viewBox={`0 0 320 ${alto}`} role="img" aria-label={etiqueta}>
+      <rect width="320" height={alto} rx="8" fill="#0b0b0d" />
+      {children}
+    </svg>
+  )
+}
+
+function Nodo({ x, y, color, texto, abajo = true }: { x: number; y: number; color: string; texto?: string; abajo?: boolean }): React.JSX.Element {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <circle r="9" fill={color} fillOpacity=".12" />
+      <circle r="4" fill={color} />
+      {texto && (
+        <text y={abajo ? 19 : -13} textAnchor="middle" className="rotulo">
+          {texto}
+        </text>
+      )}
+    </g>
+  )
+}
+
+function Hexagono({ x, y, r = 11, texto, cuantos }: { x: number; y: number; r?: number; texto?: string; cuantos?: number }): React.JSX.Element {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <circle r={r * 2.2} fill={ORO} fillOpacity=".1" />
+      <polygon points={hex(r)} fill={ORO} />
+      {cuantos !== undefined && (
+        <text y="3.5" textAnchor="middle" className="cifra">
+          {cuantos}
+        </text>
+      )}
+      {texto && (
+        <text y={r + 20} textAnchor="middle" className="rotulo oro">
+          {texto}
+        </text>
+      )}
+    </g>
+  )
+}
+
+function DibujoNodo(): React.JSX.Element {
+  return (
+    <Lienzo etiqueta="Una nota escrita se convierte en un nodo">
+      <rect x="14" y="38" width="158" height="30" rx="7" fill="#131316" stroke="#2f2f36" />
+      <text x="24" y="57" className="rotulo claro">
+        Dentista el 30 a las 7
+      </text>
+      <text x="14" y="88" className="rotulo">
+        escrita · por voz · Telegram
+      </text>
+      <path d="M180 53 H222" stroke="#8a8a93" strokeDasharray="3 4" markerEnd="url(#flecha)" />
+      <defs>
+        <marker id="flecha" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0 0 8 4 0 8Z" fill="#8a8a93" />
+        </marker>
+      </defs>
+      <Nodo x={262} y={53} color={ROSA} texto="Dentista el 30…" />
+    </Lienzo>
+  )
+}
+
+function DibujoCategorias(): React.JSX.Element {
+  return (
+    <Lienzo alto={140} etiqueta="La calavera en el centro, las categorías alrededor y una subcategoría como rama">
+      <line x1="58" y1="70" x2="150" y2="38" stroke={AZUL} strokeOpacity=".6" strokeWidth="1.2" />
+      <line x1="58" y1="70" x2="140" y2="108" stroke={AMBAR} strokeOpacity=".6" strokeWidth="1.2" />
+      <image href={calavera} x="28" y="40" width="60" height="61" style={{ mixBlendMode: 'screen' }} />
+      {/* Trabajo y sus nodos */}
+      {[
+        [186, 22],
+        [196, 50],
+        [176, 64]
+      ].map(([x, y], i) => (
+        <line key={i} x1="150" y1="38" x2={x} y2={y} stroke={AZUL} strokeOpacity=".45" />
+      ))}
+      <circle cx="150" cy="38" r="6" fill={AZUL} />
+      <text x="150" y="20" textAnchor="middle" className="rotulo azul">
+        TRABAJO
+      </text>
+      {[
+        [186, 22],
+        [196, 50],
+        [176, 64]
+      ].map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r="2.6" fill={AZUL} />
+      ))}
+      {/* La rama: una subcategoría */}
+      <path d="M150 38 Q230 4 268 40" fill="none" stroke={AZUL} strokeOpacity=".55" strokeWidth="1.5" />
+      <circle cx="268" cy="40" r="4.5" fill="none" stroke={AZUL} strokeWidth="1.4" />
+      <text x="268" y="62" textAnchor="middle" className="rotulo azul">
+        Clientes
+      </text>
+      {[
+        [292, 28],
+        [298, 48]
+      ].map(([x, y], i) => (
+        <g key={i}>
+          <line x1="268" y1="40" x2={x} y2={y} stroke={AZUL} strokeOpacity=".45" />
+          <circle cx={x} cy={y} r="2.6" fill={AZUL} />
+        </g>
+      ))}
+      {/* Casa y sus nodos */}
+      {[
+        [178, 98],
+        [170, 126],
+        [196, 118]
+      ].map(([x, y], i) => (
+        <g key={i}>
+          <line x1="140" y1="108" x2={x} y2={y} stroke={AMBAR} strokeOpacity=".45" />
+          <circle cx={x} cy={y} r="2.6" fill={AMBAR} />
+        </g>
+      ))}
+      <circle cx="140" cy="108" r="6" fill={AMBAR} />
+      <text x="122" y="132" textAnchor="middle" className="rotulo ambar">
+        CASA
+      </text>
+    </Lienzo>
+  )
+}
+
+function DibujoNexo(): React.JSX.Element {
+  const nodos: Array<[number, number, string]> = [
+    [40, 30, VERDE],
+    [30, 86, AMBAR],
+    [92, 106, VERDE],
+    [104, 20, ROSA]
+  ]
+  return (
+    <Lienzo alto={130} etiqueta="Cuatro nodos unidos por líneas doradas punteadas a un hexágono: un nexo">
+      {nodos.map(([x, y], i) => (
+        <path key={i} d={`M${x} ${y} Q${(x + 220) / 2} ${(y + 62) / 2 - 18} 220 62`} fill="none" stroke={ORO} strokeWidth="2" strokeDasharray="0 5" strokeLinecap="round" strokeOpacity=".6" />
+      ))}
+      <path d="M40 30 C70 50, 60 70, 30 86" fill="none" stroke="#e6e6ea" strokeOpacity=".5" strokeDasharray="3 4" />
+      {nodos.map(([x, y, c], i) => (
+        <Nodo key={i} x={x} y={y} color={c} />
+      ))}
+      <Hexagono x={220} y={62} texto="SÁBADO EN BARCELONA" cuantos={4} />
+    </Lienzo>
+  )
+}
+
+function DibujoCumbre(): React.JSX.Element {
+  return (
+    <Lienzo alto={130} etiqueta="Dos nexos unidos por una línea dorada y, encima, un nexo mayor que los junta">
+      <line x1="80" y1="92" x2="240" y2="92" stroke={ORO} strokeWidth="1.5" />
+      <line x1="160" y1="38" x2="80" y2="92" stroke={ORO} strokeWidth="2" strokeDasharray="0 5" strokeLinecap="round" strokeOpacity=".7" />
+      <line x1="160" y1="38" x2="240" y2="92" stroke={ORO} strokeWidth="2" strokeDasharray="0 5" strokeLinecap="round" strokeOpacity=".7" />
+      <Hexagono x={80} y={92} r={8} />
+      <Hexagono x={240} y={92} r={8} />
+      <g transform="translate(160 38)">
+        <circle r="30" fill={ORO} fillOpacity=".1" />
+        <circle r="21" fill="none" stroke={ORO} strokeOpacity=".6" strokeWidth="1.2" strokeDasharray="3 4" />
+        <polygon points={hex(13)} fill={ORO} />
+      </g>
+      <text x="80" y="118" textAnchor="middle" className="rotulo oro">
+        NEXO
+      </text>
+      <text x="240" y="118" textAnchor="middle" className="rotulo oro">
+        NEXO
+      </text>
+      <text x="214" y="30" className="rotulo oro">
+        NEXO DE NEXOS
+      </text>
+    </Lienzo>
+  )
+}
+
+function DibujoDesarrollar(): React.JSX.Element {
+  return (
+    <Lienzo alto={130} etiqueta="Un nexo con la marca de app, el anillo de desarrollo y un arco de avance, y la terminal de Claude Code">
+      <g transform="translate(86 62)">
+        <circle r="34" fill={ORO} fillOpacity=".08" />
+        <circle r="26" fill="none" stroke={ORO} strokeOpacity=".75" strokeWidth="1.3" strokeDasharray="4 4" />
+        <circle r="26" fill="none" stroke={ORO} strokeWidth="3" strokeLinecap="round" pathLength={100} strokeDasharray="60 100" transform="rotate(-90)" />
+        <polygon points={hex(11)} fill={ORO} />
+        <g transform="translate(24 -26)">
+          <rect x="-11" y="-7" width="22" height="14" rx="4" fill="#0b0b0d" stroke={ORO} strokeOpacity=".7" />
+          <path d="M-4.5 -2.6 l-3 2.6 3 2.6 M4.5 -2.6 l3 2.6 -3 2.6 M1.3 -4 l-2.6 8" stroke={ORO} strokeWidth="1.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      </g>
+      <text x="86" y="116" textAnchor="middle" className="rotulo oro">
+        3 de 5 partes hechas
+      </text>
+      <path d="M140 62 H186" stroke="#8a8a93" strokeDasharray="3 4" markerEnd="url(#flecha2)" />
+      <defs>
+        <marker id="flecha2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0 0 8 4 0 8Z" fill="#8a8a93" />
+        </marker>
+      </defs>
+      <rect x="194" y="34" width="112" height="56" rx="7" fill="#131316" stroke="#2f2f36" />
+      <text x="204" y="54" className="rotulo claro">
+        Claude Code
+      </text>
+      <text x="204" y="74" className="rotulo oro">
+        {'> plan.md, hitos'}
+      </text>
+    </Lienzo>
+  )
+}
+
+/** Las líneas del lienzo, una a una. */
+const LINEAS: Array<{ dibujo: React.JSX.Element; texto: React.ReactNode }> = [
+  {
+    dibujo: (
+      <>
+        <line x1="6" y1="10" x2="50" y2="10" stroke={AZUL} strokeOpacity=".7" />
+        <circle cx="6" cy="10" r="3.5" fill={AZUL} />
+        <circle cx="50" cy="10" r="2.3" fill={AZUL} />
+      </>
+    ),
+    texto: <>Recta, fina y de color: un nodo y su categoría.</>
+  },
+  {
+    dibujo: <path d="M6 14 Q28 0 50 12" fill="none" stroke="#e6e6ea" strokeOpacity=".75" strokeDasharray="3 4" strokeLinecap="round" />,
+    texto: (
+      <>
+        <b>Discontinua blanca</b>: un hilo. Claude ve que esos dos nodos tienen que ver.
+      </>
+    )
+  },
+  {
+    dibujo: <path d="M6 12 Q28 2 50 10" fill="none" stroke={ORO} strokeWidth="2" strokeDasharray="0 5" strokeLinecap="round" />,
+    texto: <>Punteada dorada: de un nexo a sus nodos (o a sus nexos).</>
+  },
+  {
+    dibujo: <line x1="6" y1="10" x2="50" y2="10" stroke={ORO} strokeWidth="1.5" />,
+    texto: <>Dorada continua: dos nexos que tienen que ver entre sí.</>
+  },
+  {
+    dibujo: (
+      <>
+        <line x1="8" y1="12" x2="44" y2="6" stroke={VIOLETA} strokeOpacity=".5" strokeDasharray="2 4" />
+        <circle cx="8" cy="12" r="3.5" fill={VIOLETA} />
+        <circle cx="46" cy="6" r="4.5" fill="#0b0b0d" stroke={VIOLETA} strokeDasharray="2 2" />
+      </>
+    ),
+    texto: <>Círculos discontinuos junto a un nodo: ideas que te propone Claude.</>
+  },
+  {
+    dibujo: <ellipse cx="28" cy="10" rx="24" ry="7" fill="none" stroke="#d8d8e0" strokeOpacity=".4" strokeDasharray="2 6" />,
+    texto: <>El óvalo discontinuo de fuera: el borde de la red.</>
+  }
+]
+
+/** «Cómo se hace»: los trucos que antes salían abajo, por temas. */
+const COMO: Array<{ titulo: string; cosas: string[] }> = [
+  {
+    titulo: 'Apuntar',
+    cosas: [
+      '«Nuevo nodo», abajo a la izquierda, abre el cuadro para apuntar; su atajo funciona desde cualquier programa.',
+      'Los nodos de voz tienen su atajo en Ajustes y paran solos tras 3 segundos de silencio.',
+      'Empieza con «#Tema#» o «#Tema/Subtema#» para elegir tú su categoría.',
+      'Una cita con su día («dentista el 30 a las 7») va sola a Recordatorios y te avisa una hora antes; en su tarjeta eliges otra cosa.',
+      'Con Google Calendar, en Ajustes, también te avisa el móvil.'
+    ]
+  },
+  {
+    titulo: 'Moverse',
+    cosas: [
+      'Rueda para el zoom y arrastrar para moverte. La calavera o la tecla 0 encuadran toda la red.',
+      'Ctrl+F busca nodos y categorías.',
+      'Con un nodo abierto, ← y → pasan por los demás de su categoría.',
+      'Alt+← y Alt+→ vuelven al nodo o nexo de antes.'
+    ]
+  },
+  {
+    titulo: 'Ordenar',
+    cosas: [
+      'La etiqueta de abajo de un nodo cambia su categoría.',
+      'La chincheta fija un nodo: brilla más y sale el primero.',
+      'Clic derecho en una categoría, un nodo o un nexo para acercarte o borrarlo.',
+      'Lo borrado pasa 24 h en la papelera, arriba a la derecha.',
+      'Los recordatorios se marcan como hechos al día siguiente.'
+    ]
+  },
+  {
+    titulo: 'Con Claude',
+    cosas: [
+      'Mientras Claude trabaja, lo que hace sale abajo en el centro.',
+      'En un nexo, el «Orden» se edita punto a punto; lo demás lo reescribe Claude.',
+      'En «Por decidir», Claude decide y tú dices «Sí», «Otra cosa» o «No».',
+      'Un nexo puede absorber sus nodos para despejar el lienzo: el botón de las flechas, en su menú.',
+      'Si un nexo no te convence, bórralo y pulsa «Pensar otro nexo», abajo.',
+      'Un nexo con «</>» es una app: DESARROLLAR la programa con Claude Code.'
+    ]
+  }
+]
+
+export function Manual({ alCerrar }: { alCerrar: () => void }): React.JSX.Element {
+  const [pestana, setPestana] = useState<'que' | 'como'>('que')
+  const panel = useRef<HTMLDivElement>(null)
+
+  // Un clic fuera lo cierra (su botón se cuida solo: abre y cierra).
+  useEffect(() => {
+    const fuera = (e: MouseEvent): void => {
+      const t = e.target as Element | null
+      if (panel.current?.contains(t) || t?.closest('.boton-manual')) return
+      alCerrar()
+    }
+    document.addEventListener('mousedown', fuera)
+    return () => document.removeEventListener('mousedown', fuera)
+  }, [alCerrar])
+
+  return (
+    <div className="ajustes manual" ref={panel} role="dialog" aria-label="Cómo funciona BRAIN II">
+      <h2>
+        CÓMO FUNCIONA
+        <button type="button" className="cerrar-ajustes" aria-label="Cerrar el manual" onClick={alCerrar}>
+          ×
+        </button>
+      </h2>
+      <div className="pestanas" role="tablist">
+        <button type="button" role="tab" aria-selected={pestana === 'que'} className={pestana === 'que' ? 'elegida' : undefined} onClick={() => setPestana('que')}>
+          Qué es cada cosa
+        </button>
+        <button type="button" role="tab" aria-selected={pestana === 'como'} className={pestana === 'como' ? 'elegida' : undefined} onClick={() => setPestana('como')}>
+          Cómo se hace
+        </button>
+      </div>
+
+      {pestana === 'que' ? (
+        <>
+          <section>
+            <h3>Un nodo</h3>
+            <DibujoNodo />
+            <p>
+              Cada cosa que apuntas es un <b>nodo</b>: un punto con el color de su categoría. Lo creas escribiendo, por voz o desde Telegram, y Claude lo coloca
+              solo.
+            </p>
+          </section>
+          <section>
+            <h3>Categorías y subcategorías</h3>
+            <DibujoCategorias />
+            <p>
+              Claude pone cada nodo en una <b>categoría</b>. Las categorías salen de la calavera del centro, cada una con su color. Cuando un tema reúne
+              bastantes nodos dentro de una categoría, sale una <b>subcategoría</b>: una rama con sus propios nodos. Pulsa una para entrar en ella.
+            </p>
+          </section>
+          <section>
+            <h3>Las líneas</h3>
+            <ul className="leyenda">
+              {LINEAS.map((l, i) => (
+                <li key={i}>
+                  <svg width="56" height="20" viewBox="0 0 56 20" aria-hidden="true">
+                    {l.dibujo}
+                  </svg>
+                  <span>{l.texto}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section>
+            <h3>Un nexo</h3>
+            <DibujoNexo />
+            <p>
+              Cuando varios nodos tienen que ver, Claude los junta en un <b>nexo</b>: un hexágono dorado con lo que sale de ellos (un plan, un proyecto, una
+              idea más grande). Se forman solos mientras la red crece; un nodo está en un solo nexo. Ábrelo para leer su plan: el «Orden» lo editas tú,
+              punto a punto, y en «Por decidir» Claude decide y tú dices sí o no. Si lo absorbe, sus nodos entran en el hexágono y la cifra dice cuántos
+              guarda.
+            </p>
+          </section>
+          <section>
+            <h3>Un nexo de nexos</h3>
+            <DibujoCumbre />
+            <p>
+              Si dos nexos van de lo mismo, una línea dorada los une y sale encima uno mayor que los junta. Los de abajo no desaparecen.
+            </p>
+          </section>
+          <section>
+            <h3>Desarrollar</h3>
+            <DibujoDesarrollar />
+            <p>
+              Un nexo con <b>{'</>'}</b> es algo que se puede programar. <b>DESARROLLAR</b> le crea una carpeta con su plan y abre Claude Code en ella.
+              Mientras dura, el hexágono lleva un anillo discontinuo y un arco que se llena con las partes hechas del «Orden». Lo que Claude Code programa se
+              marca como hecho en el mapa. Cuando está todo, te propone darlo por concluido.
+            </p>
+          </section>
+        </>
+      ) : (
+        COMO.map((g) => (
+          <section key={g.titulo}>
+            <h3>{g.titulo}</h3>
+            <ul className="como">
+              {g.cosas.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+    </div>
+  )
+}

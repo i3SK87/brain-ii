@@ -615,8 +615,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .clasificar .falta-claude { color: var(--aviso); font-size: 11.5px; }
 .clasificar .falta-claude:hover { color: #f5bba3; }
 .ajustes .como-instalar { align-self: flex-start; }
-/* Los consejos de abajo: discretos, y entran despacio al cambiar. */
-.clasificar .consejo { opacity: .75; font-size: 11.5px; animation: consejo .8s ease; }
+/* Lo que entra abajo en el centro, despacio. */
 @keyframes consejo { from { opacity: 0; } to { opacity: .75; } }
 .clasificar .revisar { height: 26px; color: #c9a35a; }
 /* Claude sugiere absorber un nexo (16/12): su nombre lleva a él; debajo, las dos respuestas. */
@@ -739,3 +738,54 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 /* El lector, con altura fija (16/12): al pasar con las flechas, la tarjeta no sube ni baja. */
 .tarjeta.lector .texto { height: 7.75em; max-height: none; }
 .tarjeta.lector .fecha { height: 16px; white-space: nowrap; }
+
+/* Lo que hace Claude, abajo en el centro (17/12): más visible, con su icono animado. */
+.clasificar .actividad { display: inline-flex; align-items: center; gap: 10px; max-width: min(520px, max(260px, calc(100vw - 640px))); padding: 7px 16px 7px 11px; border-radius: 999px; font: 500 13px var(--mono); line-height: 1.35; animation: actividad-entra .5s ease; }
+.clasificar .actividad .icono-actividad { flex: none; }
+.clasificar .actividad .texto-actividad { min-width: 0; }
+.clasificar .actividad.trabajando { color: #f0c674; background: rgba(240, 198, 116, .08); border: 1px solid rgba(240, 198, 116, .38); box-shadow: 0 0 22px rgba(240, 198, 116, .14); animation: actividad-entra .5s ease, actividad-brilla 2.4s ease-in-out infinite; }
+.clasificar .actividad.trabajando .texto-actividad { background: linear-gradient(90deg, #c9a35a 0%, #fff1cf 50%, #c9a35a 100%) 0 0 / 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: actividad-reflejo 2.2s linear infinite; }
+.clasificar .actividad.hecho { color: var(--claro); background: rgba(111, 208, 140, .06); border: 1px solid rgba(111, 208, 140, .3); font-size: 12px; animation: actividad-entra .5s ease, actividad-apaga 1s ease 12s forwards; }
+.clasificar .actividad.hecho .icono-actividad { color: #6fd08c; }
+.clasificar .actividad.fallo { color: var(--aviso); background: rgba(240, 164, 135, .07); border: 1px solid rgba(240, 164, 135, .4); font-size: 12px; border-radius: 12px; }
+@keyframes actividad-brilla { 0%, 100% { box-shadow: 0 0 14px rgba(240, 198, 116, .1); } 50% { box-shadow: 0 0 26px rgba(240, 198, 116, .28); } }
+@keyframes actividad-reflejo { from { background-position: 110% 0; } to { background-position: -110% 0; } }
+@keyframes actividad-entra { from { opacity: 0; transform: translateY(4px); } }
+@keyframes actividad-apaga { to { opacity: .55; } }
+.icono-actividad.gira { animation: actividad-gira 3.2s linear infinite; }
+.icono-actividad.gira-rapido { animation: actividad-gira 1.4s linear infinite; }
+.icono-actividad .late { animation: late 1.25s ease-in-out infinite; }
+.icono-actividad .respira { transform-origin: center; transform-box: fill-box; animation: actividad-respira 1.2s ease-in-out infinite; }
+.icono-actividad .llega { animation: actividad-llega 1.2s ease-in infinite; }
+.icono-actividad .chispa { animation: actividad-chispa 0.9s ease-in-out infinite; }
+.icono-actividad .escribe { stroke-dasharray: 26; animation: actividad-escribe 1.6s ease-in-out infinite; }
+.icono-actividad .lapiz { animation: actividad-lapiz 1.6s ease-in-out infinite; }
+@keyframes actividad-gira { to { transform: rotate(360deg); } }
+@keyframes actividad-respira { 0%, 100% { transform: scale(.85); } 50% { transform: scale(1.12); } }
+@keyframes actividad-llega { 0% { transform: translateY(0); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(6px); opacity: 0; } }
+@keyframes actividad-chispa { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+@keyframes actividad-escribe { 0% { stroke-dashoffset: 26; } 70%, 100% { stroke-dashoffset: 0; } }
+@keyframes actividad-lapiz { 0% { transform: translate(-8px, 4px); } 70% { transform: translate(4px, 4px); } 100% { transform: translate(-8px, 4px); } }
+
+/* El manual ilustrado (17/12). */
+.ajustes.manual { width: 400px; gap: 12px; }
+.manual .pestanas { display: flex; gap: 6px; }
+.manual .pestanas button { flex: 1; height: 28px; background: #18181c; border: 1px solid var(--borde); border-radius: 7px; color: var(--apagado); font: 500 11.5px var(--mono); cursor: pointer; }
+.manual .pestanas button:hover { color: var(--texto); }
+.manual .pestanas button.elegida { color: #f0c674; border-color: rgba(240, 198, 116, .45); background: rgba(240, 198, 116, .07); }
+.manual section { display: flex; flex-direction: column; gap: 8px; }
+.manual h3 { margin: 0; color: var(--texto); }
+.manual p { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--claro); user-select: text; }
+.manual p b, .manual .leyenda b { color: var(--texto); font-weight: 500; }
+.manual .dibujo { width: 100%; height: auto; display: block; border: 1px solid #1f1f24; border-radius: 8px; }
+.manual .dibujo .rotulo { font: 400 9.5px var(--mono); fill: var(--apagado); letter-spacing: .03em; }
+.manual .dibujo .rotulo.claro { fill: var(--texto); font-size: 10.5px; }
+.manual .dibujo .rotulo.oro { fill: #f0c674; }
+.manual .dibujo .rotulo.azul { fill: #8ea8ff; }
+.manual .dibujo .rotulo.ambar { fill: #f2b880; }
+.manual .dibujo .cifra { font: 700 9px var(--mono); fill: #0b0b0d; }
+.manual .leyenda { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+.manual .leyenda li { display: flex; align-items: center; gap: 12px; font-size: 11.5px; line-height: 1.45; color: var(--claro); }
+.manual .leyenda svg { flex: none; background: #0b0b0d; border-radius: 5px; padding: 2px; }
+.manual .como { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 7px; font-size: 11.5px; line-height: 1.55; color: var(--claro); user-select: text; }
+.manual .como li::marker { color: #f0c674; }
