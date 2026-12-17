@@ -33,6 +33,8 @@ export interface Idea {
   avisoLuego?: string
   /** Otra nota que dice casi lo mismo, según Claude al clasificar. */
   parecida?: string
+  /** De dónde llegó, si no se escribió en la app (desde el 17/12): de Telegram o una idea de Claude aceptada. */
+  origen?: 'telegram' | 'claude'
 }
 
 /** Un grupo de ideas parecidas dentro de un tema. */

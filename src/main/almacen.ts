@@ -64,6 +64,7 @@ export function aArchivo(idea: Idea): string {
     (idea.evento ? `evento: ${idea.evento}\n` : '') +
     (idea.avisoLuego ? `aviso-luego: ${idea.avisoLuego}\n` : '') +
     (idea.parecida ? `parecida: ${idea.parecida}\n` : '') +
+    (idea.origen ? `origen: ${idea.origen}\n` : '') +
     (idea.adjuntos ?? []).map((a) => `adjunto: ${a}\n`).join('')
   return `---\nfecha: ${idea.fecha}\ntemas: ${temas.join(', ')}\n${marca}---\n${idea.texto}\n`
 }
@@ -85,6 +86,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
   let parecida = ''
   let evento = ''
   let avisoLuego = ''
+  let origen = ''
   const adjuntos: string[] = []
   const temas: string[] = []
   const subtemas: Record<string, string> = {}
@@ -105,6 +107,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
     if (clave === 'evento' && !Number.isNaN(Date.parse(valor))) evento = valor
     if (clave === 'aviso-luego' && !Number.isNaN(Date.parse(valor))) avisoLuego = valor
     if (clave === 'parecida' && /^[\w-]+$/.test(valor)) parecida = valor
+    if (clave === 'origen') origen = valor
     if (clave === 'adjunto' && esNombreAdjunto(valor) && !adjuntos.includes(valor)) adjuntos.push(valor)
     if (clave === 'temas')
       for (const trozo of valor.split(',')) {
@@ -131,6 +134,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
   if (evento) idea.evento = evento
   if (avisoLuego && idea.aviso) idea.avisoLuego = avisoLuego
   if (adjuntos.length > 0) idea.adjuntos = adjuntos
+  if (origen === 'telegram' || origen === 'claude') idea.origen = origen
   return idea
 }
 
@@ -589,7 +593,7 @@ export class Almacen {
    */
   aceptarPropuesta(origen: string, texto: string, motivo: string, ahora = new Date()): Idea {
     if (!this.ideas.has(origen)) throw new Error('Ese nodo ya no existe.')
-    const idea = this.guardar(texto, ahora)
+    const idea = this.guardar(texto, ahora, undefined, 'claude')
     this.ponerHilos([{ a: origen, b: idea.id, motivo, rama: true }])
     this.quitarPropuesta(origen, texto)
     return idea
@@ -938,8 +942,8 @@ export class Almacen {
    * texto, el resumen de Claude, o nada si no lo hay (sin Claude, o si ha
    * fallado). Se guarda sin clasificar.
    */
-  guardarVoz(texto: string, ahora = new Date(), recordatorio?: { evento: Date | null }): Idea {
-    const idea: Idea = { id: nuevoId(ahora), texto: limpiarTexto(texto), fecha: ahora.toISOString(), temas: [], subtemas: {} }
+  guardarVoz(texto: string, ahora = new Date(), recordatorio?: { evento: Date | null }, origen?: Idea['origen']): Idea {
+    const idea: Idea = { id: nuevoId(ahora), texto: limpiarTexto(texto), fecha: ahora.toISOString(), temas: [], subtemas: {}, ...(origen ? { origen } : {}) }
     ponerAviso(idea, ahora)
     if (recordatorio) this.hacerRecordatorio(idea, recordatorio.evento, ANTES_POR_DEFECTO, ahora)
     this.escribirIdea(idea)
@@ -1001,17 +1005,17 @@ export class Almacen {
    * ese tema (se crea si no existe) y la etiqueta no se guarda en el texto; sin
    * subtema, Claude Code le buscará uno al clasificar.
    */
-  guardar(texto: string, ahora = new Date(), antes: Antes = ANTES_POR_DEFECTO): Idea {
+  guardar(texto: string, ahora = new Date(), antes: Antes = ANTES_POR_DEFECTO, origen?: Idea['origen']): Idea {
     // «Recordatorio …»: a Recordatorios, con su aviso.
     const recordatorio = leerRecordatorio(texto)
     if (recordatorio !== null) {
-      const idea: Idea = { id: nuevoId(ahora), texto: limpiarTexto(recordatorio), fecha: ahora.toISOString(), temas: [], subtemas: {} }
+      const idea: Idea = { id: nuevoId(ahora), texto: limpiarTexto(recordatorio), fecha: ahora.toISOString(), temas: [], subtemas: {}, ...(origen ? { origen } : {}) }
       this.hacerRecordatorio(idea, buscarAviso(idea.texto, ahora), antes, ahora)
       this.escribirIdea(idea)
       return idea
     }
     const etiqueta = leerEtiqueta(texto)
-    const idea: Idea = { id: nuevoId(ahora), texto: limpiarTexto(etiqueta ? etiqueta.resto : texto), fecha: ahora.toISOString(), temas: [], subtemas: {} }
+    const idea: Idea = { id: nuevoId(ahora), texto: limpiarTexto(etiqueta ? etiqueta.resto : texto), fecha: ahora.toISOString(), temas: [], subtemas: {}, ...(origen ? { origen } : {}) }
     ponerAviso(idea, ahora)
     if (etiqueta) {
       const tema = this.temaPorNombre(etiqueta.tema)

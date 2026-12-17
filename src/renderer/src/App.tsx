@@ -40,6 +40,7 @@ import {
 import { Actualizacion } from './piezas/Actualizacion'
 import { Ajustes } from './piezas/Ajustes'
 import { Papelera } from './piezas/Papelera'
+import { Historial } from './piezas/Historial'
 import { Consejos } from './piezas/Consejos'
 import { Bienvenida, type EstadoClaude, type PasoTutorial } from './piezas/Bienvenida'
 import { MedidorUso } from './piezas/Uso'
@@ -232,6 +233,14 @@ export function App(): React.JSX.Element {
   const cerrarAjustes = useCallback(() => setAjustes(false), [])
   const [papelera, setPapelera] = useState(false)
   const cerrarPapelera = useCallback(() => setPapelera(false), [])
+  // El historial (17/12): oculto hasta que se abre con su botón; abierto, se puede seguir navegando.
+  const [verHistorial, setHistorial] = useState(false)
+  // La tanda del historial que brilla en el lienzo: su fecha y sus nodos.
+  const [tandaVista, setTandaVista] = useState<{ fecha: string; ids: Set<string> } | null>(null)
+  const cerrarHistorial = useCallback(() => {
+    setHistorial(false)
+    setTandaVista(null)
+  }, [])
   /** El menú del clic derecho en una categoría: dónde sale y si ya se pulsó «Borrar» una vez. */
   /** El menú de una categoría o, con `rama`, el de una de sus ramas. */
   /** El menú del clic derecho: de una categoría, de una rama o (con `cosa`) de un nodo o un hexágono (15/12, él: «acercar y borrar como lo demás»). */
@@ -563,7 +572,7 @@ export function App(): React.JSX.Element {
 
   const buscadas = useMemo(() => coincidencias(galaxia, consulta), [galaxia, consulta])
   // Dentro de un hexágono, solo brillan sus notas (como al buscar).
-  const resaltar = subfoco?.tipo === 'hex' ? new Set(subfoco.notas) : buscadas
+  const resaltar = subfoco?.tipo === 'hex' ? new Set(subfoco.notas) : (tandaVista?.ids ?? buscadas)
   const esc = escena({ galaxia, reloj: reloj.current, foco: subfoco?.tipo === 'hex' ? null : foco, focoRama: subfoco?.tipo === 'rama' ? subfoco.id : null, camara: camara.current, llegadas: llegadas.current, resaltar, zoomRelativo: zoomDeAire(), sujetas: sujetas.current, transicion: transicion.current })
   if (transicion.current && reloj.current.t > transicion.current.t0 + transicion.current.dura) transicion.current = null
   ultimaEscena.current = esc
@@ -1150,6 +1159,24 @@ export function App(): React.JSX.Element {
   /** Ir a un nexo como al pulsar su hexágono: la cámara va a él, con zoom, y se abre su menú. */
   /** El nexo que Claude sugiere absorber, si hay alguno (uno cada vez). */
   const porAbsorber = usarClaude ? (galaxia.sintesis ?? []).find((s) => !!s.absorber && !s.plegada && !s.uniones) : undefined
+  // Ir a un nodo del mapa (desde el buscador o el historial), con zoom, como pincharlo en el lienzo.
+  const irAIdea = (id: string): void => {
+    setDespejada(false)
+    // Plegada en un nexo: se abre el nexo, con su carrusel en ella.
+    const suNexo = nexoDeNota.get(id)
+    if (suNexo) {
+      setEmpezarEn(id)
+      return irANexo(suNexo)
+    }
+    // En una subcategoría: a ella; si no, a su categoría.
+    const idea = galaxia.ideas.find((i) => i.id === id)
+    const rama = ramaDeNota.get(id)
+    const tema = idea ? temaDeNavegacion(idea, foco) : null
+    setAbierta(null)
+    if (rama && tema && rama.startsWith(`${tema}/`)) enfocarRama(tema, rama)
+    else if (tema) enfocar(tema)
+    setSel(id)
+  }
   const irANexo = (id: string): void => {
     setSel(null)
     if (abierta === id) return
@@ -1290,6 +1317,7 @@ export function App(): React.JSX.Element {
         else if (papelera) setPapelera(false)
         else if (abierta) setAbierta(null)
         else if (sel) setSel(null)
+        else if (verHistorial) cerrarHistorial()
         else if (modo === 'lista') setModo('galaxia')
         else if (estado.current.foco || estado.current.subfoco) alejar()
       } else return
@@ -1297,7 +1325,7 @@ export function App(): React.JSX.Element {
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [zoom, alejar, encuadrar, pasar, enfocar, sel, ajustes, papelera, modo, ramas, abierta])
+  }, [zoom, alejar, encuadrar, pasar, enfocar, sel, ajustes, papelera, verHistorial, cerrarHistorial, modo, ramas, abierta])
 
   // El menú de una categoría se cierra con un clic fuera, Esc o la rueda.
   useEffect(() => {
@@ -1908,6 +1936,18 @@ export function App(): React.JSX.Element {
           </button>
           <button
             type="button"
+            className={verHistorial ? 'rueda boton-historial abierta' : 'rueda boton-historial'}
+            title={verHistorial ? 'Ocultar el historial' : 'Historial'}
+            aria-label="Historial"
+            aria-expanded={verHistorial}
+            onClick={() => (verHistorial ? cerrarHistorial() : setHistorial(true))}
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2.6 8a5.4 5.4 0 1 0 1.6-3.8M2.4 2.2v2.4h2.4M8 5v3.2l2.1 1.4" fill="none" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <button
+            type="button"
             className={papelera ? 'rueda boton-papelera abierta' : 'rueda boton-papelera'}
             title="Papelera"
             aria-label="Papelera"
@@ -1945,21 +1985,7 @@ export function App(): React.JSX.Element {
             }}
             alElegirIdea={(id) => {
               setConsulta('')
-              setDespejada(false)
-              // Plegada en un nexo: se abre el nexo, con su carrusel en ella.
-              const suNexo = nexoDeNota.get(id)
-              if (suNexo) {
-                setEmpezarEn(id)
-                return irANexo(suNexo)
-              }
-              // En una subcategoría: a ella; si no, a su categoría.
-              const idea = galaxia.ideas.find((i) => i.id === id)
-              const rama = ramaDeNota.get(id)
-              const tema = idea ? temaDeNavegacion(idea, foco) : null
-              setAbierta(null)
-              if (rama && tema && rama.startsWith(`${tema}/`)) enfocarRama(tema, rama)
-              else if (tema) enfocar(tema)
-              setSel(id)
+              irAIdea(id)
             }}
             alElegirUnion={(id) => {
               setConsulta('')
@@ -1984,6 +2010,29 @@ export function App(): React.JSX.Element {
       )}
       {bienvenida && <Bienvenida estado={claude} alEstado={setClaude} inicio={inicioTutorial} alCerrar={cerrarBienvenida} alSinClaude={sinClaude} />}
       {papelera && <Papelera alCerrar={cerrarPapelera} />}
+      {verHistorial && (
+        <Historial
+          galaxia={galaxia}
+          enNexo={nexoDeNota}
+          tandaVista={tandaVista?.fecha ?? null}
+          alElegirIdea={(id) => {
+            setTandaVista(null)
+            irAIdea(id)
+          }}
+          alElegirTanda={(fecha, ids) => {
+            if (!fecha) return setTandaVista(null)
+            setTandaVista({ fecha, ids: new Set(ids) })
+            setSel(null)
+            setAbierta(null)
+            setDespejada(false)
+            // Toda de una categoría: a ella; si no, a la vista de todo el mapa.
+            const suyas = galaxia.ideas.filter((i) => ids.includes(i.id))
+            const tema = suyas[0]?.temas[0]
+            enfocar(tema && suyas.every((i) => i.temas[0] === tema) ? tema : null)
+          }}
+          alCerrar={cerrarHistorial}
+        />
+      )}
 
       {menuTema &&
         (() => {

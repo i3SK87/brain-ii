@@ -174,7 +174,7 @@ if (!app.requestSingleInstanceLock()) {
       raiz: datos,
       carpetaClaude,
       guardar: (texto, fecha, recordatorio) => {
-        const idea = recordatorio ? almacen.guardarVoz(texto, fecha, recordatorio) : almacen.guardar(texto, fecha)
+        const idea = recordatorio ? almacen.guardarVoz(texto, fecha, recordatorio, 'telegram') : almacen.guardar(texto, fecha, undefined, 'telegram')
         for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('galaxia:cambio')
         trasGuardar()
         return idea

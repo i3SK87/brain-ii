@@ -612,6 +612,22 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .papelera .texto-borrado { flex: 1; min-width: 0; line-height: 1.45; color: var(--texto); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .papelera .queda { flex: none; font-size: 10.5px; color: var(--apagado); }
 .papelera .hexagono-borrado { flex: none; align-self: center; fill: #f0c674; fill-opacity: .85; }
+.ajustes.historial { left: 24px; right: auto; top: 78px; width: 340px; max-height: calc(100vh - 170px); gap: 12px; }
+.historial .vacia { color: var(--apagado); font-size: 11px; }
+.historial .tandas { display: flex; flex-direction: column; gap: 14px; }
+.historial section { display: flex; flex-direction: column; gap: 4px; }
+.historial .cabecera-tanda { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; width: 100%; padding: 4px 6px; margin: 0 -6px; width: calc(100% + 12px); background: none; border: 0; border-radius: 6px; font: 600 11px var(--mono); letter-spacing: .03em; color: var(--texto); text-align: left; cursor: pointer; }
+.historial .cabecera-tanda .cuantos { font-weight: 400; color: var(--apagado); }
+.historial .cabecera-tanda:hover { background: rgba(255, 255, 255, .05); }
+.historial section.vista .cabecera-tanda { background: rgba(240, 198, 116, .12); color: #f0c674; }
+.historial ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.historial .nodo-historial { display: grid; grid-template-columns: 8px 1fr; column-gap: 8px; row-gap: 1px; width: calc(100% + 12px); margin: 0 -6px; padding: 5px 6px; background: none; border: 0; border-radius: 6px; text-align: left; font: 400 12px var(--mono); color: var(--claro); cursor: pointer; }
+.historial .nodo-historial:hover { background: rgba(255, 255, 255, .06); }
+.historial .nodo-historial .punto { grid-row: 1 / 3; align-self: start; margin-top: 4px; width: 7px; height: 7px; border-radius: 50%; }
+.historial .nodo-historial .donde { font-size: 10.5px; color: var(--apagado); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.historial .nodo-historial .en-nexo { fill: #f0c674; fill-opacity: .85; }
+.historial .nodo-historial .texto { line-height: 1.45; color: var(--texto); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.historial .ver-mas { align-self: center; }
 
 /* El menú del clic derecho en una categoría. */
 .menu-tema { position: fixed; z-index: 8; min-width: 200px; max-width: 270px; padding: 6px; background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; box-shadow: 0 14px 30px rgba(0, 0, 0, .55); font: 400 12px var(--mono); }

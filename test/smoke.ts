@@ -36,6 +36,7 @@ import { escritorioDeArranque } from '../src/main/escritorio'
 import { terminalesLinux } from '../src/main/desarrollar'
 import { PRIMER_ENCARGO, abrirClaude, archivosDelProyecto, argumentosTerminal, carpetaPropuesta, nombreDeCarpeta, prepararProyecto } from '../src/main/desarrollar'
 import { rematar, sintesisAArchivo, sintesisDeArchivo, soloCorrige } from '../src/main/almacen'
+import { tandas } from '../src/shared/historial'
 import { corregir, interpretarCorregir, promptCorregir } from '../src/main/red'
 import { cambiosPendientes, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
 
@@ -1454,6 +1455,13 @@ async function red(): Promise<void> {
     igual(new Almacen(join(carpeta, 'corregir')).porCorregir().map((i) => i.id), [otra.id], 'la que cambió mientras, otra vez; las demás, vistas')
     a.editar(otra.id, 'ir al cine con Ana')
     igual(a.porCorregir().map((i) => i.id), [otra.id], 'editada, se corrige otra vez (17/12)')
+    // El historial (17/12): en tandas, del más nuevo al más antiguo; se corta con un hueco o al cambiar de sitio.
+    const nodoEn = (id: string, min: number, origen?: 'telegram' | 'claude', audio?: string): Idea => ({ id, texto: id, fecha: new Date(Date.UTC(2026, 11, 17, 10, min)).toISOString(), temas: [], subtemas: {}, ...(origen ? { origen } : {}), ...(audio ? { audio } : {}) })
+    igual(
+      tandas([nodoEn('a', 0), nodoEn('b', 2), nodoEn('c', 4), nodoEn('d', 20), nodoEn('e', 21, 'telegram'), nodoEn('f', 22, 'telegram'), nodoEn('g', 23, undefined, 'g.webm')]).map((x) => [x.origen, x.ideas.map((i) => i.id).join('')]),
+      [['voz', 'g'], ['telegram', 'fe'], ['mano', 'd'], ['mano', 'cba']]
+    )
+    igual(deArchivo('x', aArchivo({ ...nodoEn('x', 0), origen: 'telegram' }), '').origen, 'telegram', 'el origen se guarda')
     // Mayúscula al principio y punto al final, siempre.
     igual(rematar('comprar pan'), 'Comprar pan.')
     igual(rematar('¿qué tal está la abuela?'), '¿Qué tal está la abuela?')
