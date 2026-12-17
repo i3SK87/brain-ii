@@ -8,7 +8,7 @@ import { Reproductor } from './Reproductor'
 import { trozosConEnlaces } from '@shared/vista'
 import { textoAvisoCorto } from '@shared/avisos'
 import { antesElegido, opcionesAviso } from '@shared/recordatorios'
-import { Campana, Chincheta, Clip } from './Iconos'
+import { Campana, Chincheta, Clip, Icono } from './Iconos'
 import { tipoImagen } from '@shared/adjuntos'
 import { Subcategorias } from './Subcategorias'
 
@@ -572,7 +572,12 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
         </>
       ) : idea.texto ? (
         <>
-          {titulo && titulo !== idea.texto && <h3 className="titulo-nodo">{titulo}</h3>}
+          {titulo && titulo !== idea.texto && (
+            // Del color de su categoría (17/12).
+            <h3 className="titulo-nodo" style={suyos[0] ? { color: suyos[0].color } : undefined}>
+              {titulo}
+            </h3>
+          )}
           <TextoConEnlaces texto={idea.texto} />
         </>
       ) : (
@@ -684,45 +689,50 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
       {error && <span className="error">{error}</span>}
       <div className="pie">
         {cambiando !== null ? (
-          <button type="button" className="enlace" onClick={() => setCambiando(null)}>
+          <button type="button" className="accion" onClick={() => setCambiando(null)}>
             Cancelar
           </button>
         ) : preguntar ? (
           <>
             <span className="pregunta">¿Lo vuelves a clasificar?</span>
-            <button type="button" className="enlace" onClick={() => setPreguntar(false)}>
+            <button type="button" className="accion" onClick={() => setPreguntar(false)}>
               Dejarlo
             </button>
-            <button type="button" className="enlace" onClick={() => void reclasificar()}>
+            <button type="button" className="accion principal" onClick={() => void reclasificar()}>
+              <Icono que="rehacer" tam={13} />
               Reclasificar
             </button>
           </>
         ) : editando ? (
           <>
-            <button type="button" className="enlace" onClick={() => setEditando(false)}>
+            <button type="button" className="accion" onClick={() => setEditando(false)}>
               Cancelar
             </button>
-            <button type="button" className="enlace" onClick={() => void guardar()}>
+            <button type="button" className="accion principal" onClick={() => void guardar()}>
+              <Icono que="copiado" tam={13} />
               Guardar
             </button>
           </>
         ) : (
           <>
-            <button type="button" className="enlace" title="A la papelera (24 h)" onClick={() => void borrar()}>
+            <button type="button" className="accion peligro" title="A la papelera (24 h)" onClick={() => void borrar()}>
+              <Icono que="borrar" tam={13} />
               Borrar
             </button>
-            <button type="button" className="enlace" onClick={() => void marcarHecha()}>
+            <button type="button" className={idea.hecha ? 'accion hecho activo' : 'accion hecho'} aria-pressed={!!idea.hecha} onClick={() => void marcarHecha()}>
+              <Icono que={idea.hecha ? 'deshacer' : 'copiado'} tam={13} />
               {idea.hecha ? 'Sin hacer' : 'Hecho'}
             </button>
             {idea.texto && (
               <button
                 type="button"
-                className="enlace"
+                className="accion"
                 onClick={() => {
                   setBorrador(idea.texto)
                   setEditando(true)
                 }}
               >
+                <Icono que="editar" tam={13} />
                 Editar
               </button>
             )}
@@ -777,13 +787,14 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
           {/* Las acciones de las ideas, en su caja (15/12): el pie se queda con Borrar, Hecha y Editar. */}
           <div className="propone-acciones">
             {red.usarClaude && (
-              <button type="button" className="enlace" disabled={red.ramas.cargando || aceptando} onClick={red.alOtras}>
+              <button type="button" className="accion" disabled={red.ramas.cargando || aceptando} onClick={red.alOtras}>
+                <Icono que="ideas" tam={13} />
                 Otras ideas
               </button>
             )}
             <button
               type="button"
-              className="enlace"
+              className="accion principal"
               disabled={red.ramas.cargando || aceptando || red.ramas.propuestas.length === 0}
               onClick={async () => {
                 setAceptando(true)
@@ -791,9 +802,11 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
                 setAceptando(false)
               }}
             >
+              <Icono que="todas" tam={13} />
               Aceptar todas
             </button>
-            <button type="button" className="enlace" disabled={red.ramas.cargando || aceptando} onClick={red.alCerrarRamas}>
+            <button type="button" className="accion" disabled={red.ramas.cargando || aceptando} onClick={red.alCerrarRamas}>
+              <Icono que="cerrar" tam={13} />
               Descartarlas
             </button>
           </div>

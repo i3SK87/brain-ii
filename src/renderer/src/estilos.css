@@ -785,3 +785,18 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .manual .leyenda svg { flex: none; background: #0b0b0d; border-radius: 5px; padding: 2px; }
 .manual .como { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 7px; font-size: 11.5px; line-height: 1.55; color: var(--claro); user-select: text; }
 .manual .como li::marker { color: #f0c674; }
+
+/* Los controles de las tarjetas (17/12, él: «es solo texto plano, no se sabe si son botones»): botones de verdad, con borde e icono. */
+.accion { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; background: #18181c; border: 1px solid var(--borde-fuerte); border-radius: 8px; color: var(--claro); font: 500 11.5px var(--mono); white-space: nowrap; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+.accion svg { flex: none; opacity: .85; }
+.accion:hover:not(:disabled) { background: #202026; border-color: #4a4a52; color: var(--texto); }
+.accion:focus-visible { outline: 1px solid var(--claro); outline-offset: 1px; }
+.accion:disabled { opacity: .4; cursor: default; }
+.accion.principal { color: #f0c674; border-color: rgba(240, 198, 116, .4); background: rgba(240, 198, 116, .07); }
+.accion.principal:hover:not(:disabled) { color: #ffd98c; border-color: rgba(240, 198, 116, .7); background: rgba(240, 198, 116, .12); }
+.accion.peligro:hover:not(:disabled) { color: var(--aviso); border-color: rgba(240, 164, 135, .55); background: rgba(240, 164, 135, .08); }
+.accion.hecho:hover:not(:disabled), .accion.hecho.activo { color: #7fd1b9; border-color: rgba(127, 209, 185, .5); }
+.accion.hecho.activo { background: rgba(127, 209, 185, .08); }
+.tarjeta .pie, .tarjeta .propone-acciones { gap: 6px; margin: 2px 0 0; flex-wrap: wrap; }
+.clasificar .actividad.sale { animation: actividad-sale .32s ease forwards; }
+@keyframes actividad-sale { to { opacity: 0; transform: translateY(4px); } }

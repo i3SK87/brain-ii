@@ -593,7 +593,7 @@ export function registrarIpc(
       await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
       almacen.marcarRedTejida()
       if (hilos > 0) avisos.unshift(hilos === 1 ? 'Un hilo nuevo entre tus nodos.' : `${hilos} hilos nuevos entre tus nodos.`)
-      poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join(' ') } : { fase: 'quieto' })
+      poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join('\n') } : { fase: 'quieto' })
     } catch (e) {
       redInicialFallida = true
       poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) })
@@ -620,7 +620,7 @@ export function registrarIpc(
       void (async () => [...(await revisarCambiadas()), ...(await ordenarUniones())])()
         .then(async (avisos) => {
           await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
-          poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join(' ') } : { fase: 'quieto' })
+          poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join('\n') } : { fase: 'quieto' })
         })
         .catch((e: unknown) => poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))
         .finally(() => {
@@ -665,7 +665,7 @@ export function registrarIpc(
           return 0
         })
         avisos.push(...(await crecer(pendientes.map((p) => p.id))))
-        poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join(' ') } : { fase: 'quieto' })
+        poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join('\n') } : { fase: 'quieto' })
         if (otraVez) {
           otraVez = false
           empezar()
@@ -886,7 +886,7 @@ export function registrarIpc(
       await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
       return avisos
     })()
-      .then((avisos) => poner({ fase: 'quieto', aviso: avisos.length > 0 ? avisos.join(' ') : 'Ningún nexo nuevo: esos nodos ya no forman grupo.' }))
+      .then((avisos) => poner({ fase: 'quieto', aviso: avisos.length > 0 ? avisos.join('\n') : 'Ningún nexo nuevo: esos nodos ya no forman grupo.' }))
       .catch((e: unknown) => poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))
   })
 

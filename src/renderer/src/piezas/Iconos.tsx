@@ -34,12 +34,16 @@ export function Chincheta({ llena = false, tam = 13 }: { llena?: boolean; tam?: 
 }
 
 /** Los del pie del panel de un nexo (16/12, él: iconos en vez de palabras). Trazos de Lucide. */
-export type QueIcono = 'borrar' | 'rehacer' | 'copiar' | 'copiado' | 'editar' | 'plegar' | 'desplegar'
+export type QueIcono = 'borrar' | 'rehacer' | 'copiar' | 'copiado' | 'editar' | 'plegar' | 'desplegar' | 'cerrar' | 'todas' | 'ideas' | 'deshacer'
 const TRAZOS: Record<QueIcono, string[]> = {
   borrar: ['M3 6h18', 'M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6', 'M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2'],
   rehacer: ['M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8', 'M3 3v5h5'],
   copiar: ['M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Z', 'M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'],
   copiado: ['M20 6 9 17l-5-5'],
+  cerrar: ['M18 6 6 18', 'm6 6 12 12'],
+  todas: ['M18 6 7 17l-5-5', 'm22 10-7.5 7.5L13 16'],
+  ideas: ['M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z', 'M20 3v4', 'M22 5h-4'],
+  deshacer: ['M9 14 4 9l5-5', 'M4 9h10.5a5.5 5.5 0 0 1 0 11H11'],
   plegar: ['M4 14h6v6', 'M20 10h-6V4', 'M14 10l7-7', 'M3 21l7-7'],
   desplegar: ['M15 3h6v6', 'M9 21H3v-6', 'M21 3l-7 7', 'M3 21l7-7'],
   editar: ['M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z', 'm15 5 4 4']

@@ -110,6 +110,8 @@ function gruposDe(g: Galaxia, id: string | null): Set<string> {
 const PASO_ZOOM = 1.4
 /** Lo que tarda en irse el aviso de los temas juntados o renombrados, en ms. */
 const AVISO_DURA = 12000
+/** Lo que dura cada aviso cuando vienen varios seguidos. */
+const AVISO_UNO = 5_000
 /** El verde del check de las ideas hechas. */
 const VERDE_HECHA = '#6fd08c'
 /** El id del degradado del brillo de un color (16/12). */
@@ -504,10 +506,12 @@ export function App(): React.JSX.Element {
     setSel(id)
   }
 
-  // El aviso de los temas juntados o renombrados se va solo al rato.
+  // Los avisos de lo que ha pasado salen de uno en uno (17/12, él: «avisos individuales»): cada uno un
+  // rato y luego el siguiente; el último se va solo al rato.
   useEffect(() => {
     if (clas.fase !== 'quieto' || !clas.aviso) return
-    const reloj = setTimeout(() => setClas({ fase: 'quieto' }), AVISO_DURA)
+    const [, ...resto] = clas.aviso.split('\n')
+    const reloj = setTimeout(() => setClas(resto.length > 0 ? { fase: 'quieto', aviso: resto.join('\n') } : { fase: 'quieto' }), resto.length > 0 ? AVISO_UNO : AVISO_DURA)
     return () => clearTimeout(reloj)
   }, [clas])
 
@@ -2235,7 +2239,9 @@ export function App(): React.JSX.Element {
               </button>
             </span>
           </span>
-        ) : null}
+        ) : (
+          <Actividad clas={{ fase: 'quieto' }} />
+        )}
       </div>
 
       {modo === 'lista' && <Lista
