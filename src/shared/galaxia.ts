@@ -520,17 +520,31 @@ export function ramasDe(suyas: Idea[], temaId: string, hilos: { a: string; b: st
   for (const i of suyas) grupos.set(raiz(i.id), [...(grupos.get(raiz(i.id)) ?? []), i])
   const fuera = new Set(fundidas)
   const clave = (g: Idea[]): string => g.map((i) => i.id).sort().join(',')
-  const lineas = [...grupos.values()]
-    .filter((g) => g.length >= 2 && !fuera.has(clave(g)))
-    .map((g) => [...g].sort((a, b) => (a.id < b.id ? -1 : 1)))
-    .sort((a, b) => b.length - a.length || (a[0].id < b[0].id ? -1 : 1))
-  if (lineas.length + nexos < 2) return []
-  const enLinea = lineas.reduce((n, l) => n + l.length, 0)
-  const salen = enLinea === suyas.length && !nexos ? lineas.slice(1) : lineas
-  return salen.map((l) => {
+  const subDe = (l: Idea[]): string => {
     const cuenta = new Map<string, number>()
     for (const i of l) if (i.subtemas[temaId]) cuenta.set(i.subtemas[temaId], (cuenta.get(i.subtemas[temaId]) ?? 0) + 1)
-    const sub = [...cuenta].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0] ?? ''
+    return [...cuenta].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0] ?? ''
+  }
+  const porId = (g: Idea[]): Idea[] => [...g].sort((a, b) => (a.id < b.id ? -1 : 1))
+  const mayorPrimero = (a: Idea[], b: Idea[]): number => b.length - a.length || (a[0].id < b[0].id ? -1 : 1)
+  const sueltas = [...grupos.values()].filter((g) => g.length >= 2 && !fuera.has(clave(g))).map(porId)
+  // 17/12, él: «categorías o subcategorías repetidas sin fusionarse» no tienen sentido: dos líneas con la
+  // misma subcategoría son una sola rama (aunque ningún hilo las una).
+  const porSub = new Map<string, Idea[]>()
+  const lineas: Idea[][] = []
+  for (const g of sueltas) {
+    const sub = subDe(g)
+    if (!sub) { lineas.push(g); continue }
+    const hay = porSub.get(sub)
+    if (hay) hay.push(...g)
+    else { const nueva = [...g]; porSub.set(sub, nueva); lineas.push(nueva) }
+  }
+  const finales = lineas.map(porId).filter((l) => !fuera.has(clave(l))).sort(mayorPrimero)
+  if (finales.length + nexos < 2) return []
+  const enLinea = finales.reduce((n, l) => n + l.length, 0)
+  const salen = enLinea === suyas.length && !nexos ? finales.slice(1) : finales
+  return salen.map((l) => {
+    const sub = subDe(l)
     const nucleo = [...l].sort((a, b) => (grado.get(b.id) ?? 0) - (grado.get(a.id) ?? 0) || (a.id < b.id ? -1 : 1))[0].id
     return { id: `${temaId}/${l[0].id}`, sub, nucleo, ideas: l }
   })
