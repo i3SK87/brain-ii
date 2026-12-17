@@ -656,8 +656,6 @@ export function registrarIpc(
         if (hechas === 0) return poner({ fase: 'error', mensaje: 'Claude Code no ha clasificado ningún nodo.' })
         const nuevos = avisoNodosNuevos(almacen.galaxia(), pendientes.map((p) => p.id))
         const avisos = [...(nuevos ? [nuevos] : []), ...(juntados.length > 0 ? [`Temas: ${juntados.join('; ')}.`] : [])]
-        // Mientras Claude sigue tejiendo la red, el nodo nuevo ya se cuenta (17/12).
-        if (nuevos) poner({ fase: 'quieto', aviso: nuevos })
         await repasarParecidas(pendientes.map((p) => p.id)).catch((e: unknown) => {
           console.error('[parecidas]', e)
           return 0
