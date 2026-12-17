@@ -46,6 +46,7 @@ import { Bienvenida, type EstadoClaude, type PasoTutorial } from './piezas/Bienv
 import { MedidorUso } from './piezas/Uso'
 import { Lista } from './piezas/Lista'
 import { sinHechas } from '@shared/vista'
+import { cuentaHitos } from '@shared/hitos'
 import { Atajo } from './piezas/Atajo'
 import { Buscador } from './piezas/Buscador'
 import { Logo } from './piezas/Logo'
@@ -174,6 +175,11 @@ function enFrase(nombre: string): string {
   // Con sus mayúsculas tal como se escribieron (16/12: «respeta las mayúsculas de los nombres»): solo la primera, en mayúscula.
   const t = nombre
   return t.charAt(0).toLocaleUpperCase('es-ES') + t.slice(1)
+}
+/** Lo hecho de un desarrollo, de 0 a 1, según sus hitos (17/12). Sin hitos, 0. */
+const avanceDe = (s: Sintesis): number => {
+  const { hechos, total } = cuentaHitos(s.proyecto?.hitos)
+  return total > 0 ? hechos / total : 0
 }
 const HEXAGONO = [0, 60, 120, 180, 240, 300].map((g) => `${(9 * Math.sin((g * Math.PI) / 180)).toFixed(2)},${(-9 * Math.cos((g * Math.PI) / 180)).toFixed(2)}`).join(' ')
 
@@ -720,7 +726,7 @@ export function App(): React.JSX.Element {
     // siempre el mismo, se esté cerca o lejos (16/12: «¿por qué no se hace zoom en los nexos al pinchar?»).
     const aire = 50 * camara.current.z
     const marco: Punto[] = plegado ? [{ x: sitio.x - aire, y: sitio.y - aire * 0.5 }, { x: sitio.x + aire, y: sitio.y + aire * 0.5 }] : []
-    return [{ id: s.id, titulo: s.titulo, notas: s.de, ...sitio, curvas, abierta: abierta === s.id, o, fuera, guarda, cuenta, tam, marco, app: usarClaude && !!s.app && !s.proyecto, proyecto: (usarClaude || !!s.proyecto?.terminado) && !!s.proyecto, terminado: !!s.proyecto?.terminado }]
+    return [{ id: s.id, titulo: s.titulo, notas: s.de, ...sitio, curvas, abierta: abierta === s.id, o, fuera, guarda, cuenta, tam, marco, app: usarClaude && !!s.app && !s.proyecto, proyecto: (usarClaude || !!s.proyecto?.terminado) && !!s.proyecto, terminado: !!s.proyecto?.terminado, avance: avanceDe(s) }]
   })
   hexPintados.current = new Map(sintesisPintadas.map((s) => [s.id, { x: s.x, y: s.y, tam: s.tam, guarda: s.cuenta }]))
   // Las líneas doradas entre uniones que tienen que ver (15/12), con su porqué en medio.
@@ -1799,6 +1805,10 @@ export function App(): React.JSX.Element {
                 {/* Una app que se puede desarrollar lleva su «</>»; una con proyecto, un anillo que gira. */}
                 {/* Terminado (16/12): el anillo deja de girar y se cierra, con un ✓. */}
                 {s.proyecto && !s.terminado && <circle className="anillo-proyecto" r={16 * tam} fill="none" stroke={ORO} strokeOpacity={0.75} strokeWidth={1.3} strokeDasharray="4 4" />}
+                {/* Sus hitos (17/12): encima del anillo, un arco que se llena según las partes hechas. */}
+                {s.proyecto && !s.terminado && s.avance > 0 && (
+                  <circle className="avance-proyecto" r={16 * tam} fill="none" stroke={ORO} strokeWidth={2.6} strokeLinecap="round" pathLength={100} strokeDasharray={`${(s.avance * 100).toFixed(1)} 100`} transform="rotate(-90)" />
+                )}
                 {s.terminado && (
                   <>
                     <circle r={16 * tam} fill="none" stroke={ORO} strokeOpacity={0.75} strokeWidth={1.3} />

@@ -8,6 +8,7 @@ import { TextoConEnlaces, fechaCorta } from './Tarjeta'
 import { ordenPorFecha } from '@shared/galaxia'
 import { Hexagono } from './Hexagono'
 import { Subcategorias } from './Subcategorias'
+import { cuentaHitos } from '@shared/hitos'
 
 interface Props {
   sintesis: Sintesis
@@ -150,6 +151,8 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
 
   // Se puede desarrollar si Claude dice que es una app (y Claude está encendido: es quien la programa).
   const desarrollable = usarClaude && !editando && (sintesis.app || !!sintesis.proyecto)
+  const hitos = cuentaHitos(sintesis.proyecto?.hitos)
+  const todosHechos = hitos.total > 0 && hitos.hechos === hitos.total && !sintesis.proyecto?.terminado
   const notas = sintesis.de.map((id) => galaxia.ideas.find((i) => i.id === id)).filter((i) => !!i)
   // Las categorías de las que parten sus nodos.
   const categorias = galaxia.temas.filter((t) => notas.some((n) => n!.temas.includes(t.id)))
@@ -504,6 +507,26 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
           </>
         )}
       </div>
+      {/* Los hitos (17/12): las partes del desarrollo, como las marca Claude Code. Todas hechas: se propone concluir. */}
+      {!editando && (usarClaude || !!sintesis.proyecto?.terminado) && sintesis.proyecto?.hitos && sintesis.proyecto.hitos.length > 0 && (
+        <div className="hitos">
+          <div className="hitos-cabeza">
+            HITOS · {hitos.hechos} DE {hitos.total}
+          </div>
+          <ul>
+            {sintesis.proyecto.hitos.map((h) => (
+              <li key={h.texto} className={`hito ${h.estado}`} title={h.estado === 'hecho' ? 'Hecho' : h.estado === 'descartado' ? 'Descartado' : 'Por hacer'}>
+                <span className="marca" aria-hidden="true">
+                  {h.estado === 'hecho' ? '✓' : h.estado === 'descartado' ? '–' : ''}
+                </span>
+                <span className="texto">{h.texto}</span>
+                {h.fecha && <span className="cuando">{fechaCorta(h.fecha)}</span>}
+              </li>
+            ))}
+          </ul>
+          {todosHechos && <div className="hitos-listo">Están todos hechos: ¿lo das por concluido?</div>}
+        </div>
+      )}
       {/* Concluido (16/12): «Desarrollo concluido» en vez de «Abrir el proyecto»; la carpeta sigue ahí y se puede reabrir. */}
       {sintesis.proyecto?.terminado && !editando ? (
         <div className="desarrollo">
@@ -521,7 +544,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
         (sintesis.proyecto ? (
           // Intercambiados (16/12): el botón grande da el desarrollo por concluido; abrirlo, en la línea de debajo.
           <div className="desarrollo">
-            <button type="button" className="abrir-proyecto" onClick={() => void hacer(() => window.brain.red.terminarProyecto(sintesis.id, true))}>
+            <button type="button" className={todosHechos ? 'abrir-proyecto listo' : 'abrir-proyecto'} onClick={() => void hacer(() => window.brain.red.terminarProyecto(sintesis.id, true))}>
               CONCLUIR DESARROLLO
             </button>
             <span className="pista">

@@ -8,11 +8,14 @@
  * - `CLAUDE.md`: de dónde sale y cómo trabajar (solo al crearla: luego es suya).
  * - `brain-ii/plan.md` y `brain-ii/notas.md`: el plan y las notas, que se ponen
  *   al día cada vez que se abre el proyecto desde BRAIN II.
+ * - `brain-ii/hitos.md` (17/12): las partes del «Orden» del plan, que va marcando
+ *   Claude Code. Solo se escribe si falta: luego es suyo.
  */
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
+import { ARCHIVO_HITOS, hitosAMarkdown, hitosDelPlan } from '@shared/hitos'
 
 /** Dónde van el plan y las notas dentro del proyecto. */
 export const CARPETA_BRAIN = 'brain-ii'
@@ -50,7 +53,7 @@ export interface NotaDelProyecto {
   hilos: { con: string; motivo: string }[]
 }
 
-export function archivosDelProyecto(titulo: string, plan: string, notas: NotaDelProyecto[]): { claude: string; plan: string; notas: string } {
+export function archivosDelProyecto(titulo: string, plan: string, notas: NotaDelProyecto[]): { claude: string; plan: string; notas: string; hitos: string } {
   const claude = [
     `# ${titulo}`,
     '',
@@ -58,6 +61,7 @@ export function archivosDelProyecto(titulo: string, plan: string, notas: NotaDel
     '',
     `- \`${CARPETA_BRAIN}/plan.md\`: el plan que salió al unirlas (orden, lo que queda por decidir y el siguiente paso).`,
     `- \`${CARPETA_BRAIN}/notas.md\`: las notas de las que sale. BRAIN II las pone al día cada vez que se abre el proyecto desde allí.`,
+    `- \`${CARPETA_BRAIN}/${ARCHIVO_HITOS}\`: las partes del desarrollo. BRAIN II las enseña en el menú del nexo.`,
     '',
     '## Cómo trabajar',
     '',
@@ -65,6 +69,7 @@ export function archivosDelProyecto(titulo: string, plan: string, notas: NotaDel
     '- Antes de programar, pregunta lo que el plan deja «por decidir» y espera la respuesta. Propón y espera: no construyas lo que no se ha pedido.',
     '- Empieza por el «siguiente paso» del plan, pequeño, y enséñalo antes de seguir.',
     '- No crees repositorios, no publiques nada ni subas nada a internet sin que te lo pidan.',
+    `- Cuando acabes una parte del desarrollo, márcala en \`${CARPETA_BRAIN}/${ARCHIVO_HITOS}\` con [x] y la fecha; si se decide no hacerla, con [-]. Si el plan cambia, ajusta las partes.`,
     ''
   ].join('\n')
   const lineas = [`# Notas de «${titulo}»`, '']
@@ -72,7 +77,7 @@ export function archivosDelProyecto(titulo: string, plan: string, notas: NotaDel
     lineas.push(`- ${n.texto.replace(/\s*\n\s*/g, ' ')}${n.tema ? ` _(${n.tema})_` : ''}`)
     for (const h of n.hilos) lineas.push(`  - unida a «${h.con.replace(/\s*\n\s*/g, ' ')}»${h.motivo ? `: ${h.motivo}` : ''}`)
   }
-  return { claude, plan: `# ${titulo}\n\n${plan.trim()}\n`, notas: lineas.join('\n') + '\n' }
+  return { claude, plan: `# ${titulo}\n\n${plan.trim()}\n`, notas: lineas.join('\n') + '\n', hitos: hitosAMarkdown(titulo, hitosDelPlan(plan)) }
 }
 
 /**
@@ -89,6 +94,7 @@ export function prepararProyecto(carpeta: string, archivos: ReturnType<typeof ar
   if (nueva || !existsSync(join(limpia, 'CLAUDE.md'))) writeFileSync(join(limpia, 'CLAUDE.md'), archivos.claude, 'utf8')
   writeFileSync(join(limpia, CARPETA_BRAIN, 'plan.md'), archivos.plan, 'utf8')
   writeFileSync(join(limpia, CARPETA_BRAIN, 'notas.md'), archivos.notas, 'utf8')
+  if (!existsSync(join(limpia, CARPETA_BRAIN, ARCHIVO_HITOS))) writeFileSync(join(limpia, CARPETA_BRAIN, ARCHIVO_HITOS), archivos.hitos, 'utf8')
   return limpia
 }
 

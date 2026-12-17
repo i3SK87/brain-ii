@@ -1,3 +1,5 @@
+import type { Hito } from './hitos'
+
 /** Una idea apuntada. Sin temas, está «sin clasificar». */
 export interface Idea {
   /** El nombre de su archivo, sin «.md». */
@@ -80,8 +82,11 @@ export interface Sintesis {
   editada?: boolean
   /** Si lo que sale es algo que se puede programar (una app, una web, un juego…), según Claude. Sin decir: aún no se sabe. */
   app?: boolean
-  /** Su proyecto, si se pulsó «Desarrollar»: la carpeta, desde cuándo y, si se dio por terminado, cuándo (ISO, 16/12). */
-  proyecto?: { carpeta: string; desde: string; terminado?: string }
+  /**
+   * Su proyecto, si se pulsó «Desarrollar»: la carpeta, desde cuándo y, si se dio por terminado, cuándo (ISO, 16/12).
+   * Sus hitos (17/12): las partes del desarrollo, como las marca Claude Code en `brain-ii/hitos.md`.
+   */
+  proyecto?: { carpeta: string; desde: string; terminado?: string; hitos?: Hito[] }
   /** Plegado (16/12): sus nodos no se dibujan en el lienzo, solo en su menú. Es solo vista; lo elige él. */
   plegada?: boolean
   /** Claude cree que ya es momento de absorber sus nodos (16/12): su porqué, para el aviso. */

@@ -5,7 +5,8 @@ import { sucesos, tandas, type DeDonde, type Suceso, type Tanda } from '@shared/
 const QUE_PASO: Record<Suceso['tipo'], string> = {
   nexo: 'Nexo nuevo',
   desarrollo: 'Desarrollo empezado',
-  concluido: 'Desarrollo concluido'
+  concluido: 'Desarrollo concluido',
+  hito: 'Hito conseguido'
 }
 
 /** Lo que se ve de entrada (tandas y sucesos); «Ver más» enseña otro tanto. */
@@ -75,15 +76,18 @@ export function Historial({ galaxia, enNexo, tandaVista, alElegirIdea, alElegirT
           if ('suceso' in x) {
             const s = x.suceso
             return (
-              <button key={`${s.tipo}-${s.id}`} type="button" className={`suceso ${s.tipo}`} onClick={() => alElegirNexo(s.id)} title="Ir al nexo">
+              <button key={`${s.tipo}-${s.id}-${s.tipo === 'hito' ? s.titulo : ''}`} type="button" className={`suceso ${s.tipo}`} onClick={() => alElegirNexo(s.id)} title="Ir al nexo">
                 <svg className="en-nexo" width="11" height="11" viewBox="-5 -5 10 10" aria-hidden="true">
                   <polygon points="0,-4.6 4,-2.3 4,2.3 0,4.6 -4,2.3 -4,-2.3" />
                 </svg>
                 <span className="que">
-                  {s.tipo === 'concluido' && '✓ '}
+                  {(s.tipo === 'concluido' || s.tipo === 'hito') && '✓ '}
                   {QUE_PASO[s.tipo]} · <span className="cuando">{cuando(s.fecha)}</span>
                 </span>
-                <span className="texto">{s.titulo}</span>
+                <span className="texto">
+                  {s.titulo}
+                  {s.nexo && <span className="de-nexo"> · {s.nexo}</span>}
+                </span>
               </button>
             )
           }

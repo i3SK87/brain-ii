@@ -37,6 +37,7 @@ import { terminalesLinux } from '../src/main/desarrollar'
 import { PRIMER_ENCARGO, abrirClaude, archivosDelProyecto, argumentosTerminal, carpetaPropuesta, nombreDeCarpeta, prepararProyecto } from '../src/main/desarrollar'
 import { rematar, sintesisAArchivo, sintesisDeArchivo, soloCorrige } from '../src/main/almacen'
 import { sucesos, tandas } from '../src/shared/historial'
+import { cuentaHitos, hitosAMarkdown, hitosAlDia, hitosDelPlan, leerHitos } from '../src/shared/hitos'
 import { corregir, interpretarCorregir, promptCorregir } from '../src/main/red'
 import { cambiosPendientes, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
 
@@ -1591,6 +1592,60 @@ async function red(): Promise<void> {
     }, 'win32')
     igual(lanzados, ['wt.exe 6 true', 'C:\\claude.exe 1 true'])
     await lanza(() => abrirClaude(dir, null, true, async () => undefined), /No encuentro Claude Code/)
+  })
+  await prueba('hitos: salen del «Orden» del plan, los marca Claude Code en hitos.md y BRAIN II los lee', async () => {
+    const plan = [
+      '**Idea central.** Un contenedor.',
+      '',
+      '**Orden.**',
+      '- Entrada y salida seguras: sacar un nodo no lo borra.',
+      '- Mover nodos de un nexo a otro conservando memoria y enlaces.',
+      '- 1. Fusión de dos nexos solo si antes se propone. El resultante tiene un título.',
+      '- **Navegación**: historial atrás/adelante.',
+      '',
+      '**Por decidir.**',
+      '- ¿Una pregunta?'
+    ].join('\n')
+    igual(hitosDelPlan(plan), ['Entrada y salida seguras', 'Mover nodos de un nexo a otro conservando memoria y enlaces', 'Fusión de dos nexos solo si antes se propone', 'Navegación'])
+    igual(hitosDelPlan('**Orden.** Marca las tiendas. Ordénalas por camino.\n\n**Por decidir.**\n- ¿Algo?'), ['Marca las tiendas', 'Ordénalas por camino'], 'un «Orden» en párrafo: sus frases')
+    igual(hitosDelPlan('**Qué es.** Algo.'), [], 'sin «Orden», ninguno')
+    const md = hitosAMarkdown('Nexo', ['Uno', 'Dos'])
+    cierto(md.includes('- [ ] Uno\n- [ ] Dos') && md.includes('[x]'), 'el archivo nuevo, sin marcar y con cómo marcarlo')
+    igual(leerHitos(md).map((h) => h.estado), ['pendiente', 'pendiente'])
+    const leidos = leerHitos('# H\n\n- [x] Uno — 16-12-2026\n- [X] Dos\n- [-] ~~Tres~~ (descartado)\n- [ ] Cuatro\n- [x] Uno\nTexto suelto\n')
+    igual(leidos, [{ texto: 'Uno', estado: 'hecho', dia: '2026-12-16' }, { texto: 'Dos', estado: 'hecho' }, { texto: 'Tres', estado: 'descartado' }, { texto: 'Cuatro', estado: 'pendiente' }])
+    const ahora = new Date(2026, 11, 17, 18, 30)
+    const hitos = hitosAlDia(leidos, undefined, ahora)
+    igual(hitos.map((h) => h.fecha), [new Date('2026-12-16T12:00:00').toISOString(), ahora.toISOString(), undefined, undefined], 'otro día, a mediodía; sin fecha, la de ahora')
+    igual(hitosAlDia(leerHitos('- [x] Dos — 17-12-2026'), [{ texto: 'Dos', estado: 'hecho', fecha: '2026-12-17T09:00:00.000Z' }], new Date())[0].fecha, '2026-12-17T09:00:00.000Z', 'uno ya visto conserva su fecha')
+    igual(cuentaHitos(hitos), { hechos: 3, total: 4 }, 'los descartados cuentan como resueltos')
+    // En el almacén: se leen del hitos.md del proyecto, van y vuelven en el archivo del nexo y sobreviven a concluirlo.
+    const dir = mkdtempSync(join(tmpdir(), 'hitos-'))
+    const proyecto = join(dir, 'proyecto')
+    mkdirSync(join(proyecto, 'brain-ii'), { recursive: true })
+    const a = new Almacen(join(dir, 'datos'))
+    const [x, y] = ['Apuntar cafés', 'Puntuar acidez'].map((t) => a.guardar(t))
+    const s = a.crearSintesis('Diario de cafés', plan, [x.id, y.id])
+    a.ponerProyecto(s.id, proyecto)
+    igual(a.sincronizarHitos(), false, 'sin hitos.md, nada')
+    writeFileSync(join(proyecto, 'brain-ii', 'hitos.md'), '- [x] Entrada y salida seguras — 16-12-2026\n- [ ] Mover nodos\n- [-] Fusión\n')
+    igual(a.sincronizarHitos(ahora), true)
+    igual(a.sincronizarHitos(ahora), false, 'sin cambios en el archivo, no se vuelve a leer')
+    const conHitos = a.galaxia().sintesis!.find((z) => z.id === s.id)!
+    igual(conHitos.proyecto?.hitos?.map((h) => h.estado), ['hecho', 'pendiente', 'descartado'])
+    igual(sintesisDeArchivo(conHitos.id, sintesisAArchivo(conHitos)), conHitos, 'con hitos: el archivo va y vuelve igual')
+    igual(new Almacen(join(dir, 'datos')).galaxia().sintesis!.find((z) => z.id === s.id)!.proyecto?.hitos, conHitos.proyecto?.hitos)
+    igual(a.terminarProyecto(s.id, true).proyecto?.hitos, conHitos.proyecto?.hitos, 'concluido, los conserva')
+    igual(sucesos({ ideas: [], temas: [], sintesis: [a.galaxia().sintesis!.find((z) => z.id === s.id)!] }).filter((z) => z.tipo === 'hito').map((z) => [z.titulo, z.nexo]), [['Entrada y salida seguras', 'Diario de cafés']], 'en el historial, los hechos')
+    // Al crear el proyecto: hitos.md con su «Orden»; al abrirlo otra vez, no se pisa.
+    const archivos = archivosDelProyecto('Diario de cafés', plan, [])
+    cierto(archivos.hitos.includes('- [ ] Entrada y salida seguras') && archivos.claude.includes('brain-ii/hitos.md'), 'hitos.md y su regla en CLAUDE.md')
+    const otro = join(dir, 'otro')
+    prepararProyecto(otro, archivos, true)
+    writeFileSync(join(otro, 'brain-ii', 'hitos.md'), '- [x] Mío')
+    prepararProyecto(otro, archivos, false)
+    igual(readFileSync(join(otro, 'brain-ii', 'hitos.md'), 'utf8'), '- [x] Mío', 'al abrir, hitos.md no se pisa')
+    rmSync(dir, { recursive: true, force: true })
   })
   await prueba('modelos: cada tarea con el suyo, en las llamadas y guardado en los ajustes', async () => {
     const args = argumentosClaude('haiku', { type: 'object' })

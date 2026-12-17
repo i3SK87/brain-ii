@@ -34,7 +34,7 @@
  * Lo borrado (notas y uniones) va a `papelera/` (el archivo tal cual) con su
  * ficha en `papelera.json`, y se va del todo a las 24 h.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash, randomBytes } from 'node:crypto'
 import { esNombreAdjunto, extension, nombreAdjunto } from '@shared/adjuntos'
@@ -42,6 +42,8 @@ import { HORAS_PAPELERA, MAX_TEXTO, type Asignacion, type Cambio, type EnlaceUni
 import { MIN_GRUPO, grupos, mismoHilo, objetivoDe, ramasParaNexo, type RamaParaNexo } from '@shared/red'
 import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@shared/temas'
 import { buscarAviso } from '@shared/avisos'
+import { ARCHIVO_HITOS, hitosAlDia, leerHitos, type EstadoHito, type Hito } from '@shared/hitos'
+import { CARPETA_BRAIN } from './desarrollar'
 import { ANTES_POR_DEFECTO, TEMA_RECORDATORIOS, avisosPara, cuandoEs, leerRecordatorio, textoAlDia, type Antes } from '@shared/recordatorios'
 
 
@@ -153,7 +155,7 @@ export function sintesisAArchivo(s: Sintesis): string {
     (s.auto ? 'auto: sí\n' : '') +
     (s.editada ? 'editada: sí\n' : '') +
     (s.app !== undefined ? `app: ${s.app ? 'sí' : 'no'}\n` : '') +
-    (s.proyecto ? `proyecto: ${s.proyecto.carpeta}\nproyecto-desde: ${s.proyecto.desde}\n${s.proyecto.terminado ? `proyecto-terminado: ${s.proyecto.terminado}\n` : ''}` : '') +
+    (s.proyecto ? `proyecto: ${s.proyecto.carpeta}\nproyecto-desde: ${s.proyecto.desde}\n${s.proyecto.terminado ? `proyecto-terminado: ${s.proyecto.terminado}\n` : ''}${(s.proyecto.hitos ?? []).map((h) => `hito: ${h.estado}${h.fecha ? ` ${h.fecha}` : ''} ${h.texto.replace(/\n/g, ' ')}\n`).join('')}` : '') +
     (s.desfasada ? `desfasada: ${s.desfasada}\n` : '') +
     (s.plegada ? 'plegada: sí\n' : '') +
     (s.absorber ? `absorber: ${s.absorber.replace(/\n/g, ' ')}\n` : '') +
@@ -167,6 +169,7 @@ export function sintesisDeArchivo(id: string, contenido: string): Sintesis | nul
   const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(contenido.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n'))
   if (!m) return null
   const s: Sintesis = { id, titulo: '', texto: m[2].replace(/\n$/, ''), fecha: new Date(0).toISOString(), de: [] }
+  const hitos: Hito[] = []
   for (const linea of m[1].split('\n')) {
     const i = linea.indexOf(':')
     if (i < 0) continue
@@ -186,12 +189,17 @@ export function sintesisDeArchivo(id: string, contenido: string): Sintesis | nul
     if (clave === 'absorber' && valor) s.absorber = valor
     if (clave === 'absorber-visto' && /^[\w-]+$/.test(valor)) s.absorberVisto = valor
     if (clave === 'rama' && /^[\w-]+\/[\w-]+$/.test(valor)) s.rama = valor
+    if (clave === 'hito') {
+      const h = /^(hecho|pendiente|descartado)(?: (\d{4}-\d{2}-\d{2}T\S+))? (.+)$/.exec(valor)
+      if (h && !Number.isNaN(Date.parse(h[2] ?? '0'))) hitos.push({ texto: h[3], estado: h[1] as EstadoHito, ...(h[2] && h[1] === 'hecho' ? { fecha: h[2] } : {}) })
+    }
     if (clave === 'uniones') {
       const u = valor.split(',').map((x) => x.trim()).filter((x) => /^[\w-]+$/.test(x))
       if (u.length >= 2) s.uniones = u
     }
   }
   if (s.proyecto && !s.proyecto.carpeta) delete s.proyecto
+  if (s.proyecto && hitos.length > 0) s.proyecto.hitos = hitos
   return s.titulo || s.texto ? s : null
 }
 
@@ -279,6 +287,8 @@ export class Almacen {
   private readonly rutaCorregidas: string
   /** Las subcategorías que Claude ya miró para darles nexo (17/12): rama → huella de lo que vio. */
   private ramasVistas: Record<string, string> = {}
+  /** El `hitos.md` de cada desarrollo tal como se leyó la última vez (ruta y fecha del archivo). */
+  private hitosLeidos = new Map<string, string>()
   private readonly rutaRamasVistas: string
   private readonly rutaPropuestas: string
   private readonly rutaDescartadas: string
@@ -729,7 +739,7 @@ export class Almacen {
   terminarProyecto(id: string, terminado: boolean, ahora = new Date()): Sintesis {
     const s = this.sintesis.get(id)
     if (!s?.proyecto) throw new Error('Este nexo no tiene proyecto.')
-    const proyecto = { carpeta: s.proyecto.carpeta, desde: s.proyecto.desde, ...(terminado ? { terminado: ahora.toISOString() } : {}) }
+    const proyecto = { carpeta: s.proyecto.carpeta, desde: s.proyecto.desde, ...(terminado ? { terminado: ahora.toISOString() } : {}), ...(s.proyecto.hitos ? { hitos: s.proyecto.hitos } : {}) }
     // Concluido, se pliega solo; reanudado, se despliega: lo que está vivo se ve (16/12).
     const nueva: Sintesis = { ...s, proyecto, plegada: terminado }
     if (!terminado) delete nueva.plegada
@@ -819,6 +829,34 @@ export class Almacen {
     const nueva: Sintesis = { ...s, absorberVisto: this.huellaNexo(s) }
     delete nueva.absorber
     this.escribirSintesis(nueva)
+  }
+
+  /**
+   * Los hitos de cada desarrollo, al día con su `brain-ii/hitos.md` (17/12): los marca Claude Code y
+   * aquí solo se leen. Un archivo que no ha cambiado no se vuelve a leer. Devuelve si ha cambiado algo.
+   */
+  sincronizarHitos(ahora = new Date()): boolean {
+    let cambia = false
+    for (const s of [...this.sintesis.values()]) {
+      if (!s.proyecto) continue
+      const ruta = join(s.proyecto.carpeta, CARPETA_BRAIN, ARCHIVO_HITOS)
+      let md: string
+      try {
+        const marca = `${ruta}|${statSync(ruta).mtimeMs}`
+        if (this.hitosLeidos.get(s.id) === marca) continue
+        md = readFileSync(ruta, 'utf8')
+        this.hitosLeidos.set(s.id, marca)
+      } catch {
+        continue
+      }
+      const hitos = hitosAlDia(leerHitos(md), s.proyecto.hitos, ahora)
+      if (JSON.stringify(hitos) === JSON.stringify(s.proyecto.hitos ?? [])) continue
+      const proyecto: NonNullable<Sintesis['proyecto']> = { ...s.proyecto, hitos }
+      if (hitos.length === 0) delete proyecto.hitos
+      this.escribirSintesis({ ...s, proyecto })
+      cambia = true
+    }
+    return cambia
   }
 
   /** Su carpeta ya no está: vuelve a poder desarrollarse. */

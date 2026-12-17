@@ -1,0 +1,115 @@
+/**
+ * Los hitos de un desarrollo (17/12, él: «ver marcado de alguna manera qué partes del desarrollo se
+ * han hecho»). Salen del «Orden» del plan y viven en `brain-ii/hitos.md`, dentro del proyecto: los
+ * marca Claude Code mientras trabaja, y BRAIN II solo los lee y los enseña.
+ */
+
+/** Cómo está una parte del desarrollo. Descartada: se decidió no hacerla; cuenta como resuelta. */
+export type EstadoHito = 'hecho' | 'pendiente' | 'descartado'
+
+export interface Hito {
+  texto: string
+  estado: EstadoHito
+  /** Cuándo se hizo (ISO), si está hecho. */
+  fecha?: string
+}
+
+/** El archivo, dentro de la carpeta `brain-ii` del proyecto. BRAIN II lo crea si falta y nunca lo pisa. */
+export const ARCHIVO_HITOS = 'hitos.md'
+
+/** Lo más largo que puede ser un hito. */
+const MAX_HITO = 90
+
+/** «Entrada y salida seguras: sacar un nodo…» → «Entrada y salida seguras»; «1. Revisar…» → «Revisar…». */
+function nombreDeHito(linea: string): string {
+  let t = linea
+    .replace(/^\s*(?:[-*]\s*)?(?:\d+[.)]\s*)?/, '')
+    .replace(/\*\*/g, '')
+    .trim()
+  const dos = t.indexOf(':')
+  if (dos > 0 && dos <= 60) t = t.slice(0, dos)
+  else {
+    const punto = t.search(/\.\s/)
+    if (punto > 0) t = t.slice(0, punto)
+  }
+  t = t.replace(/[.\s]+$/, '').trim()
+  return t.length > MAX_HITO ? t.slice(0, MAX_HITO).replace(/\s+\S*$/, '') : t
+}
+
+/** Las partes del «Orden» de un plan: su lista, o sus frases si es un párrafo. Sin «Orden», ninguna. */
+export function hitosDelPlan(texto: string): string[] {
+  const lineas = texto.replace(/\r\n/g, '\n').split('\n')
+  const i = lineas.findIndex((l) => /^\s*\*\*Orden\.?\*\*/i.test(l))
+  if (i < 0) return []
+  const resto = lineas[i].replace(/^\s*\*\*Orden\.?\*\*\s*/i, '').trim()
+  const lista: string[] = []
+  for (const l of lineas.slice(i + 1)) {
+    if (/^\s*\*\*/.test(l)) break
+    if (/^\s*(?:[-*]|\d+[.)])\s+/.test(l)) lista.push(nombreDeHito(l))
+  }
+  const partes = lista.length > 0 ? lista : resto ? resto.split(/(?<=\.)\s+/).map(nombreDeHito) : []
+  return [...new Set(partes.filter((x) => x.length > 0))]
+}
+
+/** «17-12-2026» o «2026-12-17» → «2026-12-17». */
+function dia(texto: string): string | undefined {
+  let m = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(texto)
+  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`
+  m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto)
+  return m ? texto : undefined
+}
+
+/** Lo que dice `hitos.md`: cada «- [ ]», «- [x]» o «- [-]», con la fecha del final si la lleva. */
+export function leerHitos(md: string): Array<{ texto: string; estado: EstadoHito; dia?: string }> {
+  const salida: Array<{ texto: string; estado: EstadoHito; dia?: string }> = []
+  for (const l of md.replace(/\r\n/g, '\n').split('\n')) {
+    const m = /^\s*[-*]\s*\[([ xX-])\]\s*(.+?)\s*$/.exec(l)
+    if (!m) continue
+    let texto = m[2]
+    let cuando: string | undefined
+    const f = /\s+[—–-]\s+(\d{1,2}-\d{1,2}-\d{4}|\d{4}-\d{2}-\d{2})$/.exec(texto)
+    if (f) {
+      cuando = dia(f[1])
+      texto = texto.slice(0, f.index)
+    }
+    texto = texto.replace(/~~/g, '').replace(/\s*\((?:descartad[oa])\)\s*$/i, '').trim()
+    if (!texto || salida.some((x) => x.texto === texto)) continue
+    const estado: EstadoHito = m[1] === '-' ? 'descartado' : m[1] === ' ' ? 'pendiente' : 'hecho'
+    salida.push({ texto, estado, ...(cuando && estado === 'hecho' ? { dia: cuando } : {}) })
+  }
+  return salida
+}
+
+/** El `hitos.md` de un proyecto nuevo, con las partes de su plan sin marcar. */
+export function hitosAMarkdown(titulo: string, partes: string[]): string {
+  return [
+    `# Hitos de «${titulo}»`,
+    '',
+    'Las partes del desarrollo. Claude Code: cuando acabes una, márcala con [x] y la fecha al final',
+    '(«- [x] Parte — 17-12-2026»); si se decide no hacerla, con [-]. Si el plan cambia, añade o ajusta',
+    'las partes aquí. BRAIN II lo lee y lo enseña en el menú del nexo.',
+    '',
+    ...(partes.length > 0 ? partes.map((p) => `- [ ] ${p}`) : ['- [ ] Primera parte']),
+    ''
+  ].join('\n')
+}
+
+/**
+ * Lo que BRAIN II guarda a partir del archivo: un hito hecho conserva la fecha en que se vio hecho por
+ * primera vez. Si no se sabía, la del archivo (hoy, la hora de ahora; otro día, a mediodía) o la de ahora.
+ */
+export function hitosAlDia(leidos: ReturnType<typeof leerHitos>, antes: Hito[] | undefined, ahora: Date): Hito[] {
+  const hoy = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`
+  return leidos.map((h) => {
+    if (h.estado !== 'hecho') return { texto: h.texto, estado: h.estado }
+    const previo = antes?.find((x) => x.texto === h.texto && x.estado === 'hecho' && x.fecha)
+    const fecha = previo?.fecha ?? (h.dia && h.dia !== hoy ? new Date(`${h.dia}T12:00:00`).toISOString() : ahora.toISOString())
+    return { texto: h.texto, estado: 'hecho', fecha }
+  })
+}
+
+/** Cuántos están resueltos (hechos o descartados) de cuántos. */
+export function cuentaHitos(hitos: Hito[] | undefined): { hechos: number; total: number } {
+  const lista = hitos ?? []
+  return { hechos: lista.filter((h) => h.estado !== 'pendiente').length, total: lista.length }
+}

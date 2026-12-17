@@ -455,6 +455,20 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .boton-desarrollar:focus-visible, .abrir-proyecto:focus-visible, .desarrollar button:focus-visible { outline: 1px solid var(--texto); outline-offset: 2px; }
 .abrir-proyecto { height: 40px; background: none; border: 1px solid rgba(240, 198, 116, .55); border-radius: 8px; color: #f0c674; font: 600 12px var(--mono); letter-spacing: .08em; cursor: pointer; }
 .abrir-proyecto:hover { background: rgba(240, 198, 116, .08); }
+/* Los hitos de un desarrollo (17/12): una lista corta con su marca; los hechos, en verde. */
+.sintesis .hitos { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid rgba(240, 198, 116, .2); border-radius: 9px; background: rgba(240, 198, 116, .03); }
+.sintesis .hitos-cabeza { font: 600 10.5px var(--mono); letter-spacing: .08em; color: #f0c674; }
+.sintesis .hitos ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.sintesis .hito { display: grid; grid-template-columns: 14px 1fr auto; column-gap: 8px; align-items: baseline; font: 400 12px/1.4 var(--mono); color: var(--claro); }
+.sintesis .hito .marca { width: 12px; height: 12px; display: grid; place-items: center; align-self: center; border: 1px solid rgba(255, 255, 255, .25); border-radius: 3px; font-size: 9.5px; line-height: 1; }
+.sintesis .hito.hecho .marca { border-color: #6fd08c; background: rgba(111, 208, 140, .14); color: #6fd08c; }
+.sintesis .hito.hecho .texto { color: var(--texto); }
+.sintesis .hito.descartado .texto { color: var(--apagado); text-decoration: line-through; }
+.sintesis .hito.descartado .marca { color: var(--apagado); }
+.sintesis .hito .cuando { font-size: 10.5px; color: var(--apagado); }
+.sintesis .hitos-listo { font: 500 11px var(--mono); color: #6fd08c; }
+.abrir-proyecto.listo { border-color: #6fd08c; color: #6fd08c; box-shadow: 0 0 14px rgba(111, 208, 140, .25); }
+.abrir-proyecto.listo:hover { background: rgba(111, 208, 140, .08); }
 /* Un desarrollo terminado (16/12): en vez del botón, la marca; «Reabrir» y «Dar por terminado», discretos. */
 .proyecto-terminado { height: 40px; display: grid; place-items: center; border: 1px solid rgba(240, 198, 116, .3); border-radius: 8px; color: #f0c674; font: 600 12px var(--mono); letter-spacing: .08em; }
 .desarrollo .enlace.reabrir { height: auto; padding: 0; font-size: inherit; color: var(--claro); text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .25); text-underline-offset: 2px; }
@@ -480,6 +494,8 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 /* En la red: la marca «</>» de las que se pueden desarrollar, y el anillo que gira de las que ya tienen proyecto. */
 .marca-app path { stroke: #f0c674; }
 .anillo-proyecto { animation: girar-proyecto 14s linear infinite; }
+/* El avance de un desarrollo (17/12): un arco que se llena con sus hitos. */
+.avance-proyecto { transition: stroke-dasharray .8s ease; }
 @keyframes girar-proyecto { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .anillo-proyecto { animation: none; } }
 
@@ -637,6 +653,8 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .historial .suceso .cuando { font-weight: 400; color: var(--apagado); }
 .historial .suceso .texto { line-height: 1.45; overflow-wrap: anywhere; }
 .historial .suceso.concluido .que { color: #6fd08c; }
+.historial .suceso.hito .que { color: #6fd08c; }
+.historial .suceso .de-nexo { color: var(--apagado); }
 
 /* El menú del clic derecho en una categoría. */
 .menu-tema { position: fixed; z-index: 8; min-width: 200px; max-width: 270px; padding: 6px; background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; box-shadow: 0 14px 30px rgba(0, 0, 0, .55); font: 400 12px var(--mono); }

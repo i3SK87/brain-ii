@@ -35,13 +35,16 @@ export function tandas(ideas: Idea[]): Tanda[] {
   return salida
 }
 
-/** Algo que pasó en la red (17/12): un nexo que nace, un desarrollo que empieza o que se concluye. */
+/** Algo que pasó en la red (17/12): un nexo que nace, un desarrollo que empieza o que se concluye, un hito conseguido. */
 export interface Suceso {
   fecha: string
-  tipo: 'nexo' | 'desarrollo' | 'concluido'
+  tipo: 'nexo' | 'desarrollo' | 'concluido' | 'hito'
   /** El nexo del que se trata. */
   id: string
+  /** El del nexo; en un hito, el del hito. */
   titulo: string
+  /** En un hito: el título de su nexo. */
+  nexo?: string
 }
 
 /** Los sucesos, sacados de las fechas que ya guarda cada nexo: del más nuevo al más antiguo. */
@@ -51,6 +54,7 @@ export function sucesos(g: Galaxia): Suceso[] {
     lista.push({ fecha: s.fecha, tipo: 'nexo', id: s.id, titulo: s.titulo })
     if (s.proyecto) lista.push({ fecha: s.proyecto.desde, tipo: 'desarrollo', id: s.id, titulo: s.titulo })
     if (s.proyecto?.terminado) lista.push({ fecha: s.proyecto.terminado, tipo: 'concluido', id: s.id, titulo: s.titulo })
+    for (const h of s.proyecto?.hitos ?? []) if (h.estado === 'hecho' && h.fecha) lista.push({ fecha: h.fecha, tipo: 'hito', id: s.id, titulo: h.texto, nexo: s.titulo })
   }
   return lista.filter((x) => !Number.isNaN(Date.parse(x.fecha))).sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha))
 }

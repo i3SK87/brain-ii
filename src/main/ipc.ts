@@ -860,6 +860,13 @@ export function registrarIpc(
       return false
     }
   }
+  const mirarHitos = (): void => {
+    try {
+      if (almacen.sincronizarHitos()) cambio()
+    } catch (e) {
+      console.error('[hitos]', e)
+    }
+  }
   manejar('red:carpetaProyecto', (id: string) => carpetaPropuesta(unionDe(id).titulo))
   manejar('red:desarrollar', async (id: string, carpeta: string) => {
     conClaude()
@@ -867,6 +874,7 @@ export function registrarIpc(
     if (s.proyecto) throw new Error('Este nexo ya tiene proyecto.')
     const ruta = prepararProyecto(String(carpeta ?? ''), archivosDe(s), true)
     almacen.ponerProyecto(s.id, ruta)
+    almacen.sincronizarHitos()
     cambio()
     try {
       await abrirClaude(ruta, buscarClaude(), true)
@@ -900,6 +908,7 @@ export function registrarIpc(
     }
     // El plan y las notas, al día; y sigue la última conversación si la hubo.
     prepararProyecto(s.proyecto.carpeta, archivosDe(s), false)
+    mirarHitos()
     await abrirClaude(s.proyecto.carpeta, buscarClaude(), !haySesion(s.proyecto.carpeta))
   })
 
@@ -932,6 +941,9 @@ export function registrarIpc(
   }
   vaciarPapelera()
   setInterval(vaciarPapelera, 10 * 60_000)
+  // Los hitos de los desarrollos (17/12): Claude Code los marca en su `hitos.md`; se miran cada poco.
+  mirarHitos()
+  setInterval(mirarHitos, 10_000)
   // Al cambiar de día, las notas que dicen cuándo se leen de otra manera («mañana» pasa a «hoy»),
   // y los recordatorios de ayer se dan por hechos.
   almacen.cerrarPasados()
