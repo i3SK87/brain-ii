@@ -44,6 +44,7 @@ import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@share
 import { buscarAviso } from '@shared/avisos'
 import { ARCHIVO_HITOS, conOrden, hitosAlDia, leerHitos, puntosDelOrden, type EstadoHito, type Hito } from '@shared/hitos'
 import { CARPETA_BRAIN } from './desarrollar'
+import { conApartado, conLoSuyo, mismaPregunta, puntosDe } from '@shared/apartados'
 import { ANTES_POR_DEFECTO, TEMA_RECORDATORIOS, avisosPara, cuandoEs, leerRecordatorio, textoAlDia, type Antes } from '@shared/recordatorios'
 
 
@@ -162,6 +163,8 @@ export function sintesisAArchivo(s: Sintesis): string {
     (s.absorberVisto ? `absorber-visto: ${s.absorberVisto}\n` : '') +
     (s.rama ? `rama: ${s.rama}\n` : '') +
     (s.orden ? `orden-fijo: sí\n${s.orden.map((p) => `orden: ${p.replace(/\n/g, ' ')}\n`).join('')}` : '') +
+    (s.decididas ?? []).map((d) => `decidido: ${JSON.stringify(d)}\n`).join('') +
+    (s.quitadas ?? []).map((q) => `quitada: ${q.replace(/\n/g, ' ')}\n`).join('') +
     (s.uniones?.length ? `uniones: ${s.uniones.join(', ')}\n` : '')
   return `---\nfecha: ${s.fecha}\ntitulo: ${s.titulo.replace(/\n/g, ' ')}\nde: ${s.de.join(', ')}\n${marcas}---\n${s.texto}\n`
 }
@@ -192,6 +195,16 @@ export function sintesisDeArchivo(id: string, contenido: string): Sintesis | nul
     if (clave === 'rama' && /^[\w-]+\/[\w-]+$/.test(valor)) s.rama = valor
     if (clave === 'orden-fijo' && valor === 'sí') s.orden = s.orden ?? []
     if (clave === 'orden' && valor) s.orden = [...(s.orden ?? []), valor]
+    if (clave === 'quitada' && valor) s.quitadas = [...(s.quitadas ?? []), valor]
+    if (clave === 'decidido') {
+      try {
+        const d = JSON.parse(valor) as { pregunta?: unknown; respuesta?: unknown; fecha?: unknown }
+        if (typeof d.pregunta === 'string' && typeof d.respuesta === 'string' && typeof d.fecha === 'string')
+          s.decididas = [...(s.decididas ?? []), { pregunta: d.pregunta, respuesta: d.respuesta, fecha: d.fecha }]
+      } catch {
+        // Una línea rota se ignora.
+      }
+    }
     if (clave === 'hito') {
       const h = /^(hecho|pendiente|descartado)(?: (\d{4}-\d{2}-\d{2}T\S+))? (.+)$/.exec(valor)
       if (h && !Number.isNaN(Date.parse(h[2] ?? '0'))) hitos.push({ texto: h[3], estado: h[1] as EstadoHito, ...(h[2] && h[1] === 'hecho' ? { fecha: h[2] } : {}) })
@@ -661,8 +674,38 @@ export class Almacen {
     const nueva: Sintesis = { ...s, ...limpiarSintesis(titulo, texto), de: suyas, ...(app !== undefined ? { app: app || !!s.proyecto } : {}) }
     delete nueva.editada
     if (marca === undefined || nueva.desfasada === marca) delete nueva.desfasada
-    // Su «Orden» fijado a mano se queda tal cual (17/12).
-    if (s.orden) nueva.texto = conOrden(nueva.texto, s.orden)
+    // Lo que puso él se queda (17/12): su «Orden», sus respuestas y las preguntas que quitó.
+    nueva.texto = conLoSuyo(nueva.texto, s)
+    this.escribirSintesis(nueva)
+    return structuredClone(nueva)
+  }
+
+  /**
+   * Responder una pregunta de «Por decidir» (17/12, él: «responder las preguntas sin crear nodos»): sale
+   * de ahí y va a «Decidido». Quien llama le pide luego a Claude que reescriba lo demás con ella.
+   */
+  responder(id: string, pregunta: string, respuesta: string, ahora = new Date()): Sintesis {
+    const s = this.sintesis.get(id)
+    if (!s) throw new Error('Ese nexo ya no existe.')
+    if (s.proyecto?.terminado) throw new Error('Su desarrollo está concluido: reanúdalo para cambiarlo.')
+    const p = pregunta.replace(/\s+/g, ' ').trim().slice(0, 300)
+    const r = respuesta.replace(/\s+/g, ' ').trim().slice(0, 600)
+    if (!p || !r) throw new Error('Falta la respuesta.')
+    const decididas = [...(s.decididas ?? []).filter((d) => !mismaPregunta(d.pregunta, p)), { pregunta: p, respuesta: r, fecha: ahora.toISOString() }]
+    const nueva: Sintesis = { ...s, decididas }
+    nueva.texto = conLoSuyo(s.texto, nueva)
+    this.escribirSintesis(nueva)
+    return structuredClone(nueva)
+  }
+
+  /** Quitar una pregunta de «Por decidir»: no vuelve aunque Claude reescriba el nexo (17/12). */
+  quitarPregunta(id: string, pregunta: string): Sintesis {
+    const s = this.sintesis.get(id)
+    if (!s) throw new Error('Ese nexo ya no existe.')
+    if (s.proyecto?.terminado) throw new Error('Su desarrollo está concluido: reanúdalo para cambiarlo.')
+    const p = pregunta.replace(/\s+/g, ' ').trim()
+    const nueva: Sintesis = { ...s, quitadas: [...(s.quitadas ?? []), p] }
+    nueva.texto = conApartado(s.texto, 'Por decidir', puntosDe(s.texto, 'Por decidir').filter((x) => x.replace(/\s+/g, ' ').trim() !== p))
     this.escribirSintesis(nueva)
     return structuredClone(nueva)
   }
@@ -964,7 +1007,7 @@ export class Almacen {
     const nueva: Sintesis = { ...s, ...limpiarSintesis(titulo, texto), de: this.notasDeUniones(suyas), uniones: suyas, app: app || !!s.proyecto }
     delete nueva.editada
     delete nueva.desfasada
-    if (s.orden) nueva.texto = conOrden(nueva.texto, s.orden)
+    nueva.texto = conLoSuyo(nueva.texto, s)
     this.escribirSintesis(nueva)
     this.enlaces.cumbres[id] = this.firmaUniones(suyas)
     this.guardarEnlaces()

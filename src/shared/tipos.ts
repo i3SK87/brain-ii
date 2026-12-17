@@ -109,6 +109,10 @@ export interface Sintesis {
    * el nexo, y es lo que cuenta para sus hitos. Vacío: lo quitó entero.
    */
   orden?: string[]
+  /** Las preguntas de «Por decidir» que respondió (17/12): salen de ahí y van a «Decidido». */
+  decididas?: Array<{ pregunta: string; respuesta: string; fecha: string }>
+  /** Las preguntas de «Por decidir» que quitó: no vuelven. */
+  quitadas?: string[]
   /**
    * Una unión de uniones (15/12): sale de juntar estas uniones, que se
    * relacionan entre sí. Sus notas (`de`) son las de todas ellas.

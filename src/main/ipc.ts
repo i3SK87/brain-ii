@@ -226,7 +226,7 @@ export function registrarIpc(
       const notas = notasDe(g, r.de)
       if (!s || notas.length < 2) continue
       try {
-        const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(r.de), orden: s.orden })
+        const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(r.de), ...loSuyo(s) })
         // Rehecha sola, conserva su título (15/12): solo cambia el plan. Con «Rehacer» a mano sí puede cambiar.
         almacen.rehacerSintesis(s.id, s.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, s.desfasada)
         avisos.push(`«${s.titulo}» se ha rehecho con ${notas.length} nodos.`)
@@ -257,6 +257,8 @@ export function registrarIpc(
   /** Lo que se le enseña a Claude de una unión de abajo. */
   const paraClaude = (s: Sintesis): { id: string; titulo: string; texto: string } => ({ id: s.id, titulo: s.titulo, texto: s.texto })
   /** Los porqués de las líneas doradas entre estas uniones, para la unión de arriba. */
+  /** Lo que puso él en un nexo (17/12), para que Claude lo respete al reescribirlo. */
+  const loSuyo = (s: Sintesis): { orden?: string[]; decididas?: Sintesis['decididas']; quitadas?: string[] } => ({ orden: s.orden, decididas: s.decididas, quitadas: s.quitadas })
   const motivosEntre = (g: Galaxia, uniones: string[]): string[] =>
     (g.enlaces ?? []).filter((e) => uniones.includes(e.a) && uniones.includes(e.b)).map((e) => e.motivo)
 
@@ -494,7 +496,7 @@ export function registrarIpc(
       const notas = de.map((id) => ahora.ideas.find((i) => i.id === id)).filter((i): i is Idea => !!i && !!i.texto.trim())
       if (notas.length < 2) continue
       try {
-        const hecho = await unir(notas.map((i) => comoNota(i, ahora)), carpetaClaude, { rechazadas: almacen.rechazadasPara(de), orden: r.nexo?.orden })
+        const hecho = await unir(notas.map((i) => comoNota(i, ahora)), carpetaClaude, { rechazadas: almacen.rechazadasPara(de), ...(r.nexo ? loSuyo(r.nexo) : {}) })
         almacen.sacarDeNexos(x.nodos, r.nexo?.id)
         if (r.nexo) almacen.rehacerSintesis(r.nexo.id, r.nexo.titulo, hecho.texto, notas.map((i) => i.id), hecho.app)
         else {
@@ -785,17 +787,50 @@ export function registrarIpc(
     if (s.uniones) {
       const hijas = s.uniones.map((u) => g.sintesis?.find((x) => x.id === u)).filter((x): x is Sintesis => !!x)
       if (hijas.length < 2) throw new Error('Le quedan menos de dos nexos.')
-      const hecho = await unirUniones(hijas, motivosEntre(g, s.uniones), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasCumbre(s.uniones), orden: s.orden })
+      const hecho = await unirUniones(hijas, motivosEntre(g, s.uniones), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasCumbre(s.uniones), ...loSuyo(s) })
       const nueva = almacen.rehacerCumbre(s.id, hecho.titulo, hecho.texto, s.uniones, hecho.app)
       cambio()
       return nueva
     }
     const notas = almacen.notasDe(s.id).filter((i) => i.texto.trim())
     if (notas.length < 2) throw new Error('Le quedan menos de dos nodos.')
-    const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasPara(s.de), orden: s.orden })
+    const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasPara(s.de), ...loSuyo(s) })
     const nueva = almacen.rehacerSintesis(s.id, hecho.titulo, hecho.texto, undefined, hecho.app)
     cambio()
     return nueva
+  })
+  /**
+   * Responder una pregunta de «Por decidir» (17/12): se guarda en el nexo, sin nodos, y Claude reescribe
+   * lo demás de acuerdo con ella en el momento. Si eso falla, la respuesta ya está guardada.
+   */
+  manejar('red:responder', async (id: string, pregunta: string, respuesta: string) => {
+    const s = almacen.responder(String(id), String(pregunta), String(respuesta))
+    cambio()
+    if (!ajustes.get().usarClaude) return s
+    const g = almacen.galaxia()
+    try {
+      if (s.uniones) {
+        const hijas = s.uniones.map((u) => g.sintesis?.find((x) => x.id === u)).filter((x): x is Sintesis => !!x)
+        if (hijas.length < 2) return s
+        const hecho = await unirUniones(hijas, motivosEntre(g, s.uniones), carpetaClaude, { rechazadas: almacen.rechazadasCumbre(s.uniones), ...loSuyo(s) })
+        const nueva = almacen.rehacerCumbre(s.id, s.titulo, hecho.texto, s.uniones, hecho.app)
+        cambio()
+        return nueva
+      }
+      const notas = almacen.notasDe(s.id).filter((i) => i.texto.trim())
+      if (notas.length < 2) return s
+      const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(s.de), ...loSuyo(s) })
+      const nueva = almacen.rehacerSintesis(s.id, s.titulo, hecho.texto, undefined, hecho.app)
+      cambio()
+      return nueva
+    } catch (e) {
+      throw new Error(`La respuesta está guardada, pero Claude no ha podido reescribir el nexo: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  })
+  manejar('red:quitarPregunta', (id: string, pregunta: string) => {
+    const s = almacen.quitarPregunta(String(id), String(pregunta))
+    cambio()
+    return s
   })
   // El «Orden» de un nexo, punto a punto (17/12): lo único que se edita a mano.
   manejar('red:fijarOrden', (id: string, puntos: string[]) => {

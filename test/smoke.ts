@@ -37,6 +37,7 @@ import { terminalesLinux } from '../src/main/desarrollar'
 import { PRIMER_ENCARGO, abrirClaude, archivosDelProyecto, argumentosTerminal, carpetaPropuesta, nombreDeCarpeta, prepararProyecto } from '../src/main/desarrollar'
 import { rematar, sintesisAArchivo, sintesisDeArchivo, soloCorrige } from '../src/main/almacen'
 import { sucesos, tandas } from '../src/shared/historial'
+import { conLoSuyo, mismaPregunta, puntosDe } from '../src/shared/apartados'
 import { avanceDelOrden, conOrden, cuentaHitos, hitosAMarkdown, hitosAlDia, hitosDelPlan, hitosEnOrden, leerHitos, puntosDelOrden } from '../src/shared/hitos'
 import { corregir, interpretarCorregir, promptCorregir } from '../src/main/red'
 import { cambiosPendientes, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
@@ -1697,6 +1698,30 @@ async function red(): Promise<void> {
     c.cambiarSintesis(viejo.id, 'Viejo', texto)
     igual(new Almacen(join(dir, 'datos3')).galaxia().sintesis!.find((z) => z.id === viejo.id)!.orden, puntosDelOrden(texto))
     cierto(promptUnir([{ id: 'a', texto: 'a' }, { id: 'b', texto: 'b' }], { orden: ['Uno'] }).includes('["Uno"]') && promptUnir([{ id: 'a', texto: 'a' }], {}).includes('siempre como lista'), 'el encargo lleva el «Orden» fijado')
+    rmSync(dir, { recursive: true, force: true })
+  })
+  await prueba('«Por decidir»: responder sin crear nodos, quitar preguntas, y que Claude lo respete al reescribir', async () => {
+    const texto = '**Qué es.** Algo.\n\n**Orden.**\n- Uno\n\n**Por decidir.**\n- ¿Puede una categoría tener más de un nexo?\n- ¿Cuánto dura la papelera?\n- ¿Sonidos?\n\n**Siguiente paso.** Algo.'
+    cierto(mismaPregunta('¿Puede una categoría tener más de un nexo?', '¿Una categoría puede tener varios nexos?'), 'la misma pregunta con otras palabras')
+    cierto(!mismaPregunta('¿Cuánto dura la papelera?', '¿Puede una categoría tener más de un nexo?'), 'preguntas distintas')
+    const dir = mkdtempSync(join(tmpdir(), 'decidir-'))
+    const a = new Almacen(dir)
+    const [x, y] = ['Uno', 'Dos'].map((t) => a.guardar(t))
+    const n = a.crearSintesis('Nexo', texto, [x.id, y.id], new Date(), true)
+    const r = a.responder(n.id, '¿Puede una categoría tener más de un nexo?', 'Sí, uno por subcategoría.', new Date('2026-12-17T22:00:00Z'))
+    igual(puntosDe(r.texto, 'Por decidir'), ['¿Cuánto dura la papelera?', '¿Sonidos?'], 'la respondida sale de «Por decidir»')
+    igual(puntosDe(r.texto, 'Decidido'), ['¿Puede una categoría tener más de un nexo? — Sí, uno por subcategoría.'])
+    cierto(r.texto.indexOf('**Decidido.**') < r.texto.indexOf('**Por decidir.**'), '«Decidido» va antes de «Por decidir»')
+    const q = a.quitarPregunta(n.id, '¿Sonidos?')
+    igual(puntosDe(q.texto, 'Por decidir'), ['¿Cuánto dura la papelera?'])
+    igual(sintesisDeArchivo(q.id, sintesisAArchivo(q)), q, 'respuestas y quitadas: el archivo va y vuelve igual')
+    // Claude lo reescribe y vuelve a preguntar lo mismo con otras palabras: no se cuela.
+    const rehecho = a.rehacerSintesis(n.id, 'Nexo', '**Qué es.** Otro.\n\n**Orden.**\n- Uno\n\n**Por decidir.**\n- ¿Una categoría puede tener varios nexos?\n- ¿Habrá sonidos?\n- ¿Algo nuevo de verdad?\n\n**Siguiente paso.** Otro.', undefined, true)
+    igual(puntosDe(rehecho.texto, 'Por decidir'), ['¿Algo nuevo de verdad?'], 'ni la respondida ni la quitada vuelven')
+    igual(puntosDe(rehecho.texto, 'Decidido').length, 1, 'y lo decidido sigue ahí')
+    igual(conLoSuyo('**Por decidir.** ¿Una en párrafo?', { quitadas: ['x'] }), '**Por decidir.** ¿Una en párrafo?', 'un «Por decidir» en párrafo no se toca')
+    cierto(promptUnir([{ id: 'a', texto: 'a' }, { id: 'b', texto: 'b' }], { decididas: [{ pregunta: '¿P?', respuesta: 'R' }], quitadas: ['¿Q?'] }).includes('Ya ha decidido esto') , 'el encargo lleva lo decidido y lo quitado')
+    lanza(() => a.responder(n.id, '¿Cuánto dura la papelera?', '  '), /Falta la respuesta/)
     rmSync(dir, { recursive: true, force: true })
   })
   await prueba('modelos: cada tarea con el suyo, en las llamadas y guardado en los ajustes', async () => {

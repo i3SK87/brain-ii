@@ -3,6 +3,7 @@
  * han hecho»). Salen del «Orden» del plan y viven en `brain-ii/hitos.md`, dentro del proyecto: los
  * marca Claude Code mientras trabaja, y BRAIN II solo los lee y los enseña.
  */
+import { conApartado, palabras, puntosDe } from './apartados'
 
 /** Cómo está una parte del desarrollo. Descartada: se decidió no hacerla; cuenta como resuelta. */
 export type EstadoHito = 'hecho' | 'pendiente' | 'descartado'
@@ -117,18 +118,6 @@ export function cuentaHitos(hitos: Hito[] | undefined): { hechos: number; total:
 /** Cómo está un punto del «Orden»: según sus hitos; «parcial» si unos están resueltos y otros no. */
 export type EstadoPunto = EstadoHito | 'parcial'
 
-/** Las palabras que cuentan para reconocer un hito en un punto del plan: sin tildes y de 4 letras o más. */
-function palabras(texto: string): Set<string> {
-  return new Set(
-    texto
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .split(/[^a-z0-9ñ]+/)
-      .filter((p) => p.length >= 4)
-  )
-}
-
 /**
  * Los hitos marcados sobre los puntos del «Orden» (17/12, él: «el apartado Orden ya tiene los hitos»).
  * Cada hito va al punto que más palabras suyas tiene (al menos la mitad): así aguanta que Claude
@@ -160,27 +149,9 @@ export function hitosEnOrden(puntos: string[], hitos: Hito[] | undefined): Array
   })
 }
 
-const ES_ORDEN = /^\s*\*\*Orden\.?\*\*/i
-const PUNTO = /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/
-
-/** Dónde empieza y acaba el apartado «Orden» (líneas), hasta la siguiente etiqueta en negrita. */
-function apartadoOrden(lineas: string[]): { desde: number; hasta: number } | null {
-  const desde = lineas.findIndex((l) => ES_ORDEN.test(l))
-  if (desde < 0) return null
-  let hasta = desde + 1
-  while (hasta < lineas.length && !/^\s*\*\*/.test(lineas[hasta])) hasta++
-  return { desde, hasta }
-}
-
 /** Los puntos del «Orden» tal cual (en Markdown), si es una lista; si es un párrafo, ninguno. */
 export function puntosDelOrden(texto: string): string[] {
-  const lineas = texto.replace(/\r\n/g, '\n').split('\n')
-  const a = apartadoOrden(lineas)
-  if (!a) return []
-  return lineas
-    .slice(a.desde + 1, a.hasta)
-    .map((l) => PUNTO.exec(l.trim())?.[1]?.trim() ?? '')
-    .filter((x) => x.length > 0)
+  return puntosDe(texto, 'Orden')
 }
 
 /**
@@ -188,19 +159,7 @@ export function puntosDelOrden(texto: string): string[] {
  * cambia entero por la lista; si no lo había, va tras el primer párrafo; sin puntos, se quita.
  */
 export function conOrden(texto: string, puntos: string[]): string {
-  const lineas = texto.replace(/\r\n/g, '\n').split('\n')
-  const lista = puntos.map((p) => p.replace(/\s*\n\s*/g, ' ').trim()).filter((p) => p.length > 0)
-  const bloque = lista.length > 0 ? ['**Orden.**', ...lista.map((p) => `- ${p}`)] : []
-  const a = apartadoOrden(lineas)
-  let fuera: string[]
-  if (a) fuera = [...lineas.slice(0, a.desde), ...bloque, '', ...lineas.slice(a.hasta)]
-  else if (bloque.length === 0) return texto
-  else {
-    const hueco = lineas.findIndex((l) => !l.trim())
-    const k = hueco < 0 ? lineas.length : hueco
-    fuera = [...lineas.slice(0, k), '', ...bloque, '', ...lineas.slice(k)]
-  }
-  return fuera.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+  return conApartado(texto, 'Orden', puntos)
 }
 
 /**

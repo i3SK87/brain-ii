@@ -9,6 +9,7 @@ import { ordenPorFecha } from '@shared/galaxia'
 import { Hexagono } from './Hexagono'
 import { Subcategorias } from './Subcategorias'
 import { avanceDelOrden, hitosEnOrden, puntosDelOrden, type EstadoPunto } from '@shared/hitos'
+import { puntosDe } from '@shared/apartados'
 
 interface Props {
   sintesis: Sintesis
@@ -77,6 +78,10 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
   const [puntoEditado, setPuntoEditado] = useState<number | null>(null)
   const [textoPunto, setTextoPunto] = useState('')
   const [puntoABorrar, setPuntoABorrar] = useState<number | null>(null)
+  /** La pregunta de «Por decidir» que se está respondiendo, su respuesta, y la que pide confirmar para borrarse. */
+  const [pregunta, setPregunta] = useState<number | null>(null)
+  const [respuesta, setRespuesta] = useState('')
+  const [preguntaABorrar, setPreguntaABorrar] = useState<number | null>(null)
 
   useEffect(() => {
     setEditando(false)
@@ -90,7 +95,15 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
     setEnSub(false)
     setPuntoEditado(null)
     setPuntoABorrar(null)
+    setPregunta(null)
+    setPreguntaABorrar(null)
   }, [sintesis.id])
+
+  useEffect(() => {
+    if (preguntaABorrar === null) return
+    const reloj = setTimeout(() => setPreguntaABorrar(null), 3000)
+    return () => clearTimeout(reloj)
+  }, [preguntaABorrar])
 
   useEffect(() => {
     if (puntoABorrar === null) return
@@ -177,6 +190,18 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
       setPuntoEditado(null)
       setPuntoABorrar(null)
     })
+  // «Por decidir», pregunta a pregunta (17/12): se responde sin crear nodos, o se quita.
+  const preguntas = puntosDe(sintesis.texto, 'Por decidir')
+  const responder = async (j: number): Promise<void> => {
+    const r = respuesta.replace(/\s+/g, ' ').trim()
+    if (!r) return setPregunta(null)
+    setRehaciendo(true)
+    await hacer(async () => {
+      setPregunta(null)
+      await window.brain.red.responder(sintesis.id, preguntas[j], r)
+    })
+    setRehaciendo(false)
+  }
   const guardarPunto = (j: number): void => {
     const nuevo = textoPunto.replace(/\s+/g, ' ').trim()
     if (!nuevo || nuevo === puntos[j]) return setPuntoEditado(null)
@@ -382,7 +407,71 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
                 )
               // La lista del «Orden», con sus hitos marcados (17/12): lo que Claude Code ya ha hecho, en cada punto.
               const antes = todos[i - 1]
-              const esOrden = antes?.tipo === 'parrafo' && /^\s*Orden\.?\s*$/i.test(antes.trozos.map((t) => t.texto).join(''))
+              const etiqueta = antes?.tipo === 'parrafo' ? antes.trozos.map((t) => t.texto).join('').trim() : ''
+              const esOrden = /^Orden\.?$/i.test(etiqueta)
+              if (/^Por decidir\.?$/i.test(etiqueta)) {
+                const editable = ordenEditable && preguntas.length === b.elementos.length
+                return (
+                  <ul key={i} className="por-decidir">
+                    {b.elementos.map((el, j) => (
+                      <li key={j}>
+                        <span className="fila-pregunta">
+                          <span className="texto-punto">
+                            <Linea trozos={el} />
+                          </span>
+                          {editable && pregunta !== j && !rehaciendo && (
+                            <span className="acciones-punto">
+                              <button
+                                type="button"
+                                className="enlace responder"
+                                onClick={() => {
+                                  setPreguntaABorrar(null)
+                                  setRespuesta('')
+                                  setPregunta(j)
+                                }}
+                              >
+                                Responder
+                              </button>
+                              <button
+                                type="button"
+                                className={preguntaABorrar === j ? 'enlace icono peligro' : 'enlace icono'}
+                                title={preguntaABorrar === j ? 'Pulsa otra vez para quitarla' : 'Quitar esta pregunta'}
+                                aria-label={preguntaABorrar === j ? '¿Seguro? Pulsa otra vez para quitarla' : 'Quitar esta pregunta'}
+                                onClick={() => (preguntaABorrar === j ? void hacer(() => window.brain.red.quitarPregunta(sintesis.id, preguntas[j])) : setPreguntaABorrar(j))}
+                              >
+                                <Icono que="borrar" />
+                              </button>
+                            </span>
+                          )}
+                        </span>
+                        {pregunta === j && (
+                          <textarea
+                            className="punto-editar"
+                            aria-label="Tu respuesta"
+                            placeholder="Tu respuesta (Intro para guardar)"
+                            spellCheck
+                            lang="es"
+                            rows={2}
+                            autoFocus
+                            value={respuesta}
+                            onChange={(e) => setRespuesta(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') {
+                                e.preventDefault()
+                                e.stopPropagation()
+                                setPregunta(null)
+                              } else if (e.key === 'Enter' && !e.shiftKey) {
+                                e.preventDefault()
+                                void responder(j)
+                              }
+                            }}
+                          />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )
+              }
               if (!esOrden)
                 return (
                   <ul key={i}>

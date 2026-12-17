@@ -463,6 +463,12 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .acciones-punto { display: flex; gap: 0; opacity: 0; transition: opacity .15s ease; }
 .sintesis ul.orden li:hover .acciones-punto, .sintesis ul.orden li:focus-within .acciones-punto { opacity: 1; }
 .sintesis .acciones-punto .enlace.icono { height: 20px; padding: 0 3px; }
+/* «Por decidir» (17/12): cada pregunta se responde o se quita, sin crear nodos. */
+.sintesis ul.por-decidir li { display: flex; flex-direction: column; gap: 4px; }
+.sintesis ul.por-decidir .fila-pregunta { display: flex; align-items: flex-start; gap: 8px; }
+.sintesis ul.por-decidir .texto-punto { flex: 1; min-width: 0; }
+.sintesis ul.por-decidir li:hover .acciones-punto, .sintesis ul.por-decidir li:focus-within .acciones-punto { opacity: 1; }
+.sintesis .acciones-punto .enlace.responder { height: 20px; padding: 0 6px; font: 500 11px var(--mono); color: #f0c674; }
 .sintesis .punto-editar { flex: 1; min-width: 0; resize: vertical; box-sizing: border-box; padding: 4px 6px; background: #111114; border: 1px solid rgba(240, 198, 116, .45); border-radius: 6px; color: var(--texto); font: inherit; line-height: 1.45; }
 .sintesis .marca-hito { width: 12px; height: 12px; margin-top: .3em; display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, .25); border-radius: 3px; font-size: 9.5px; line-height: 1; color: var(--apagado); }
 .sintesis .marca-hito.hecho { border-color: #6fd08c; background: rgba(111, 208, 140, .14); color: #6fd08c; }
