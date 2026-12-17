@@ -232,9 +232,10 @@ const distintas = (a: string[], b: string[]): number => a.filter((x) => !b.inclu
  * - Cada unión automática va con el grupo con el que más notas comparte; si
  *   el grupo ha cambiado (creció, se partió, perdió notas) o alguna nota se
  *   editó, se rehace con él. También las retocadas a mano.
- * - Si dos uniones caen en el mismo grupo (se juntaron), se queda la que más
- *   notas comparte; la otra, fuera. Sin grupo, fuera. Con proyecto no se
- *   tira: se rehace con las notas que le queden.
+ * - Si dos uniones caen en el mismo grupo (se juntaron), no se funden (16/12:
+ *   «la fusión automática la quiero fuera»): cada una se queda con lo suyo y
+ *   las notas nuevas van con la que tienen más cerca por sus hilos. Sin grupo,
+ *   fuera. Con proyecto no se tira: se rehace con las notas que le queden.
  * - Las hechas a mano (no automáticas) solo se rehacen si se borró o editó
  *   alguna de sus notas; con menos de dos, fuera.
  * - Los grupos que se quedan sin unión tienen una nueva, salvo si la que
@@ -266,17 +267,31 @@ export function planUniones(g: Galaxia, descartado: (ids: string[]) => boolean, 
     const vivas = s.de.filter((id) => existe.has(id))
     if (s.desfasada && vivas.length >= 2) plan.rehacer.push({ id: s.id, de: vivas })
   }
+  const porGrupo = new Map<number, Sintesis[]>()
   for (const { s, grupo, comun } of autos) {
-    if (grupo < 0 || comun === 0 || cogidos.has(grupo)) {
+    if (grupo < 0 || comun === 0) {
       if (s.proyecto) conProyecto(s)
       else plan.retirar.push(s.id)
       continue
     }
-    cogidos.add(grupo)
-    const objetivo = objetivoDe(g, gs[grupo])
-    // En un cúmulo grande: si alguna de sus notas ya no está en él, o el núcleo ha cambiado bastante.
-    const cambio = gs[grupo].length > MAX_GRUPO ? s.de.some((id) => !gs[grupo].includes(id)) || distintas(objetivo, s.de) >= CAMBIO_NUCLEO : !mismas(objetivo, s.de)
-    if (cambio || s.desfasada) plan.rehacer.push({ id: s.id, de: objetivo })
+    porGrupo.set(grupo, [...(porGrupo.get(grupo) ?? []), s])
+  }
+  for (const [i, suyas] of porGrupo) {
+    cogidos.add(i)
+    const partes = suyas.length === 1 ? [gs[i]] : repartir(g, gs[i], suyas)
+    suyas.forEach((s, k) => {
+      const parte = partes[k]
+      // Con menos de dos (no debería pasar: cada una conserva las suyas), fuera, salvo con proyecto.
+      if (parte.length < 2) {
+        if (s.proyecto) conProyecto(s)
+        else plan.retirar.push(s.id)
+        return
+      }
+      const objetivo = objetivoDe(g, parte)
+      // En un cúmulo grande: si alguna de sus notas ya no está en él, o el núcleo ha cambiado bastante.
+      const cambio = parte.length > MAX_GRUPO ? s.de.some((id) => !parte.includes(id)) || distintas(objetivo, s.de) >= CAMBIO_NUCLEO : !mismas(objetivo, s.de)
+      if (cambio || s.desfasada) plan.rehacer.push({ id: s.id, de: objetivo })
+    })
   }
   for (const s of todas) {
     if (s.auto || !s.desfasada) continue
@@ -296,6 +311,39 @@ export function planUniones(g: Galaxia, descartado: (ids: string[]) => boolean, 
     plan.crear.push({ de, descartado: d })
   })
   return plan
+}
+
+/**
+ * Un grupo con varias uniones, repartido entre ellas (16/12): cada una se queda con las suyas (las que
+ * comparten dos, en las dos: ninguna se queda sin nada); las demás, con la que tienen más cerca por
+ * sus hilos dentro del grupo (a igual distancia, la que más comparte, que va antes en `suyas`). Una
+ * parte por unión, en el orden de `suyas`.
+ */
+export function repartir(g: Galaxia, grupo: string[], suyas: { de: string[] }[]): string[][] {
+  const dentro = new Set(grupo)
+  const dueño = new Map<string, number>()
+  const cola: string[] = []
+  suyas.forEach((s, k) => {
+    for (const id of s.de)
+      if (dentro.has(id) && !dueño.has(id)) {
+        dueño.set(id, k)
+        cola.push(id)
+      }
+  })
+  const vecinos = new Map<string, string[]>()
+  for (const h of g.hilos ?? [])
+    if (dentro.has(h.a) && dentro.has(h.b)) {
+      vecinos.set(h.a, [...(vecinos.get(h.a) ?? []), h.b])
+      vecinos.set(h.b, [...(vecinos.get(h.b) ?? []), h.a])
+    }
+  // Por capas desde las de cada una: la primera que llega se la queda.
+  for (let q = 0; q < cola.length; q++)
+    for (const v of vecinos.get(cola[q]) ?? [])
+      if (!dueño.has(v)) {
+        dueño.set(v, dueño.get(cola[q])!)
+        cola.push(v)
+      }
+  return suyas.map((s, k) => grupo.filter((id) => s.de.includes(id) || (!suyas.some((o) => o.de.includes(id)) && (dueño.get(id) ?? 0) === k)))
 }
 
 export const planVacio = (p: PlanUniones): boolean => p.rehacer.length + p.retirar.length + p.crear.length === 0

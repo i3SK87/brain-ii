@@ -453,9 +453,14 @@ async function main(): Promise<void> {
     igual(planUniones(g(['a', 'b'], cadena(['a', 'b']), [union('U', ['a', 'b'])]), sin).retirar, ['U'])
     const conProyecto = planUniones(g(['a', 'b'], cadena(['a', 'b']), [union('U', ['a', 'b'], { proyecto: { carpeta: 'C:\\p', desde: 'x' }, desfasada: 'x' })]), sin)
     igual([conProyecto.retirar, conProyecto.rehacer], [[], [{ id: 'U', de: ['a', 'b'] }]])
-    // Dos grupos que se juntan: se queda la que más comparte; la otra, fuera.
+    // Dos grupos que se juntan: no se funden (16/12); cada una se queda con lo suyo.
     const juntas = planUniones(g(['a', 'b', 'c', 'd', 'e', 'f', 'h'], cadena(['a', 'b', 'c', 'd', 'e', 'f', 'h']), [union('U', ['a', 'b', 'c', 'd']), union('V', ['e', 'f', 'h'])]), sin)
-    igual([juntas.rehacer.map((r) => r.id), juntas.retirar, juntas.crear], [['U'], ['V'], []])
+    igual([juntas.rehacer, juntas.retirar, juntas.crear], [[], [], []])
+    // Las que llegan van con la que tienen más cerca por sus hilos.
+    const conNuevas = planUniones(g(['a', 'b', 'c', 'd', 'x', 'e', 'f', 'h', 'y'], cadena(['a', 'b', 'c', 'd', 'x', 'e', 'f', 'h', 'y']), [union('U', ['a', 'b', 'c', 'd']), union('V', ['e', 'f', 'h'])]), sin)
+    igual([conNuevas.rehacer, conNuevas.retirar], [[{ id: 'U', de: ['a', 'b', 'c', 'd', 'x'] }, { id: 'V', de: ['e', 'f', 'h', 'y'] }], []])
+    // Dos que comparten notas: ninguna se queda sin ellas, y ninguna se va.
+    cierto(planVacio(planUniones(g(['a', 'b', 'c', 'd'], cadena(['a', 'b', 'c', 'd']), [union('U', ['a', 'b', 'c', 'd']), union('V', ['b', 'c'])]), sin)), 'compartidas: las dos siguen')
     // Un grupo nuevo sin unión: se crea; si se borró la suya, no (salvo «Pensar otra»).
     igual(planUniones(g(['a', 'b', 'c'], cadena(['a', 'b', 'c']), []), sin).crear, [{ de: ['a', 'b', 'c'], descartado: false }])
     igual(planUniones(g(['a', 'b', 'c'], cadena(['a', 'b', 'c']), []), () => true).crear, [])
