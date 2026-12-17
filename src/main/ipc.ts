@@ -11,7 +11,7 @@ import type { Novedad } from '@shared/novedades'
 import { alLeerUso, esEsfuerzo, esModelo, ponerEsfuerzos, ponerModelos } from './modelos'
 import { descargarActualizacion, estadoActualizacion, instalarActualizacion } from './actualizaciones'
 import { atajoNota, esconderCaptura, mostrarCaptura } from './captura'
-import { alternarVoz, atajoVoz, cerrarAviso, elegirAvisoVoz, estadoVoz, falloVoz, recibirAudio } from './voz'
+import { alternarVoz, atajoVoz, cerrarAviso, descartarVoz, elegirAvisoVoz, estadoVoz, falloVoz, recibirAudio } from './voz'
 import { esAntes, type Antes } from '@shared/recordatorios'
 import { cancelarConexion, conectarCalendario, desconectarCalendario, estadoCalendario, sincronizarCalendario } from './calendario'
 import { conectarTelegram, desconectarTelegram, estadoTelegram, mandarTelegram } from './telegram'
@@ -1153,6 +1153,7 @@ export function registrarIpc(
   })
   manejar('voz:fallo', (mensaje: string) => falloVoz(String(mensaje)))
   manejar('voz:cerrar', () => cerrarAviso())
+  manejar('voz:descartar', () => descartarVoz())
   manejar('voz:avisar', (antes: Antes) => elegirAvisoVoz(esAntes(antes) ? antes : 'ninguno'))
 
   manejar('actualizacion:estado', () => estadoActualizacion())

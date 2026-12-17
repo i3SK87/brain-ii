@@ -117,6 +117,8 @@ const api = {
     enviar: (audio: Uint8Array, wav: Uint8Array, duracion: number) => llamar<boolean>('voz:audio', audio, wav, duracion),
     fallo: (mensaje: string) => llamar<void>('voz:fallo', mensaje),
     cerrar: () => llamar<void>('voz:cerrar'),
+    /** Parar sin guardar nada (18/12). */
+    descartar: () => llamar<void>('voz:descartar'),
     /** Cuándo avisa el recordatorio recién grabado. */
     avisar: (antes: string) => llamar<void>('voz:avisar', antes),
     alEstado: (fn: (e: EstadoVoz) => void) => escuchar('voz:estado', fn),

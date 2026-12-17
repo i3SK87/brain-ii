@@ -1750,6 +1750,8 @@ async function red(): Promise<void> {
     const ideas = promptExpandir({ id: 'h', texto: 'Huerto en la terraza' }, [], [])
     cierto(!ideas.includes('preguntas que le conviene') && ideas.includes('Ninguna pregunta') && !ideas.includes('«pregunta»'), 'las ideas de un nodo: ninguna pregunta')
     igual(lineaDecidida({ pregunta: 'Lo sacado va a la papelera', respuesta: ACEPTADA }), 'Lo sacado va a la papelera', 'un «Sí» deja la decisión tal cual')
+    igual(lineaDecidida({ pregunta: 'Lo sacado va a la papelera', respuesta: 'Lo sacado se borra' }), 'Lo sacado se borra', 'cambiada, la suya sustituye a la de Claude')
+    igual(lineaDecidida({ pregunta: '¿Foto o texto?', respuesta: 'Texto' }), '¿Foto o texto? — Texto', 'una pregunta de antes, con su respuesta')
     {
       const g: Galaxia = {
         temas: [

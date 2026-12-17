@@ -135,6 +135,14 @@ export function Grabacion(): React.JSX.Element | null {
   const grabacion = useRef<EnCurso | null>(null)
   /** Si se pide parar mientras aún se está abriendo el micrófono. */
   const pararAlEmpezar = useRef(false)
+  /** Si lo que se para es para tirarlo (18/12): no se manda nada. */
+  const tirar = useRef(false)
+  const descartar = (): void => {
+    tirar.current = true
+    void window.brain.voz.descartar()
+    void pararYa.current?.()
+  }
+  const pararYa = useRef<(() => Promise<void>) | null>(null)
 
   useEffect(() => {
     const parar = async (): Promise<void> => {
@@ -150,6 +158,10 @@ export function Grabacion(): React.JSX.Element | null {
       g.grabadora.stop()
       await g.acabado
       for (const p of g.pista.getTracks()) p.stop()
+      if (tirar.current) {
+        tirar.current = false
+        return
+      }
       try {
         const audio = new Blob(g.trozos, { type: g.grabadora.mimeType })
         const muestras = await aMuestras(audio)
@@ -160,9 +172,11 @@ export function Grabacion(): React.JSX.Element | null {
       }
     }
 
+    pararYa.current = parar
     const empezar = async (): Promise<void> => {
       if (grabacion.current) return
       pararAlEmpezar.current = false
+      tirar.current = false
       try {
         const pista = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
         const grabadora = new MediaRecorder(pista, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 64000 })
@@ -215,7 +229,13 @@ export function Grabacion(): React.JSX.Element | null {
           <span className="tiempo">{minutos(ahora - estado.desde)}</span>
           <Ondas />
           {descarga !== null && <span className="descarga" title="El modelo de voz se baja solo la primera vez">· modelo {descarga} %</span>}
-          <button type="button" className="parar" onClick={() => void window.brain.voz.alternar()}>
+          <button type="button" className="descartar" title="Descartar: parar sin guardar nada" onClick={descartar}>
+            <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Descartar
+          </button>
+          <button type="button" className="parar" title="Parar y guardar la nota" onClick={() => void window.brain.voz.alternar()}>
             Parar {atajo && <kbd>{atajo}</kbd>}
           </button>
         </>

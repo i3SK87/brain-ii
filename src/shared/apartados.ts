@@ -81,8 +81,13 @@ export function mismaPregunta(a: string, b: string): boolean {
 /** «Sí» a una decisión de Claude: la respuesta con la que se acepta tal cual. */
 export const ACEPTADA = 'Sí'
 
+/**
+ * Cómo queda en «Decidido»: con un «Sí», la decisión de Claude tal cual; cambiada, lo suyo la sustituye (18/12, él:
+ * «se ha quedado la anterior también; mi respuesta debería reemplazarla»). Una pregunta de antes, con su respuesta.
+ */
 export function lineaDecidida(d: { pregunta: string; respuesta: string }): string {
-  return d.respuesta === ACEPTADA ? d.pregunta : `${d.pregunta} — ${d.respuesta}`
+  if (d.respuesta === ACEPTADA) return d.pregunta
+  return /\?\s*$/.test(d.pregunta) ? `${d.pregunta} — ${d.respuesta}` : d.respuesta
 }
 
 /**

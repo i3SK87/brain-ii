@@ -162,6 +162,11 @@ export function alternarVoz(): void {
   if (opciones?.usarClaude()) prepararModelo().catch(() => undefined)
 }
 
+/** Descartar lo que se está grabando (18/12, él): ni texto ni nodo; la ventanita se va. */
+export function descartarVoz(): void {
+  if (estado.fase === 'grabando') poner({ fase: 'quieta' })
+}
+
 /** La ventanita no ha podido grabar (sin micrófono, sin permiso, silencio…). */
 export function falloVoz(mensaje: string): void {
   poner({ fase: 'error', mensaje })

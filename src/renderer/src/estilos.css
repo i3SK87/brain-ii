@@ -850,3 +850,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .reescribiendo { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 8px 12px; background: rgba(240, 198, 116, .08); border: 1px solid rgba(240, 198, 116, .3); border-radius: 8px; font: 400 12px var(--mono); color: #f0c674; }
 .sintesis .reescribiendo .gira { flex: none; animation: gira-reescribe 1s linear infinite; }
 @keyframes gira-reescribe { to { transform: rotate(360deg); } }
+/* Descartar lo grabado (18/12): a la izquierda de Parar, en rojo al pasar. */
+.pildora .descartar { flex: none; height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 12px; background: transparent; color: var(--claro); border: 1px solid var(--borde); border-radius: 16px; font: 600 11px var(--mono); cursor: pointer; }
+.pildora .descartar:hover { color: var(--aviso); border-color: rgba(240, 113, 107, .55); }
