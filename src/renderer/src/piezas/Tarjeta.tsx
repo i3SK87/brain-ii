@@ -116,9 +116,6 @@ interface Props {
   }
 }
 
-/** Cuántos hilos se enseñan antes de «y N más». */
-const HILOS_VISIBLES = 4
-
 /** La tarjeta de abajo a la derecha: la idea elegida, con Editar y Borrar. */
 /**
  * Los adjuntos de un nodo (de Telegram): las imágenes en miniatura y los demás
@@ -164,8 +161,6 @@ function Adjuntos({ id, archivos, alError }: { id: string; archivos: string[]; a
 }
 
 export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, alEncenderRama, enLista, grupo, alIrCategoria, alIrSubcategoria, red, enCategoria }: Props): React.JSX.Element | null {
-  /** Enseñar todos los hilos, no solo los primeros. */
-  const [todos, setTodos] = useState(false)
   /** El lector de la tarjeta de una categoría (16/12, él): el nodo que se lee, o la lista. */
   const [leyendo, setLeyendo] = useState<string | null>(null)
   // Se entra leyendo, en el carrusel (16/12: «quiero ver el carrusel de nodos»). Cada saco por su lado (16/12:
@@ -277,7 +272,6 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
     setCopiada(false)
     setCambiando(null)
     setError(null)
-    setTodos(false)
   }, [idea?.id])
 
   useEffect(() => {
@@ -656,34 +650,6 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
           </button>
         </div>
       )}
-      {red.hilos.length > 0 && !editando && (
-        <div className="hilos">
-          <h4>Unido a</h4>
-          {(todos ? red.hilos : red.hilos.slice(0, HILOS_VISIBLES)).map((h) => (
-            <div className="hilo" key={h.otra.id}>
-              <i style={{ background: h.color }} />
-              <button type="button" className="ir" title="Abrir ese nodo" onClick={() => alVer(h.otra.id)} onMouseEnter={() => alEncender?.(h.otra.id)} onMouseLeave={() => alEncender?.(null)} onFocus={() => alEncender?.(h.otra.id)} onBlur={() => alEncender?.(null)}>
-                <span className="t">{h.otra.texto || 'Nodo de voz'}</span>
-                {h.motivo && <span className="m">{h.motivo}</span>}
-              </button>
-              <button
-                type="button"
-                className="enlace quitar"
-                title="No tienen que ver: quitar el hilo"
-                aria-label="Quitar el hilo"
-                onClick={() => void hacer(() => window.brain.red.quitarHilo(idea.id, h.otra.id))}
-              >
-                ×
-              </button>
-            </div>
-          ))}
-          {!todos && red.hilos.length > HILOS_VISIBLES && (
-            <button type="button" className="enlace mas" onClick={() => setTodos(true)}>
-              y {red.hilos.length - HILOS_VISIBLES} más
-            </button>
-          )}
-        </div>
-      )}
       {cambiando !== null ? (
         <ElegirCategoria temas={temas} alElegir={(t, s) => void cambiarCategoria(t, s)} alCerrar={() => setCambiando(null)} />
       ) : (
@@ -839,6 +805,32 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
               Aceptar todas
             </button>
 </div>
+        </div>
+      )}
+      {red.hilos.length > 0 && !editando && (
+        <div className={red.ramas ? 'tarjeta unidos con-propone' : 'tarjeta unidos'} role="region" aria-label="Unido a">
+          <h4>Unido a</h4>
+          {/* En su menú, a la izquierda, como «Claude propone» (18/12, él): todos, con su barra si no caben. */}
+          <div className="lista-unidos">
+          {red.hilos.map((h) => (
+            <div className="hilo" key={h.otra.id}>
+              <i style={{ background: h.color }} />
+              <button type="button" className="ir" title="Abrir ese nodo" onClick={() => alVer(h.otra.id)} onMouseEnter={() => alEncender?.(h.otra.id)} onMouseLeave={() => alEncender?.(null)} onFocus={() => alEncender?.(h.otra.id)} onBlur={() => alEncender?.(null)}>
+                <span className="t">{h.otra.texto || 'Nodo de voz'}</span>
+                {h.motivo && <span className="m">{h.motivo}</span>}
+              </button>
+              <button
+                type="button"
+                className="enlace quitar"
+                title="No tienen que ver: quitar el hilo"
+                aria-label="Quitar el hilo"
+                onClick={() => void hacer(() => window.brain.red.quitarHilo(idea.id, h.otra.id))}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          </div>
         </div>
       )}
     </>

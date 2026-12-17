@@ -858,3 +858,9 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 @keyframes hilo-corre { to { stroke-dashoffset: -14; } }
 /* Los botones de la tarjeta, siempre a la vista (18/12, él: «no quiero hacer scroll para encontrarlos»): pegados abajo. */
 .tarjeta .pie, .tarjeta .propone-acciones { position: sticky; bottom: -16px; z-index: 1; padding: 10px 8px 16px 0; margin-bottom: -16px !important; background: var(--panel); box-shadow: 0 -10px 12px -8px var(--panel); }
+/* «Unido a», en su menú a la izquierda (18/12): como «Claude propone»; con las dos abiertas, más a la izquierda aún. */
+.tarjeta.unidos { right: calc(24px + 344px + 12px); height: auto !important; max-height: min(400px, calc(100vh - 110px)); overflow: hidden; gap: 8px; }
+.tarjeta.unidos.con-propone { right: calc(24px + 2 * (344px + 12px)); }
+.tarjeta.unidos h4 { flex: none; }
+.tarjeta.unidos .lista-unidos { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 6px; margin-right: -10px; padding-right: 10px; }
+@media (max-width: 760px) { .tarjeta.unidos { right: 24px; left: 24px; width: auto; bottom: auto; top: 78px; max-height: calc(50vh - 90px); } }
