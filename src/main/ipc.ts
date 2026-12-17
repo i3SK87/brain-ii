@@ -258,7 +258,11 @@ export function registrarIpc(
   const paraClaude = (s: Sintesis): { id: string; titulo: string; texto: string } => ({ id: s.id, titulo: s.titulo, texto: s.texto })
   /** Los porqués de las líneas doradas entre estas uniones, para la unión de arriba. */
   /** Lo que puso él en un nexo (17/12), para que Claude lo respete al reescribirlo. */
-  const loSuyo = (s: Sintesis): { orden?: string[]; decididas?: Sintesis['decididas']; quitadas?: string[] } => ({ orden: s.orden, decididas: s.decididas, quitadas: s.quitadas })
+  const loSuyo = (s: Sintesis): { orden?: string[]; decididas?: Sintesis['decididas']; quitadas?: string[]; hechos?: string[]; descartados?: string[] } => {
+    const hitos = s.proyecto?.hitos ?? []
+    const de = (estado: string): string[] | undefined => (hitos.some((h) => h.estado === estado) ? hitos.filter((h) => h.estado === estado).map((h) => h.texto) : undefined)
+    return { orden: s.orden, decididas: s.decididas, quitadas: s.quitadas, hechos: de('hecho'), descartados: de('descartado') }
+  }
   const motivosEntre = (g: Galaxia, uniones: string[]): string[] =>
     (g.enlaces ?? []).filter((e) => uniones.includes(e.a) && uniones.includes(e.b)).map((e) => e.motivo)
 

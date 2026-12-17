@@ -404,6 +404,17 @@ export interface AntesDeUnir {
   /** Lo que ya respondió de «Por decidir», y las preguntas que quitó (17/12). */
   decididas?: Array<{ pregunta: string; respuesta: string }>
   quitadas?: string[]
+  /** En un desarrollo (17/12): las partes ya hechas y las que se decidió no hacer, según sus hitos. */
+  hechos?: string[]
+  descartados?: string[]
+}
+
+/** Lo que se le dice a Claude de cómo va el desarrollo: lo hecho no se vuelve a proponer, lo descartado tampoco. */
+function reglaAvance(hechos: string[] | undefined, descartados: string[] | undefined): string[] {
+  return [
+    ...(hechos?.length ? ['', `Ya está hecho: ${JSON.stringify(hechos)}. Que el «Siguiente paso» y las preguntas miren a lo que falta, no a esto.`] : []),
+    ...(descartados?.length ? ['', `Se decidió no hacer esto: no lo propongas ni lo metas en ningún apartado: ${JSON.stringify(descartados)}`] : [])
+  ]
 }
 
 /** Lo que se le dice a Claude de lo que ya decidió o quitó de «Por decidir». */
@@ -420,12 +431,16 @@ function reglaDecidido(decididas: AntesDeUnir['decididas'], quitadas: string[] |
 function reglaOrden(orden: string[] | undefined): string[] {
   if (!orden) return []
   return orden.length > 0
-    ? ['', `Ha fijado el «Orden» a mano: ponlo tal cual, con estos puntos y en este orden, y escribe lo demás de acuerdo con él: ${JSON.stringify(orden)}`]
+    ? [
+        '',
+        `Ha fijado el «Orden» a mano: ponlo tal cual, con estos puntos y en este orden, y escribe lo demás de acuerdo con él: ${JSON.stringify(orden)}`,
+        'Lo que no esté en ese «Orden» no forma parte del plan aunque salga en las ideas: no lo metas en otros apartados; como mucho, nómbralo en una frase en «**Fuera del plan.**».'
+      ]
     : ['', 'Ha quitado el «Orden» a mano: no lo pongas.']
 }
 
 export function promptUnir(notas: Nota[], antes: AntesDeUnir = {}): string {
-  const { anterior, rechazadas = [], orden, decididas, quitadas } = antes
+  const { anterior, rechazadas = [], orden, decididas, quitadas, hechos, descartados } = antes
   return [
     'Eres el compañero de pensar de BRAIN II, una app donde una persona apunta ideas sueltas que forman una red de pensamientos.',
     'Ha elegido varias de sus ideas sueltas: únelas en algo mayor y más concreto que pueda usar, como un plan, un proyecto o una idea desarrollada.',
@@ -444,6 +459,7 @@ export function promptUnir(notas: Nota[], antes: AntesDeUnir = {}): string {
     ...(anterior ? ['', `Ya hiciste esta versión y quiere otra distinta, con otro enfoque: ${JSON.stringify(anterior)}`] : []),
     ...reglaOrden(orden),
     ...reglaDecidido(decididas, quitadas),
+    ...reglaAvance(hechos, descartados),
     ...(rechazadas.length > 0
       ? [
           '',
@@ -725,7 +741,7 @@ export async function relacionarUniones(uniones: UnionParaClaude[], cwd: string,
 }
 
 export function promptUnirUniones(uniones: { titulo: string; texto: string }[], enlaces: string[], antes: AntesDeUnir = {}): string {
-  const { anterior, rechazadas = [], orden, decididas, quitadas } = antes
+  const { anterior, rechazadas = [], orden, decididas, quitadas, hechos, descartados } = antes
   return [
     'Eres el compañero de pensar de BRAIN II, una app donde una persona apunta ideas sueltas que forman una red de pensamientos.',
     'Sus ideas ya se han juntado en uniones (planes, proyectos, ideas desarrolladas), y varias de esas uniones tienen que ver entre sí. Únelas en algo mayor por encima: lo que sale de juntarlas.',
@@ -742,6 +758,7 @@ export function promptUnirUniones(uniones: { titulo: string; texto: string }[], 
     ...(anterior ? ['', `Ya hiciste esta versión y quiere otra distinta, con otro enfoque: ${JSON.stringify(anterior)}`] : []),
     ...reglaOrden(orden),
     ...reglaDecidido(decididas, quitadas),
+    ...reglaAvance(hechos, descartados),
     ...(rechazadas.length > 0
       ? ['', 'Ya le propusiste estas y las borró porque no le convencieron. Propón otra cosa de verdad distinta:', JSON.stringify(rechazadas.slice(-5).map((x) => ({ titulo: x.titulo, texto: x.texto.slice(0, 500) })))]
       : []),
