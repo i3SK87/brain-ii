@@ -12,7 +12,7 @@ import { Almacen, aArchivo, deArchivo } from '../src/main/almacen'
 import { buscarClaude, clasificar, construirPrompt, interpretar, type Lanzador } from '../src/main/clasificar'
 import { ALTO, ANCHO, CAMARA_NORMAL, PX, PY, ZOOM_ENTRAR, ZOOM_TEMA, aireDe, anclaTema, circulos, escena, nexosPlegados, ramasDe, type Reloj } from '../src/shared/galaxia'
 import { PALETA, aId, colorLibre, leerEtiqueta, nombreLimpio } from '../src/shared/temas'
-import { MAX_GRUPO, gruposDeUniones, notasCongeladas, objetivoDe, planCumbres, planUniones, planVacio } from '../src/shared/red'
+import { MAX_GRUPO, gruposDeUniones, notasCongeladas, objetivoDe, planCumbres, planUniones, planVacio, ramasParaNexo } from '../src/shared/red'
 import { avisoDeNovedades } from '../src/shared/novedades'
 import { permisoConcedido } from '../src/main/permisos'
 import { SEGUIR_POR_DEFECTO, aAcelerador, aAtajoCuadro, aTexto, esAtajo } from '../src/shared/atajos'
@@ -28,7 +28,7 @@ import { interpretarParecidas, promptParecidas } from '../src/main/clasificar'
 import { fijadasPrimero } from '../src/shared/galaxia'
 import { bloques, curva, curvaFija, grupos, hilosDe, ramas, sitioJuntoATema, sitioSintesis, trozos, vecinas } from '../src/shared/red'
 import { interpretarEnlaces, promptEnlaces, relacionarUniones, unirUniones } from '../src/main/red'
-import { buscarHilos, expandir, expandirSiDa, interpretarAbsorber, mirarAbsorber, promptAbsorber, interpretarApps, interpretarExpandir, interpretarHilos, interpretarRevision, interpretarTitulos, interpretarUnir, mirarApps, promptApps, promptExpandir, promptHilos, promptTitulos, promptUnir, titular, unir } from '../src/main/red'
+import { buscarHilos, expandir, expandirSiDa, interpretarRamas, interpretarAbsorber, mirarAbsorber, promptAbsorber, interpretarApps, interpretarExpandir, interpretarHilos, interpretarRevision, interpretarTitulos, interpretarUnir, mirarApps, promptApps, promptExpandir, promptHilos, promptTitulos, promptUnir, titular, unir } from '../src/main/red'
 import { AlmacenAjustes } from '../src/main/ajustes'
 import { argumentosClaude, argumentosPara, leerUso, modeloPara, ponerEsfuerzos, ponerModelos } from '../src/main/modelos'
 import { errorLegible, leerSalida } from '../src/main/clasificar'
@@ -476,8 +476,29 @@ async function main(): Promise<void> {
     cierto(planVacio(planUniones({ ...alLado, ideas: ['a', 'd'].map((x) => idea(x)), hilos: [] }, sin)), 'sin sus notas, K se queda')
     igual(planUniones({ ...alLado, sintesis: [{ ...concluida, desfasada: 'x' }] }, sin).rehacer, [], 'con una nota editada, K no se rehace')
     igual([...notasCongeladas(alLado)].sort(), ['a', 'b', 'c'])
-    // Dos que comparten notas: ninguna se queda sin ellas, y ninguna se va.
-    cierto(planVacio(planUniones(g(['a', 'b', 'c', 'd'], cadena(['a', 'b', 'c', 'd']), [union('U', ['a', 'b', 'c', 'd']), union('V', ['b', 'c'])]), sin)), 'compartidas: las dos siguen')
+    // Dos que comparten notas (17/12: un nodo, en un solo nexo): se quedan en la que más comparte; la otra, sin nada, se va.
+    const compartidas = planUniones(g(['a', 'b', 'c', 'd'], cadena(['a', 'b', 'c', 'd']), [union('U', ['a', 'b', 'c', 'd']), union('V', ['b', 'c'])]), sin)
+    igual([compartidas.rehacer, compartidas.retirar], [[], ['V']], 'compartidas: con U')
+    // Un nexo de subcategoría (17/12) no sigue a los hilos: sus notas tienen dueño y no cuentan para los grupos.
+    const conRama = planUniones(g(['a', 'b', 'c', 'd', 'e', 'f'], cadena(['a', 'b', 'c', 'd', 'e', 'f']), [union('R', ['a', 'b', 'c'], { rama: 't/s' })]), sin)
+    igual(conRama, { rehacer: [], retirar: [], crear: [{ de: ['d', 'e', 'f'], descartado: false }] }, 'R quieto; d, e y f, otro nexo')
+    igual(planUniones(g(['a', 'b'], [], [union('R', ['a', 'b', 'x'], { rama: 't/s', desfasada: 'x' })]), sin).rehacer, [{ id: 'R', de: ['a', 'b'] }], 'con una nota borrada, se rehace con las suyas')
+    // Las subcategorías que Claude puede mirar: con tres candidatos sin nexo, o algún suelto si ya lo tiene; no se tocan los desarrollos.
+    {
+      const nodo = (id: string, sub: string): Idea => ({ id, texto: id, fecha: '2026-12-01T00:00:00Z', temas: ['t'], subtemas: { t: sub } })
+      const base: Galaxia = {
+        ideas: [nodo('a', 's'), nodo('b', 's'), nodo('c', 's'), nodo('d', 'u'), nodo('e', 'u'), nodo('p', 'u'), nodo('q', 'u')],
+        temas: [{ id: 't', nombre: 'T', color: '#fff', subtemas: [{ id: 's', nombre: 'S' }, { id: 'u', nombre: 'U' }] } as Galaxia['temas'][number]],
+        hilos: [],
+        sintesis: [union('H', ['c', 'd']), union('P', ['p', 'q'], { proyecto: { carpeta: 'C:/p', desde: '2026-12-01T00:00:00Z' } })]
+      }
+      igual(ramasParaNexo(base).map((r) => [r.rama, r.nodos.map((n) => n.id + (n.enNexo ? '@' + n.enNexo : ''))]), [['t/s', ['a', 'b', 'c@H']]], 'S sí (c, en H, también cuenta); U no: e solo y p, q en un desarrollo')
+      const ya: Galaxia = { ...base, sintesis: [union('RS', ['a', 'b', 'c'], { rama: 't/s' }), union('RU', ['d', 'e'], { rama: 't/u' }), base.sintesis![1]] }
+      igual(ramasParaNexo(ya), [], 'con su nexo y sin sueltos, nada que mirar')
+      igual(ramasParaNexo({ ...ya, ideas: [...ya.ideas, nodo('f', 's')] }).map((r) => [r.rama, r.nexo?.id, r.nodos.map((n) => n.id)]), [['t/s', 'RS', ['f']]], 'un suelto nuevo: a mirar si entra')
+      const ramas = [{ rama: 't/s', categoria: 'T', subcategoria: 'S', nodos: [{ id: 'a', texto: 'a' }, { id: 'b', texto: 'b' }] }, { rama: 't/u', categoria: 'T', subcategoria: 'U', nodos: [{ id: 'a', texto: 'a' }, { id: 'd', texto: 'd' }] }]
+      igual(interpretarRamas(JSON.stringify({ structured_output: { subcategorias: [{ rama: 't/s', nodos: ['a', 'b', 'zz'] }, { rama: 't/u', nodos: ['a', 'd'] }, { rama: 'x/y', nodos: ['a'] }] } }), ramas), [{ rama: 't/s', nodos: ['a', 'b'] }, { rama: 't/u', nodos: ['d'] }], 'ids de su lista; un nodo, en una sola')
+    }
     // Un grupo nuevo sin unión: se crea; si se borró la suya, no (salvo «Pensar otra»).
     igual(planUniones(g(['a', 'b', 'c'], cadena(['a', 'b', 'c']), []), sin).crear, [{ de: ['a', 'b', 'c'], descartado: false }])
     igual(planUniones(g(['a', 'b', 'c'], cadena(['a', 'b', 'c']), []), () => true).crear, [])

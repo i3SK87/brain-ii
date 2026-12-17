@@ -95,6 +95,11 @@ export interface Sintesis {
    */
   desfasada?: string
   /**
+   * Nació de una subcategoría (17/12): su clave, «tema/subtema». No sigue a los grupos de hilos:
+   * crece cuando Claude ve que un nodo suelto de su subcategoría casa con él.
+   */
+  rama?: string
+  /**
    * Una unión de uniones (15/12): sale de juntar estas uniones, que se
    * relacionan entre sí. Sus notas (`de`) son las de todas ellas.
    */

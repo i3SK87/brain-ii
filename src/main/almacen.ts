@@ -39,7 +39,7 @@ import { join } from 'node:path'
 import { createHash, randomBytes } from 'node:crypto'
 import { esNombreAdjunto, extension, nombreAdjunto } from '@shared/adjuntos'
 import { HORAS_PAPELERA, MAX_TEXTO, type Asignacion, type Cambio, type EnlaceUnion, type EnPapelera, type Galaxia, type Hilo, type Idea, type Propuesta, type Sintesis, type Subtema, type Tema } from '@shared/tipos'
-import { MIN_GRUPO, grupos, mismoHilo, objetivoDe } from '@shared/red'
+import { MIN_GRUPO, grupos, mismoHilo, objetivoDe, ramasParaNexo, type RamaParaNexo } from '@shared/red'
 import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@shared/temas'
 import { buscarAviso } from '@shared/avisos'
 import { ANTES_POR_DEFECTO, TEMA_RECORDATORIOS, avisosPara, cuandoEs, leerRecordatorio, textoAlDia, type Antes } from '@shared/recordatorios'
@@ -158,6 +158,7 @@ export function sintesisAArchivo(s: Sintesis): string {
     (s.plegada ? 'plegada: sí\n' : '') +
     (s.absorber ? `absorber: ${s.absorber.replace(/\n/g, ' ')}\n` : '') +
     (s.absorberVisto ? `absorber-visto: ${s.absorberVisto}\n` : '') +
+    (s.rama ? `rama: ${s.rama}\n` : '') +
     (s.uniones?.length ? `uniones: ${s.uniones.join(', ')}\n` : '')
   return `---\nfecha: ${s.fecha}\ntitulo: ${s.titulo.replace(/\n/g, ' ')}\nde: ${s.de.join(', ')}\n${marcas}---\n${s.texto}\n`
 }
@@ -184,6 +185,7 @@ export function sintesisDeArchivo(id: string, contenido: string): Sintesis | nul
     if (clave === 'plegada' && valor === 'sí') s.plegada = true
     if (clave === 'absorber' && valor) s.absorber = valor
     if (clave === 'absorber-visto' && /^[\w-]+$/.test(valor)) s.absorberVisto = valor
+    if (clave === 'rama' && /^[\w-]+\/[\w-]+$/.test(valor)) s.rama = valor
     if (clave === 'uniones') {
       const u = valor.split(',').map((x) => x.trim()).filter((x) => /^[\w-]+$/.test(x))
       if (u.length >= 2) s.uniones = u
@@ -275,6 +277,9 @@ export class Almacen {
   /** El texto ya repasado de cada nota (16/12): si cambia, se repasa otra vez. */
   private corregidas = new Map<string, string>()
   private readonly rutaCorregidas: string
+  /** Las subcategorías que Claude ya miró para darles nexo (17/12): rama → huella de lo que vio. */
+  private ramasVistas: Record<string, string> = {}
+  private readonly rutaRamasVistas: string
   private readonly rutaPropuestas: string
   private readonly rutaDescartadas: string
   private enlaces: Enlaces = { firma: '', enlaces: [], cumbres: {} }
@@ -309,6 +314,7 @@ export class Almacen {
     this.rutaFundidas = join(raiz, 'ramas-fundidas.json')
     this.rutaTitulos = join(raiz, 'titulos.json')
     this.rutaCorregidas = join(raiz, 'corregidas.json')
+    this.rutaRamasVistas = join(raiz, 'nexos-por-subcategoria.json')
     this.carpetaPapelera = join(raiz, 'papelera')
     this.rutaPapelera = join(raiz, 'papelera.json')
     mkdirSync(this.carpeta, { recursive: true })
@@ -407,6 +413,7 @@ export class Almacen {
     this.titulos.clear()
     for (const [id, t] of Object.entries(leerJson<Record<string, { titulo?: unknown; de?: unknown }>>(this.rutaTitulos, {})))
       if (this.ideas.has(id) && typeof t?.titulo === 'string' && t.titulo && typeof t.de === 'string') this.titulos.set(id, { titulo: t.titulo, de: t.de })
+    this.ramasVistas = Object.fromEntries(Object.entries(leerJson<Record<string, unknown>>(this.rutaRamasVistas, {})).filter((e): e is [string, string] => typeof e[1] === 'string'))
     this.corregidas.clear()
     // Con reglas nuevas en el corrector, todas se repasan otra vez (una vez).
     const corregidas = leerJson<Record<string, unknown>>(this.rutaCorregidas, {})
@@ -748,6 +755,40 @@ export class Almacen {
   /** La huella de su grupo: cambia si entran o salen nodos. */
   huellaNexo(s: Sintesis): string {
     return createHash('sha1').update([...s.de].sort().join(',')).digest('hex').slice(0, 12)
+  }
+
+  /** Las subcategorías que podrían tener (o ampliar) su nexo y que Claude no ha mirado tal como están (17/12). */
+  ramasPorMirar(): RamaParaNexo[] {
+    return ramasParaNexo(this.galaxia()).filter((r) => this.ramasVistas[r.rama] !== this.huellaTexto(r.huella))
+  }
+
+  /** Ya miradas: no se vuelven a mirar hasta que cambien. */
+  marcarRamasVistas(ramas: string[]): void {
+    for (const r of ramasParaNexo(this.galaxia())) if (ramas.includes(r.rama)) this.ramasVistas[r.rama] = this.huellaTexto(r.huella)
+    escribir(this.rutaRamasVistas, JSON.stringify(this.ramasVistas, null, 2) + '\n')
+  }
+
+  private huellaTexto(texto: string): string {
+    return createHash('sha1').update(texto).digest('hex').slice(0, 12)
+  }
+
+  /**
+   * Un nodo, en un solo nexo (17/12): saca estos nodos de los nexos en los que están (salvo `salvo`).
+   * Los que se quedan con menos de dos y sin desarrollo van a la papelera; los demás, a rehacerse.
+   */
+  sacarDeNexos(ids: string[], salvo?: string, ahora = new Date()): void {
+    for (const s of [...this.sintesis.values()]) {
+      if (s.uniones || s.id === salvo || s.proyecto || !s.de.some((id) => ids.includes(id))) continue
+      const de = s.de.filter((id) => !ids.includes(id))
+      if (de.length < 2) this.retirarUnion(s.id, ahora)
+      else this.escribirSintesis({ ...s, de, desfasada: ahora.toISOString() })
+    }
+  }
+
+  /** Marca un nexo como nacido de una subcategoría. */
+  marcarRama(id: string, rama: string): void {
+    const s = this.sintesis.get(id)
+    if (s) this.escribirSintesis({ ...s, rama })
   }
 
   /** Los nexos desplegados cuyo grupo Claude aún no ha mirado (o ha cambiado desde entonces). */

@@ -18,7 +18,7 @@ import { mensajeNexo } from '@shared/telegram'
 import type { AlmacenAjustes } from './ajustes'
 import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar, Galaxia, Idea, Sintesis } from '@shared/tipos'
-import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, corregir, expandir, expandirSiDa, mirarAbsorber, mirarApps, relacionarUniones, revisarHilos, titular, unir, unirUniones } from './red'
+import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, corregir, expandir, expandirSiDa, mirarAbsorber, mirarApps, mirarRamas, relacionarUniones, revisarHilos, titular, unir, unirUniones } from './red'
 import { juntar } from './resumir'
 import { abrirClaude, archivosDelProyecto, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
 import { ordenPorFecha } from '@shared/galaxia'
@@ -389,7 +389,8 @@ export function registrarIpc(
     almacen.sintesisPorTitular().length > 0 ||
     (!corregirFallido && almacen.porCorregir().length > 0) ||
     (!appsFallido && almacen.porMarcarApp().length > 0) ||
-    (!absorberFallido && almacen.porMirarAbsorber().length > 0)
+    (!absorberFallido && almacen.porMirarAbsorber().length > 0) ||
+    (!ramasFallido && almacen.ramasPorMirar().length > 0)
   /** Las uniones de antes de la 0.28.0: si se pueden desarrollar. Si falla, no se reintenta hasta el próximo arranque. */
   let appsFallido = false
   const mirarAppsSolas = async (): Promise<void> => {
@@ -457,6 +458,57 @@ export function registrarIpc(
       absorberFallido = true
       console.error('[absorber]', e)
     })
+    await mirarRamasSolas().catch((e: unknown) => {
+      ramasFallido = true
+      console.error('[nexos por subcategoría]', e)
+    })
+  }
+  /**
+   * Nexos por subcategoría (17/12): Claude mira las subcategorías con nodos sueltos y dice cuáles forman
+   * un nexo (o entran en el que ya tienen). Nacen solos; un nodo que viene de otro nexo sale de él.
+   * Si falla, no se reintenta hasta el próximo arranque.
+   */
+  let ramasFallido = false
+  const mirarRamasSolas = async (): Promise<void> => {
+    const lista = almacen.ramasPorMirar().slice(0, 12)
+    if (lista.length === 0) return
+    const g = almacen.galaxia()
+    const ideas = new Map(g.ideas.map((i) => [i.id, i]))
+    const tituloDe = (id: string): string => g.titulos?.[id] ?? ideas.get(id)?.texto ?? ''
+    const nexoTitulo = (id: string): string => g.sintesis?.find((s) => s.id === id)?.titulo ?? ''
+    const respuesta = await mirarRamas(
+      lista.map((r) => ({
+        rama: r.rama,
+        categoria: r.categoria,
+        subcategoria: r.subcategoria,
+        ...(r.nexo ? { nexo: { titulo: r.nexo.titulo, nodos: r.nexo.de.map(tituloDe) } } : {}),
+        nodos: r.nodos.map((n) => ({ id: n.id, texto: ideas.get(n.id)?.texto ?? '', ...(n.enNexo ? { enNexo: nexoTitulo(n.enNexo) } : {}) }))
+      })),
+      carpetaClaude
+    )
+    for (const x of respuesta) {
+      const r = lista.find((y) => y.rama === x.rama)
+      if (!r || x.nodos.length === 0 || (!r.nexo && x.nodos.length < MIN_GRUPO)) continue
+      const ahora = almacen.galaxia()
+      const de = [...(r.nexo?.de ?? []), ...x.nodos]
+      const notas = de.map((id) => ahora.ideas.find((i) => i.id === id)).filter((i): i is Idea => !!i && !!i.texto.trim())
+      if (notas.length < 2) continue
+      try {
+        const hecho = await unir(notas.map((i) => comoNota(i, ahora)), carpetaClaude, { rechazadas: almacen.rechazadasPara(de) })
+        almacen.sacarDeNexos(x.nodos, r.nexo?.id)
+        if (r.nexo) almacen.rehacerSintesis(r.nexo.id, r.nexo.titulo, hecho.texto, notas.map((i) => i.id), hecho.app)
+        else {
+          const nueva = almacen.crearSintesis(hecho.titulo, hecho.texto, notas.map((i) => i.id), new Date(), true, hecho.app)
+          almacen.marcarRama(nueva.id, r.rama)
+          novedades.push({ tipo: 'union', id: nueva.id, titulo: nueva.titulo, app: hecho.app === true })
+          mandarTelegram(mensajeNexo({ titulo: nueva.titulo, texto: hecho.texto, nodos: notas.length, app: hecho.app === true }))
+        }
+        cambio()
+      } catch (e) {
+        console.error('[nexo de subcategoría]', e)
+      }
+    }
+    almacen.marcarRamasVistas(lista.map((r) => r.rama))
   }
   const titularYa = async (): Promise<void> => {
     const textos = [

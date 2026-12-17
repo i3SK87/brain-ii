@@ -249,13 +249,14 @@ export function planUniones(g0: Galaxia, descartado: (ids: string[]) => boolean,
   const plan: PlanUniones = { rehacer: [], retirar: [], crear: [] }
   // Las uniones de uniones van aparte (planCumbres): no siguen a grupos de notas. Las concluidas, quietas.
   const todas = (g0.sintesis ?? []).filter((s) => !s.uniones && !s.proyecto?.terminado)
-  const congeladas = notasCongeladas(g0)
-  const g: Galaxia = congeladas.size === 0 ? g0 : { ...g0, ideas: g0.ideas.filter((i) => !congeladas.has(i.id)), hilos: (g0.hilos ?? []).filter((h) => !congeladas.has(h.a) && !congeladas.has(h.b)) }
-  const existe = new Set(g.ideas.filter((i) => i.texto.trim()).map((i) => i.id))
+  // Fuera de los grupos: las notas de los concluidos y las de los nexos de subcategoría (17/12), que ya tienen dueño.
+  const apartadas = new Set([...notasCongeladas(g0), ...todas.filter((s) => s.rama).flatMap((s) => s.de)])
+  const g: Galaxia = apartadas.size === 0 ? g0 : { ...g0, ideas: g0.ideas.filter((i) => !apartadas.has(i.id)), hilos: (g0.hilos ?? []).filter((h) => !apartadas.has(h.a) && !apartadas.has(h.b)) }
+  const existe = new Set(g0.ideas.filter((i) => i.texto.trim()).map((i) => i.id))
   const gs = grupos(g).filter((x) => x.length >= MIN_GRUPO)
   const cogidos = new Set<number>()
   const autos = todas
-    .filter((s) => s.auto)
+    .filter((s) => s.auto && !s.rama)
     .map((s) => {
       let grupo = -1
       let comun = 0
@@ -299,8 +300,9 @@ export function planUniones(g0: Galaxia, descartado: (ids: string[]) => boolean,
       if (cambio || s.desfasada) plan.rehacer.push({ id: s.id, de: objetivo })
     })
   }
+  // Las hechas a mano y las de subcategoría: solo si se borró o editó alguna de sus notas.
   for (const s of todas) {
-    if (s.auto || !s.desfasada) continue
+    if ((s.auto && !s.rama) || !s.desfasada) continue
     const vivas = s.de.filter((id) => existe.has(id))
     if (vivas.length >= 2) plan.rehacer.push({ id: s.id, de: vivas })
     else if (!s.proyecto) plan.retirar.push(s.id)
@@ -321,7 +323,7 @@ export function planUniones(g0: Galaxia, descartado: (ids: string[]) => boolean,
 
 /**
  * Un grupo con varias uniones, repartido entre ellas (16/12): cada una se queda con las suyas (las que
- * comparten dos, en las dos: ninguna se queda sin nada); las demás, con la de su misma categoría que
+ * comparten dos, en la primera: 17/12, un nodo no está en dos nexos); las demás, con la de su misma categoría que
  * tienen más cerca por sus hilos dentro del grupo (17/12: una nota de BRAIN II no se va al nexo de
  * Compras por un hilo puente) y, si no hay ninguna de su categoría, con la más cercana. A igual
  * distancia, la que más comparte, que va antes en `suyas`. Una parte por unión, en el orden de `suyas`.
@@ -360,7 +362,9 @@ export function repartir(g: Galaxia, grupo: string[], suyas: { de: string[] }[])
     const entre = suyasCat.length ? suyasCat : llegan
     return entre.reduce((m, k) => (distancias[k].get(id)! < distancias[m].get(id)! ? k : m), entre[0] ?? 0)
   }
-  return suyas.map((s, k) => grupo.filter((id) => s.de.includes(id) || (!suyas.some((o) => o.de.includes(id)) && dueño(id) === k)))
+  // Un nodo, en un solo nexo (17/12): el que comparten dos se queda en el primero que lo tiene (el que más comparte).
+  const primera = (id: string): number => suyas.findIndex((o) => o.de.includes(id))
+  return suyas.map((_, k) => grupo.filter((id) => (primera(id) >= 0 ? primera(id) : dueño(id)) === k))
 }
 
 export const planVacio = (p: PlanUniones): boolean => p.rehacer.length + p.retirar.length + p.crear.length === 0
@@ -381,6 +385,51 @@ export function gruposDeUniones(ids: string[], enlaces: { a: string; b: string }
   const porRaiz = new Map<string, string[]>()
   for (const id of ids) porRaiz.set(raiz(id), [...(porRaiz.get(raiz(id)) ?? []), id])
   return [...porRaiz.values()].filter((x) => x.length >= 2).map((x) => x.slice(0, MAX_CUMBRE))
+}
+
+/** Una subcategoría que Claude puede mirar para darle su nexo (17/12). */
+export interface RamaParaNexo {
+  /** «tema/subtema». */
+  rama: string
+  categoria: string
+  subcategoria: string
+  /** Su nexo de subcategoría, si ya lo tiene. */
+  nexo?: Sintesis
+  /** Sus nodos que podrían ir a él: sueltos, o en otro nexo (`enNexo`, su id) que no es un desarrollo. */
+  nodos: { id: string; enNexo?: string }[]
+  /** Lo que se le enseñó a Claude: si no cambia, no se vuelve a preguntar. */
+  huella: string
+}
+
+/**
+ * Las subcategorías con nodos que podrían tener (o ampliar) su propio nexo (17/12: «los nexos nacen
+ * solos; un nodo no puede estar en dos nexos, Claude decide dónde casa mejor»). Sin nexo, hacen falta
+ * al menos MIN_GRUPO candidatos y uno suelto; con él, algún suelto. No cuentan los nodos de un nexo
+ * con desarrollo (en marcha o concluido): no se le quitan sin avisar.
+ */
+export function ramasParaNexo(g: Galaxia): RamaParaNexo[] {
+  const nexos = (g.sintesis ?? []).filter((s) => !s.uniones)
+  const dueño = new Map<string, Sintesis>()
+  for (const s of nexos) for (const id of s.de) if (!dueño.has(id)) dueño.set(id, s)
+  const salida: RamaParaNexo[] = []
+  for (const t of g.temas)
+    for (const sub of t.subtemas ?? []) {
+      const rama = `${t.id}/${sub.id}`
+      const nexo = nexos.find((s) => s.rama === rama && !s.proyecto?.terminado)
+      if (nexos.some((s) => s.rama === rama && s.proyecto?.terminado) && !nexo) continue
+      const nodos: { id: string; enNexo?: string }[] = []
+      for (const i of g.ideas) {
+        if (i.temas[0] !== t.id || i.subtemas[t.id] !== sub.id || !i.texto.trim()) continue
+        const d = dueño.get(i.id)
+        if (d && (d === nexo || d.proyecto)) continue
+        nodos.push(d ? { id: i.id, enNexo: d.id } : { id: i.id })
+      }
+      const sueltos = nodos.filter((n) => !n.enNexo).length
+      if (sueltos === 0 || (!nexo && nodos.length < MIN_GRUPO)) continue
+      const huella = [rama, nexo?.de.join(',') ?? '', ...nodos.map((n) => `${n.id}:${n.enNexo ?? ''}`).sort()].join('|')
+      salida.push({ rama, categoria: t.nombre, subcategoria: sub.nombre, ...(nexo ? { nexo } : {}), nodos, huella })
+    }
+  return salida
 }
 
 /** Las notas de los nexos con el desarrollo concluido (17/12): congeladas, no cuentan para los grupos ni reciben hilos nuevos. */
