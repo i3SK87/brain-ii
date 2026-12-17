@@ -2030,6 +2030,11 @@ export function App(): React.JSX.Element {
             const tema = suyas[0]?.temas[0]
             enfocar(tema && suyas.every((i) => i.temas[0] === tema) ? tema : null)
           }}
+          alElegirNexo={(id) => {
+            setTandaVista(null)
+            setDespejada(false)
+            if (galaxia.sintesis?.some((s) => s.id === id)) irANexo(id)
+          }}
           alCerrar={cerrarHistorial}
         />
       )}

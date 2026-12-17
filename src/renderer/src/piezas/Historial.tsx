@@ -1,8 +1,14 @@
 import { useMemo, useState } from 'react'
 import type { Galaxia } from '@shared/tipos'
-import { tandas, type DeDonde } from '@shared/historial'
+import { sucesos, tandas, type DeDonde, type Suceso, type Tanda } from '@shared/historial'
 
-/** Las tandas que se ven de entrada; «Ver más» enseña otras tantas. */
+const QUE_PASO: Record<Suceso['tipo'], string> = {
+  nexo: 'Nexo nuevo',
+  desarrollo: 'Desarrollo empezado',
+  concluido: 'Desarrollo concluido'
+}
+
+/** Lo que se ve de entrada (tandas y sucesos); «Ver más» enseña otro tanto. */
 const POR_PAGINA = 25
 
 const DE_DONDE: Record<DeDonde, string> = {
@@ -32,6 +38,7 @@ interface Props {
   tandaVista: string | null
   alElegirIdea: (id: string) => void
   alElegirTanda: (fecha: string | null, ids: string[]) => void
+  alElegirNexo: (id: string) => void
   alCerrar: () => void
 }
 
@@ -41,9 +48,16 @@ interface Props {
  * entera. Se oculta con su botón, con «×» o con Esc; mientras está abierto se puede seguir
  * navegando por el mapa.
  */
-export function Historial({ galaxia, enNexo, tandaVista, alElegirIdea, alElegirTanda, alCerrar }: Props): React.JSX.Element {
+export function Historial({ galaxia, enNexo, tandaVista, alElegirIdea, alElegirTanda, alElegirNexo, alCerrar }: Props): React.JSX.Element {
   const [cuantas, setCuantas] = useState(POR_PAGINA)
-  const lista = useMemo(() => tandas(galaxia.ideas), [galaxia.ideas])
+  // Las tandas de nodos y los sucesos de la red (17/12), juntos y del más nuevo al más antiguo.
+  const lista = useMemo(
+    () =>
+      [...tandas(galaxia.ideas).map((t): { tanda: Tanda } => ({ tanda: t })), ...sucesos(galaxia).map((s): { suceso: Suceso } => ({ suceso: s }))].sort(
+        (a, b) => Date.parse('tanda' in b ? b.tanda.fecha : b.suceso.fecha) - Date.parse('tanda' in a ? a.tanda.fecha : a.suceso.fecha)
+      ),
+    [galaxia]
+  )
   const temas = useMemo(() => new Map(galaxia.temas.map((t) => [t.id, t])), [galaxia.temas])
 
   return (
@@ -54,10 +68,26 @@ export function Historial({ galaxia, enNexo, tandaVista, alElegirIdea, alElegirT
           ×
         </button>
       </h2>
-      <div className="nota">Pincha un nodo para ir a él en el mapa, o la hora de una tanda para iluminarla entera.</div>
-      {lista.length === 0 && <div className="vacia">Aún no hay nodos.</div>}
+      <div className="nota">Pincha un nodo o un nexo para ir a él en el mapa, o la hora de una tanda para iluminarla entera.</div>
+      {lista.length === 0 && <div className="vacia">Aún no hay nada.</div>}
       <div className="tandas">
-        {lista.slice(0, cuantas).map((t) => {
+        {lista.slice(0, cuantas).map((x) => {
+          if ('suceso' in x) {
+            const s = x.suceso
+            return (
+              <button key={`${s.tipo}-${s.id}`} type="button" className={`suceso ${s.tipo}`} onClick={() => alElegirNexo(s.id)} title="Ir al nexo">
+                <svg className="en-nexo" width="11" height="11" viewBox="-5 -5 10 10" aria-hidden="true">
+                  <polygon points="0,-4.6 4,-2.3 4,2.3 0,4.6 -4,2.3 -4,-2.3" />
+                </svg>
+                <span className="que">
+                  {s.tipo === 'concluido' && '✓ '}
+                  {QUE_PASO[s.tipo]} · <span className="cuando">{cuando(s.fecha)}</span>
+                </span>
+                <span className="texto">{s.titulo}</span>
+              </button>
+            )
+          }
+          const t = x.tanda
           const vista = tandaVista === t.fecha
           const ids = t.ideas.map((i) => i.id)
           return (

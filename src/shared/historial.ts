@@ -1,4 +1,4 @@
-import type { Idea } from './tipos'
+import type { Galaxia, Idea } from './tipos'
 
 /** Cuánto puede pasar entre dos nodos para que cuenten como añadidos a la vez. */
 export const HUECO_TANDA = 3 * 60_000
@@ -33,4 +33,24 @@ export function tandas(ideas: Idea[]): Tanda[] {
     else salida.push({ fecha: i.fecha, origen: deDonde(i), ideas: [i] })
   }
   return salida
+}
+
+/** Algo que pasó en la red (17/12): un nexo que nace, un desarrollo que empieza o que se concluye. */
+export interface Suceso {
+  fecha: string
+  tipo: 'nexo' | 'desarrollo' | 'concluido'
+  /** El nexo del que se trata. */
+  id: string
+  titulo: string
+}
+
+/** Los sucesos, sacados de las fechas que ya guarda cada nexo: del más nuevo al más antiguo. */
+export function sucesos(g: Galaxia): Suceso[] {
+  const lista: Suceso[] = []
+  for (const s of g.sintesis ?? []) {
+    lista.push({ fecha: s.fecha, tipo: 'nexo', id: s.id, titulo: s.titulo })
+    if (s.proyecto) lista.push({ fecha: s.proyecto.desde, tipo: 'desarrollo', id: s.id, titulo: s.titulo })
+    if (s.proyecto?.terminado) lista.push({ fecha: s.proyecto.terminado, tipo: 'concluido', id: s.id, titulo: s.titulo })
+  }
+  return lista.filter((x) => !Number.isNaN(Date.parse(x.fecha))).sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha))
 }

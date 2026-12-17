@@ -36,7 +36,7 @@ import { escritorioDeArranque } from '../src/main/escritorio'
 import { terminalesLinux } from '../src/main/desarrollar'
 import { PRIMER_ENCARGO, abrirClaude, archivosDelProyecto, argumentosTerminal, carpetaPropuesta, nombreDeCarpeta, prepararProyecto } from '../src/main/desarrollar'
 import { rematar, sintesisAArchivo, sintesisDeArchivo, soloCorrige } from '../src/main/almacen'
-import { tandas } from '../src/shared/historial'
+import { sucesos, tandas } from '../src/shared/historial'
 import { corregir, interpretarCorregir, promptCorregir } from '../src/main/red'
 import { cambiosPendientes, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
 
@@ -1490,6 +1490,11 @@ async function red(): Promise<void> {
       [['voz', 'g'], ['telegram', 'fe'], ['mano', 'd'], ['mano', 'cba']]
     )
     igual(deArchivo('x', aArchivo({ ...nodoEn('x', 0), origen: 'telegram' }), '').origen, 'telegram', 'el origen se guarda')
+    igual(
+      sucesos({ ideas: [], temas: [], hilos: [], sintesis: [{ id: 'n', titulo: 'N', texto: 'x', fecha: '2026-12-10T00:00:00Z', de: [], proyecto: { carpeta: 'C:/n', desde: '2026-12-11T00:00:00Z', terminado: '2026-12-12T00:00:00Z' } }] }).map((x) => x.tipo),
+      ['concluido', 'desarrollo', 'nexo'],
+      'los sucesos de un nexo, del más nuevo al más antiguo'
+    )
     // Mayúscula al principio y punto al final, siempre.
     igual(rematar('comprar pan'), 'Comprar pan.')
     igual(rematar('¿qué tal está la abuela?'), '¿Qué tal está la abuela?')
