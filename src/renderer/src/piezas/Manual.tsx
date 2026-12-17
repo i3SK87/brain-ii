@@ -302,7 +302,7 @@ const COMO: Array<{ titulo: string; cosas: string[] }> = [
     cosas: [
       'Mientras Claude trabaja, lo que hace sale abajo en el centro.',
       'En un nexo, el «Orden» se edita punto a punto; lo demás lo reescribe Claude.',
-      'En «Por decidir», Claude decide y tú dices «Sí», «Otra cosa» o «No».',
+      'En «Por decidir», Claude decide y tú dices «Sí» o «No», o pulsas «Cambiar» y lo escribes a tu manera.',
       'Un nexo puede absorber sus nodos para despejar el lienzo: el botón de las flechas, en su menú.',
       'Si un nexo no te convence, bórralo y pulsa «Pensar otro nexo», abajo.',
       'Un nexo con «</>» es una app: DESARROLLAR la programa con Claude Code.'

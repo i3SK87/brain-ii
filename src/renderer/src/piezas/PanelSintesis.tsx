@@ -441,7 +441,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
                             <button
                               type="button"
                               className="accion mini"
-                              title="Decir otra cosa"
+                              title="Cambiarla: escribe tú cómo lo quieres"
                               onClick={() => {
                                 setPreguntaABorrar(null)
                                 setRespuesta('')
@@ -449,7 +449,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
                               }}
                             >
                               <Icono que="editar" tam={12} />
-                              Otra cosa
+                              Cambiar
                             </button>
                             <button
                               type="button"
