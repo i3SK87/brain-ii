@@ -418,6 +418,8 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
               />
               <div className="carrusel-nodo">
                 <div className="carrusel-meta">
+                  {/* Su título corto, si lo tiene (17/12), en la línea de la fecha: el carrusel no cambia de alto. */}
+                  {actual && galaxia.titulos?.[actual.id] && galaxia.titulos[actual.id] !== actual.texto && <span className="titulo-nodo">{galaxia.titulos[actual.id]}</span>}
                   {actual && (
                     <span className="fecha">
                       {fechaCorta(actual.fecha)}

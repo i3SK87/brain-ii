@@ -2301,6 +2301,7 @@ export function App(): React.JSX.Element {
       {!sintesisAbierta && (
         <Tarjeta
           idea={ideaSel}
+          titulo={ideaSel ? galaxia.titulos?.[ideaSel.id] : undefined}
           temas={galaxia.temas}
           hayIdeas={galaxia.ideas.length > 0}
           posicion={posicion}

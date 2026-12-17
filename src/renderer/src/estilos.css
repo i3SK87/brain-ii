@@ -247,6 +247,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 
 /* Notas de voz: su reproductor en la tarjeta. */
 .tarjeta .texto.vacio { color: var(--apagado); }
+.tarjeta .titulo-nodo { margin: 0 0 -4px; font: 600 15px/1.35 var(--mono); color: var(--texto); overflow-wrap: anywhere; }
 .tarjeta .fecha .voz { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; color: var(--claro); vertical-align: -1px; }
 .audio { display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 7px; background: #0f0f12; border: 1px solid var(--borde-fuerte); border-radius: 9px; }
 .audio .play { flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: var(--texto); color: var(--fondo); display: grid; place-items: center; cursor: pointer; }
@@ -422,6 +423,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .flecha:disabled, .tarjeta .pasar .flecha:disabled { color: var(--apagado); opacity: .35; cursor: default; background: none; }
 .sintesis .flecha:focus-visible { outline: 1px solid var(--claro); }
 .sintesis .carrusel-nodo { display: flex; flex-direction: column; gap: 6px; }
+.sintesis .carrusel-meta .titulo-nodo { flex: 1; min-width: 0; font: 600 12.5px var(--mono); color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Altura fija (16/12): al pasar con las flechas, el panel no sube ni baja. Una sola línea arriba y el texto, siempre 5 líneas (cabe un nodo de 140). */
 .sintesis .carrusel-meta { display: flex; align-items: center; justify-content: flex-end; gap: 10px; height: 18px; white-space: nowrap; }
 .sintesis .carrusel-meta .de-cat { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

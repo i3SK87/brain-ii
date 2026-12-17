@@ -64,6 +64,8 @@ function enFrase(nombre: string): string {
 
 interface Props {
   idea: Idea | null
+  /** Su título corto (17/12: «cuando entro en un nodo, también me gustaría ver su título»), si lo tiene. */
+  titulo?: string
   temas: Tema[]
   hayIdeas: boolean
   /** Su sitio entre las ideas de su mismo tema (o entre las sin clasificar). */
@@ -159,7 +161,7 @@ function Adjuntos({ id, archivos, alError }: { id: string; archivos: string[]; a
   )
 }
 
-export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, alEncenderRama, enLista, grupo, alIrCategoria, alIrSubcategoria, red }: Props): React.JSX.Element | null {
+export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, alEncenderRama, enLista, grupo, alIrCategoria, alIrSubcategoria, red }: Props): React.JSX.Element | null {
   /** Enseñar todos los hilos, no solo los primeros. */
   const [todos, setTodos] = useState(false)
   /** El lector de la tarjeta de una categoría (16/12, él): el nodo que se lee, o la lista. */
@@ -569,7 +571,10 @@ export function Tarjeta({ idea, temas, hayIdeas, posicion, total, alPasar, alBor
           <span className="pista-editar">Empieza por «#» para cambiar su categoría.</span>
         </>
       ) : idea.texto ? (
-        <TextoConEnlaces texto={idea.texto} />
+        <>
+          {titulo && titulo !== idea.texto && <h3 className="titulo-nodo">{titulo}</h3>}
+          <TextoConEnlaces texto={idea.texto} />
+        </>
       ) : (
         <span className="texto vacio">Nodo de voz</span>
       )}
