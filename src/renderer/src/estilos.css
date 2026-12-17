@@ -864,3 +864,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta.unidos h4 { flex: none; }
 .tarjeta.unidos .lista-unidos { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 6px; margin-right: -10px; padding-right: 10px; }
 @media (max-width: 760px) { .tarjeta.unidos { right: 24px; left: 24px; width: auto; bottom: auto; top: 78px; max-height: calc(50vh - 90px); } }
+/* «Unido a», sin barra (18/12, él: «no me hagas scrollear»): tan alto como la tarjeta del nodo, y crece si no cabe. */
+.tarjeta.unidos { min-height: min(400px, calc(100vh - 110px)); max-height: calc(100vh - 110px); }
+.tarjeta.unidos .lista-unidos { flex: 0 0 auto; overflow-y: visible; margin-right: 0; padding-right: 0; }
+.tarjeta.unidos { overflow-y: auto; }
