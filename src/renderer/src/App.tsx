@@ -297,7 +297,8 @@ export function App(): React.JSX.Element {
   const [subfoco, setSubfoco] = useState<Subfoco>(null)
 
   // Sonidos (18/12, la paleta «Niebla»): entrar y salir con el zoom, abrir y cerrar paneles, un nodo nuevo
-  // y el clic de cualquier botón. Lo que pasa a la vez suena una sola vez: lo más importante (sonido.ts).
+  // y el clic de los botones principales (18/12, él: no al abrir una foto ni al botón de actualizar). Lo que
+  // pasa a la vez suena una sola vez: lo más importante (sonido.ts).
   const nivel = useRef<{ hondo: number; donde: string } | null>(null)
   useEffect(() => {
     const ahora = { hondo: (foco ? 1 : 0) + (subfoco ? 1 : 0), donde: `${foco}|${subfoco?.id ?? ''}` }
@@ -326,7 +327,7 @@ export function App(): React.JSX.Element {
   }, [galaxia])
   useEffect(() => {
     const clic = (e: MouseEvent): void => {
-      if ((e.target as Element | null)?.closest?.('button, a[href], [role="button"], [role="switch"]')) sonar('clic')
+      if ((e.target as Element | null)?.closest?.('button.principal, button.boton-desarrollar, button.empezar')) sonar('clic')
     }
     document.addEventListener('click', clic)
     return () => document.removeEventListener('click', clic)
