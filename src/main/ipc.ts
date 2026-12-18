@@ -886,10 +886,12 @@ export function registrarIpc(
       throw new Error(`${queSeGuardo} está guardada, pero Claude no ha podido reescribir el nexo: ${e instanceof Error ? e.message : String(e)}`)
     }
   }
-  manejar('red:quitarPregunta', async (id: string, pregunta: string) => {
+  // Quitar una pregunta no llama a Claude (18/12, él: «¿por qué se tarda tanto?»): se va la línea y lo
+  // demás se queda; queda apuntada para que no vuelva en la próxima reescritura.
+  manejar('red:quitarPregunta', (id: string, pregunta: string) => {
     const s = almacen.quitarPregunta(String(id), String(pregunta))
     cambio()
-    return reescribir(s, 'La pregunta quitada')
+    return s
   })
   // El «Orden» de un nexo, punto a punto (17/12): lo único que se edita a mano.
   manejar('red:fijarOrden', async (id: string, puntos: string[]) => {

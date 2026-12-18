@@ -200,9 +200,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
   }
   const quitarPregunta = async (j: number): Promise<void> => {
     setPreguntaABorrar(null)
-    setRehaciendo(true)
     await hacer(() => window.brain.red.quitarPregunta(sintesis.id, preguntas[j]))
-    setRehaciendo(false)
   }
   // «Por decidir», pregunta a pregunta (17/12): se responde sin crear nodos, o se quita.
   const preguntas = puntosDe(textoVisto, 'Por decidir')
