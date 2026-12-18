@@ -1,5 +1,5 @@
 import type { Galaxia } from '../src/shared/tipos'
-import { esEnlaceWeb, nexoHecho, sinHechas, trozosConEnlaces } from '../src/shared/vista'
+import { esEnlaceWeb, nexoHecho, nexosEnFila, sinHechas, trozosConEnlaces } from '../src/shared/vista'
 import { cierto, igual, prueba } from './ayudas'
 
 export async function pruebasOcultarYEnlaces(): Promise<void> {
@@ -28,6 +28,25 @@ export async function pruebasOcultarYEnlaces(): Promise<void> {
       igual(nexoHecho({ de: ['b', 'c'], proyecto: {} }, g.ideas), false, 'con proyecto manda el proyecto')
       const desplegado = sinHechas({ ...g, sintesis: [{ id: 'n', titulo: 'Viaje hecho', texto: '', fecha: '2026-12-02T10:00:00.000Z', de: ['b', 'c'] }] })
       igual(desplegado.ideas.map((i) => i.id), ['a', 'b', 'c'])
+    })
+    await prueba('los nexos van en fila por categorías: la que se mira manda, si no la que tiene más notas', () => {
+      const n = (id: string, fecha: string, de: string[], uniones?: string[]) => ({ id, titulo: id, texto: '', fecha: `2026-12-0${fecha}T10:00:00.000Z`, de, uniones })
+      const conNexos: Galaxia = {
+        ...g,
+        ideas: [...g.ideas, { id: 'd', texto: 'Hotel', fecha: '2026-12-01T10:00:00.000Z', temas: ['viaje'], subtemas: {} }],
+        sintesis: [n('v2', '5', ['c', 'd']), n('mixto', '3', ['a', 'c', 'd']), n('c1', '4', ['a', 'b']), n('v1', '1', ['c', 'd']), n('cumbre', '6', [], ['c1', 'v1']), n('nada', '2', ['zz'])]
+      }
+      // Desde la red: cada uno en la que tiene más notas (empate: la primera categoría).
+      igual(nexosEnFila(conNexos, null), [
+        { id: 'c1', tema: 'casa' },
+        { id: 'cumbre', tema: 'casa' },
+        { id: 'v1', tema: 'viaje' },
+        { id: 'mixto', tema: 'viaje' },
+        { id: 'v2', tema: 'viaje' },
+        { id: 'nada', tema: null }
+      ])
+      // Dentro de Casa, el mixto cuenta en Casa.
+      igual(nexosEnFila(conNexos, 'casa').filter((x) => x.tema === 'casa').map((x) => x.id), ['mixto', 'c1', 'cumbre'])
     })
     await prueba('los enlaces se separan del texto, sin el punto de la frase', () => {
       igual(trozosConEnlaces('Mira https://ejemplo.com/a?b=1. Y www.otro.es, vale'), [

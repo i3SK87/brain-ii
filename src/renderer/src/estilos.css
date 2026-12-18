@@ -405,6 +405,20 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 /* Pasar de un nexo a otro (16/12), en la cabecera, antes de replegar y cerrar. */
 .sintesis .entre-nexos { margin-left: auto; margin-right: 4px; }
 .sintesis .entre-nexos + .plegar-panel { margin-left: 0; }
+/* La categoría del nexo junto a su cuenta (18/12): abre la lista de todos, por categorías. */
+.sintesis .cat-nexos { display: inline-flex; align-items: center; gap: 5px; height: 20px; max-width: 120px; margin-left: 4px; padding: 0 8px 0 6px; border: 1px solid var(--borde-fuerte); border-radius: 999px; background: none; font: 400 11px var(--mono); color: var(--claro); cursor: pointer; }
+.sintesis .cat-nexos:hover, .sintesis .cat-nexos[aria-expanded='true'] { background: #1c1c21; color: var(--texto); }
+.sintesis .cat-nexos:focus-visible { outline: 1px solid var(--claro); }
+.sintesis .cat-nexos i { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.sintesis .cat-nexos .corta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lista-nexos { position: fixed; z-index: 40; width: 300px; overflow-y: auto; padding: 6px; background: #17171b; border: 1px solid var(--borde-fuerte); border-radius: 10px; box-shadow: 0 16px 48px rgba(0, 0, 0, .55); }
+.lista-nexos .nombre-grupo { display: flex; align-items: center; gap: 6px; padding: 8px 8px 3px; font: 400 10px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--apagado); }
+.lista-nexos .nombre-grupo i { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.lista-nexos .nombre-grupo .cuenta { margin-left: auto; }
+.lista-nexos button { display: block; width: 100%; padding: 4px 8px 4px 21px; border: 0; border-radius: 6px; background: none; text-align: left; font: 400 12px var(--mono); color: var(--claro); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lista-nexos button:hover { background: #1f1f25; color: var(--texto); }
+.lista-nexos button.actual { background: #23232a; color: var(--texto); }
+.lista-nexos button:focus-visible { outline: 1px solid var(--claro); }
 .sintesis .plegar-panel svg { transition: transform .25s ease; }
 /* Replegado: solo la cabecera y el título, y el panel encoge hasta ellos. */
 .sintesis.plegada { bottom: auto; }

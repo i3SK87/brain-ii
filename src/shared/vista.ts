@@ -64,3 +64,38 @@ export function esEnlaceWeb(url: string): boolean {
     return false
   }
 }
+
+/**
+ * Los nexos en fila, por categorías (18/12, él: «navegar entre nexos de una misma categoría y a la vez
+ * poder navegar en los que están fuera»). Cada uno cuenta en la categoría en la que se está, si tiene notas
+ * de ella; si no, en la que tiene más (un nexo de nexos, con las de sus nexos). Las categorías van en su
+ * orden y, dentro, del más antiguo al más nuevo; los que no tienen ninguna, al final (tema null).
+ */
+export function nexosEnFila(g: Galaxia, foco: string | null): Array<{ id: string; tema: string | null }> {
+  const todos = g.sintesis ?? []
+  const porId = new Map(todos.map((s) => [s.id, s]))
+  const temasDe = new Map(g.ideas.map((i) => [i.id, i.temas]))
+  const notasDe = (id: string, vistos = new Set<string>()): string[] => {
+    const s = porId.get(id)
+    if (!s || vistos.has(id)) return []
+    vistos.add(id)
+    return s.uniones ? s.uniones.flatMap((u) => notasDe(u, vistos)) : s.de
+  }
+  const orden = new Map(g.temas.map((t, k) => [t.id, k]))
+  const temaDe = (id: string): string | null => {
+    const cuenta = new Map<string, number>()
+    for (const n of notasDe(id)) for (const t of temasDe.get(n) ?? []) if (orden.has(t)) cuenta.set(t, (cuenta.get(t) ?? 0) + 1)
+    if (foco && cuenta.has(foco)) return foco
+    let mejor: string | null = null
+    for (const [t, c] of cuenta) {
+      const m = mejor === null ? -1 : cuenta.get(mejor)!
+      if (c > m || (c === m && orden.get(t)! < orden.get(mejor!)!)) mejor = t
+    }
+    return mejor
+  }
+  const rango = (t: string | null): number => (t === null ? Infinity : orden.get(t)!)
+  return todos
+    .map((s) => ({ s, tema: temaDe(s.id) }))
+    .sort((a, b) => rango(a.tema) - rango(b.tema) || (a.s.fecha < b.s.fecha ? -1 : a.s.fecha > b.s.fecha ? 1 : a.s.id < b.s.id ? -1 : 1))
+    .map(({ s, tema }) => ({ id: s.id, tema }))
+}

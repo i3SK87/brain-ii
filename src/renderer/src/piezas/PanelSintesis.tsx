@@ -1,6 +1,6 @@
 import { sonar } from '../sonido'
 import { Icono } from './Iconos'
-import { nexoHecho } from '@shared/vista'
+import { nexoHecho, nexosEnFila } from '@shared/vista'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Galaxia, Sintesis } from '@shared/tipos'
@@ -31,6 +31,8 @@ interface Props {
   empezarEn?: string | null
   /** Los nodos de la categoría misma: sueltos, ni en un nexo ni en una subcategoría (16/12). */
   nodosDeCategoria?: (temaId: string) => string[]
+  /** La categoría en la que se está en la red, si se está en una: sus nexos van primero en la cuenta (18/12). */
+  foco?: string | null
   alCerrar: () => void
 }
 
@@ -49,11 +51,95 @@ function Linea({ trozos }: { trozos: Trozo[] }): React.JSX.Element {
 }
 
 /** Varias notas unidas en algo mayor: se lee, se edita, se rehace con Claude o se borra. */
+/** El nombre de la categoría del nexo, junto a su cuenta: abre la lista de todos los nexos, agrupada (18/12). */
+function ListaNexos({ fila, galaxia, actual, nombre, color, alElegir }: { fila: Array<{ id: string; tema: string | null }>; galaxia: Galaxia; actual: string; nombre: string; color?: string; alElegir: (id: string) => void }): React.JSX.Element {
+  const [abierta, setAbierta] = useState(false)
+  const [sitio, setSitio] = useState<{ top: number; right: number } | null>(null)
+  const boton = useRef<HTMLButtonElement>(null)
+  const caja = useRef<HTMLDivElement>(null)
+  useEffect(() => setAbierta(false), [actual])
+  useEffect(() => {
+    if (!abierta) return
+    const r = boton.current?.getBoundingClientRect()
+    if (r) setSitio({ top: r.bottom + 6, right: Math.max(12, window.innerWidth - r.right - 8) })
+    const fuera = (e: MouseEvent): void => {
+      const t = e.target as Node
+      if (!caja.current?.contains(t) && !boton.current?.contains(t)) setAbierta(false)
+    }
+    // Esc cierra la lista, no el panel.
+    const tecla = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopPropagation()
+      setAbierta(false)
+      boton.current?.focus()
+    }
+    document.addEventListener('mousedown', fuera)
+    window.addEventListener('keydown', tecla, true)
+    return () => {
+      document.removeEventListener('mousedown', fuera)
+      window.removeEventListener('keydown', tecla, true)
+    }
+  }, [abierta])
+  useEffect(() => {
+    if (abierta && sitio) caja.current?.querySelector('.actual')?.scrollIntoView({ block: 'nearest' })
+  }, [abierta, sitio])
+  const grupos: Array<{ tema: string | null; ids: string[] }> = []
+  for (const x of fila) {
+    const ultimo = grupos[grupos.length - 1]
+    if (ultimo && ultimo.tema === x.tema) ultimo.ids.push(x.id)
+    else grupos.push({ tema: x.tema, ids: [x.id] })
+  }
+  const titulos = new Map((galaxia.sintesis ?? []).map((s) => [s.id, s.titulo]))
+  return (
+    <>
+      <button ref={boton} type="button" className="cat-nexos" aria-expanded={abierta} title="Todos los nexos, por categorías" onClick={() => setAbierta((a) => !a)}>
+        <i style={{ background: color ?? 'var(--apagado)' }} />
+        <span className="corta">{nombre}</span>
+      </button>
+      {abierta &&
+        sitio &&
+        createPortal(
+          <div ref={caja} className="lista-nexos" role="menu" aria-label="Todos los nexos" style={{ top: sitio.top, right: sitio.right, maxHeight: `calc(100vh - ${sitio.top + 24}px)` }}>
+            {grupos.map((g) => {
+              const t = galaxia.temas.find((x) => x.id === g.tema)
+              return (
+                <div key={g.tema ?? ''} role="group" aria-label={t ? enFrase(t.nombre) : 'Sin categoría'}>
+                  <div className="nombre-grupo">
+                    <i style={{ background: t?.color ?? 'var(--apagado)' }} />
+                    {t ? enFrase(t.nombre) : 'Sin categoría'}
+                    <span className="cuenta">{g.ids.length}</span>
+                  </div>
+                  {g.ids.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="menuitem"
+                      className={id === actual ? 'actual' : undefined}
+                      aria-current={id === actual ? 'true' : undefined}
+                      onClick={() => {
+                        setAbierta(false)
+                        if (id !== actual) alElegir(id)
+                      }}
+                    >
+                      {titulos.get(id) ?? ''}
+                    </button>
+                  ))}
+                </div>
+              )
+            })}
+          </div>,
+          document.body
+        )}
+    </>
+  )
+}
+
 /** La marca de un punto del «Orden» según sus hitos. */
 const MARCA: Record<EstadoPunto, string> = { hecho: '✓', descartado: '–', parcial: '◐', pendiente: '' }
 const NOMBRE_PUNTO: Record<EstadoPunto, string> = { hecho: 'Hecho', descartado: 'Descartado', parcial: 'Hecho en parte', pendiente: 'Por hacer' }
 
-export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEncender, alEncenderSitio, alMirar, nodosDeCategoria, subcategoriasDe, empezarEn, alCerrar }: Props): React.JSX.Element {
+export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEncender, alEncenderSitio, alMirar, nodosDeCategoria, subcategoriasDe, empezarEn, foco = null, alCerrar }: Props): React.JSX.Element {
   const [editando, setEditando] = useState(false)
   const [titulo, setTitulo] = useState('')
   const [texto, setTexto] = useState('')
@@ -320,14 +406,19 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
     </button>
   )
 
-  // Pasar de un nexo a otro sin salir del menú (16/12: «estaría bien poder navegar entre nexos»): todos,
-  // del más antiguo al más nuevo; ir a otro es como pulsar su hexágono.
-  const todosLosNexos = [...(galaxia.sintesis ?? [])].sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.id < b.id ? -1 : 1))
-  const enNexos = todosLosNexos.findIndex((x) => x.id === sintesis.id)
+  // Pasar de un nexo a otro sin salir del menú (16/12: «estaría bien poder navegar entre nexos»): en fila por
+  // categorías (18/12): la cuenta es la de su categoría y, al acabarla, las flechas siguen por la siguiente.
+  // Su nombre abre la lista de todos, agrupada. Ir a otro es como pulsar su hexágono.
+  const fila = nexosEnFila(galaxia, foco)
+  const enNexos = fila.findIndex((x) => x.id === sintesis.id)
+  const temaNexo = enNexos >= 0 ? fila[enNexos].tema : null
+  const deSuTema = fila.filter((x) => x.tema === temaNexo)
+  const catNexo = galaxia.temas.find((t) => t.id === temaNexo)
+  const tituloNexo = (id: string): string => galaxia.sintesis?.find((x) => x.id === id)?.titulo ?? ''
+  const vecino = (paso: number): string => fila[(enNexos + paso + fila.length) % fila.length].id
   const otroNexo = (paso: number): void => {
-    const n = todosLosNexos.length
-    if (n < 2 || enNexos < 0) return
-    alVerUnion?.(todosLosNexos[(enNexos + paso + n) % n].id)
+    if (fila.length < 2 || enNexos < 0) return
+    alVerUnion?.(vecino(paso))
   }
 
   return (
@@ -350,15 +441,16 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
         </span>
         {enNexos >= 0 && (
           <div className="pasar entre-nexos" role="group" aria-label="Nexos">
-            <button type="button" className="flecha" disabled={todosLosNexos.length < 2} aria-label="Nexo anterior" title={todosLosNexos.length > 1 ? `Anterior: ${todosLosNexos[(enNexos - 1 + todosLosNexos.length) % todosLosNexos.length].titulo}` : 'Anterior'} onClick={() => otroNexo(-1)}>
+            <button type="button" className="flecha" disabled={fila.length < 2} aria-label="Nexo anterior" title={fila.length > 1 ? `Anterior: ${tituloNexo(vecino(-1))}` : 'Anterior'} onClick={() => otroNexo(-1)}>
               ‹
             </button>
             <span>
-              {enNexos + 1} / {todosLosNexos.length}
+              {deSuTema.findIndex((x) => x.id === sintesis.id) + 1} / {deSuTema.length}
             </span>
-            <button type="button" className="flecha" disabled={todosLosNexos.length < 2} aria-label="Nexo siguiente" title={todosLosNexos.length > 1 ? `Siguiente: ${todosLosNexos[(enNexos + 1) % todosLosNexos.length].titulo}` : 'Siguiente'} onClick={() => otroNexo(1)}>
+            <button type="button" className="flecha" disabled={fila.length < 2} aria-label="Nexo siguiente" title={fila.length > 1 ? `Siguiente: ${tituloNexo(vecino(1))}` : 'Siguiente'} onClick={() => otroNexo(1)}>
               ›
             </button>
+            <ListaNexos fila={fila} galaxia={galaxia} actual={sintesis.id} nombre={catNexo ? enFrase(catNexo.nombre) : 'Sin categoría'} color={catNexo?.color} alElegir={(id) => alVerUnion?.(id)} />
           </div>
         )}
         {!editando && (

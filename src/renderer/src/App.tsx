@@ -2402,6 +2402,7 @@ export function App(): React.JSX.Element {
           galaxia={galaxia}
           usarClaude={usarClaude}
           alVerUnion={irANexo}
+          foco={foco}
           empezarEn={empezarEn}
           alEncenderSitio={setSitioEncendido}
           alEncender={setEncendida}
