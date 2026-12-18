@@ -738,9 +738,10 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
     const color = gris ? '#5d5d66' : galaxia.temas[indice.get(temasValidos[0])!].color
     const hecha = !!idea.hecha
     const fuera = !!focoRama && rama?.id !== focoRama
-    const o = (dentro(temasValidos) && !fuera ? 1 : 0.12) * (brilla(idea.id) ? 1 : 0.15) * (hecha ? APAGADA : 1)
+    // Las hermanas de la misma categoría se atenúan menos que lo ajeno: se tienen que poder ver (18/12, él).
+    const o = (dentro(temasValidos) ? (fuera ? 0.55 : 1) : 0.12) * (brilla(idea.id) ? 1 : 0.15) * (hecha ? APAGADA : 1)
     ideas.push({ id: idea.id, x, y, color, r: gris ? 3.5 : 4.5, o, gris, hecha, voz: !!idea.audio, fijada: !!idea.fijada, hueco: null, temas: temasValidos, ...(rama ? (rama.nexo ? { nexo: rama.id } : { rama: rama.id }) : {}) })
-    const op = (p >= 1 ? (dentro(temasValidos) && !fuera && brilla(idea.id) ? 0.3 : 0.04) : 0) * (hecha ? APAGADA : 1)
+    const op = (p >= 1 ? (dentro(temasValidos) && brilla(idea.id) ? (fuera ? 0.14 : 0.3) : 0.04) : 0) * (hecha ? APAGADA : 1)
     // Las de un nexo, una sola recta a su hexágono (aunque sean de dos temas).
     for (const id of rama?.nexo ? temasValidos.slice(0, 1) : temasValidos) {
       // Las de una rama, unidas al centro de su rama (que a su vez sale del tema).
@@ -816,7 +817,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
     const tema = galaxia.temas[indice.get(r.tema)!]
     // Sin subcategoría, la nombra el título corto de su nota con más hilos.
     const nombre = tema.subtemas.find((s) => s.id === r.sub)?.nombre ?? galaxia.titulos?.[r.nucleo] ?? galaxia.ideas.find((i) => i.id === r.nucleo)?.texto.slice(0, 24) ?? tema.nombre
-    return { id: r.id, tema: r.tema, sub: r.sub || null, notas: r.notas, nombre, color: t.color, o: t.o * (focoRama && focoRama !== r.id ? 0.3 : 1), radio: r.radio, fijo: r.fijo, desde: { x: t.x, y: t.y }, ...r.centro }
+    return { id: r.id, tema: r.tema, sub: r.sub || null, notas: r.notas, nombre, color: t.color, o: t.o * (focoRama && focoRama !== r.id ? 0.6 : 1), radio: r.radio, fijo: r.fijo, desde: { x: t.x, y: t.y }, ...r.centro }
   })
 
   const sol = pantalla({ x: 0, y: 0 })
