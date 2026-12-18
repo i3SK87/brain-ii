@@ -252,22 +252,18 @@ export function centrosTemas(n: number): Punto[] {
 
 /** Cuánto hay que encoger la galaxia entera para que quepa en el lienzo, según lo que ocupa (`fuera`, en el plano). */
 export function escalaParaCaber(fuera: number): number {
-  return Math.min(1, 300 / (PY * fuera), 600 / (PX * fuera))
+  // A lo ancho, sin llegar a la columna del zoom de la derecha (18/12: los nombres quedaban debajo).
+  return Math.min(1, 300 / (PY * fuera), 510 / (PX * fuera))
 }
 
 /** Lo mínimo entre dos cúmulos vecinos, y entre la calavera y los del primer círculo. */
 const HUECO_CUMULOS = 34
 const LIBRE_CALAVERA = 150
 
-/** En qué círculo va el tema `i` (por su orden de creación, como `centrosTemas`). */
-function anilloDe(i: number): number {
-  let acumulado = 0
-  for (let k = 0; k < ANILLOS.length - 1; k++) {
-    acumulado += ANILLOS[k].cabe
-    if (i < acumulado) return k
-  }
-  return ANILLOS.length - 1
-}
+/** Cuánto aire, de más, se deja entre dos cúmulos vecinos de un mismo círculo antes de abrir otro (18/12). */
+const AIRE_CIRCULO = 1.15
+/** Lo mínimo entre un círculo y el siguiente, sin llenarse. */
+const PASO_CIRCULO = 220
 
 export interface Circulos {
   /** El centro de cada tema en el plano, ya en su círculo. */
@@ -280,48 +276,63 @@ export interface Circulos {
 
 /**
  * Los círculos de la red (15/12, él: «si se carga, que se expanda hacia los
- * lados, en círculos circundantes»): cada tema en su círculo alrededor de la
- * calavera, y cada círculo tan grande como haga falta para que sus cúmulos
- * (con sus ramas) no se pisen entre sí, ni con la calavera, ni con los del
- * círculo de dentro. Sin llenarse, los de siempre (320, 540, 760).
+ * lados, en círculos circundantes»; 18/12: «que se cree uno nuevo y se expanda
+ * la red»). Las categorías, por su orden de creación, van llenando el círculo
+ * de dentro; cuando la siguiente ya no cabe con aire entre sus vecinas (cuenta
+ * lo que ocupa cada una, no cuántas son), se abre un círculo nuevo por fuera,
+ * sin límite. Cada círculo, lo justo para no pisar la calavera ni el de dentro.
+ * Sin llenarse, los de siempre (320, 540, 760…).
  */
 export function circulos(galaxia: Galaxia, reloj: Reloj): Circulos {
   const base = centrosTemas(galaxia.temas.length)
   const plegados = nexosPlegados(galaxia)
-  const info = galaxia.temas.map((tema, i) => {
+  // Lo que ocupa cada categoría alrededor de su centro (con sus ramas y sus nexos).
+  const ext = galaxia.temas.map((tema, i) => {
     const c = base[i]
     const d = disponer(galaxia, tema.id, c, c, reloj, 1, plegados)
-    let ext = 30
-    for (const { p } of d.ideas) ext = Math.max(ext, Math.hypot(p.x - c.x, p.y - c.y) + 14)
-    for (const r of [...d.ramas, ...d.nexos]) ext = Math.max(ext, Math.hypot(r.centro.x - c.x, r.centro.y - c.y) + r.alcance + 10)
-    return { c, r: Math.hypot(c.x, c.y) || 1, a: Math.atan2(c.y, c.x), anillo: anilloDe(i), ext, k: 1 }
+    let e = 30
+    for (const { p } of d.ideas) e = Math.max(e, Math.hypot(p.x - c.x, p.y - c.y) + 14)
+    // Con su nombre, que va a lo ancho: lo que asoma por los lados también cuenta para encuadrar (18/12).
+    for (const r of [...d.ramas, ...d.nexos]) e = Math.max(e, Math.hypot(r.centro.x - c.x, r.centro.y - c.y) + Math.max(r.alcance, r.ancho ?? 0) + 10)
+    return e
   })
+  const grupos: number[][] = []
   const radios: number[] = []
-  let antes = 0
-  let extAntes = 0
-  for (let k = 0; k < ANILLOS.length; k++) {
-    const suyos = info.filter((x) => x.anillo === k).sort((a, b) => a.a - b.a)
-    if (!suyos.length) break
-    const extMax = Math.max(...suyos.map((x) => x.ext))
-    let R = k === 0 ? Math.max(ANILLOS[0].radio, LIBRE_CALAVERA + extMax) : Math.max(ANILLOS[k].radio + (antes - ANILLOS[k - 1].radio), antes + extAntes + extMax + HUECO_CUMULOS)
-    if (suyos.length > 1) {
-      suyos.forEach((x, j) => {
-        const y = suyos[(j + 1) % suyos.length]
-        let d = Math.abs(y.a - x.a)
-        if (d > Math.PI) d = 2 * Math.PI - d
-        R = Math.max(R, (x.ext + y.ext + HUECO_CUMULOS) / (2 * Math.sin(Math.max(0.05, d) / 2)))
-      })
+  const radio = (k: number, suyos: number[]): number => {
+    const extMax = Math.max(...suyos.map((i) => ext[i]))
+    if (k === 0) return Math.max(ANILLOS[0].radio, LIBRE_CALAVERA + extMax)
+    const dentro = Math.max(...grupos[k - 1].map((i) => ext[i]))
+    return Math.max(ANILLOS[0].radio + PASO_CIRCULO * k, radios[k - 1] + dentro + extMax + HUECO_CUMULOS)
+  }
+  // Repartidas a partes iguales por el círculo: dos vecinas no se pisan, con aire.
+  const caben = (R: number, suyos: number[]): boolean => {
+    if (suyos.length < 2) return true
+    const cuerda = 2 * R * Math.sin(Math.PI / suyos.length)
+    return suyos.every((i, j) => cuerda >= (ext[i] + ext[suyos[(j + 1) % suyos.length]]) * AIRE_CIRCULO + HUECO_CUMULOS)
+  }
+  galaxia.temas.forEach((_, i) => {
+    const k = grupos.length - 1
+    if (k >= 0) {
+      const con = [...grupos[k], i]
+      const R = radio(k, con)
+      if (caben(R, con)) {
+        grupos[k] = con
+        radios[k] = R
+        return
+      }
     }
-    radios.push(R)
-    for (const x of suyos) x.k = R / x.r
-    antes = R
-    extAntes = extMax
-  }
-  return {
-    centros: info.map((x) => ({ x: x.c.x * x.k, y: x.c.y * x.k })),
-    radios,
-    fuera: Math.max(ANILLOS[0].radio + RADIO_CUMULO, ...info.map((x) => x.r * x.k + x.ext))
-  }
+    grupos.push([i])
+    radios.push(radio(grupos.length - 1, [i]))
+  })
+  const centros: Punto[] = galaxia.temas.map(() => ({ x: 0, y: 0 }))
+  grupos.forEach((suyos, k) => {
+    suyos.forEach((i, j) => {
+      const a = ((200 + k * 17 + (j * 360) / suyos.length) * Math.PI) / 180
+      centros[i] = { x: radios[k] * Math.cos(a), y: radios[k] * Math.sin(a) }
+    })
+  })
+  const fuera = grupos.flatMap((suyos, k) => suyos.map((i) => radios[k] + ext[i]))
+  return { centros, radios, fuera: Math.max(ANILLOS[0].radio + RADIO_CUMULO, ...fuera) }
 }
 
 /** Para pasar de una a otra en la tarjeta y en la lista: las fijadas primero, y luego por fecha. */
@@ -436,8 +447,8 @@ export function sujetar(id: string, p: Punto, sujetas: Map<string, Sujeta> | und
 interface Dispuestas {
   ideas: { idea: Idea; p: Punto; rama?: string; nexo?: string }[]
   alcance: number
-  ramas: { id: string; sub: string; nucleo: string; notas: string[]; centro: Punto; fijo: Punto; alcance: number }[]
-  nexos: { id: string; notas: string[]; centro: Punto; fijo: Punto; alcance: number }[]
+  ramas: { id: string; sub: string; nucleo: string; notas: string[]; centro: Punto; fijo: Punto; alcance: number; ancho?: number }[]
+  nexos: { id: string; notas: string[]; centro: Punto; fijo: Punto; alcance: number; ancho?: number }[]
 }
 
 /** Un nexo que pliega sus nodos: cuáles y en qué categoría vive. */
@@ -479,6 +490,8 @@ export function nexosPlegados(galaxia: Galaxia): NexoPlegado[] {
 
 /** Lo que ocupa en el plano un nexo con sus nodos plegados: el sitio de su hexágono y su número. */
 const HUECO_NEXO = 30
+/** Lo que ocupa una letra de los nombres del lienzo, en el plano y más o menos (18/12: que no se pisen). */
+const LETRA_PLANO = 5.8
 
 export interface RamaDe {
   /** «tema/la nota más antigua de la rama»: no cambia mientras siga esa nota. */
@@ -591,23 +604,29 @@ function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, 
   ]
   // Hacia fuera de la red, desde su tema: las ramas salen a los lados; por fuera del todo, las uniones.
   const fuera = Math.atan2(quieto.y, quieto.x)
+  // Con varios, lo bastante lejos para que sus nombres no se pisen (18/12, él: «lo importante es que sea legible»):
+  // dos vecinos quedan a 0,75 radianes, así que su cuerda tiene que dar para el nombre más largo.
+  const tema = galaxia.temas.find((t) => t.id === temaId)
+  const nombre = (x: (typeof cumulos)[number]): string =>
+    x.rama ? (tema?.subtemas.find((st) => st.id === x.rama!.sub)?.nombre ?? galaxia.titulos?.[x.rama.nucleo] ?? '') : (galaxia.sintesis?.find((z) => z.id === x.id)?.titulo ?? '')
+  const porNombres = cumulos.length > 1 ? (Math.max(...cumulos.map((x) => nombre(x).length)) * LETRA_PLANO + 24) / (2 * Math.sin(0.375)) : 0
   cumulos.forEach((x, k) => {
     // Un nexo solo ocupa su hexágono: sus nodos no se pintan en el lienzo (16/12: «solo saldrán dentro de su menú»).
     const suAlcance = x.rama ? Math.max(22, (anillos(x.ideas.length, x.r0, 20).at(-1)?.r ?? 0) * abre + 8) : HUECO_NEXO * aire
     // Pasadas las seis direcciones, otra vuelta más lejos.
     const vuelta = Math.floor(k / RAMA_ANGULOS.length)
-    const d = alcance + 48 * aire + suAlcance + vuelta * (2 * suAlcance + 40)
+    const d = Math.max(alcance + 48 * aire + suAlcance, porNombres * aire) + vuelta * (2 * suAlcance + 40)
     const a = fuera + RAMA_ANGULOS[k % RAMA_ANGULOS.length] + vuelta * 0.4
     const c = { x: base.x + Math.cos(a) * d, y: base.y + Math.sin(a) * d }
     const fijo = { x: quieto.x + Math.cos(a) * d, y: quieto.y + Math.sin(a) * d }
     const notas = x.ideas.map((i) => i.id)
     if (x.rama) {
       ideas.push(...enAnillos(x.ideas, c, x.r0, 20, fase, abre, x.id).ideas)
-      ramas.push({ id: x.id, sub: x.rama.sub, nucleo: x.rama.nucleo, notas, centro: c, fijo, alcance: suAlcance })
+      ramas.push({ id: x.id, sub: x.rama.sub, nucleo: x.rama.nucleo, notas, centro: c, fijo, alcance: suAlcance, ancho: (nombre(x).length * LETRA_PLANO) / 2 })
     } else {
       // Sus nodos, en el centro del hexágono: no se pintan, pero sus hilos hacia fuera salen de ahí.
       ideas.push(...x.ideas.map((idea) => ({ idea, p: c, nexo: x.id })))
-      nexos.push({ id: x.id, notas, centro: c, fijo, alcance: suAlcance })
+      nexos.push({ id: x.id, notas, centro: c, fijo, alcance: suAlcance, ancho: (nombre(x).length * LETRA_PLANO) / 2 })
     }
   })
   return { ideas, alcance, ramas, nexos }

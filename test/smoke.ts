@@ -680,7 +680,7 @@ async function main(): Promise<void> {
       }
       cierto(Math.abs(radio(ZOOM_ENTRAR) - radio(1)) < 0.01, `se abren: ${radio(1)} → ${radio(ZOOM_ENTRAR)}`)
     })
-    await prueba('un círculo cargado se abre hacia fuera en vez de apretar sus categorías (15/12)', () => {
+    await prueba('las categorías que ya no caben con aire abren un círculo nuevo por fuera (18/12)', () => {
       const temas = Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, nombre: `T${i}`, color: '#f0a070', subtemas: [] }))
       const pocas: Galaxia = { ideas: temas.map((t) => ({ ...idea(`${t.id}-0`), temas: [t.id] })), temas }
       const llenas: Galaxia = { ideas: temas.flatMap((t) => Array.from({ length: 120 }, (_, j) => ({ ...idea(`${t.id}-${j}`), temas: [t.id] }))), temas }
@@ -688,11 +688,17 @@ async function main(): Promise<void> {
       const a = circulos(pocas, r)
       const b = circulos(llenas, r)
       igual(a.radios.map(Math.round), [320], 'sin llenarse, el círculo de siempre:')
-      cierto(b.radios[0] > a.radios[0] * 1.2, `no se abre: ${a.radios[0]} → ${b.radios[0]}`)
-      // Ningún cúmulo pisa a su vecino.
+      cierto(b.radios.length > 1, `llenas, no se abre otro círculo: ${b.radios.map(Math.round)}`)
+      for (let k = 1; k < b.radios.length; k++) cierto(b.radios[k] > b.radios[k - 1], 'cada círculo, por fuera del anterior')
+      // Ninguna categoría pisa a otra: sus centros, bien separados.
+      for (let i = 0; i < b.centros.length; i++)
+        for (let j = i + 1; j < b.centros.length; j++) cierto(Math.hypot(b.centros[i].x - b.centros[j].x, b.centros[i].y - b.centros[j].y) > 60, `las categorías ${i} y ${j}, encima`)
+      // Muchas pequeñas: también se abren círculos, sin límite.
+      const muchas = Array.from({ length: 60 }, (_, i) => ({ id: `m${i}`, nombre: `M${i}`, color: '#f0a070', subtemas: [] }))
+      const c = circulos({ ideas: muchas.map((t) => ({ ...idea(`${t.id}-0`), temas: [t.id] })), temas: muchas }, r)
+      cierto(c.radios.length >= 3, `60 categorías en ${c.radios.length} círculos`)
       const e = escena({ galaxia: llenas, reloj: r, foco: null, camara: CAMARA_NORMAL, llegadas: {} })
-      for (const t of e.temas) for (const u of e.temas) if (t !== u) cierto(Math.hypot(t.x - u.x, t.y - u.y) > 0, 'dos temas en el mismo sitio')
-      igual(e.circulos.length, 1)
+      igual(e.circulos.length, b.radios.length)
       cierto(e.borde.rx > e.circulos[0].rx, 'el borde, por dentro del círculo')
     })
     await prueba('borrar una subcategoría desde su rama: las notas se quedan y la rama vuelve', () => {
