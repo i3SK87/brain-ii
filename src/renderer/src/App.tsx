@@ -164,6 +164,8 @@ const limitarZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN,
  *   ancha que alta, 1.
  */
 function medidas(ancho: number, alto: number): { lupa: number; base: number } {
+  // Una ventana de 0 × 0 (minimizada) daba NaN, y la cámara se quedaba en NaN para siempre (18/12).
+  if (!(ancho > 0) || !(alto > 0)) return { lupa: 1, base: 1 }
   const s = Math.min(ancho / ANCHO, alto / ALTO)
   const lupa = Math.min(2.2, Math.max(1, 0.75 / s))
   const base = Math.max(1, Math.min(ANCHO / 920, ANCHO / ALTO / (ancho / alto)))
@@ -386,8 +388,8 @@ export function App(): React.JSX.Element {
   const transicion = useRef<Transicion | null>(null)
   const lienzo = useRef<SVGSVGElement>(null)
   const buscador = useRef<HTMLInputElement>(null)
-  const estado = useRef({ galaxia, foco, subfoco, abierta })
-  estado.current = { galaxia, foco, subfoco, abierta }
+  const estado = useRef({ galaxia, foco, subfoco, abierta, modo })
+  estado.current = { galaxia, foco, subfoco, abierta, modo }
 
   const recibir = useCallback((g: Galaxia) => {
     const antes = anterior.current
@@ -578,6 +580,11 @@ export function App(): React.JSX.Element {
     const bucle = (ahora: number): void => {
       id = requestAnimationFrame(bucle)
       if (ahora - ultimo < MINIMO_MS) return
+      // En la lista la red no se ve: no se pinta (antes la lista entera se repintaba 30 veces por segundo).
+      if (estado.current.modo === 'lista' || document.hidden) {
+        ultimo = ahora
+        return
+      }
       const dt = Math.min(0.1, (ahora - ultimo) / 1000)
       ultimo = ahora
       const r = reloj.current
@@ -714,6 +721,8 @@ export function App(): React.JSX.Element {
   const conectadosAlHex = new Set(
     subfoco?.tipo === 'hex' ? (galaxia.enlaces ?? []).flatMap((e) => (e.a === subfoco.id ? [e.b] : e.b === subfoco.id ? [e.a] : [])) : []
   )
+  // Lo de cada nexo que solo depende de los datos, una vez por galaxia y no en cada fotograma (18/12).
+  const datosNexo = useMemo(() => new Map((galaxia.sintesis ?? []).map((s) => [s.id, { hecho: nexoHecho(s, galaxia.ideas), avance: avanceDe(s) }])), [galaxia])
   const sintesisPintadas = listaSintesis.flatMap((s) => {
     // Las que se ven en el lienzo: las plegadas en él, nunca (solo en su panel).
     const notas = s.de.map((id) => enEscena.get(id)).filter((n) => !!n)
@@ -777,7 +786,7 @@ export function App(): React.JSX.Element {
     // siempre el mismo, se esté cerca o lejos (16/12: «¿por qué no se hace zoom en los nexos al pinchar?»).
     const aire = 50 * camara.current.z
     const marco: Punto[] = plegado ? [{ x: sitio.x - aire, y: sitio.y - aire * 0.5 }, { x: sitio.x + aire, y: sitio.y + aire * 0.5 }] : []
-    return [{ id: s.id, titulo: s.titulo, notas: s.de, ...sitio, curvas, abierta: abierta === s.id, o, fuera, guarda, cuenta, tam, marco, app: usarClaude && !!s.app && !s.proyecto && !nexoHecho(s, galaxia.ideas), proyecto: (usarClaude || !!s.proyecto?.terminado) && !!s.proyecto, terminado: !!s.proyecto?.terminado || nexoHecho(s, galaxia.ideas), avance: avanceDe(s) }]
+    return [{ id: s.id, titulo: s.titulo, notas: s.de, ...sitio, curvas, abierta: abierta === s.id, o, fuera, guarda, cuenta, tam, marco, app: usarClaude && !!s.app && !s.proyecto && !datosNexo.get(s.id)?.hecho, proyecto: (usarClaude || !!s.proyecto?.terminado) && !!s.proyecto, terminado: !!s.proyecto?.terminado || !!datosNexo.get(s.id)?.hecho, avance: datosNexo.get(s.id)?.avance ?? avanceDe(s) }]
   })
   hexPintados.current = new Map(sintesisPintadas.map((s) => [s.id, { x: s.x, y: s.y, tam: s.tam, guarda: s.cuenta }]))
   // Las líneas doradas entre uniones que tienen que ver (15/12), con su porqué en medio.
@@ -1140,6 +1149,7 @@ export function App(): React.JSX.Element {
   }
 
   // En qué nexo va plegada cada nota (las que no, no están).
+  const textoDeNodo = useMemo(() => new Map(galaxia.ideas.map((i) => [i.id, i.texto])), [galaxia])
   const nexoDeNota = useMemo(() => new Map(nexosPlegados(galaxia).flatMap((n) => n.notas.map((id): [string, string] => [id, n.id]))), [galaxia])
   // ── Historial atrás / adelante (16/12; de sus notas: «historial atrás/adelante al nexo o nodo previo») ──
   // Cada sitio por el que se pasa: la red, una categoría, una subcategoría, un nexo abierto o un nodo
@@ -1292,7 +1302,8 @@ export function App(): React.JSX.Element {
     if (!ideaLector) return
     setEncendida(ideaLector.id)
     return () => setEncendida(null)
-  }, [ideaLector?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+    // También al cerrar un nexo o cambiar de selección (18/12): lo apagaba otro efecto y no volvía a brillar.
+  }, [ideaLector?.id, sel, abierta]) // eslint-disable-line react-hooks/exhaustive-deps
   // En qué subcategoría (rama) está cada nota del lienzo; la clave cambia solo si cambian las ramas.
   const ramaDeNota = new Map(esc.ideas.filter((n) => n.rama).map((n) => [n.id, n.rama!]))
   const claveRamas = [...ramaDeNota].map(([n, r]) => `${n}:${r}`).join(',')
@@ -1312,17 +1323,19 @@ export function App(): React.JSX.Element {
   // La nota a la que se parece (si aún existe), con su primer tema.
   const otra = ideaSel?.parecida ? galaxia.ideas.find((i) => i.id === ideaSel.parecida) : undefined
   const parecida = otra ? { id: otra.id, tema: galaxia.temas.find((t) => t.id === otra.temas[0])?.nombre ?? null } : null
-  const pasar = useCallback(
-    (paso: number) => {
-      if (!ideaSel && posLector >= 0) {
-        if (listaLector.length > 1) setLeyendoCat(listaLector[(posLector + paso + listaLector.length) % listaLector.length].id)
-        return
-      }
-      if (posicion < 0 || hermanas.length < 2) return
-      setSel(hermanas[(posicion + paso + hermanas.length) % hermanas.length].id)
-    },
-    [hermanas, posicion, ideaSel, posLector, listaLector]
-  )
+  // Siempre la misma función, con lo último por una referencia (18/12): como `listaLector` es una lista
+  // nueva en cada fotograma, los atajos de teclado se volvían a apuntar ~30 veces por segundo.
+  const paraPasar = useRef({ hermanas, posicion, ideaSel, posLector, listaLector })
+  paraPasar.current = { hermanas, posicion, ideaSel, posLector, listaLector }
+  const pasar = useCallback((paso: number) => {
+    const { hermanas, posicion, ideaSel, posLector, listaLector } = paraPasar.current
+    if (!ideaSel && posLector >= 0) {
+      if (listaLector.length > 1) setLeyendoCat(listaLector[(posLector + paso + listaLector.length) % listaLector.length].id)
+      return
+    }
+    if (posicion < 0 || hermanas.length < 2) return
+    setSel(hermanas[(posicion + paso + hermanas.length) % hermanas.length].id)
+  }, [])
 
   const elegirIdea = useCallback(
     (id: string) => {
@@ -1497,7 +1510,7 @@ export function App(): React.JSX.Element {
         className={arrastrando ? 'arrastrando' : undefined}
         viewBox={`0 0 ${ANCHO} ${ALTO}`}
         preserveAspectRatio="xMidYMid meet"
-        role="img"
+        role="group"
         aria-label="Red de nodos"
         onPointerMove={alMover}
         onPointerDown={alPulsar}
@@ -1674,7 +1687,7 @@ export function App(): React.JSX.Element {
             data-nodo={n.id}
             role="button"
             tabIndex={0}
-            aria-label={galaxia.ideas.find((x) => x.id === n.id)?.texto || 'Nodo de voz'}
+            aria-label={textoDeNodo.get(n.id) || 'Nodo de voz'}
             transform={`translate(${n.x.toFixed(1)} ${n.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
             onClick={() => pulsarNota(n.id)}
             onContextMenu={(e) => abrirMenuCosa(e, 'nodo', n.id, () => elegirIdea(n.id))}

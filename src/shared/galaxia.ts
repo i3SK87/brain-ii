@@ -284,6 +284,24 @@ export interface Circulos {
  * Sin llenarse, los de siempre (320, 540, 760…).
  */
 export function circulos(galaxia: Galaxia, reloj: Reloj): Circulos {
+  // Solo dependen de la galaxia y de cuánto está abierta cada categoría (el giro no cambia distancias).
+  const porAbiertos = deMemoria(memoriaCirculos, galaxia, () => new Map<string, Circulos>())
+  const clave = Object.entries(reloj.abiertos)
+    .filter(([, v]) => v > 0)
+    .map(([k, v]) => `${k}:${v}`)
+    .join('|')
+  let hecho = porAbiertos.get(clave)
+  if (!hecho) {
+    // Mientras se abre una categoría, cada fotograma es otra clave: no se guardan sin fin.
+    if (porAbiertos.size > 8) porAbiertos.clear()
+    hecho = calcularCirculos(galaxia, reloj)
+    porAbiertos.set(clave, hecho)
+  }
+  return hecho
+}
+const memoriaCirculos = new WeakMap<Galaxia, Map<string, Circulos>>()
+
+function calcularCirculos(galaxia: Galaxia, reloj: Reloj): Circulos {
   const base = centrosTemas(galaxia.temas.length)
   const plegados = nexosPlegados(galaxia)
   // Lo que ocupa cada categoría alrededor de su centro (con sus ramas y sus nexos).
@@ -467,6 +485,25 @@ export interface NexoPlegado {
  * hexágono en el almacén.
  */
 export function nexosPlegados(galaxia: Galaxia): NexoPlegado[] {
+  return deMemoria(memoriaPlegados, galaxia, () => calcularPlegados(galaxia))
+}
+
+/**
+ * Lo que solo depende de los datos (18/12, auditoría): la animación pinta ~30 veces por segundo y
+ * rehacía en cada fotograma, por cada categoría, lo mismo (ordenar todas las notas, sus ramas, sus
+ * nexos, los círculos…). Se guarda por galaxia: una galaxia nueva (llega una por cada cambio) lo rehace.
+ */
+const memoriaPlegados = new WeakMap<Galaxia, NexoPlegado[]>()
+function deMemoria<K extends object, V>(memoria: WeakMap<K, V>, clave: K, calcular: () => V): V {
+  let v = memoria.get(clave)
+  if (v === undefined) {
+    v = calcular()
+    memoria.set(clave, v)
+  }
+  return v
+}
+
+function calcularPlegados(galaxia: Galaxia): NexoPlegado[] {
   const orden = new Map(galaxia.temas.map((t, i) => [t.id, i]))
   const ideas = new Map(galaxia.ideas.map((i) => [i.id, i]))
   const cogidas = new Set<string>()
@@ -578,7 +615,18 @@ function enAnillos(lista: Idea[], centro: Punto, r0: number, paso: number, fase:
   return { ideas, alcance: (an.at(-1)?.r ?? 0) * abre + 8 }
 }
 
-function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, reloj: Reloj, aire: number, plegados: NexoPlegado[] = nexosPlegados(galaxia)): Dispuestas {
+/** Lo de una categoría que solo depende de los datos: sus notas, sus ramas y sus nexos, con sus nombres. */
+interface Estructura {
+  centro: Idea[]
+  cumulos: { id: string; ideas: Idea[]; r0: number; rama: RamaDe | null; nombre: string }[]
+  porNombres: number
+}
+const memoriaEstructura = new WeakMap<Galaxia, WeakMap<NexoPlegado[], Map<string, Estructura>>>()
+
+function estructura(galaxia: Galaxia, temaId: string, plegados: NexoPlegado[]): Estructura {
+  const porTema = deMemoria(deMemoria(memoriaEstructura, galaxia, () => new WeakMap()), plegados, () => new Map<string, Estructura>())
+  let e = porTema.get(temaId)
+  if (e) return e
   const validos = new Set(galaxia.temas.map((x) => x.id))
   // Las plegadas en un nexo no están en su categoría: van en el cúmulo de su nexo.
   const plegadas = new Set(plegados.flatMap((n) => n.notas))
@@ -586,30 +634,38 @@ function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, 
     const v = i.temas.filter((id) => validos.has(id))
     return v.length === 1 && v[0] === temaId && !plegadas.has(i.id)
   })
-  const fase = reloj.fases[temaId] ?? reloj.t
-  const abre = (1 + APERTURA * (reloj.abiertos[temaId] ?? 0)) * aire
   // Sin las plegadas: una rama que es el grupo de un nexo ya no sale (16/12: «rama y nexo, una sola cosa»).
   const enRama = ramasDe(suyas, temaId, galaxia.hilos ?? [], galaxia.fundidas ?? [], plegados.filter((x) => x.casa === temaId).length)
   const aparte = new Set(enRama.flatMap((r) => r.ideas.map((i) => i.id)))
-  const centro = enAnillos(suyas.filter((i) => !aparte.has(i.id)), base, 42, 20, fase, abre)
+  const porId = new Map(galaxia.ideas.map((i) => [i.id, i]))
+  const tema = galaxia.temas.find((t) => t.id === temaId)
+  // Los cúmulos aparte de la categoría: sus ramas y, después, sus nexos, en el sitio de una rama más.
+  const cumulos = [
+    ...enRama.map((r) => ({ id: r.id, ideas: r.ideas, r0: 32, rama: r, nombre: tema?.subtemas.find((st) => st.id === r.sub)?.nombre ?? galaxia.titulos?.[r.nucleo] ?? '' })),
+    ...plegados
+      .filter((n) => n.casa === temaId)
+      .map((n) => ({ id: n.id, ideas: n.notas.map((id) => porId.get(id)!).sort(ordenPorFecha), r0: 0, rama: null, nombre: galaxia.sintesis?.find((z) => z.id === n.id)?.titulo ?? '' }))
+  ]
+  // Con varios, lo bastante lejos para que sus nombres no se pisen (18/12, él: «lo importante es que sea legible»):
+  // dos vecinos quedan a 0,75 radianes, así que su cuerda tiene que dar para el nombre más largo.
+  const porNombres = cumulos.length > 1 ? (Math.max(...cumulos.map((x) => x.nombre.length)) * LETRA_PLANO + 24) / (2 * Math.sin(0.375)) : 0
+  e = { centro: suyas.filter((i) => !aparte.has(i.id)), cumulos, porNombres }
+  porTema.set(temaId, e)
+  return e
+}
+
+function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, reloj: Reloj, aire: number, plegados: NexoPlegado[] = nexosPlegados(galaxia)): Dispuestas {
+  const { centro: enCentro, cumulos, porNombres } = estructura(galaxia, temaId, plegados)
+  const fase = reloj.fases[temaId] ?? reloj.t
+  const abre = (1 + APERTURA * (reloj.abiertos[temaId] ?? 0)) * aire
+  const centro = enAnillos(enCentro, base, 42, 20, fase, abre)
   const alcance = Math.max(30, centro.alcance)
   const ideas = [...centro.ideas]
   const ramas: Dispuestas['ramas'] = []
   const nexos: Dispuestas['nexos'] = []
-  const porId = new Map(galaxia.ideas.map((i) => [i.id, i]))
-  // Los cúmulos aparte de la categoría: sus ramas y, después, sus nexos, en el sitio de una rama más.
-  const cumulos = [
-    ...enRama.map((r) => ({ id: r.id, ideas: r.ideas, r0: 32, rama: r })),
-    ...plegados.filter((n) => n.casa === temaId).map((n) => ({ id: n.id, ideas: n.notas.map((id) => porId.get(id)!).sort(ordenPorFecha), r0: 0, rama: null }))
-  ]
   // Hacia fuera de la red, desde su tema: las ramas salen a los lados; por fuera del todo, las uniones.
   const fuera = Math.atan2(quieto.y, quieto.x)
-  // Con varios, lo bastante lejos para que sus nombres no se pisen (18/12, él: «lo importante es que sea legible»):
-  // dos vecinos quedan a 0,75 radianes, así que su cuerda tiene que dar para el nombre más largo.
-  const tema = galaxia.temas.find((t) => t.id === temaId)
-  const nombre = (x: (typeof cumulos)[number]): string =>
-    x.rama ? (tema?.subtemas.find((st) => st.id === x.rama!.sub)?.nombre ?? galaxia.titulos?.[x.rama.nucleo] ?? '') : (galaxia.sintesis?.find((z) => z.id === x.id)?.titulo ?? '')
-  const porNombres = cumulos.length > 1 ? (Math.max(...cumulos.map((x) => nombre(x).length)) * LETRA_PLANO + 24) / (2 * Math.sin(0.375)) : 0
+  const nombre = (x: (typeof cumulos)[number]): string => x.nombre
   cumulos.forEach((x, k) => {
     // Un nexo solo ocupa su hexágono: sus nodos no se pintan en el lienzo (16/12: «solo saldrán dentro de su menú»).
     const suAlcance = x.rama ? Math.max(22, (anillos(x.ideas.length, x.r0, 20).at(-1)?.r ?? 0) * abre + 8) : HUECO_NEXO * aire

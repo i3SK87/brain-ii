@@ -53,7 +53,20 @@ function escribir(ruta: string, contenido: string | Uint8Array): void {
   const tmp = `${ruta}.${randomBytes(3).toString('hex')}.tmp`
   if (typeof contenido === 'string') writeFileSync(tmp, contenido, 'utf8')
   else writeFileSync(tmp, contenido)
-  renameSync(tmp, ruta)
+  // En Windows, el antivirus o el indexador pueden tener el archivo un instante: se reintenta (18/12).
+  for (let i = 0; ; i++) {
+    try {
+      renameSync(tmp, ruta)
+      return
+    } catch (e) {
+      const codigo = (e as NodeJS.ErrnoException).code
+      if (i >= 4 || (codigo !== 'EPERM' && codigo !== 'EBUSY' && codigo !== 'EACCES')) {
+        rmSync(tmp, { force: true })
+        throw e
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30 * (i + 1))
+    }
+  }
 }
 
 export function aArchivo(idea: Idea): string {

@@ -35,7 +35,7 @@ import { interpretarEnlaces, promptEnlaces, relacionarUniones, unirUniones } fro
 import { buscarHilos, expandir, expandirSiDa, interpretarRamas, interpretarAbsorber, mirarAbsorber, promptAbsorber, interpretarApps, interpretarExpandir, interpretarHilos, interpretarRevision, interpretarTitulos, interpretarUnir, mirarApps, promptApps, promptExpandir, promptHilos, promptTitulos, promptUnir, titular, unir } from '../src/main/red'
 import { AlmacenAjustes } from '../src/main/ajustes'
 import { argumentosClaude, argumentosPara, leerUso, modeloPara, ponerEsfuerzos, ponerModelos } from '../src/main/modelos'
-import { errorLegible, leerSalida } from '../src/main/clasificar'
+import { errorLegible, leerSalida, limitePara } from '../src/main/clasificar'
 import { escritorioDeArranque } from '../src/main/escritorio'
 import { terminalesLinux } from '../src/main/desarrollar'
 import { PRIMER_ENCARGO, abrirClaude, archivosDelProyecto, argumentosTerminal, carpetaPropuesta, nombreDeCarpeta, prepararProyecto } from '../src/main/desarrollar'
@@ -95,6 +95,10 @@ async function main(): Promise<void> {
     igual(nexo.ajenas, ['visual: 2026-12-18T07:28:46.294Z'])
     igual(sintesisDeArchivo('n', sintesisAArchivo({ ...nexo, plegada: true }))!.ajenas, ['visual: 2026-12-18T07:28:46.294Z'], 'el nexo también')
     igual(deArchivo('x', aArchivo({ id: 'x', texto: 't', fecha: '2026-12-13T10:00:00.000Z', temas: [], subtemas: {}, hecha: true }), '').ajenas, undefined, 'sin ajenas, nada')
+  })
+  await prueba('claude: más tiempo con más esfuerzo', () => {
+    igual([limitePara(['-p']), limitePara(['--effort', 'high']), limitePara(['--effort', 'xhigh']), limitePara(['--effort', 'max'])], [180_000, 180_000, 360_000, 540_000])
+    igual(errorLegible("error: unknown option '--effort'"), 'Tu Claude Code es antiguo para BRAIN II: actualízalo con «claude update» en la terminal.')
   })
   await prueba('versiones: una más vieja no abre los datos', () => {
     cierto(esMasVieja('0.62.0', '0.63.0') && esMasVieja('0.9.9', '0.10.0') && esMasVieja('0.63.0', '1.0.0'), 'más viejas')

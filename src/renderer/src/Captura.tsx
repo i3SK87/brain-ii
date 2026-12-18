@@ -39,6 +39,7 @@ export function Captura(): React.JSX.Element {
   /** Recién guardada con Mayús+Enter: el pie lo dice un momento. */
   const [guardada, setGuardada] = useState(false)
   const quitarGuardada = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const guardando = useRef(false)
   /** Esc con texto escrito pide un segundo Esc para descartarlo (15/12, él). */
   const [descartar, setDescartar] = useState(false)
   const quitarDescartar = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -146,7 +147,9 @@ export function Captura(): React.JSX.Element {
   const aviso = recordatorio === null ? buscarAviso(texto) : null
 
   const guardar = async (seguir = false): Promise<void> => {
-    if (!texto.trim()) return
+    // Un Ctrl+Enter doble (o Mayús+Enter con la tecla pulsada) guardaba la nota dos veces (18/12).
+    if (!texto.trim() || guardando.current) return
+    guardando.current = true
     try {
       await window.brain.ideas.guardar(texto, elegido ?? 'ninguno')
       setTexto('')
@@ -164,6 +167,8 @@ export function Captura(): React.JSX.Element {
       await window.brain.captura.cerrar()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      guardando.current = false
     }
   }
 

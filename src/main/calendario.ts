@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { cambiosPendientes, eventosDeseados, type EventoDeCalendario, type EventoSubido } from '@shared/calendario'
 import type { EstadoCalendario } from '@shared/tipos'
 import type { Almacen } from './almacen'
+import { AVISO_CIFRADO, cifradoDebil } from './cifrado'
 
 /**
  * Los recordatorios, copiados a un calendario «BRAIN II» de Google
@@ -91,6 +92,7 @@ function leerGuardado(): Guardado | null {
 }
 
 function escribirGuardado(guardado: Guardado): void {
+  if (cifradoDebil()) console.warn('[calendario]', AVISO_CIFRADO)
   writeFileSync(rutaToken(), safeStorage.encryptString(JSON.stringify(guardado)))
 }
 

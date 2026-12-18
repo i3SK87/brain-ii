@@ -53,7 +53,8 @@ export function crearCaptura(cargar: (v: BrowserWindow, pagina: 'captura') => vo
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      // Aislada (18/12, auditoría): el preload solo usa ipcRenderer y contextBridge.
+      sandbox: true,
       spellcheck: true
     }
   })

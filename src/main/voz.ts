@@ -119,7 +119,8 @@ export function crearVoz(cargar: (v: BrowserWindow, pagina: 'grabacion') => void
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      // Aislada (18/12, auditoría): el preload solo usa ipcRenderer y contextBridge.
+      sandbox: true,
       // Escondida o sin foco, tiene que seguir grabando y contando.
       backgroundThrottling: false
     }

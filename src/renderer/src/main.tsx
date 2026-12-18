@@ -1,11 +1,14 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { SiFalla } from './piezas/SiFalla'
 import './fuentes'
 import './estilos.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <SiFalla>
+      <App />
+    </SiFalla>
   </StrictMode>
 )

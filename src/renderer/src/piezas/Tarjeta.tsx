@@ -126,9 +126,12 @@ interface Props {
  */
 function Adjuntos({ id, archivos, alError }: { id: string; archivos: string[]; alError: (e: string) => void }): React.JSX.Element {
   const [imagenes, setImagenes] = useState<Record<string, string>>({})
+  // Por sus nombres, no por la lista: llega una nueva con cada cambio de la red y las fotos se volvían a
+  // leer y mandar enteras cada vez (18/12). Las ya traídas no se piden otra vez.
+  const claveArchivos = archivos.join('|')
   useEffect(() => {
     let vivo = true
-    for (const a of archivos.filter((x) => tipoImagen(x)))
+    for (const a of claveArchivos.split('|').filter((x) => tipoImagen(x)))
       window.brain.ideas.imagen(id, a).then(
         (url) => vivo && setImagenes((antes) => ({ ...antes, [a]: url })),
         () => undefined
@@ -136,7 +139,7 @@ function Adjuntos({ id, archivos, alError }: { id: string; archivos: string[]; a
     return () => {
       vivo = false
     }
-  }, [id, archivos])
+  }, [id, claveArchivos])
   const abrir = (a: string): void => {
     window.brain.ideas.abrirAdjunto(id, a).catch((e: unknown) => alError(e instanceof Error ? e.message : String(e)))
   }
@@ -198,22 +201,25 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
     alEncenderRama?.(ramaVista)
     return () => alEncenderRama?.(null)
   }, [ramaVista])
-  // Leyendo, ← y → pasan de nodo (antes que los atajos de la red).
+  // Leyendo, ← y → pasan de nodo (antes que los atajos de la red). Con lo último por una referencia: así
+  // la escucha se pone una vez y no en cada repintado (18/12).
+  const mover = useRef(moverLector)
+  mover.current = moverLector
   useEffect(() => {
     if (enLector < 0) return
     const tecla = (e: KeyboardEvent): void => {
       const el = e.target as HTMLElement | null
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
       if (e.ctrlKey || e.altKey || e.metaKey) return
-      if (e.key === 'ArrowLeft') moverLector(-1)
-      else if (e.key === 'ArrowRight') moverLector(1)
+      if (e.key === 'ArrowLeft') mover.current(-1)
+      else if (e.key === 'ArrowRight') mover.current(1)
       else return
       e.preventDefault()
       e.stopPropagation()
     }
     window.addEventListener('keydown', tecla, true)
     return () => window.removeEventListener('keydown', tecla, true)
-  })
+  }, [enLector < 0])
   /** Aceptando una propuesta: no se puede pulsar otra a la vez. */
   const [aceptando, setAceptando] = useState(false)
   const [editando, setEditando] = useState(false)

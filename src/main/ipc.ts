@@ -670,12 +670,14 @@ export function registrarIpc(
         })
         avisos.push(...(await crecer(pendientes.map((p) => p.id))))
         poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join('\n') } : { fase: 'quieto' })
-        if (otraVez) {
-          otraVez = false
-          empezar()
-        }
       })
       .catch((e: unknown) => poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))
+      // Lo guardado mientras tanto, también si esta vuelta ha fallado (18/12: se quedaba sin clasificar).
+      .finally(() => {
+        if (!otraVez) return
+        otraVez = false
+        empezar()
+      })
     return true
   }
 

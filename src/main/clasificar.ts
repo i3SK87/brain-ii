@@ -16,6 +16,16 @@ import type { Asignacion, Cambio, Clasificacion, Idea, Tema } from '@shared/tipo
 import { REGLA_CITA } from '@shared/recordatorios'
 
 const LIMITE_MS = 180_000
+
+/**
+ * Lo que se le espera según el esfuerzo pedido (18/12, auditoría): con «max» o «xhigh», un nexo grande
+ * podía pasar de 3 minutos; se mataba después de gastar la cuota, y al volver a pulsar se gastaba otra vez.
+ */
+export function limitePara(args: string[]): number {
+  const i = args.indexOf('--effort')
+  const esfuerzo = i >= 0 ? args[i + 1] : undefined
+  return esfuerzo === 'max' ? 3 * LIMITE_MS : esfuerzo === 'xhigh' ? 2 * LIMITE_MS : LIMITE_MS
+}
 /** El modelo que clasifica. Haiku para empezar; si se queda corto, «sonnet» u «opus». */
 export const MODELO = 'haiku'
 
@@ -213,7 +223,7 @@ export const lanzarClaude: Lanzador = (exe, args, entrada, cwd) =>
     const reloj = setTimeout(() => {
       hijo.kill()
       reject(new Error('Claude Code ha tardado demasiado. Prueba otra vez.'))
-    }, LIMITE_MS)
+    }, limitePara(args))
     hijo.stdout.setEncoding('utf8').on('data', (d: string) => (out += d))
     hijo.stderr.setEncoding('utf8').on('data', (d: string) => (err += d))
     hijo.on('error', (e) => {

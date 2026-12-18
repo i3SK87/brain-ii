@@ -29,6 +29,7 @@ import { DICE_HORA, leerRecordatorio } from '@shared/recordatorios'
 import { acortar, describirImagen, resumirVoz } from './resumir'
 import { tipoImagen } from '@shared/adjuntos'
 import { audioAWav, prepararModelo, transcribir } from './voz'
+import { AVISO_CIFRADO, cifradoDebil } from './cifrado'
 
 /** Lo que espera Telegram con la pregunta abierta antes de contestar que no hay nada. */
 const ESPERA_S = 50
@@ -473,7 +474,7 @@ export async function conectarTelegram(token: string): Promise<EstadoTelegram> {
     escribirGuardado()
     cola = { offset: 0, mensajes: cola.mensajes }
     escribirCola()
-    poner({ fase: 'esperando', bot: yo.username, mensaje: null })
+    poner({ fase: 'esperando', bot: yo.username, mensaje: cifradoDebil() ? AVISO_CIFRADO : null })
     void bucle(++generacion)
   } catch (e) {
     poner({

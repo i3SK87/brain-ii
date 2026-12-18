@@ -135,6 +135,7 @@ export function Grabacion(): React.JSX.Element | null {
   const grabacion = useRef<EnCurso | null>(null)
   /** Si se pide parar mientras aún se está abriendo el micrófono. */
   const pararAlEmpezar = useRef(false)
+  const abriendo = useRef(false)
   /** Si lo que se para es para tirarlo (18/12): no se manda nada. */
   const tirar = useRef(false)
   const descartar = (): void => {
@@ -174,11 +175,13 @@ export function Grabacion(): React.JSX.Element | null {
 
     pararYa.current = parar
     const empezar = async (): Promise<void> => {
-      if (grabacion.current) return
+      // Mientras se abre el micro (el permiso tarda), otro «grabar» no abre otro: se quedaba encendido sin dueño (18/12).
+      if (grabacion.current || abriendo.current) return
+      abriendo.current = true
       pararAlEmpezar.current = false
       tirar.current = false
       try {
-        const pista = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+        const pista = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).finally(() => (abriendo.current = false))
         const grabadora = new MediaRecorder(pista, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 64000 })
         const trozos: Blob[] = []
         const acabado = new Promise<void>((ok) => grabadora.addEventListener('stop', () => ok(), { once: true }))
