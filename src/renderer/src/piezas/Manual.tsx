@@ -274,7 +274,7 @@ const COMO: Array<{ titulo: string; cosas: string[] }> = [
       '«Nuevo nodo», abajo a la izquierda, abre el cuadro para apuntar; su atajo funciona desde cualquier programa.',
       'Los nodos de voz tienen su atajo en Ajustes y paran solos tras 3 segundos de silencio.',
       'Empieza con «#Tema#» o «#Tema/Subtema#» para elegir tú su categoría.',
-      'Una cita con su día («dentista el 30 a las 7») va sola a Recordatorios y te avisa una hora antes; en su tarjeta eliges otra cosa.',
+      'Una cita con su día («dentista el 30 a las 7») va sola a Recordatorios y te avisa una hora antes (a las 9:00 si no dice la hora).',
       'Con Google Calendar, en Ajustes, también te avisa el móvil.'
     ]
   },

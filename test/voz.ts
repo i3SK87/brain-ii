@@ -6,7 +6,6 @@ import { aWav, haySonido, limpiarTranscripcion, recortarNota } from '../src/shar
 import { acortar, entradaImagen, juntar, promptJuntar, interpretarNota, promptAcortar, promptResumen, resumir } from '../src/main/resumir'
 import { mensajeNexo, partirMensaje } from '../src/shared/telegram'
 import { esNombreAdjunto, esPeligroso, nombreAdjunto, tipoImagen } from '../src/shared/adjuntos'
-import { antesElegido } from '../src/shared/recordatorios'
 import { carpeta, cierto, igual, lanza, prueba } from './ayudas'
 
 export async function pruebasVoz(): Promise<void> {
@@ -89,14 +88,6 @@ export async function pruebasVoz(): Promise<void> {
       'Nexo nuevo: Huerto en la terraza\nJunta 10 nodos\n\nUn huerto pequeño en la terraza; lo que sobre, en conservas.\n\nSiguiente paso: Mirar qué se planta en marzo.'
     )
     igual(mensajeNexo({ titulo: 'Ciclo del café', texto: '', nodos: 2, deNexos: true, app: true }), 'Nexo de nexos: Ciclo del café\nJunta 2 nexos · se puede desarrollar')
-  })
-  await prueba('el aviso elegido de un recordatorio se lee de sus avisos', () => {
-    const evento = '2026-12-18T09:00:00.000Z'
-    igual(antesElegido({ evento }), 'ninguno')
-    igual(antesElegido({ evento, aviso: '2026-12-17T09:00:00.000Z' }), 'dia')
-    igual(antesElegido({ evento, aviso: '2026-12-18T08:00:00.000Z' }), 'hora')
-    igual(antesElegido({ evento, aviso: '2026-12-17T09:00:00.000Z', avisoLuego: '2026-12-18T08:00:00.000Z' }), 'ambos')
-    igual(antesElegido({ evento, aviso: '2026-12-18T07:00:00.000Z' }), 'ninguno', 'a otra hora:')
   })
   await prueba('adjuntos: nombres seguros, imágenes y ejecutables', () => {
     igual(nombreAdjunto('C:\\fotos\\Café en Málaga?.JPG'), 'Cafe en Malaga-.jpg')

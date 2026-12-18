@@ -11,8 +11,7 @@ import type { Novedad } from '@shared/novedades'
 import { alLeerUso, esEsfuerzo, esModelo, ponerEsfuerzos, ponerModelos } from './modelos'
 import { descargarActualizacion, estadoActualizacion, instalarActualizacion } from './actualizaciones'
 import { atajoNota, esconderCaptura, mostrarCaptura } from './captura'
-import { alternarVoz, atajoVoz, cerrarAviso, descartarVoz, elegirAvisoVoz, estadoVoz, falloVoz, recibirAudio } from './voz'
-import { esAntes, type Antes } from '@shared/recordatorios'
+import { alternarVoz, atajoVoz, cerrarAviso, descartarVoz, estadoVoz, falloVoz, recibirAudio } from './voz'
 import { cancelarConexion, conectarCalendario, desconectarCalendario, estadoCalendario, sincronizarCalendario } from './calendario'
 import { conectarTelegram, desconectarTelegram, estadoTelegram, mandarTelegram } from './telegram'
 import { mensajeNexo } from '@shared/telegram'
@@ -690,8 +689,8 @@ export function registrarIpc(
 
   manejar('galaxia:obtener', () => almacen.galaxia())
 
-  manejar('ideas:guardar', (texto: string, antes?: Antes) => {
-    const idea = almacen.guardar(String(texto), new Date(), esAntes(antes) ? antes : 'ninguno')
+  manejar('ideas:guardar', (texto: string) => {
+    const idea = almacen.guardar(String(texto), new Date())
     cambio()
     trasGuardar()
     return idea
@@ -740,13 +739,6 @@ export function registrarIpc(
   })
   manejar('ideas:quitarAviso', (id: string) => {
     const idea = almacen.quitarAviso(String(id))
-    cambio()
-    return idea
-  })
-  /** Cambia cuándo avisa un recordatorio: las mismas opciones que al apuntarlo. */
-  manejar('ideas:elegirAviso', (id: string, antes: Antes) => {
-    if (!esAntes(antes)) throw new Error('Esa opción de aviso no existe.')
-    const idea = almacen.elegirAviso(String(id), antes)
     cambio()
     return idea
   })
@@ -1183,7 +1175,6 @@ export function registrarIpc(
   manejar('voz:fallo', (mensaje: string) => falloVoz(String(mensaje)))
   manejar('voz:cerrar', () => cerrarAviso())
   manejar('voz:descartar', () => descartarVoz())
-  manejar('voz:avisar', (antes: Antes) => elegirAvisoVoz(esAntes(antes) ? antes : 'ninguno'))
 
   manejar('actualizacion:estado', () => estadoActualizacion())
   manejar('actualizacion:descargar', () => descargarActualizacion())

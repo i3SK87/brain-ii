@@ -5,8 +5,8 @@ import type { Idea } from './tipos'
  *
  * Es para que el móvil avise aunque el PC esté apagado: los avisos los dispara
  * Google, así que basta con que los eventos estén allí con sus recordatorios.
- * Cada evento empieza a la hora del recordatorio y lleva los mismos avisos que
- * se eligieron en BRAIN II (1 día antes, 1 hora antes, los dos o ninguno).
+ * Cada evento empieza a la hora del recordatorio y lleva el mismo aviso que
+ * BRAIN II (una hora antes, o a las 9:00 si no dice la hora).
  *
  * Aquí está lo que no habla con nadie; la red está en `src/main/calendario.ts`.
  * Calcado de BONK y GG.

@@ -15,8 +15,6 @@ export type EstadoVoz =
   | { fase: 'transcribiendo' }
   | { fase: 'resumiendo' }
   | { fase: 'hecha'; nota: string }
-  /** Un recordatorio guardado: pregunta cuándo avisar (`evento` es cuándo es, ISO). */
-  | { fase: 'avisar'; id: string; nota: string; evento: string }
   | { fase: 'error'; mensaje: string }
 
 /** Junta los trozos grabados en un WAV (PCM de 16 bits, mono). */

@@ -205,11 +205,6 @@ if (!app.requestSingleInstanceLock()) {
         trasGuardar()
         return idea
       },
-      elegirAviso: (id, antes) => {
-        const idea = almacen.elegirAviso(id, antes)
-        for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('galaxia:cambio')
-        return idea
-      },
       rescatar: (audio) => {
         const ahora = new Date()
         const hora = ahora.toLocaleString('es-ES', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -224,7 +219,7 @@ if (!app.requestSingleInstanceLock()) {
       raiz: datos,
       carpetaClaude,
       guardar: (texto, fecha, recordatorio) => {
-        const idea = recordatorio ? almacen.guardarVoz(texto, fecha, recordatorio, 'telegram') : almacen.guardar(texto, fecha, undefined, 'telegram')
+        const idea = recordatorio ? almacen.guardarVoz(texto, fecha, recordatorio, 'telegram') : almacen.guardar(texto, fecha, 'telegram')
         for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('galaxia:cambio')
         trasGuardar()
         return idea

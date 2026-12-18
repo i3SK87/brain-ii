@@ -19,8 +19,8 @@ import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync,
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MUESTREO, aWav, limpiarTranscripcion, recortarNota, type EstadoVoz } from '@shared/voz'
-import { buscarAviso, textoAviso } from '@shared/avisos'
-import { DICE_HORA, leerRecordatorio, opcionesAviso, type Antes } from '@shared/recordatorios'
+import { buscarAviso, diceHora, textoAviso } from '@shared/avisos'
+import { DICE_HORA, avisoDeCita, leerRecordatorio } from '@shared/recordatorios'
 import type { Idea } from '@shared/tipos'
 import { AtajoGlobal } from './atajo'
 import { resumirVoz } from './resumir'
@@ -44,7 +44,6 @@ const ALTO_LARGO = 112
 /** Lo que se queda «Nota guardada» a la vista antes de irse, y un error. */
 const DURA_HECHA = 4000
 const DURA_ERROR = 9000
-const ALTO_AVISAR = 124
 
 let ventana: BrowserWindow | null = null
 let estado: EstadoVoz = { fase: 'quieta' }
@@ -58,9 +57,7 @@ let opciones: {
   raiz: string
   carpetaClaude: string
   /** Guarda la nota de voz (el resumen, o lo dicho); si es un recordatorio, cuándo es. */
-  guardar: (texto: string, recordatorio?: { evento: Date | null }) => Idea
-  /** Cambia cuándo avisa un recordatorio. */
-  elegirAviso: (id: string, antes: Antes) => Idea
+  guardar: (texto: string, recordatorio?: { evento: Date | null; conHora?: boolean }) => Idea
   /** Lo grabado que no se ha podido pasar a texto: una nota con el audio adjunto. */
   rescatar: (audio: Uint8Array) => Idea
   usarClaude: () => boolean
@@ -83,11 +80,10 @@ function poner(e: EstadoVoz): void {
   ocultar = null
   enviar('voz:estado', e)
   if (ventana && !ventana.isDestroyed() && centro) {
-    const alto = e.fase === 'avisar' ? ALTO_AVISAR : e.fase === 'hecha' || e.fase === 'error' ? ALTO_LARGO : ALTO
+    const alto = e.fase === 'hecha' || e.fase === 'error' ? ALTO_LARGO : ALTO
     ventana.setBounds({ x: Math.round(centro.x - ANCHO / 2), y: Math.round(centro.y - alto / 2), width: ANCHO, height: alto })
   }
   if (e.fase === 'quieta') ventana?.hide()
-  // La pregunta de un recordatorio no se va sola: espera a que se conteste (o a la ×).
   else if (e.fase === 'hecha' || e.fase === 'error') {
     ocultar = setTimeout(() => poner({ fase: 'quieta' }), e.fase === 'hecha' ? DURA_HECHA : DURA_ERROR)
   }
@@ -177,19 +173,7 @@ export function falloVoz(mensaje: string): void {
 }
 
 export function cerrarAviso(): void {
-  if (estado.fase === 'hecha' || estado.fase === 'error' || estado.fase === 'avisar') poner({ fase: 'quieta' })
-}
-
-/** Desde la ventanita: cuándo avisa el recordatorio recién grabado. */
-export function elegirAvisoVoz(antes: Antes): void {
-  if (!opciones || estado.fase !== 'avisar') return
-  try {
-    const idea = opciones.elegirAviso(estado.id, antes)
-    const avisos = [idea.aviso, idea.avisoLuego].filter((a): a is string => !!a).map((a) => textoAviso(a))
-    poner({ fase: 'hecha', nota: avisos.length > 0 ? `Te avisaré ${avisos.join(' y ')}.` : 'Guardado en Recordatorios, sin aviso.' })
-  } catch (e) {
-    poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) })
-  }
+  if (estado.fase === 'hecha' || estado.fase === 'error') poner({ fase: 'quieta' })
 }
 
 /** El modelo en disco: si no está, lo baja (una sola descarga aunque se pida varias veces). */
@@ -330,7 +314,7 @@ export async function recibirAudio(audio: Uint8Array, wav: Uint8Array, _duracion
       return poner({ fase: 'hecha', nota: 'No se ha podido pasar a texto: el audio queda guardado en una nota.' })
     }
     if (!texto) throw new Error('No se ha oído nada.')
-    // «Recordatorio, …»: se guarda lo de detrás y se pregunta cuándo avisar. Sin decirlo (17/12): si es una
+    // «Recordatorio, …»: se guarda lo de detrás y avisa solo, una hora antes (a las 9:00 si no dice la hora). Sin decirlo (17/12): si es una
     // cita («tengo dentista el 30 a las 7»), también; lo dice Claude al resumir o, sin Claude, que diga la hora.
     const recordatorio = leerRecordatorio(texto)
     const dicho = recordatorio ?? texto
@@ -346,15 +330,17 @@ export async function recibirAudio(audio: Uint8Array, wav: Uint8Array, _duracion
       cita = r.cita
     }
     // La fecha, mejor de lo dicho tal cual que del resumen.
-    const cuando = recordatorio !== null || cita ? (buscarAviso(dicho) ?? buscarAviso(nota)) : null
+    const deDicho = recordatorio !== null || cita ? buscarAviso(dicho) : null
+    const cuando = recordatorio !== null || cita ? (deDicho ?? buscarAviso(nota)) : null
     if (recordatorio === null && !cuando) {
       guardar(nota)
       return poner({ fase: 'hecha', nota })
     }
     const evento = cuando
-    const idea = guardar(nota, { evento })
-    if (evento && opcionesAviso(evento).length > 0) poner({ fase: 'avisar', id: idea.id, nota, evento: evento.toISOString() })
-    else poner({ fase: 'hecha', nota: evento ? `En Recordatorios: es en menos de una hora, sin aviso. ${nota}` : `En Recordatorios: ${nota}` })
+    const conHora = diceHora(deDicho ? dicho : nota)
+    guardar(nota, { evento, conHora })
+    const aviso = evento ? avisoDeCita(evento, conHora) : null
+    poner({ fase: 'hecha', nota: aviso ? `Te avisaré ${textoAviso(aviso)}. ${nota}` : evento ? `En Recordatorios, sin aviso: ya no da tiempo. ${nota}` : `En Recordatorios: ${nota}` })
   } catch (e) {
     poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) })
   }

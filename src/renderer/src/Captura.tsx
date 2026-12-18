@@ -5,8 +5,8 @@ import { SEGUIR_POR_DEFECTO, aTexto, esAtajo } from '@shared/atajos'
 import { normalizar } from '@shared/galaxia'
 import { Contador } from './piezas/Contador'
 import { Campana } from './piezas/Iconos'
-import { buscarAviso, textoAvisoCorto } from '@shared/avisos'
-import { ANTES_POR_DEFECTO, leerRecordatorio, opcionesAviso, type Antes } from '@shared/recordatorios'
+import { buscarAviso, diceHora, textoAvisoCorto } from '@shared/avisos'
+import { avisoDeCita, leerRecordatorio } from '@shared/recordatorios'
 
 /** Las sugerencias que caben a la vez bajo la etiqueta. */
 const VISIBLES = 3
@@ -29,7 +29,6 @@ const comparable = (s: string): string => normalizar(s).replace(/\s*\/\s*/g, '/'
 export function Captura(): React.JSX.Element {
   const [texto, setTexto] = useState('')
   /** Si es un recordatorio: cuándo avisa (sin elegir, no avisa). */
-  const [antes, setAntes] = useState<Antes | null>(ANTES_POR_DEFECTO)
   const [cursor, setCursor] = useState(0)
   const [temas, setTemas] = useState<Tema[]>([])
   const [activa, setActiva] = useState(0)
@@ -139,11 +138,10 @@ export function Captura(): React.JSX.Element {
 
   const etiqueta = leerEtiqueta(texto)
   const largo = etiqueta ? etiqueta.resto.trim().length : texto.length
-  // «Recordatorio …»: va a Recordatorios y se elige cuándo avisa.
+  // «Recordatorio …»: va a Recordatorios y avisa solo, una hora antes (a las 9:00 si no dice la hora).
   const recordatorio = leerRecordatorio(texto)
   const evento = recordatorio !== null ? buscarAviso(recordatorio) : null
-  const opciones = evento ? opcionesAviso(evento) : []
-  const elegido = opciones.some((o) => o.clave === antes) ? antes : null
+  const avisoRecordatorio = evento && recordatorio !== null ? avisoDeCita(evento, diceHora(recordatorio)) : null
   const aviso = recordatorio === null ? buscarAviso(texto) : null
 
   const guardar = async (seguir = false): Promise<void> => {
@@ -151,9 +149,8 @@ export function Captura(): React.JSX.Element {
     if (!texto.trim() || guardando.current) return
     guardando.current = true
     try {
-      await window.brain.ideas.guardar(texto, elegido ?? 'ninguno')
+      await window.brain.ideas.guardar(texto)
       setTexto('')
-      setAntes(ANTES_POR_DEFECTO)
       setCursor(0)
       setError(null)
       setSinLista(false)
@@ -282,28 +279,10 @@ export function Captura(): React.JSX.Element {
           <span className="que">
             {!evento
               ? 'Recordatorio, sin fecha: irá a Recordatorios sin aviso'
-              : opciones.length === 0
-                ? `Recordatorio · ${textoAvisoCorto(evento)}: es en menos de una hora, sin aviso`
-                : `Recordatorio · ${textoAvisoCorto(evento)}${elegido ? '' : ' · ¿avisar?'}`}
+              : !avisoRecordatorio
+                ? `Recordatorio · ${textoAvisoCorto(evento)}: ya no da tiempo a avisar`
+                : `Recordatorio · ${textoAvisoCorto(evento)} · aviso ${textoAvisoCorto(avisoRecordatorio)}`}
           </span>
-          {opciones.length > 0 && (
-            <span className="opciones">
-              {opciones.map((o) => (
-                <button
-                  key={o.clave}
-                  type="button"
-                  aria-pressed={o.clave === elegido}
-                  className={o.clave === elegido ? 'opcion elegida' : 'opcion'}
-                  // Sin quitar el foco al cuadro de texto.
-                  onMouseDown={(e) => e.preventDefault()}
-                  // Pulsar la elegida la quita: así, sin aviso. Sin tocar nada, una hora antes.
-                  onClick={() => setAntes(o.clave === elegido ? null : o.clave)}
-                >
-                  {o.texto}
-                </button>
-              ))}
-            </span>
-          )}
         </div>
       )}
       {/* El día que dice, en su línea, encima de los botones (18/12): en el pie no cabía entero. */}

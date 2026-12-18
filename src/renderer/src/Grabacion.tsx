@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { MUESTREO, aWav, haySonido, vigilarSilencio, type EstadoVoz } from '@shared/voz'
 import { aTexto } from '@shared/atajos'
-import { textoAviso } from '@shared/avisos'
-import { ANTES_POR_DEFECTO, opcionesAviso } from '@shared/recordatorios'
-import { Campana } from './piezas/Iconos'
 
 interface EnCurso {
   pista: MediaStream
@@ -270,27 +267,6 @@ export function Grabacion(): React.JSX.Element | null {
             {estado.nota}
           </span>
         </>
-      )}
-      {estado.fase === 'avisar' && (
-        <div className="avisar">
-          <span className="arriba">
-            <Campana />
-            <span className="que" title={estado.nota}>
-              {estado.nota}
-            </span>
-          </span>
-          <span className="cuando">Es {textoAviso(estado.evento)}. ¿Cuándo te aviso?</span>
-          <span className="opciones">
-            {opcionesAviso(estado.evento).map((o) => (
-              <button key={o.clave} type="button" className={o.clave === ANTES_POR_DEFECTO ? 'opcion elegida' : 'opcion'} onClick={() => void window.brain.voz.avisar(o.clave)}>
-                {o.texto}
-              </button>
-            ))}
-            <button type="button" className="cerrar-aviso" aria-label="Sin aviso" title="Sin aviso" onClick={() => void window.brain.voz.avisar('ninguno')}>
-              ×
-            </button>
-          </span>
-        </div>
       )}
       {estado.fase === 'error' && (
         <>

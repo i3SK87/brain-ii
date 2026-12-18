@@ -138,7 +138,7 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
         aria-expanded={visible}
         aria-controls="resultados"
         aria-activedescendant={visible && resultados.length ? `resultado-${activo}` : undefined}
-        placeholder="Busca nodos y categorías"
+        placeholder="Buscar"
         value={consulta}
         spellCheck={false}
         onChange={(e) => {

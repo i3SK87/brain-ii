@@ -30,7 +30,6 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
   - Dos grupos de nodos de una categoría con la misma subcategoría se funden en una sola rama, aunque ningún hilo los una: no salen subcategorías repetidas.
   - Al editar un nodo, empezar por «#» saca las categorías, como al apuntar: con «#Tema#» o «#Tema/Subtema#» se va a esa categoría al guardar (y la que se queda sin nodos desaparece).
   - En la tarjeta de una idea, **← →** pasan por las demás de su mismo grupo: su nexo, su subcategoría o los sueltos de su categoría. Las ideas que propone Claude salen en una tarjeta aparte, a su izquierda, con «Otras ideas» arriba y «Descartarlas» y «Aceptar todas» abajo, siempre a la vista. Los nodos con los que está unido salen también en su propia tarjeta a la izquierda, **Unido a**, con el porqué de cada hilo: al pasar el ratón por uno, su hilo se enciende en el lienzo, y al pulsarlo la cámara va a él (o a su nexo, si está dentro de uno) (si el otro está dentro de un nexo plegado, lo dice y se enciende la línea a su hexágono). Borrar, Editar y Hecho se quedan siempre a la vista abajo. Al borrarla, sale disparada como una estrella fugaz.
-  - En la tarjeta de un recordatorio con la cita por venir se cambia cuándo avisa: 1 día antes, 1 hora antes o los dos; pulsar la elegida lo deja sin aviso.
   - Si un nodo nuevo dice casi lo mismo que otro, Claude los junta solo, sin avisar: se queda el que ya estaba, con un texto que recoge lo de los dos y los adjuntos de ambos; el nuevo va a la papelera. Las notas de voz solo se marcan («Parecida a otra en…», con **Ver** y **×**).
 - Con el ratón encima de un nodo, un hexágono, una categoría o una subcategoría, se para su grupo entero (sin estirar líneas ni volver a ningún sitio); las demás categorías siguen girando. Al quitar el ratón, sigue girando desde ahí.
 - Al arrancar mira si hay versión nueva; como suele arrancar escondida en la bandeja, avisa con una notificación de Windows.
@@ -41,7 +40,7 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
 - Abajo, una línea discreta dice lo que está haciendo Claude en cada momento (clasificar, unir, reescribir un nexo…) y, al acabar, avisa de lo nuevo: dónde ha ido un nodo nuevo y qué dice.
 - «Ocultar las hechas» (en Ajustes) quita del mapa las notas hechas, salvo las que están dentro de un nexo.
 - **Sonidos** suaves y graves (la paleta «Niebla», sintetizados en el momento): al entrar y salir con el zoom en una categoría, subcategoría o nexo, al abrir y cerrar paneles, al apuntar un nodo, marcarlo hecho, borrarlo o concluir un nexo, y un clic en los botones principales (guardar, desarrollar, empezar…), no en los demás. Si coinciden, suena uno solo. Se quitan en Ajustes › Sonido.
-- Los recordatorios avisan una hora antes si no eliges otra cosa. Una cita («dentista el día 30 a las 7») es un recordatorio aunque no lo diga.
+- Los recordatorios avisan solos una hora antes de la cita, sin opciones; si no dicen la hora, a las 9:00 de ese día. Una cita («dentista el día 30 a las 7») es un recordatorio aunque no lo diga.
 - Arranca con Windows y vive en la bandeja.
 
 ## Qué hace falta

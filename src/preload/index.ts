@@ -72,7 +72,7 @@ const api = {
   },
   ideas: {
     /** Si es un recordatorio, `antes` dice cuándo avisa ('dia', 'hora', 'ambos' o 'ninguno'). */
-    guardar: (texto: string, antes?: string) => llamar<Idea>('ideas:guardar', texto, antes),
+    guardar: (texto: string) => llamar<Idea>('ideas:guardar', texto),
     editar: (id: string, texto: string) => llamar<Idea>('ideas:editar', id, texto),
     reclasificar: (id: string) => llamar<Idea>('ideas:reclasificar', id),
     marcarHecha: (id: string, hecha: boolean) => llamar<Idea>('ideas:hecha', id, hecha),
@@ -82,7 +82,6 @@ const api = {
     quitarAviso: (id: string) => llamar<Idea>('ideas:quitarAviso', id),
     quitarParecida: (id: string) => llamar<Idea>('ideas:quitarParecida', id),
     /** Cuándo avisa un recordatorio: 'dia', 'hora', 'ambos' o 'ninguno'. */
-    elegirAviso: (id: string, antes: string) => llamar<Idea>('ideas:elegirAviso', id, antes),
     /** Un adjunto de imagen como data: URL, para la tarjeta. */
     imagen: (id: string, archivo: string) => llamar<string>('ideas:imagen', id, archivo),
     /** Abre un adjunto con su programa (los ejecutables, en su carpeta). */
@@ -122,7 +121,6 @@ const api = {
     /** Parar sin guardar nada (18/12). */
     descartar: () => llamar<void>('voz:descartar'),
     /** Cuándo avisa el recordatorio recién grabado. */
-    avisar: (antes: string) => llamar<void>('voz:avisar', antes),
     alEstado: (fn: (e: EstadoVoz) => void) => escuchar('voz:estado', fn),
     alDescarga: (fn: (porcentaje: number | null) => void) => escuchar('voz:descarga', fn),
     alGrabar: (fn: () => void) => escuchar('voz:grabar', fn),

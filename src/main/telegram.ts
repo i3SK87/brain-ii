@@ -24,7 +24,7 @@ import { join } from 'node:path'
 import { MAX_TEXTO, type EstadoTelegram } from '@shared/tipos'
 import { nuevoCodigo, partirMensaje, traeCodigo } from '@shared/telegram'
 import { recortarNota } from '@shared/voz'
-import { buscarAviso } from '@shared/avisos'
+import { buscarAviso, diceHora } from '@shared/avisos'
 import { DICE_HORA, leerRecordatorio } from '@shared/recordatorios'
 import { acortar, describirImagen, resumirVoz } from './resumir'
 import { tipoImagen } from '@shared/adjuntos'
@@ -78,7 +78,7 @@ export interface OpcionesTelegram {
   raiz: string
   carpetaClaude: string
   /** Con `recordatorio`, un audio que empezaba por «Recordatorio»: la fecha, de lo dicho. */
-  guardar: (texto: string, fecha: Date, recordatorio?: { evento: Date | null }) => { id: string }
+  guardar: (texto: string, fecha: Date, recordatorio?: { evento: Date | null; conHora?: boolean }) => { id: string }
   /** Guarda un archivo con el nodo. */
   adjuntar: (id: string, nombre: string, datos: Uint8Array) => void
   usarClaude: () => boolean
@@ -290,9 +290,11 @@ async function procesar(): Promise<void> {
           }
         }
         const fecha = new Date(m.fecha)
-        const cuando = buscarAviso(dicho, fecha) ?? buscarAviso(nota, fecha)
+        const deDicho = buscarAviso(dicho, fecha)
+        const cuando = deDicho ?? buscarAviso(nota, fecha)
+        const conHora = diceHora(deDicho ? dicho : nota)
         try {
-          opciones.guardar(nota, fecha, recordatorio !== null || (cita && cuando) ? { evento: cuando } : undefined)
+          opciones.guardar(nota, fecha, recordatorio !== null || (cita && cuando) ? { evento: cuando, conHora } : undefined)
         } catch (e) {
           console.error('[telegram] audio no guardado', e)
         }

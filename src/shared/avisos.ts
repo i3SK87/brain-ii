@@ -56,6 +56,19 @@ function leerHora(t: string): [number, number] | null {
   return [h, min]
 }
 
+/**
+ * Si el texto dice a qué hora es (una hora, el mediodía, «esta tarde», «dentro de 2 horas»). Sin hora, lo
+ * que se avisa es el día, a las 9:00.
+ */
+export function diceHora(texto: string): boolean {
+  const t = plano(texto)
+  return (
+    leerHora(t) !== null ||
+    / (?:por la|esta) (?:tarde|noche|manana) /.test(t) ||
+    / (?:dentro de|en) (?:\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|media) (?:minutos?|horas?) /.test(t)
+  )
+}
+
 /** Cuándo avisa una nota, según su texto; null si no dice cuándo (o si ya ha pasado). */
 export function buscarAviso(texto: string, ahora = new Date()): Date | null {
   const t = plano(texto)

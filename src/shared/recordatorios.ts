@@ -1,7 +1,7 @@
 /**
  * Los recordatorios: una nota (escrita o de voz) que empieza por
- * «Recordatorio» va a la categoría Recordatorios y, si dice cuándo, pregunta
- * cuándo avisar: un día antes, a la hora o una hora antes.
+ * «Recordatorio» va a la categoría Recordatorios y, si dice cuándo, avisa sola
+ * una hora antes (o a las 9:00 si no dice la hora).
  */
 
 export const TEMA_RECORDATORIOS = 'Recordatorios'
@@ -16,24 +16,17 @@ export const DICE_HORA = /\ba\s+las?\s+\d{1,2}\b|\b\d{1,2}[:.]\d{2}\b|\b\d{1,2}\
 export const REGLA_CITA =
   '«cita»: true si es algo que va a pasar en un día o un momento concreto y conviene recordar (el dentista, un partido, una reunión, un cumpleaños, un vuelo), aunque no diga «recordatorio». false si es una idea, una tarea sin momento o un plan general (como «las compras, el sábado»).'
 
-/** Cuándo avisa un recordatorio: un día antes, una hora antes, los dos o ninguno. */
-export type Antes = 'dia' | 'hora' | 'ambos' | 'ninguno'
-
-const DIA = 86_400_000
 const HORA = 3_600_000
 
-/** Las opciones de la pregunta, en orden. */
-export const ANTES: Array<{ clave: Exclude<Antes, 'ninguno'>; texto: string; ms: number[] }> = [
-  { clave: 'dia', texto: '1 día antes', ms: [DIA] },
-  { clave: 'hora', texto: '1 hora antes', ms: [HORA] },
-  { clave: 'ambos', texto: 'Los dos', ms: [DIA, HORA] }
-]
-
-/** Si no se elige nada (17/12, él: «por defecto, que me avise siempre una hora antes»). La × de la pregunta sí lo quita. */
-export const ANTES_POR_DEFECTO: Antes = 'hora'
-
-export function esAntes(v: unknown): v is Antes {
-  return v === 'dia' || v === 'hora' || v === 'ambos' || v === 'ninguno'
+/**
+ * Cuándo avisa un recordatorio (18/12, él: «todos se ajustan a una hora antes, sin darme opciones»): una hora
+ * antes de la cita; si el texto no dice la hora, a las 9:00 del día (`evento` ya es ese día a las 9:00). Si
+ * ese momento ya ha pasado, no avisa.
+ */
+export function avisoDeCita(evento: Date | string, conHora: boolean, ahora = new Date()): Date | null {
+  const e = typeof evento === 'string' ? Date.parse(evento) : evento.getTime()
+  const aviso = new Date(conHora ? e - HORA : e)
+  return aviso.getTime() > ahora.getTime() ? aviso : null
 }
 
 /**
@@ -54,28 +47,6 @@ export function leerRecordatorio(texto: string): string | null {
  */
 export function cuandoEs(idea: { evento?: string; aviso?: string }): string | undefined {
   return idea.evento ?? idea.aviso
-}
-
-/** Los avisos de lo elegido, del primero al último (solo los que aún no han pasado). */
-export function avisosPara(evento: Date | string, antes: Antes, ahora = new Date()): Date[] {
-  const e = typeof evento === 'string' ? Date.parse(evento) : evento.getTime()
-  const ms = ANTES.find((a) => a.clave === antes)?.ms ?? []
-  return ms.map((m) => new Date(e - m)).filter((d) => d.getTime() > ahora.getTime())
-}
-
-/** Las opciones que aún pueden avisar: «Los dos» solo si caben los dos. */
-export function opcionesAviso(evento: Date | string, ahora = new Date()): Array<{ clave: Antes; texto: string }> {
-  return ANTES.filter((a) => avisosPara(evento, a.clave, ahora).length === a.ms.length).map(({ clave, texto }) => ({ clave, texto }))
-}
-
-/** Qué se eligió en un recordatorio, mirando sus avisos frente a la cita: 'ninguno' si no avisa (o avisa a otra hora). */
-export function antesElegido(r: { evento?: string; aviso?: string; avisoLuego?: string }): Antes {
-  if (!r.evento || !r.aviso) return 'ninguno'
-  const antes = [r.aviso, r.avisoLuego]
-    .filter((a): a is string => !!a)
-    .map((a) => Date.parse(r.evento!) - Date.parse(a))
-    .sort((a, b) => b - a)
-  return ANTES.find((o) => o.ms.length === antes.length && o.ms.every((ms, i) => ms === antes[i]))?.clave ?? 'ninguno'
 }
 
 const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']

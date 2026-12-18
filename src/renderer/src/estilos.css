@@ -103,7 +103,7 @@ kbd { font: 400 inherit var(--mono); border: 1px solid var(--borde-fuerte); bord
 
 /* El buscador */
 /* min-width: su ancho en reposo, para que no encoja al ocultarse Ctrl+F mientras se escribe. */
-.buscador { position: relative; flex: 0 0 auto; min-width: 278px; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; color: var(--apagado); }
+.buscador { position: relative; flex: 0 0 auto; min-width: 120px; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; color: var(--apagado); }
 .buscador:focus-within { border-color: #3a3a42; color: var(--claro); }
 /* Lo justo para lo que se lee (el texto de ayuda o lo escrito), sin hueco a la derecha. */
 .buscador input { field-sizing: content; max-width: 260px; min-width: 0; height: 100%; background: none; border: 0; color: var(--texto); font: 400 12px var(--mono); }
@@ -276,7 +276,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta .linea-nota { display: flex; align-items: center; gap: 7px; font: 400 11.5px var(--mono); color: #f0c674; }
 .tarjeta .linea-nota.pasada { color: var(--apagado); }
 .tarjeta .linea-nota.parecida { color: var(--claro); }
-.tarjeta .linea-nota.con-opciones { flex-wrap: wrap; row-gap: 6px; }
 .tarjeta .adjuntos { display: flex; flex-direction: column; gap: 6px; }
 .tarjeta .adjuntos .fotos { display: flex; gap: 6px; overflow-x: auto; }
 .tarjeta .adjuntos .foto { flex: none; width: 96px; height: 96px; padding: 0; border: 1px solid var(--borde); border-radius: 8px; background: #1a1a1f; overflow: hidden; cursor: zoom-in; }
@@ -296,7 +295,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta .adjuntos .archivo { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 8px; background: none; border: 1px solid var(--borde); border-radius: 7px; color: var(--claro); font: 400 11.5px var(--mono); text-align: left; cursor: pointer; }
 .tarjeta .adjuntos .archivo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tarjeta .adjuntos .archivo:hover { border-color: #4a4a52; color: var(--texto); }
-.tarjeta .linea-nota.con-opciones .opciones { margin-left: auto; }
 .tarjeta .linea-nota .igual { width: 11px; text-align: center; font-size: 13px; }
 .tarjeta .linea-nota .enlace { padding: 2px 4px; font-size: 11px; }
 .tarjeta .linea-nota span:not(.igual) { flex: 0 1 auto; }
@@ -341,19 +339,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 /* Recordatorios: elegir cuándo avisa, en el cuadro de apuntar y en la ventanita de voz. */
 .cuadro .recordatorio { display: flex; align-items: center; gap: 8px; padding: 6px 16px 9px 24px; font: 400 11px var(--mono); color: #f0c674; }
 .cuadro .recordatorio .que { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.opciones { display: flex; align-items: center; gap: 6px; }
-.opcion { flex: none; height: 24px; padding: 0 10px; background: transparent; color: var(--claro); border: 1px solid var(--borde-fuerte); border-radius: 12px; font: 400 11px var(--mono); cursor: pointer; white-space: nowrap; }
-.opcion:hover { border-color: #4a4a52; color: var(--texto); }
-.opcion.elegida { background: #f0c674; border-color: #f0c674; color: var(--fondo); font-weight: 600; }
-.opcion:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
-.pildora.avisar { padding: 10px 10px 10px 16px; border-radius: 16px; }
-.pildora .avisar { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.pildora .avisar .arriba { display: flex; align-items: center; gap: 8px; color: #f0c674; }
-.pildora .avisar .arriba .que { color: var(--texto); }
-.pildora .avisar .cuando { color: var(--claro); }
-.pildora .avisar .opciones { margin-top: 2px; }
-.pildora .cerrar-aviso { margin-left: auto; width: 24px; height: 24px; padding: 0; background: none; border: 0; border-radius: 12px; color: var(--apagado); font: 400 14px var(--mono); cursor: pointer; }
-.pildora .cerrar-aviso:hover { color: var(--texto); background: #1c1c21; }
 
 /* La red de pensamientos: hilos, ideas que brotan al expandir y síntesis. */
 .rotulo-rama { font: 400 11px var(--mono); fill: #c9c9d0; fill-opacity: .8; }

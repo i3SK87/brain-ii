@@ -41,12 +41,12 @@ import { esNombreAdjunto, extension, nombreAdjunto } from '@shared/adjuntos'
 import { HORAS_PAPELERA, MAX_TEXTO, type Asignacion, type Cambio, type EnlaceUnion, type EnPapelera, type Galaxia, type Hilo, type Idea, type Propuesta, type Sintesis, type Subtema, type Tema } from '@shared/tipos'
 import { MIN_GRUPO, grupos, mismoHilo, nexoCerrado, objetivoDe, ramasParaNexo, type RamaParaNexo } from '@shared/red'
 import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@shared/temas'
-import { buscarAviso } from '@shared/avisos'
+import { buscarAviso, diceHora } from '@shared/avisos'
 import { ARCHIVO_HECHAS, ARCHIVO_HITOS, conOrden, hitosAlDia, leerHechas, leerHitos, puntosDelOrden, type EstadoHito, type Hito } from '@shared/hitos'
 import { CARPETA_BRAIN } from './desarrollar'
 import { apartarRoto } from './rotos'
 import { conApartado, conLoSuyo, mismaPregunta, puntosDe, sinPorDecidir } from '@shared/apartados'
-import { ANTES_POR_DEFECTO, TEMA_RECORDATORIOS, avisosPara, cuandoEs, leerRecordatorio, textoAlDia, type Antes } from '@shared/recordatorios'
+import { TEMA_RECORDATORIOS, avisoDeCita, cuandoEs, leerRecordatorio, textoAlDia } from '@shared/recordatorios'
 
 
 function escribir(ruta: string, contenido: string | Uint8Array): void {
@@ -709,7 +709,7 @@ export class Almacen {
    */
   aceptarPropuesta(origen: string, texto: string, motivo: string, ahora = new Date()): Idea {
     if (!this.ideas.has(origen)) throw new Error('Ese nodo ya no existe.')
-    const idea = this.guardar(texto, ahora, undefined, 'claude')
+    const idea = this.guardar(texto, ahora, 'claude')
     // Se lee desde las dos puntas (18/12: «siguiente paso» a secas confundía en «Unido a»).
     this.ponerHilos([{ a: origen, b: idea.id, motivo: `propuesta de Claude: ${motivo}`, rama: true }])
     this.quitarPropuesta(origen, texto)
@@ -1235,10 +1235,10 @@ export class Almacen {
    * texto, el resumen de Claude, o nada si no lo hay (sin Claude, o si ha
    * fallado). Se guarda sin clasificar.
    */
-  guardarVoz(texto: string, ahora = new Date(), recordatorio?: { evento: Date | null }, origen?: Idea['origen']): Idea {
+  guardarVoz(texto: string, ahora = new Date(), recordatorio?: { evento: Date | null; conHora?: boolean }, origen?: Idea['origen']): Idea {
     const idea: Idea = { id: nuevoId(ahora), texto: limpiarTexto(texto), fecha: ahora.toISOString(), temas: [], subtemas: {}, ...(origen ? { origen } : {}) }
     ponerAviso(idea, ahora)
-    if (recordatorio) this.hacerRecordatorio(idea, recordatorio.evento, ANTES_POR_DEFECTO, ahora)
+    if (recordatorio) this.hacerRecordatorio(idea, recordatorio.evento, recordatorio.conHora ?? diceHora(idea.texto), ahora)
     this.escribirIdea(idea)
     return idea
   }
@@ -1298,12 +1298,12 @@ export class Almacen {
    * ese tema (se crea si no existe) y la etiqueta no se guarda en el texto; sin
    * subtema, Claude Code le buscará uno al clasificar.
    */
-  guardar(texto: string, ahora = new Date(), antes: Antes = ANTES_POR_DEFECTO, origen?: Idea['origen']): Idea {
+  guardar(texto: string, ahora = new Date(), origen?: Idea['origen']): Idea {
     // «Recordatorio …»: a Recordatorios, con su aviso.
     const recordatorio = leerRecordatorio(texto)
     if (recordatorio !== null) {
       const idea: Idea = { id: nuevoId(ahora), texto: limpiarTexto(recordatorio), fecha: ahora.toISOString(), temas: [], subtemas: {}, ...(origen ? { origen } : {}) }
-      this.hacerRecordatorio(idea, buscarAviso(idea.texto, ahora), antes, ahora)
+      this.hacerRecordatorio(idea, buscarAviso(idea.texto, ahora), diceHora(idea.texto), ahora)
       this.escribirIdea(idea)
       return idea
     }
@@ -1341,12 +1341,12 @@ export class Almacen {
     const nueva: Idea = { ...idea, texto: limpiarTexto(texto) }
     if (nueva.texto !== idea.texto) {
       if (idea.evento) {
-        // Un recordatorio guarda lo que se eligió: si era un día antes, sigue siéndolo de la fecha nueva.
-        const adelantos = [idea.aviso, idea.avisoLuego].filter((a): a is string => !!a && !idea.avisada).map((a) => Date.parse(idea.evento!) - Date.parse(a))
+        // Un recordatorio se ajusta solo a la fecha nueva: una hora antes, o a las 9:00 si no dice la hora.
         const evento = buscarAviso(nueva.texto, ahora)
         if (evento) nueva.evento = evento.toISOString()
         else delete nueva.evento
-        ponerAvisos(nueva, evento ? adelantos.map((m) => new Date(evento.getTime() - m)).filter((d) => d > ahora) : [])
+        const aviso = evento ? avisoDeCita(evento, diceHora(nueva.texto), ahora) : null
+        ponerAvisos(nueva, aviso ? [aviso] : [])
       } else ponerAviso(nueva, ahora)
       // Sus uniones ya no dicen lo mismo que sus notas: se rehacen.
       for (const s of [...this.sintesis.values()]) if (s.de.includes(id)) this.escribirSintesis({ ...s, desfasada: ahora.toISOString() })
@@ -1366,7 +1366,7 @@ export class Almacen {
    * La hace recordatorio: al tema Recordatorios (puesto a mano, así Claude
    * solo le busca subtema) y, si se sabe cuándo es, con su aviso.
    */
-  private hacerRecordatorio(idea: Idea, evento: Date | null, antes: Antes, ahora: Date): void {
+  private hacerRecordatorio(idea: Idea, evento: Date | null, conHora: boolean, ahora: Date): void {
     const tema = this.temaPorNombre(TEMA_RECORDATORIOS)
     tema.aMano = true
     idea.temas = [tema.id]
@@ -1374,16 +1374,9 @@ export class Almacen {
     idea.soloSubtema = true
     if (evento) idea.evento = evento.toISOString()
     else delete idea.evento
-    ponerAvisos(idea, evento ? avisosPara(evento, antes, ahora) : [])
+    const aviso = evento ? avisoDeCita(evento, conHora, ahora) : null
+    ponerAvisos(idea, aviso ? [aviso] : [])
     this.guardarTemas()
-  }
-
-  /** Cuándo avisa un recordatorio: un día antes, una hora antes, los dos o ninguno. */
-  elegirAviso(id: string, antes: Antes, ahora = new Date()): Idea {
-    return this.cambiarIdea(id, (n) => {
-      if (!n.evento) throw new Error('Ese recordatorio no dice cuándo es.')
-      ponerAvisos(n, avisosPara(n.evento, antes, ahora))
-    })
   }
 
   /** Fijarla o soltarla. */
@@ -1847,7 +1840,7 @@ export class Almacen {
       delete nueva.reclasificar
       delete nueva.soloSubtema
       // Una cita sin decir «Recordatorio» (17/12): con fecha, es un recordatorio. Va a Recordatorios (con el
-      // subtema que le dio Claude) y avisa una hora antes, salvo que se elija otra cosa en su tarjeta.
+      // subtema que le dio Claude) y avisa una hora antes (a las 9:00 si no dice la hora).
       const cuando = a.cita && !idea.evento ? buscarAviso(idea.texto, new Date(idea.fecha)) : null
       if (cuando && cuando.getTime() > Date.now()) {
         const rec = this.temaPorNombre(TEMA_RECORDATORIOS)
@@ -1856,9 +1849,8 @@ export class Almacen {
         nueva.temas = [rec.id]
         nueva.subtemas = sub.trim() && !mismoNombre(sub, rec.nombre) ? { [rec.id]: this.subtemaPorNombre(rec, sub).id } : {}
         nueva.evento = cuando.toISOString()
-        // Sin elegir nada, una hora antes; si ya no da tiempo, a la hora de la cita.
-        const avisos = avisosPara(cuando, ANTES_POR_DEFECTO)
-        ponerAvisos(nueva, avisos.length > 0 ? avisos : [cuando])
+        // Si ya no da tiempo, a la hora de la cita.
+        ponerAvisos(nueva, [avisoDeCita(cuando, diceHora(idea.texto)) ?? cuando])
       }
       this.escribirIdea(nueva)
       hechas++
