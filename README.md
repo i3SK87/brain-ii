@@ -80,8 +80,9 @@ BRAIN II no tiene servidor: los nodos se guardan en tu equipo, en
   chat es un nodo, también con «#Tema#» y «Recordatorio…». Los audios se pasan a
   texto en el PC con Whisper y Claude los resume, como las notas de voz; el audio
   no se guarda. Las fotos y los archivos (hasta 20 MB, el límite de Telegram para los bots) se
-  guardan con el nodo en `ideas/adjuntos/`; las imágenes se ven en la tarjeta.
-  Con un clic se abren las imágenes, los PDF, los documentos sin macros, el texto,
+  guardan con el nodo en `ideas/adjuntos/`; las imágenes se ven en la tarjeta y,
+  con un clic, en grande dentro de la app (Esc la cierra; ← → pasan de una a otra).
+  Con un clic se abren con su programa los PDF, los documentos sin macros, el texto,
   el audio y el vídeo; cualquier otro archivo solo se enseña en su carpeta. El texto del nodo es el pie de foto o, si no hay, lo que Claude ve en
   la imagen; las fotos de un mismo álbum van al mismo nodo. Si no entiende un
   audio, o le mandas algo que no puede guardar, te lo dice en el chat. Solo vale el chat
