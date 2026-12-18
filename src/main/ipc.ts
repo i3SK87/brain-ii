@@ -690,6 +690,11 @@ export function registrarIpc(
     trasGuardar()
     return idea
   })
+  manejar('red:darPorHecho', (id: string, hecho: boolean) => {
+    const s = almacen.darPorHecho(String(id), !!hecho)
+    cambio()
+    return s
+  })
   manejar('ideas:hecha', (id: string, hecha: boolean) => {
     const idea = almacen.marcarHecha(String(id), !!hecha)
     cambio()

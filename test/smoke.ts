@@ -448,6 +448,10 @@ async function main(): Promise<void> {
     const hechas = (ids: string[], pendiente?: string): Galaxia => ({ ...g(ids, cadena(ids), []), ideas: ids.map((x) => ({ ...idea(x), ...(x === pendiente ? {} : { hecha: true }) })) })
     igual(planUniones(hechas(['a', 'b', 'c']), sin).crear, [], 'de lo hecho no nace un nexo')
     igual(planUniones(hechas(['a', 'b', 'c'], 'b'), sin).crear.length, 1, 'con algo por hacer, sí')
+    // Un nexo con todos sus nodos hechos está cerrado (18/12): no se rehace aunque se le pegue una nota.
+    const cerrado: Galaxia = { ...hechas(['a', 'b', 'c']), sintesis: [union('U', ['a', 'b', 'c'], { desfasada: 'x' })] }
+    igual(planUniones(cerrado, sin).rehacer, [], 'hecho, no se rehace')
+    cierto(notasCongeladas(cerrado).has('a'), 'sus notas, congeladas')
     // Al día: nada.
     cierto(planVacio(planUniones(g(['a', 'b', 'c'], cadena(['a', 'b', 'c']), [union('U', ['a', 'b', 'c'])]), sin)), 'al día')
     // Creció: se rehace con todo el grupo.
@@ -1585,6 +1589,13 @@ async function red(): Promise<void> {
     a.terminarProyecto(vieja.id, true)
     igual(a.terminarProyecto(vieja.id, false).proyecto, { carpeta: 'C:\\Users\\yo\\Projects\\diario-de-cafes', desde: '2026-12-15T10:00:00.000Z' }, 'reabierto')
     a.quitarProyecto(vieja.id)
+    // Dar por hecho un nexo sin desarrollo (18/12): sus nodos, hechos; plegado y sin nada por decidir; y se reabre.
+    const viaje = a.crearSintesis('Viaje', '**Orden.**\n- Ir\n\n**Por decidir.**\n- ¿En tren?', [x.id, y.id])
+    const hecho = a.darPorHecho(viaje.id, true)
+    igual([hecho.plegada, hecho.texto.includes('Por decidir'), a.galaxia().ideas.filter((i) => [x.id, y.id].includes(i.id)).every((i) => i.hecha)], [true, false, true])
+    const reabierto = a.darPorHecho(viaje.id, false)
+    igual([reabierto.plegada, a.galaxia().ideas.some((i) => [x.id, y.id].includes(i.id) && i.hecha)], [undefined, false], 'reabierto, sus nodos pendientes')
+    lanza(() => a.darPorHecho(conProyecto.id, true), /desarrollo/)
     igual(a.galaxia().sintesis!.find((s) => s.id === vieja.id)!.proyecto, undefined)
     // La carpeta: en Projects, sin tildes, y con número si ya existe.
     igual(nombreDeCarpeta('Diario de cafés'), 'diario-de-cafes')

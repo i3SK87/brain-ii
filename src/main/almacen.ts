@@ -39,12 +39,12 @@ import { join } from 'node:path'
 import { createHash, randomBytes } from 'node:crypto'
 import { esNombreAdjunto, extension, nombreAdjunto } from '@shared/adjuntos'
 import { HORAS_PAPELERA, MAX_TEXTO, type Asignacion, type Cambio, type EnlaceUnion, type EnPapelera, type Galaxia, type Hilo, type Idea, type Propuesta, type Sintesis, type Subtema, type Tema } from '@shared/tipos'
-import { MIN_GRUPO, grupos, mismoHilo, objetivoDe, ramasParaNexo, type RamaParaNexo } from '@shared/red'
+import { MIN_GRUPO, grupos, mismoHilo, nexoCerrado, objetivoDe, ramasParaNexo, type RamaParaNexo } from '@shared/red'
 import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@shared/temas'
 import { buscarAviso } from '@shared/avisos'
 import { ARCHIVO_HECHAS, ARCHIVO_HITOS, conOrden, hitosAlDia, leerHechas, leerHitos, puntosDelOrden, type EstadoHito, type Hito } from '@shared/hitos'
 import { CARPETA_BRAIN } from './desarrollar'
-import { conApartado, conLoSuyo, mismaPregunta, puntosDe } from '@shared/apartados'
+import { conApartado, conLoSuyo, mismaPregunta, puntosDe, sinPorDecidir } from '@shared/apartados'
 import { ANTES_POR_DEFECTO, TEMA_RECORDATORIOS, avisosPara, cuandoEs, leerRecordatorio, textoAlDia, type Antes } from '@shared/recordatorios'
 
 
@@ -827,9 +827,27 @@ export class Almacen {
     if (!s?.proyecto) throw new Error('Este nexo no tiene proyecto.')
     const proyecto = { carpeta: s.proyecto.carpeta, desde: s.proyecto.desde, ...(terminado ? { terminado: ahora.toISOString() } : {}), ...(s.proyecto.hitos ? { hitos: s.proyecto.hitos } : {}) }
     // Concluido, se pliega solo; reanudado, se despliega: lo que está vivo se ve (16/12).
-    const nueva: Sintesis = { ...s, proyecto, plegada: terminado, ...(terminado ? { de: this.notasQueSeQuedan(s) } : {}) }
+    const nueva: Sintesis = { ...s, proyecto, plegada: terminado, ...(terminado ? { de: this.notasQueSeQuedan(s), texto: sinPorDecidir(s.texto) } : {}) }
     if (!terminado) delete nueva.plegada
     else delete nueva.absorber
+    this.escribirSintesis(nueva)
+    return structuredClone(nueva)
+  }
+
+  /**
+   * Dar por hecho un nexo que no se desarrolla (18/12, él: «nexos que no llevan a un desarrollo, ¿cómo los marco
+   * como completados?»): sus nodos, hechos; se pliega y no deja nada por decidir. Al reabrirlo, sus nodos vuelven
+   * a estar pendientes y se despliega.
+   */
+  darPorHecho(id: string, hecho: boolean): Sintesis {
+    const s = this.sintesis.get(id)
+    if (!s || s.uniones) throw new Error('Ese nexo ya no existe.')
+    if (s.proyecto) throw new Error('Tiene un desarrollo: se concluye desde su proyecto.')
+    for (const nota of s.de) if (this.ideas.has(nota)) this.marcarHecha(nota, hecho)
+    const nueva: Sintesis = hecho ? { ...s, plegada: true, texto: sinPorDecidir(s.texto) } : { ...s }
+    if (!hecho) delete nueva.plegada
+    delete nueva.absorber
+    delete nueva.desfasada
     this.escribirSintesis(nueva)
     return structuredClone(nueva)
   }
@@ -1020,9 +1038,10 @@ export class Almacen {
     return [...this.sintesis.values()].filter((s) => !s.uniones && !s.proyecto?.terminado).map((s) => structuredClone(s))
   }
 
-  /** Las notas de los nexos concluidos: no reciben hilos nuevos (17/12). */
+  /** Las notas de los nexos cerrados (concluidos, o con todo hecho, 18/12): no reciben hilos nuevos (17/12). */
   notasCongeladas(): Set<string> {
-    return new Set([...this.sintesis.values()].filter((s) => !s.uniones && s.proyecto?.terminado).flatMap((s) => s.de))
+    const ideas = [...this.ideas.values()]
+    return new Set([...this.sintesis.values()].filter((s) => !s.uniones && nexoCerrado(s, ideas)).flatMap((s) => s.de))
   }
 
   /** La firma con la que se pensaron los enlaces: si es la de ahora, no hace falta volver a preguntar. */

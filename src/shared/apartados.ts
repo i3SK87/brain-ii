@@ -106,6 +106,11 @@ export function conLoSuyo(texto: string, s: Pick<Sintesis, 'orden' | 'decididas'
 }
 
 /** El texto de un nexo sin el apartado «Siguiente paso» (17/12). */
+/** Un nexo cerrado no deja nada por decidir (18/12, él: «no debe quedarse con opciones por decidir»). */
+export function sinPorDecidir(texto: string): string {
+  return conApartado(texto, 'Por decidir', [])
+}
+
 export function sinSiguientePaso(texto: string): string {
   return conApartado(texto, 'Siguiente paso', [])
 }

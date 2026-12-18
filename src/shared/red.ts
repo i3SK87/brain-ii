@@ -249,7 +249,8 @@ const distintas = (a: string[], b: string[]): number => a.filter((x) => !b.inclu
 export function planUniones(g0: Galaxia, descartado: (ids: string[]) => boolean, otras = false): PlanUniones {
   const plan: PlanUniones = { rehacer: [], retirar: [], crear: [] }
   // Las uniones de uniones van aparte (planCumbres): no siguen a grupos de notas. Las concluidas, quietas.
-  const todas = (g0.sintesis ?? []).filter((s) => !s.uniones && !s.proyecto?.terminado)
+  // Ni las que tienen todos sus nodos hechos (18/12): cerradas, como las concluidas.
+  const todas = (g0.sintesis ?? []).filter((s) => !s.uniones && !s.proyecto?.terminado && !nexoHecho(s, g0.ideas))
   // Fuera de los grupos: las notas de los concluidos y las de los nexos de subcategoría (17/12), que ya tienen dueño.
   const apartadas = new Set([...notasCongeladas(g0), ...todas.filter((s) => s.rama).flatMap((s) => s.de)])
   const g: Galaxia = apartadas.size === 0 ? g0 : { ...g0, ideas: g0.ideas.filter((i) => !apartadas.has(i.id)), hilos: (g0.hilos ?? []).filter((h) => !apartadas.has(h.a) && !apartadas.has(h.b)) }
@@ -418,13 +419,13 @@ export function ramasParaNexo(g: Galaxia): RamaParaNexo[] {
   for (const t of g.temas)
     for (const sub of t.subtemas ?? []) {
       const rama = `${t.id}/${sub.id}`
-      const nexo = nexos.find((s) => s.rama === rama && !s.proyecto?.terminado)
-      if (nexos.some((s) => s.rama === rama && s.proyecto?.terminado) && !nexo) continue
+      const nexo = nexos.find((s) => s.rama === rama && !nexoCerrado(s, g.ideas))
+      if (nexos.some((s) => s.rama === rama && nexoCerrado(s, g.ideas)) && !nexo) continue
       const nodos: { id: string; enNexo?: string }[] = []
       for (const i of g.ideas) {
         if (i.temas[0] !== t.id || i.subtemas[t.id] !== sub.id || !i.texto.trim()) continue
         const d = dueño.get(i.id)
-        if (d && (d === nexo || d.proyecto)) continue
+        if (d && (d === nexo || d.proyecto || nexoCerrado(d, g.ideas))) continue
         nodos.push(d ? { id: i.id, enNexo: d.id } : { id: i.id })
       }
       const sueltos = nodos.filter((n) => !n.enNexo).length
@@ -439,7 +440,12 @@ export function ramasParaNexo(g: Galaxia): RamaParaNexo[] {
 
 /** Las notas de los nexos con el desarrollo concluido (17/12): congeladas, no cuentan para los grupos ni reciben hilos nuevos. */
 export function notasCongeladas(g: Galaxia): Set<string> {
-  return new Set((g.sintesis ?? []).filter((s) => !s.uniones && s.proyecto?.terminado).flatMap((s) => s.de))
+  return new Set((g.sintesis ?? []).filter((s) => !s.uniones && nexoCerrado(s, g.ideas)).flatMap((s) => s.de))
+}
+
+/** Un nexo cerrado (18/12): con su desarrollo concluido o con todos sus nodos hechos. Ni se rehace ni se toca. */
+export function nexoCerrado(s: Sintesis, ideas: Galaxia['ideas']): boolean {
+  return !!s.proyecto?.terminado || nexoHecho(s, ideas)
 }
 
 /** Lo que hay que hacer para que las uniones de uniones sigan a sus líneas doradas. */

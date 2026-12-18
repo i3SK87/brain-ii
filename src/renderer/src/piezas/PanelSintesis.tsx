@@ -10,7 +10,7 @@ import { ordenPorFecha } from '@shared/galaxia'
 import { Hexagono } from './Hexagono'
 import { Subcategorias } from './Subcategorias'
 import { avanceDelOrden, hitosEnOrden, puntosDelOrden, type EstadoPunto } from '@shared/hitos'
-import { ACEPTADA, puntosDe } from '@shared/apartados'
+import { ACEPTADA, puntosDe, sinPorDecidir } from '@shared/apartados'
 
 interface Props {
   sintesis: Sintesis
@@ -181,6 +181,8 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
 
   // Se puede desarrollar si Claude dice que es una app (y Claude está encendido: es quien la programa).
   const yaHecho = nexoHecho(sintesis, galaxia.ideas)
+  // Cerrado (concluido o hecho), sin nada por decidir (18/12, él).
+  const textoVisto = yaHecho || sintesis.proyecto?.terminado ? sinPorDecidir(sintesis.texto) : sintesis.texto
   const desarrollable = usarClaude && !editando && !yaHecho && (sintesis.app || !!sintesis.proyecto)
   const hitos = avanceDelOrden(sintesis.texto, sintesis.proyecto?.hitos)
   // El «Orden», punto a punto (17/12): lo único que se edita a mano, salvo con el desarrollo concluido.
@@ -201,7 +203,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
     setRehaciendo(false)
   }
   // «Por decidir», pregunta a pregunta (17/12): se responde sin crear nodos, o se quita.
-  const preguntas = puntosDe(sintesis.texto, 'Por decidir')
+  const preguntas = puntosDe(textoVisto, 'Por decidir')
   const responder = async (j: number, dada?: string): Promise<void> => {
     const r = (dada ?? respuesta).replace(/\s+/g, ' ').trim()
     if (!r) return setPregunta(null)
@@ -431,7 +433,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
             </div>
           )}
           <div className={rehaciendo ? 'cuerpo rehaciendo' : 'cuerpo'}>
-            {bloques(sintesis.texto).map((b, i, todos) => {
+            {bloques(textoVisto).map((b, i, todos) => {
               if (b.tipo === 'parrafo')
                 return (
                   <p key={i}>
@@ -747,7 +749,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
         )}
       </div>
       {/* Concluido (16/12): «Desarrollo concluido» en vez de «Abrir el proyecto»; la carpeta sigue ahí y se puede reabrir. */}
-      {sintesis.proyecto?.terminado && !editando ? (
+      {editando ? null : sintesis.proyecto?.terminado ? (
         <div className="desarrollo">
           <div className="proyecto-terminado" role="status">
             ✓ DESARROLLO CONCLUIDO
@@ -759,8 +761,21 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
             </button>
           </span>
         </div>
-      ) : desarrollable &&
-        (sintesis.proyecto ? (
+      ) : yaHecho ? (
+        // Hecho sin desarrollo (18/12): cerrado, como un desarrollo concluido; «Reabrir» lo deja como estaba.
+        <div className="desarrollo">
+          <div className="proyecto-terminado" role="status">
+            ✓ NEXO HECHO
+          </div>
+          <span className="pista">
+            Todos sus nodos están hechos ·{' '}
+            <button type="button" className="enlace reabrir" title="Sus nodos vuelven a estar pendientes" onClick={() => void hacer(() => window.brain.red.darPorHecho(sintesis.id, false))}>
+              Reabrir
+            </button>
+          </span>
+        </div>
+      ) : sintesis.proyecto ? (
+        desarrollable && (
           // Intercambiados (16/12): el botón grande da el desarrollo por concluido; abrirlo, en la línea de debajo.
           <div className="desarrollo">
             {todosHechos && <span className="hitos-listo">Están todos los hitos hechos: ¿lo das por concluido?</span>}
@@ -774,15 +789,36 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
               </button>
             </span>
           </div>
-        ) : (
+        )
+      ) : desarrollable ? (
+        <div className="desarrollo">
+          <button type="button" className="boton-desarrollar" onClick={() => setDesarrollando(true)}>
+            <IconoCodigo />
+            DESARROLLAR
+          </button>
+          <span className="pista">
+            Claude Code lo programa en una carpeta nueva
+            {!sintesis.uniones && (
+              <>
+                {' · '}
+                <button type="button" className="enlace reabrir" title="Sus nodos pasan a hechos y el nexo se cierra" onClick={() => void hacer(() => window.brain.red.darPorHecho(sintesis.id, true))}>
+                  Darlo por hecho
+                </button>
+              </>
+            )}
+          </span>
+        </div>
+      ) : (
+        !sintesis.uniones && (
+          // Un nexo que no se programa (un plan, un viaje…) se cierra igual (18/12, él: «un botón y ya»).
           <div className="desarrollo">
-            <button type="button" className="boton-desarrollar" onClick={() => setDesarrollando(true)}>
-              <IconoCodigo />
-              DESARROLLAR
+            <button type="button" className="abrir-proyecto" onClick={() => void hacer(() => window.brain.red.darPorHecho(sintesis.id, true))}>
+              ✓ DAR POR HECHO
             </button>
-            <span className="pista">Claude Code lo programa en una carpeta nueva</span>
+            <span className="pista">Sus nodos pasan a hechos y el nexo se cierra</span>
           </div>
-        ))}
+        )
+      )}
       {desarrollando && createPortal(<Desarrollar sintesis={sintesis} alCerrar={() => setDesarrollando(false)} />, document.body)}
     </section>
   )
