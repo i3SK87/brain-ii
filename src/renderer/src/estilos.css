@@ -871,8 +871,9 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta .hilo .en-nexo { display: block; font: 400 11px var(--mono); color: #f0c674; opacity: .8; }
 .sintesis .se-puede.hecho-ya { color: #7fd29a; border-color: rgba(127, 210, 154, .45); }
 /* La versión, debajo del título (18/12). */
-.marca .nombre-app { display: flex; flex-direction: column; line-height: 1.15; }
-.marca .version-app { font: 400 10px var(--mono); letter-spacing: .06em; color: var(--apagado); }
+/* Colgando debajo, sin mover el título (18/12, él: «BRAIN II arriba y Compras abajo»): en línea con las migas. */
+.marca .nombre-app { position: relative; }
+.marca .version-app { position: absolute; left: 0; top: 100%; margin-top: 1px; font: 400 10px/1 var(--mono); letter-spacing: .06em; color: var(--apagado); pointer-events: none; }
 /* Plegar y cerrar el menú de un nexo (18/12): iconos del mismo tamaño y trazo, con fondo al pasar. */
 .sintesis .icono-cabeza { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border-radius: 7px; color: var(--claro); text-decoration: none; }
 .sintesis .icono-cabeza:hover { background: rgba(255, 255, 255, .07); color: var(--texto); }
