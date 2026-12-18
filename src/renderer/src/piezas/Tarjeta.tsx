@@ -1,5 +1,6 @@
 import { sonar } from '../sonido'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { leerEtiqueta } from '@shared/temas'
 import { normalizar } from '@shared/galaxia'
 import { MAX_TEXTO, type Idea, type Propuesta, type Tema } from '@shared/tipos'
@@ -119,11 +120,66 @@ interface Props {
 
 /** La tarjeta de abajo a la derecha: la idea elegida, con Editar y Borrar. */
 /**
+ * La foto en grande, dentro de la app (18/12, él: «hay que abrirla en la app, no con Windows»).
+ * Esc, la × o un clic fuera de la foto la cierran; con varias, ← → pasan de una a otra.
+ * Mientras está abierta, las teclas son suyas: no llegan a la red ni a la tarjeta.
+ */
+function Visor({ fotos, imagenes, inicial, alCerrar }: { fotos: string[]; imagenes: Record<string, string>; inicial: number; alCerrar: () => void }): React.JSX.Element {
+  const [i, setI] = useState(inicial)
+  const n = fotos.length
+  const cerrar = useRef(alCerrar)
+  cerrar.current = alCerrar
+  const boton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    boton.current?.focus()
+    const tecla = (e: KeyboardEvent): void => {
+      e.stopPropagation()
+      if (e.key === 'Escape') cerrar.current()
+      else if (e.key === 'ArrowLeft' && n > 1) setI((x) => (x - 1 + n) % n)
+      else if (e.key === 'ArrowRight' && n > 1) setI((x) => (x + 1) % n)
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', tecla, true)
+    return () => window.removeEventListener('keydown', tecla, true)
+  }, [n])
+  const pasar = (paso: number) => (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    setI((x) => (x + paso + n) % n)
+  }
+  const url = imagenes[fotos[i]]
+  return createPortal(
+    <div className="visor" role="dialog" aria-modal="true" aria-label={`Imagen ${fotos[i]}`} onClick={() => cerrar.current()}>
+      {url ? <img src={url} alt="" onClick={(e) => e.stopPropagation()} /> : <span className="cargando" />}
+      <button type="button" ref={boton} className="cerrar-visor" title="Cerrar (Esc)" aria-label="Cerrar la imagen" onClick={() => cerrar.current()}>
+        <Icono que="cerrar" tam={18} />
+      </button>
+      {n > 1 && (
+        <>
+          <button type="button" className="pasar-foto antes" aria-label="Foto anterior" onClick={pasar(-1)}>
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 4 6 9l5 5" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
+          <button type="button" className="pasar-foto despues" aria-label="Foto siguiente" onClick={pasar(1)}>
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="m7 4 5 5-5 5" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
+          <span className="cuenta-fotos">
+            {i + 1} / {n}
+          </span>
+        </>
+      )}
+    </div>,
+    document.body
+  )
+}
+
+/**
  * Los adjuntos de un nodo (de Telegram): las imágenes en miniatura y los demás
- * archivos por su nombre. Un clic abre cada uno con su programa.
+ * archivos por su nombre. Un clic en una foto la abre en grande aquí mismo; los
+ * demás archivos, con su programa.
  */
 function Adjuntos({ id, archivos, alError }: { id: string; archivos: string[]; alError: (e: string) => void }): React.JSX.Element {
   const [imagenes, setImagenes] = useState<Record<string, string>>({})
+  const [viendo, setViendo] = useState<number | null>(null)
   // Por sus nombres, no por la lista: llega una nueva con cada cambio de la red y las fotos se volvían a
   // leer y mandar enteras cada vez (18/12). Las ya traídas no se piden otra vez.
   const claveArchivos = archivos.join('|')
@@ -147,13 +203,14 @@ function Adjuntos({ id, archivos, alError }: { id: string; archivos: string[]; a
     <div className="adjuntos">
       {fotos.length > 0 && (
         <div className="fotos">
-          {fotos.map((a) => (
-            <button type="button" key={a} className="foto" title={`Abrir ${a}`} aria-label={`Abrir la imagen ${a}`} onClick={() => abrir(a)}>
+          {fotos.map((a, j) => (
+            <button type="button" key={a} className="foto" title={`Ver ${a}`} aria-label={`Ver la imagen ${a}`} onClick={() => setViendo(j)}>
               {imagenes[a] ? <img src={imagenes[a]} alt="" /> : <span className="cargando" />}
             </button>
           ))}
         </div>
       )}
+      {viendo !== null && <Visor fotos={fotos} imagenes={imagenes} inicial={Math.min(viendo, fotos.length - 1)} alCerrar={() => setViendo(null)} />}
       {otros.map((a) => (
         <button type="button" key={a} className="archivo" title={`Abrir ${a}`} onClick={() => abrir(a)}>
           <Clip />

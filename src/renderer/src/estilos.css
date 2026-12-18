@@ -283,6 +283,17 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta .adjuntos .fotos .foto:only-child { width: 100%; height: 150px; }
 .tarjeta .adjuntos .foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tarjeta .adjuntos .foto:hover { border-color: #4a4a52; }
+/* La foto en grande, encima de todo (18/12). */
+.visor { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 64px 84px; background: rgba(6, 6, 8, .94); cursor: zoom-out; }
+.visor img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; box-shadow: 0 24px 80px rgba(0, 0, 0, .6); cursor: default; }
+.visor .cargando { width: 28px; height: 28px; }
+.visor .cerrar-visor, .visor .pasar-foto { position: absolute; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--borde-fuerte); border-radius: 10px; background: var(--panel); color: var(--claro); cursor: pointer; }
+.visor .cerrar-visor:hover, .visor .pasar-foto:hover { color: var(--texto); border-color: #4a4a52; }
+.visor .cerrar-visor { top: 18px; right: 22px; }
+.visor .pasar-foto { top: 50%; transform: translateY(-50%); }
+.visor .pasar-foto.antes { left: 22px; }
+.visor .pasar-foto.despues { right: 22px; }
+.visor .cuenta-fotos { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); font-size: 11px; letter-spacing: .1em; color: var(--apagado); }
 .tarjeta .adjuntos .archivo { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 8px; background: none; border: 1px solid var(--borde); border-radius: 7px; color: var(--claro); font: 400 11.5px var(--mono); text-align: left; cursor: pointer; }
 .tarjeta .adjuntos .archivo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tarjeta .adjuntos .archivo:hover { border-color: #4a4a52; color: var(--texto); }
