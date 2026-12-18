@@ -27,6 +27,8 @@ const ESPERA_TRAS_CAMBIO = 5_000
 const PRIMERA = 15_000
 const CADA = 30 * 60_000
 const PLAZO_PERMISO = 5 * 60_000
+/** Lo que se espera a Google en cada petición: sin esto, una que se queda parada dejaba la sincronización colgada para siempre. */
+const PLAZO_RED = 30_000
 
 interface Credenciales {
   client_id: string
@@ -48,6 +50,8 @@ let enMarcha = false
 let otraVez = false
 let pendiente: NodeJS.Timeout | null = null
 let servidor: Server | null = null
+/** Sube con cada «Conectar» o «Cancelar»: solo el último intento cambia el estado. */
+let intentos = 0
 
 export function estadoCalendario(): EstadoCalendario {
   return estado
@@ -116,7 +120,8 @@ async function pedirToken(campos: Record<string, string>): Promise<{
   const respuesta = await net.fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams(campos).toString()
+    body: new URLSearchParams(campos).toString(),
+    signal: AbortSignal.timeout(PLAZO_RED)
   })
   const cuerpo = (await respuesta.json()) as Record<string, unknown>
   if (!respuesta.ok) throw new ErrorDeGoogle(respuesta.status, String(cuerpo.error ?? respuesta.status))
@@ -153,7 +158,8 @@ async function google<T>(metodo: string, ruta: string, cuerpo?: unknown): Promis
   const respuesta = await net.fetch(`${API}${ruta}`, {
     method: metodo,
     headers: { Authorization: `Bearer ${token}`, ...(cuerpo ? { 'Content-Type': 'application/json' } : {}) },
-    body: cuerpo ? JSON.stringify(cuerpo) : undefined
+    body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+    signal: AbortSignal.timeout(PLAZO_RED)
   })
   if (respuesta.status === 204) return undefined as T
   const texto = await respuesta.text()
@@ -319,10 +325,13 @@ export async function conectarCalendario(): Promise<EstadoCalendario> {
   const reto = createHash('sha256').update(verificador).digest('base64url')
   const marca = randomBytes(16).toString('base64url')
   poner({ fase: 'conectando', mensaje: null, enlace: null })
+  // Si se pulsa «Conectar» otra vez (o se cancela), este intento se acaba sin pisar el estado del nuevo.
+  const intento = ++intentos
+  let srv: Server | null = null
 
   try {
     const codigo = await new Promise<{ code: string; redirect: string }>((resolver, rechazar) => {
-      const srv = createServer((peticion, respuesta) => {
+      srv = createServer((peticion, respuesta) => {
         const url = new URL(peticion.url ?? '/', 'http://127.0.0.1')
         if (url.pathname !== '/') {
           respuesta.writeHead(404).end()
@@ -341,14 +350,18 @@ export async function conectarCalendario(): Promise<EstadoCalendario> {
           return
         }
         respuesta.end(pagina('BRAIN II conectado', 'Puedes cerrar esta pestaña y volver a BRAIN II.'))
-        const { port } = srv.address() as { port: number }
+        const { port } = srv!.address() as { port: number }
         resolver({ code, redirect: `http://127.0.0.1:${port}` })
       })
       servidor = srv
       const plazo = setTimeout(() => rechazar(new Error('Se acabó el tiempo para dar permiso en Google.')), PLAZO_PERMISO)
-      srv.on('close', () => clearTimeout(plazo))
+      // Cerrado antes de contestar (cancelado, u otro intento): la espera se acaba; si no, se quedaba colgada.
+      srv.on('close', () => {
+        clearTimeout(plazo)
+        rechazar(new Error('Se ha cancelado la conexión.'))
+      })
       srv.listen(0, '127.0.0.1', () => {
-        const { port } = srv.address() as { port: number }
+        const { port } = srv!.address() as { port: number }
         const auth = new URL('https://accounts.google.com/o/oauth2/v2/auth')
         auth.search = new URLSearchParams({
           client_id: cred.client_id,
@@ -365,9 +378,11 @@ export async function conectarCalendario(): Promise<EstadoCalendario> {
         void shell.openExternal(auth.toString())
       })
     }).finally(() => {
-      servidor?.close()
-      servidor = null
-      poner({ enlace: null })
+      srv?.close()
+      if (servidor === srv) {
+        servidor = null
+        poner({ enlace: null })
+      }
     })
 
     const t = await pedirToken({
@@ -386,7 +401,7 @@ export async function conectarCalendario(): Promise<EstadoCalendario> {
     escribirGuardado({ refreshToken: t.refresh_token, calendarId: anterior?.calendarId ?? null })
     acceso = { token: t.access_token, caduca: Date.now() + t.expires_in * 1000 }
   } catch (error) {
-    poner({ fase: leerGuardado() ? 'error' : 'desconectado', mensaje: legible(error) })
+    if (intento === intentos) poner({ fase: leerGuardado() ? 'error' : 'desconectado', mensaje: legible(error) })
     return estado
   }
   return sincronizarCalendario()
@@ -394,6 +409,7 @@ export async function conectarCalendario(): Promise<EstadoCalendario> {
 
 /** Dejar de esperar el permiso (se cerró la pestaña de Google sin contestar). */
 export function cancelarConexion(): EstadoCalendario {
+  intentos++
   servidor?.close()
   servidor = null
   poner({ fase: leerGuardado() ? 'al-dia' : credenciales() ? 'desconectado' : 'sin-credenciales', enlace: null, mensaje: null })
@@ -408,7 +424,8 @@ export async function desconectarCalendario(): Promise<EstadoCalendario> {
   if (guardado) {
     try {
       await net.fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(guardado.refreshToken)}`, {
-        method: 'POST'
+        method: 'POST',
+        signal: AbortSignal.timeout(PLAZO_RED)
       })
     } catch (error) {
       console.error('[calendario]', error)

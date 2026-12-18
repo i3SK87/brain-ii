@@ -203,7 +203,7 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
     if (enLector < 0) return
     const tecla = (e: KeyboardEvent): void => {
       const el = e.target as HTMLElement | null
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
       if (e.ctrlKey || e.altKey || e.metaKey) return
       if (e.key === 'ArrowLeft') moverLector(-1)
       else if (e.key === 'ArrowRight') moverLector(1)

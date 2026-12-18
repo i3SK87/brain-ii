@@ -176,6 +176,8 @@ export interface EnPapelera {
   evento?: string
   /** Si es una unión (un hexágono) y no una nota: sus notas al borrarla. «texto» es su título. */
   union?: { de: string[] }
+  /** Una nota: los nexos en los que estaba, para volver a ellos al recuperarla (18/12). */
+  nexos?: string[]
 }
 
 export type EstadoClasificar =

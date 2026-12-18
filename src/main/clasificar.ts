@@ -143,6 +143,7 @@ export function errorLegible(texto: string, queHacia = 'clasificar los nodos'): 
   if (/limit|usage/i.test(texto) && /reach|exceed|hit/i.test(texto)) return 'Has llegado al límite de uso de Claude. Prueba cuando se reinicie.'
   if (/login|log in|auth|credential|api key/i.test(texto)) return 'Claude Code no tiene la sesión iniciada. Abre «claude» en la terminal y entra.'
   if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|network|connection/i.test(texto)) return 'Sin conexión con Claude.'
+  if (/unknown option|unrecognized option|unknown argument/i.test(texto)) return 'Tu Claude Code es antiguo para BRAIN II: actualízalo con «claude update» en la terminal.'
   return `Claude Code no ha podido ${queHacia}.`
 }
 
@@ -223,8 +224,13 @@ export const lanzarClaude: Lanzador = (exe, args, entrada, cwd) =>
       clearTimeout(reloj)
       avisarUso(out)
       if (out.trim()) return resolve(out)
+      // Para poder saber luego qué pasó (una versión vieja de Claude Code, la sesión caducada…).
+      console.error('[claude] sin respuesta, código', codigo, err.slice(-2000))
       reject(new Error(errorLegible(err || `código ${codigo}`, 'contestar')))
     })
+    // Si Claude se cierra antes de leerlo todo (no conoce una opción, sesión caducada), escribir da EPIPE:
+    // sin esto, un error sin recoger en la app. El fallo ya lo cuenta «close».
+    hijo.stdin.on('error', (e) => console.error('[claude] entrada', e.message))
     hijo.stdin.end(entrada, 'utf8')
   })
 

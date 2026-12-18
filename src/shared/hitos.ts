@@ -55,9 +55,11 @@ export function hitosDelPlan(texto: string): string[] {
 /** «17-12-2026» o «2026-12-17» → «2026-12-17». */
 function dia(texto: string): string | undefined {
   let m = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(texto)
-  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`
-  m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto)
-  return m ? texto : undefined
+  const d = m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : (m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto)) ? texto : undefined
+  // Una fecha imposible («12-18-2026», al revés) no vale (18/12): `toISOString` lanzaba y los hitos se quedaban sin leer.
+  if (!d) return undefined
+  const f = new Date(`${d}T12:00:00Z`)
+  return !Number.isNaN(f.getTime()) && f.toISOString().slice(0, 10) === d ? d : undefined
 }
 
 /** Lo que dice `hitos.md`: cada «- [ ]», «- [x]» o «- [-]», con la fecha del final si la lleva. */

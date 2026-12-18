@@ -246,6 +246,11 @@ export function sintesisDeArchivo(id: string, contenido: string): Sintesis | nul
   return s.titulo || s.texto ? s : null
 }
 
+/** Lo que cuenta para saber si un nexo ha cambiado (no su marca de desfasado, que la red pone sola). */
+function huellaNexo(s: Sintesis): string {
+  return JSON.stringify([s.titulo, s.texto, s.de, s.proyecto ?? null, !!s.plegada, !!s.editada, s.decididas ?? [], s.quitadas ?? []])
+}
+
 function limpiarSintesis(titulo: string, texto: string): { titulo: string; texto: string } {
   const t = titulo.replace(/\s+/g, ' ').trim().slice(0, MAX_TITULO)
   const x = texto.replace(/\r\n/g, '\n').trim().slice(0, MAX_SINTESIS)
@@ -717,9 +722,15 @@ export class Almacen {
    * notas han cambiado), quizá con otras notas. `marca`: la de `desfasada` con
    * la que se empezó; si ha cambiado entretanto, sigue desfasada.
    */
-  rehacerSintesis(id: string, titulo: string, texto: string, de?: string[], app?: boolean, marca?: string): Sintesis {
+  /**
+   * Con `antes` (lo rehace la red sola, 18/12): el nexo como estaba cuando se le pidió a Claude. Si
+   * mientras tanto ha cambiado (retocado, concluido, otro título u otras notas), no se pisa.
+   */
+  rehacerSintesis(id: string, titulo: string, texto: string, de?: string[], app?: boolean, marca?: string, antes?: Sintesis): Sintesis {
     const s = this.sintesis.get(id)
     if (!s) throw new Error('Ese nexo ya no existe.')
+    if (antes && (huellaNexo(s) !== huellaNexo(antes) || nexoCerrado(s, [...this.ideas.values()])))
+      throw new Error('El nexo ha cambiado mientras Claude lo rehacía: se deja como está.')
     const suyas = de ? [...new Set(de)].filter((x) => this.ideas.has(x)) : s.de
     // Una que ya tiene proyecto sigue siéndolo aunque Claude ahora diga que no.
     const nueva: Sintesis = { ...s, ...limpiarSintesis(titulo, texto), de: suyas, ...(app !== undefined ? { app: app || !!s.proyecto } : {}) }
@@ -1593,6 +1604,19 @@ export class Almacen {
       this.escribirIdea(nueva)
       hilosVuelta.push(...(e.hilos ?? []))
       salida.push(structuredClone(nueva))
+      // Vuelve a sus nexos (18/12). Si el nexo se fue a la papelera (se quedó corto sin ella), se apunta
+      // allí: al recuperarlo, la cuenta con ella y ya tiene notas bastantes.
+      for (const n of e.nexos ?? []) {
+        const s = this.sintesis.get(n)
+        if (s) {
+          // A uno concluido solo vuelven las hechas (como al concluir), y sin rehacerlo.
+          if (s.de.includes(id) || (s.proyecto?.terminado && !nueva.hecha)) continue
+          this.escribirSintesis({ ...s, de: [...s.de, id], ...(s.proyecto?.terminado ? {} : { desfasada: new Date().toISOString() }) })
+        } else {
+          const u = this.papelera.find((x) => x.id === n && x.union)
+          if (u?.union && !u.union.de.includes(id)) u.union.de.push(id)
+        }
+      }
     }
     // Sus hilos, al final: así vuelven también los que unían dos notas recuperadas a la vez.
     let hilos = false
@@ -1658,15 +1682,22 @@ export class Almacen {
     const idea = this.ideas.get(id)
     if (!idea) return
     mkdirSync(this.carpetaPapelera, { recursive: true })
-    const archivo = join(this.carpeta, `${id}.md`)
-    if (existsSync(archivo)) renameSync(archivo, join(this.carpetaPapelera, `${id}.md`))
-    else writeFileSync(join(this.carpetaPapelera, `${id}.md`), aArchivo(idea), 'utf8')
-    if (idea.audio && existsSync(join(this.carpeta, idea.audio))) renameSync(join(this.carpeta, idea.audio), join(this.carpetaPapelera, idea.audio))
+    // Primero los adjuntos (18/12): es lo que falla en Windows si hay uno abierto en otro programa, y
+    // así falla antes de tocar nada. Antes la nota ya se había movido y se quedaba fuera de todo.
     if (existsSync(this.carpetaAdjuntos(id))) {
       rmSync(this.carpetaAdjuntos(id, true), { recursive: true, force: true })
       mkdirSync(join(this.carpetaPapelera, 'adjuntos'), { recursive: true })
-      renameSync(this.carpetaAdjuntos(id), this.carpetaAdjuntos(id, true))
+      try {
+        renameSync(this.carpetaAdjuntos(id), this.carpetaAdjuntos(id, true))
+      } catch (e) {
+        console.error('[papelera] adjuntos en uso', e)
+        throw new Error('Algún adjunto de este nodo está abierto en otro programa: ciérralo y bórralo otra vez.')
+      }
     }
+    if (idea.audio && existsSync(join(this.carpeta, idea.audio))) renameSync(join(this.carpeta, idea.audio), join(this.carpetaPapelera, idea.audio))
+    const archivo = join(this.carpeta, `${id}.md`)
+    if (existsSync(archivo)) renameSync(archivo, join(this.carpetaPapelera, `${id}.md`))
+    else writeFileSync(join(this.carpetaPapelera, `${id}.md`), aArchivo(idea), 'utf8')
     const temas: EnPapelera['temas'] = []
     for (const t of idea.temas) {
       const tema = this.temas.find((x) => x.id === t)
@@ -1674,6 +1705,7 @@ export class Almacen {
       const sub = tema.subtemas.find((x) => x.id === idea.subtemas[t])?.nombre
       temas.push({ nombre: tema.nombre, color: tema.color, ...(sub ? { subtema: sub } : {}) })
     }
+    const nexos = [...this.sintesis.values()].filter((s) => s.de.includes(id)).map((s) => s.id)
     this.papelera = this.papelera.filter((e) => e.id !== id)
     this.papelera.push({
       id,
@@ -1683,7 +1715,8 @@ export class Almacen {
       temas,
       hilos: this.hilos.filter((h) => h.a === id || h.b === id),
       ...(idea.audio ? { audio: idea.audio } : {}),
-      ...(cuandoEs(idea) ? { evento: cuandoEs(idea) } : {})
+      ...(cuandoEs(idea) ? { evento: cuandoEs(idea) } : {}),
+      ...(nexos.length > 0 ? { nexos } : {})
     })
     this.guardarPapelera()
     this.ideas.delete(id)

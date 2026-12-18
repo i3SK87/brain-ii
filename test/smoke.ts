@@ -1688,6 +1688,8 @@ async function red(): Promise<void> {
     igual(hitos.map((h) => h.fecha), [new Date('2026-12-16T12:00:00').toISOString(), ahora.toISOString(), undefined, undefined], 'otro día, a mediodía; sin fecha, la de ahora')
     igual(hitosAlDia(leerHitos('- [x] Dos — 17-12-2026'), [{ texto: 'Dos', estado: 'hecho', fecha: '2026-12-17T09:00:00.000Z' }], new Date())[0].fecha, '2026-12-17T09:00:00.000Z', 'uno ya visto conserva su fecha')
     igual(cuentaHitos(hitos), { hechos: 3, total: 4 }, 'los descartados cuentan como resueltos')
+    const alReves = hitosAlDia(leerHitos('- [x] Cinco — 12-18-2026\n- [x] Seis — 2026-02-30'), undefined, ahora)
+    igual(alReves.map((h) => h.fecha), [ahora.toISOString(), ahora.toISOString()], 'una fecha imposible no rompe nada: cuenta como sin fecha')
     // En el «Orden» (17/12): cada hito, en el punto que más palabras suyas tiene; aguanta acortarlos o partir un punto.
     const puntos = [
       'Entrada y salida seguras: sacar un nodo no lo borra.',
@@ -2218,6 +2220,19 @@ async function red(): Promise<void> {
       igual(al.vaciarCaducadas(new Date('2026-12-16T10:00:00Z')), 2)
       igual(existsSync(join(dir, 'papelera', `${dos.id}.md`)), false, 'borrada del todo')
       igual(new Almacen(dir).verPapelera().length, 0, 'y al volver a abrir')
+      // Una nota recuperada vuelve a sus nexos (18/12); si el nexo se retiró por quedarse corto, también se recupera.
+      const h1 = al.guardar('#Huerto# Tomates')
+      const h2 = al.guardar('#Huerto# Riego por goteo')
+      const h3 = al.guardar('#Huerto# Compost')
+      const huerto = al.crearSintesis('Huerto', 'El plan', [h1.id, h2.id, h3.id])
+      const par = al.crearSintesis('Riego', 'Otro plan', [h1.id, h2.id])
+      al.borrar(h1.id, t0)
+      igual(al.galaxia().sintesis!.find((s) => s.id === huerto.id)?.de, [h2.id, h3.id], 'sale de su nexo')
+      al.retirarUnion(par.id, t0)
+      al.recuperar([h1.id])
+      igual(al.galaxia().sintesis!.find((s) => s.id === huerto.id)?.de, [h2.id, h3.id, h1.id], 'vuelve a su nexo')
+      igual(al.recuperar([par.id]).uniones, 1, 'y el nexo que se quedó corto sin ella se puede recuperar')
+      igual(al.galaxia().sintesis!.find((s) => s.id === par.id)?.de.sort(), [h1.id, h2.id].sort())
       // Un recordatorio de ayer se da por hecho; el de hoy, no; una nota normal, tampoco.
       const dia = new Date(2026, 11, 15, 10)
       const ayer = al.guardar('Recordatorio cita ayer a las 19:00', dia)

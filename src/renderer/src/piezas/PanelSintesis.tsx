@@ -282,7 +282,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
     if (!carrusel || editando || plegada || enOrden.length < 2) return
     const tecla = (e: KeyboardEvent): void => {
       const el = e.target as HTMLElement | null
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
       if (e.ctrlKey || e.altKey || e.metaKey) return
       if (e.key === 'ArrowLeft') pasar(-1)
       else if (e.key === 'ArrowRight') pasar(1)

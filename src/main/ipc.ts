@@ -109,6 +109,10 @@ export function registrarIpc(
     const va = g.ideas.find((i) => i.id === vaId)
     if (!queda || !va || queda.id === va.id) return
     const texto = await juntar(queda.texto, va.texto, carpetaClaude)
+    // Si mientras Claude las juntaba se ha tocado alguna (editada, borrada), no se pisa (18/12): se quedan marcadas.
+    const ahora = almacen.galaxia().ideas
+    const sigue = (i: Idea): boolean => ahora.find((x) => x.id === i.id)?.texto === i.texto
+    if (!sigue(queda) || !sigue(va)) throw new Error('Una de las dos ha cambiado mientras se juntaban.')
     almacen.editar(queda.id, texto)
     almacen.pasarAdjuntos(va.id, queda.id)
     almacen.borrar(va.id)
@@ -229,7 +233,7 @@ export function registrarIpc(
       try {
         const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(r.de), ...loSuyo(s) })
         // Rehecha sola, conserva su título (15/12): solo cambia el plan. Con «Rehacer» a mano sí puede cambiar.
-        almacen.rehacerSintesis(s.id, s.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, s.desfasada)
+        almacen.rehacerSintesis(s.id, s.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, s.desfasada, s)
         avisos.push(`«${s.titulo}» se ha rehecho con ${notas.length} nodos.`)
         cambio()
       } catch (e) {
@@ -507,7 +511,7 @@ export function registrarIpc(
       try {
         const hecho = await unir(notas.map((i) => comoNota(i, ahora)), carpetaClaude, { rechazadas: almacen.rechazadasPara(de), ...(r.nexo ? loSuyo(r.nexo) : {}) })
         almacen.sacarDeNexos(x.nodos, r.nexo?.id)
-        if (r.nexo) almacen.rehacerSintesis(r.nexo.id, r.nexo.titulo, hecho.texto, notas.map((i) => i.id), hecho.app)
+        if (r.nexo) almacen.rehacerSintesis(r.nexo.id, r.nexo.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, undefined, r.nexo)
         else {
           const nueva = almacen.crearSintesis(hecho.titulo, hecho.texto, notas.map((i) => i.id), new Date(), true, hecho.app)
           almacen.marcarRama(nueva.id, r.rama)
@@ -1031,9 +1035,17 @@ export function registrarIpc(
     return vueltas.ideas.length + vueltas.uniones
   })
   // Lo que lleva 24 h en la papelera se va del todo.
-  const vaciarPapelera = (): void => {
-    if (almacen.vaciarCaducadas() > 0) cambio()
+  // Lo de cada poco, sin que un fallo (un archivo bloqueado por otro programa) tumbe nada: se apunta y ya.
+  const sinRomper = (que: string, f: () => void) => (): void => {
+    try {
+      f()
+    } catch (e) {
+      console.error(`[${que}]`, e)
+    }
   }
+  const vaciarPapelera = sinRomper('papelera', () => {
+    if (almacen.vaciarCaducadas() > 0) cambio()
+  })
   vaciarPapelera()
   setInterval(vaciarPapelera, 10 * 60_000)
   // Los hitos de los desarrollos (17/12): Claude Code los marca en su `hitos.md`; se miran cada poco.
@@ -1041,15 +1053,18 @@ export function registrarIpc(
   setInterval(mirarHitos, 10_000)
   // Al cambiar de día, las notas que dicen cuándo se leen de otra manera («mañana» pasa a «hoy»),
   // y los recordatorios de ayer se dan por hechos.
-  almacen.cerrarPasados()
+  sinRomper('pasados', () => almacen.cerrarPasados())()
   let hoy = new Date().toDateString()
-  setInterval(() => {
-    if (new Date().toDateString() === hoy) return
-    hoy = new Date().toDateString()
-    almacen.cerrarPasados()
-    cambio()
-    almacen.alCambiarNota()
-  }, 60_000)
+  setInterval(
+    sinRomper('pasados', () => {
+      if (new Date().toDateString() === hoy) return
+      hoy = new Date().toDateString()
+      almacen.cerrarPasados()
+      cambio()
+      almacen.alCambiarNota()
+    }),
+    60_000
+  )
   manejar('calendario:estado', () => estadoCalendario())
   manejar('calendario:conectar', () => conectarCalendario())
   manejar('calendario:cancelar', () => cancelarConexion())

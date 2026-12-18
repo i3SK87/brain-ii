@@ -1277,6 +1277,11 @@ export function App(): React.JSX.Element {
   // con la tarjeta entera, como al pincharlo; ‹ › pasan por los de la categoría.
   const listaLector = !ideaSel && grupoTarjeta ? grupoTarjeta.nodos : []
   const idLector = listaLector.find((n) => n.id === leyendoCat)?.id ?? listaLector[0]?.id
+  // El que se lee se fija (18/12): si no, era «el primero de la lista» y, al entrar una nota nueva en la
+  // categoría, la tarjeta saltaba a ella y se perdía lo que se estuviera escribiendo.
+  useEffect(() => {
+    if (idLector && idLector !== leyendoCat) setLeyendoCat(idLector)
+  }, [idLector, leyendoCat])
   const ideaLector = idLector ? (galaxia.ideas.find((i) => i.id === idLector) ?? null) : null
   const posLector = ideaLector ? listaLector.findIndex((n) => n.id === ideaLector.id) : -1
   const ideaVista = ideaSel ?? ideaLector
@@ -2480,5 +2485,5 @@ export function App(): React.JSX.Element {
 
 function escribiendo(e: KeyboardEvent): boolean {
   const el = e.target as HTMLElement | null
-  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
 }
