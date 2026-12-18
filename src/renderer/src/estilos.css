@@ -18,6 +18,8 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
 body { margin: 0; background: var(--fondo); color: var(--texto); font-family: var(--sans); overflow: hidden; user-select: none; }
+/* Lo fijo no se marca en azul al arrastrar (18/12, él: «no me gusta»); solo donde se escribe. */
+input, textarea, [contenteditable="true"] { user-select: text; }
 
 @keyframes tw { 0%, 100% { opacity: 1 } 50% { opacity: .45 } }
 @keyframes late { 0%, 100% { opacity: .55 } 50% { opacity: .9 } }
@@ -73,7 +75,7 @@ body { margin: 0; background: var(--fondo); color: var(--texto); font-family: va
 .contador.lleno { color: var(--aviso); }
 kbd { font: 400 inherit var(--mono); border: 1px solid var(--borde-fuerte); border-radius: 5px; padding: 2px 7px; color: var(--claro); }
 
-.tarjeta { position: absolute; right: 24px; bottom: 22px; width: 344px; max-height: calc(100vh - 110px); overflow-y: auto; padding: 16px 18px; background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; display: flex; flex-direction: column; gap: 10px; user-select: text; }
+.tarjeta { position: absolute; right: 24px; bottom: 22px; width: 344px; max-height: calc(100vh - 110px); overflow-y: auto; padding: 16px 18px; background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; display: flex; flex-direction: column; gap: 10px; }
 .tarjeta .fecha { font: 400 11px var(--mono); color: var(--apagado); }
 .tarjeta .texto { font: 400 14px/1.55 var(--mono); color: var(--texto); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
 .tarjeta.vacia { width: auto; }
@@ -385,7 +387,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .enlace:disabled { opacity: .4; cursor: default; }
 
 
-.sintesis { position: absolute; right: 24px; top: 78px; bottom: 22px; z-index: 2; width: 420px; max-width: calc(100vw - 48px); padding: 18px 20px 14px; background: var(--panel); border: 1px solid var(--borde-fuerte); border-radius: 12px; display: flex; flex-direction: column; gap: 12px; user-select: text; overflow: hidden; }
+.sintesis { position: absolute; right: 24px; top: 78px; bottom: 22px; z-index: 2; width: 420px; max-width: calc(100vw - 48px); padding: 18px 20px 14px; background: var(--panel); border: 1px solid var(--borde-fuerte); border-radius: 12px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
 .sintesis .cabeza { display: flex; align-items: center; justify-content: space-between; }
 .sintesis .origen { display: inline-flex; align-items: center; gap: 7px; font: 400 11px var(--mono); color: #f0c674; }
 .sintesis .cerrar-panel { height: 24px; padding: 0 6px; font-size: 15px; margin-right: -8px; }
@@ -473,7 +475,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .desarrollo .enlace.reabrir:hover { color: var(--texto); }
 .abrir-proyecto:disabled, .desarrollar button:disabled { opacity: .55; cursor: default; }
 .fondo-desarrollar { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(5, 5, 7, .6); }
-.desarrollar { width: min(540px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 24px 26px 22px; background: var(--panel); border: 1px solid #34343c; border-radius: 14px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 80px rgba(0, 0, 0, .6); user-select: text; }
+.desarrollar { width: min(540px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 24px 26px 22px; background: var(--panel); border: 1px solid #34343c; border-radius: 14px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 80px rgba(0, 0, 0, .6); }
 .desarrollar .marca { display: flex; align-items: center; gap: 10px; color: #f0c674; font: 500 11px var(--mono); letter-spacing: .14em; }
 .desarrollar h2 { margin: 0; font: 600 20px/1.3 var(--mono); }
 .desarrollar .campo { display: flex; flex-direction: column; gap: 6px; }
@@ -565,7 +567,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 @media (max-width: 380px) { .medidor-uso { display: none; } }
 /* La bienvenida: lo que hace falta para que la red crezca sola, y los pasos para instalar Claude Code. */
 .fondo-bienvenida { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; background: rgba(5, 5, 7, .72); }
-.bienvenida { width: min(600px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 26px 28px 22px; background: var(--panel); border: 1px solid #34343c; border-radius: 14px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 80px rgba(0, 0, 0, .6); user-select: text; }
+.bienvenida { width: min(600px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 26px 28px 22px; background: var(--panel); border: 1px solid #34343c; border-radius: 14px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 80px rgba(0, 0, 0, .6); }
 .bienvenida .marca { font: 600 11px var(--mono); letter-spacing: .16em; color: var(--apagado); display: flex; justify-content: space-between; align-items: center; }
 /* Por qué ventana va el tutorial (16/12): un punto por ventana. */
 .bienvenida .puntos-tutorial { display: flex; gap: 6px; }
@@ -747,7 +749,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .manual .pestanas button.elegida { color: #f0c674; border-color: rgba(240, 198, 116, .45); background: rgba(240, 198, 116, .07); }
 .manual section { display: flex; flex-direction: column; gap: 8px; }
 .manual h3 { margin: 0; color: var(--texto); }
-.manual p { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--claro); user-select: text; }
+.manual p { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--claro); }
 .manual p b, .manual .leyenda b { color: var(--texto); font-weight: 500; }
 .manual .dibujo { width: 100%; height: auto; display: block; border: 1px solid #1f1f24; border-radius: 8px; }
 .manual .dibujo .rotulo { font: 400 9.5px var(--mono); fill: var(--apagado); letter-spacing: .03em; }
@@ -759,7 +761,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .manual .leyenda { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
 .manual .leyenda li { display: flex; align-items: center; gap: 12px; font-size: 11.5px; line-height: 1.45; color: var(--claro); }
 .manual .leyenda svg { flex: none; background: #0b0b0d; border-radius: 5px; padding: 2px; }
-.manual .como { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 7px; font-size: 11.5px; line-height: 1.55; color: var(--claro); user-select: text; }
+.manual .como { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 7px; font-size: 11.5px; line-height: 1.55; color: var(--claro); }
 .manual .como li::marker { color: #f0c674; }
 
 /* Los controles de las tarjetas (17/12, él: «es solo texto plano, no se sabe si son botones»): botones de verdad, con borde e icono. */
