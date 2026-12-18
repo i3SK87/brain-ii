@@ -4,6 +4,8 @@ import type { Hito } from './hitos'
 export interface Idea {
   /** El nombre de su archivo, sin «.md». */
   id: string
+  /** Líneas de la cabecera que esta versión no conoce (las escribió una más nueva): se reescriben tal cual (18/12). */
+  ajenas?: string[]
   texto: string
   /** Cuándo se apuntó, en ISO. */
   fecha: string
@@ -70,6 +72,8 @@ export interface Hilo {
 /** Varias notas unidas por Claude en algo mayor: un plan, un proyecto o una idea desarrollada. */
 export interface Sintesis {
   id: string
+  /** Líneas de la cabecera que esta versión no conoce (las escribió una más nueva): se reescriben tal cual (18/12). */
+  ajenas?: string[]
   titulo: string
   /** En Markdown sencillo: párrafos, listas con «-» y **negritas**. */
   texto: string
@@ -226,13 +230,17 @@ export interface EstadoCalendario {
 
 /** Los nodos que llegan desde Telegram, por un bot propio. */
 export interface EstadoTelegram {
-  /** «esperando»: el token vale, falta el primer mensaje que vincula el chat. */
+  /** «esperando»: el token vale, falta que alguien le mande al bot el código que vincula su chat. */
   fase: 'desconectado' | 'conectando' | 'esperando' | 'conectado' | 'error'
   /** El nombre del bot, sin @. */
   bot: string | null
   /** Mensajes recibidos que aún no son nodos (Claude no ha podido acortarlos). */
   pendientes: number
   mensaje: string | null
+  /** El código que hay que mandarle al bot, mientras no hay chat vinculado. */
+  codigo: string | null
+  /** El nombre del chat vinculado, si se sabe. */
+  chat: string | null
 }
 
 /** Los modelos de Claude que se pueden elegir, por su alias en Claude Code. */

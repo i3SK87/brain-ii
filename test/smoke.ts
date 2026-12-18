@@ -21,7 +21,8 @@ import { SEGUIR_POR_DEFECTO, aAcelerador, aAtajoCuadro, aTexto, esAtajo } from '
 import { aWav, haySonido, limpiarTranscripcion, recortarNota, vigilarSilencio } from '../src/shared/voz'
 import { acortar, entradaImagen, juntar, promptJuntar, interpretarNota, promptAcortar, promptResumen, resumir, resumirVoz } from '../src/main/resumir'
 import { DICE_HORA } from '../src/shared/recordatorios'
-import { mensajeNexo, partirMensaje } from '../src/shared/telegram'
+import { mensajeNexo, nuevoCodigo, partirMensaje, traeCodigo } from '../src/shared/telegram'
+import { esMasVieja } from '../src/shared/version'
 import { esNombreAdjunto, esPeligroso, nombreAdjunto, tipoImagen } from '../src/shared/adjuntos'
 import type { Galaxia, Hilo, Idea, Sintesis } from '../src/shared/tipos'
 import { esEnlaceWeb, nexoHecho, sinHechas, trozosConEnlaces } from '../src/shared/vista'
@@ -85,6 +86,25 @@ async function main(): Promise<void> {
   await prueba('archivo de ida y vuelta', () => {
     const idea: Idea = { id: 'x', texto: 'Hola\n\n---\nmundo: sí', fecha: '2026-12-13T10:00:00.000Z', temas: ['a', 'b'], subtemas: { a: 'sub-a' } }
     igual(deArchivo('x', aArchivo(idea), ''), idea)
+  })
+  await prueba('lo que una versión más nueva escribió en la cabecera se conserva al reescribir', () => {
+    const nota = deArchivo('x', '---\nfecha: 2026-12-13T10:00:00.000Z\ntemas: a\nvisual: 2026-12-18T07:28:46.294Z\nalgo-nuevo: 3\n---\nHola\n', '')
+    igual(nota.ajenas, ['visual: 2026-12-18T07:28:46.294Z', 'algo-nuevo: 3'])
+    cierto(aArchivo({ ...nota, hecha: true }).includes('visual: 2026-12-18T07:28:46.294Z\nalgo-nuevo: 3\n'), 'la nota las vuelve a escribir')
+    const nexo = sintesisDeArchivo('n', '---\nfecha: 2026-12-13T10:00:00.000Z\ntitulo: T\nde: a, b\nvisual: 2026-12-18T07:28:46.294Z\n---\nTexto\n')!
+    igual(nexo.ajenas, ['visual: 2026-12-18T07:28:46.294Z'])
+    igual(sintesisDeArchivo('n', sintesisAArchivo({ ...nexo, plegada: true }))!.ajenas, ['visual: 2026-12-18T07:28:46.294Z'], 'el nexo también')
+    igual(deArchivo('x', aArchivo({ id: 'x', texto: 't', fecha: '2026-12-13T10:00:00.000Z', temas: [], subtemas: {}, hecha: true }), '').ajenas, undefined, 'sin ajenas, nada')
+  })
+  await prueba('versiones: una más vieja no abre los datos', () => {
+    cierto(esMasVieja('0.62.0', '0.63.0') && esMasVieja('0.9.9', '0.10.0') && esMasVieja('0.63.0', '1.0.0'), 'más viejas')
+    cierto(!esMasVieja('0.63.0', '0.63.0') && !esMasVieja('0.64.0', '0.63.9') && !esMasVieja('0.63.0', 'basura'), 'iguales, más nuevas o raras, no')
+  })
+  await prueba('telegram: solo vincula el chat que manda el código', () => {
+    const codigo = nuevoCodigo(() => 0.0421)
+    igual(codigo, '042100')
+    cierto(traeCodigo('/start 042100', codigo) && traeCodigo('042100', codigo) && traeCodigo(' /start@MiBot 042100 ', codigo), 'con el código')
+    cierto(!traeCodigo('/start', codigo) && !traeCodigo('hola', codigo) && !traeCodigo('/start 042101', codigo), 'sin él, no')
   })
   await prueba('archivo sin cabecera: todo es texto', () => {
     igual(deArchivo('y', '\uFEFFsolo texto\r\n', 'F'), { id: 'y', texto: 'solo texto', fecha: 'F', temas: [], subtemas: {} })
@@ -214,6 +234,8 @@ async function main(): Promise<void> {
     const otra = new Almacen(carpeta)
     igual(otra.galaxia().temas, [])
     igual(otra.sinClasificar().length, 1)
+    const apartado = readdirSync(carpeta).find((n) => n.startsWith('temas.json.roto-'))
+    cierto(!!apartado && readFileSync(join(carpeta, apartado), 'utf8') === '{roto', 'el roto se aparta entero, no se escribe encima')
   })
 
   console.log('Temas')
@@ -338,6 +360,9 @@ async function main(): Promise<void> {
     cierto(!esNombreAdjunto('../x.pdf') && !esNombreAdjunto('a/b.pdf'), 'deja pasar rutas')
     igual([tipoImagen('a.JPG'), tipoImagen('b.webp'), tipoImagen('c.pdf')], ['image/jpeg', 'image/webp', null])
     cierto(esPeligroso('setup.exe') && esPeligroso('x.PS1') && !esPeligroso('factura.pdf'), 'ejecutables')
+    cierto(['ayuda.chm', 'disco.iso', 'consola.msc', 'macro.docm', 'pagina.html', 'sin-extension', 'viejo.doc'].every(esPeligroso), 'lo que no está en la lista de seguros no se abre con un clic')
+    cierto(!esPeligroso('foto.JPG') && !esPeligroso('nota.docx') && !esPeligroso('audio.m4a'), 'lo de la lista sí')
+    igual(nombreAdjunto('factura.exe.'), 'factura.exe', 'sin puntos al final (Windows los quita)')
   })
   await prueba('adjuntos: van con el nodo a la papelera y vuelven con él', () => {
     const al = new Almacen(join(carpeta, 'adjuntos'))
@@ -1322,7 +1347,9 @@ async function red(): Promise<void> {
   })
   await prueba('un hilos.json roto no impide arrancar', () => {
     writeFileSync(join(otra, 'hilos.json'), '{roto', 'utf8')
-    igual(new Almacen(otra).galaxia().hilos, [])
+    const nueva = new Almacen(otra)
+    igual(nueva.galaxia().hilos, [])
+    cierto(!nueva.redTejida, 'apartado el roto, la red se vuelve a tejer entera (no se guardan solo los hilos nuevos encima)')
   })
 
   await prueba('la curva de un hilo pasa por sus dos notas y su rótulo cae cerca del medio', () => {

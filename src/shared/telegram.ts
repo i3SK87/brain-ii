@@ -39,3 +39,14 @@ export function mensajeNexo(n: { titulo: string; texto: string; nodos: number; d
   if (siguiente) lineas.push('', `Siguiente paso: ${recortar(sinMarcas(siguiente), 300)}`)
   return lineas.join('\n')
 }
+
+/** El código que vincula el chat (18/12): seis cifras, para que no se quede con el bot cualquiera que le escriba. */
+export function nuevoCodigo(azar: () => number = Math.random): string {
+  return String(Math.floor(azar() * 1_000_000)).padStart(6, '0')
+}
+
+/** Si un mensaje trae el código: «/start 123456» (el enlace t.me lo manda así), «123456» o «/start123456». */
+export function traeCodigo(texto: string, codigo: string): boolean {
+  const t = texto.trim().replace(/^\/start(@\w+)?\s*/i, '')
+  return t === codigo
+}

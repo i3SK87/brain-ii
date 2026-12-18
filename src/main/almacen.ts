@@ -44,6 +44,7 @@ import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@share
 import { buscarAviso } from '@shared/avisos'
 import { ARCHIVO_HECHAS, ARCHIVO_HITOS, conOrden, hitosAlDia, leerHechas, leerHitos, puntosDelOrden, type EstadoHito, type Hito } from '@shared/hitos'
 import { CARPETA_BRAIN } from './desarrollar'
+import { apartarRoto } from './rotos'
 import { conApartado, conLoSuyo, mismaPregunta, puntosDe, sinPorDecidir } from '@shared/apartados'
 import { ANTES_POR_DEFECTO, TEMA_RECORDATORIOS, avisosPara, cuandoEs, leerRecordatorio, textoAlDia, type Antes } from '@shared/recordatorios'
 
@@ -68,8 +69,29 @@ export function aArchivo(idea: Idea): string {
     (idea.avisoLuego ? `aviso-luego: ${idea.avisoLuego}\n` : '') +
     (idea.parecida ? `parecida: ${idea.parecida}\n` : '') +
     (idea.origen ? `origen: ${idea.origen}\n` : '') +
-    (idea.adjuntos ?? []).map((a) => `adjunto: ${a}\n`).join('')
+    (idea.adjuntos ?? []).map((a) => `adjunto: ${a}\n`).join('') +
+    ajenasAArchivo(idea.ajenas)
   return `---\nfecha: ${idea.fecha}\ntemas: ${temas.join(', ')}\n${marca}---\n${idea.texto}\n`
+}
+
+/** Las claves de cabecera que conoce esta versión; las demás se guardan aparte y se reescriben tal cual. */
+const CLAVES_NOTA = new Set(['fecha', 'temas', 'reclasificar', 'solo-subtema', 'hecha', 'audio', 'duracion', 'fijada', 'aviso', 'avisada', 'evento', 'aviso-luego', 'parecida', 'origen', 'adjunto'])
+const CLAVES_NEXO = new Set(['fecha', 'titulo', 'de', 'auto', 'editada', 'app', 'proyecto', 'proyecto-desde', 'proyecto-terminado', 'hito', 'desfasada', 'plegada', 'absorber', 'absorber-visto', 'rama', 'orden-fijo', 'orden', 'decidido', 'quitada', 'uniones'])
+
+/**
+ * Las líneas de una cabecera con claves que esta versión no conoce (18/12). Una versión vieja
+ * que reescribía un archivo borraba lo que no entendía (así se perdió el 18/12 el «Orden» de un
+ * nexo); ahora lo copia tal cual.
+ */
+function lineasAjenas(cabecera: string, conocidas: Set<string>): string[] {
+  return cabecera.split('\n').filter((l) => {
+    const m = /^\s*([\w-]+)\s*:/.exec(l)
+    return !!m && !conocidas.has(m[1])
+  })
+}
+
+function ajenasAArchivo(ajenas: string[] | undefined): string {
+  return (ajenas ?? []).map((l) => `${l}\n`).join('')
 }
 
 /** Lee un archivo de idea. Si no tiene cabecera, todo es texto y la fecha la pone quien llama. */
@@ -121,6 +143,8 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
       }
   }
   const idea: Idea = { id, texto: m[2].replace(/\n$/, ''), fecha, temas, subtemas }
+  const ajenas = lineasAjenas(m[1], CLAVES_NOTA)
+  if (ajenas.length > 0) idea.ajenas = ajenas
   if (reclasificar) idea.reclasificar = true
   if (soloSubtema && temas.length > 0) idea.soloSubtema = true
   if (hecha) idea.hecha = true
@@ -165,7 +189,8 @@ export function sintesisAArchivo(s: Sintesis): string {
     (s.orden ? `orden-fijo: sí\n${s.orden.map((p) => `orden: ${p.replace(/\n/g, ' ')}\n`).join('')}` : '') +
     (s.decididas ?? []).map((d) => `decidido: ${JSON.stringify(d)}\n`).join('') +
     (s.quitadas ?? []).map((q) => `quitada: ${q.replace(/\n/g, ' ')}\n`).join('') +
-    (s.uniones?.length ? `uniones: ${s.uniones.join(', ')}\n` : '')
+    (s.uniones?.length ? `uniones: ${s.uniones.join(', ')}\n` : '') +
+    ajenasAArchivo(s.ajenas)
   return `---\nfecha: ${s.fecha}\ntitulo: ${s.titulo.replace(/\n/g, ' ')}\nde: ${s.de.join(', ')}\n${marcas}---\n${s.texto}\n`
 }
 
@@ -173,6 +198,8 @@ export function sintesisDeArchivo(id: string, contenido: string): Sintesis | nul
   const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(contenido.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n'))
   if (!m) return null
   const s: Sintesis = { id, titulo: '', texto: m[2].replace(/\n$/, ''), fecha: new Date(0).toISOString(), de: [] }
+  const ajenas = lineasAjenas(m[1], CLAVES_NEXO)
+  if (ajenas.length > 0) s.ajenas = ajenas
   const hitos: Hito[] = []
   for (const linea of m[1].split('\n')) {
     const i = linea.indexOf(':')
@@ -227,12 +254,13 @@ function limpiarSintesis(titulo: string, texto: string): { titulo: string; texto
   return { titulo: t, texto: x }
 }
 
+/** Un JSON de datos. Si está roto, se aparta entero (ver `rotos.ts`) y se sigue con `siFalla`: nunca se escribe encima. */
 function leerJson<T>(ruta: string, siFalla: T): T {
   if (!existsSync(ruta)) return siFalla
   try {
     return JSON.parse(readFileSync(ruta, 'utf8')) as T
   } catch (e) {
-    console.error('[almacén] archivo roto, se ignora:', ruta, e)
+    apartarRoto(ruta, e)
     return siFalla
   }
 }
@@ -373,7 +401,7 @@ export class Almacen {
             .filter((t) => t && typeof t.id === 'string' && typeof t.nombre === 'string')
             .map((t) => ({ ...t, subtemas: Array.isArray(t.subtemas) ? t.subtemas : [] }))
       } catch (e) {
-        console.error('[almacén] temas.json roto; se empieza sin temas', e)
+        apartarRoto(this.rutaTemas, e)
       }
     }
     // Ningún color repetido entre dos temas: el que llegó después cambia al primero libre.
@@ -406,7 +434,8 @@ export class Almacen {
             if (h && this.ideas.has(h.a) && this.ideas.has(h.b) && h.a !== h.b && !this.hilos.some((x) => mismoHilo(x, h.a, h.b)))
               this.hilos.push({ a: h.a, b: h.b, motivo: String(h.motivo ?? '').slice(0, MAX_MOTIVO), ...(h.rama ? { rama: true } : {}) })
       } catch (e) {
-        console.error('[almacén] hilos.json roto; se empieza sin hilos', e)
+        // Apartado, la red se vuelve a tejer entera (`redTejida` mira si existe).
+        apartarRoto(this.rutaHilos, e)
       }
     }
     this.propuestas.clear()

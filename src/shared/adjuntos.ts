@@ -3,8 +3,17 @@
 /** Las imágenes que se ven en la tarjeta (y que Claude sabe mirar). */
 const IMAGENES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp' }
 
-/** Lo que nunca se abre con un clic (se enseña en su carpeta): ejecutables y scripts. */
-const PELIGROSOS = /\.(exe|com|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msp|scr|lnk|url|hta|jar|reg|cpl|dll|pif|appx|msix|appinstaller|application)$/i
+/**
+ * Lo único que se abre con un clic (18/12): imágenes, documentos sin macros, texto, audio y vídeo.
+ * Todo lo demás se enseña en su carpeta. Antes era al revés, una lista de prohibidos, y siempre
+ * se quedaba corta (.chm, .iso, .msc…): los adjuntos llegan de Telegram sin la marca de «bajado
+ * de internet», así que Windows no avisaría al abrirlos.
+ */
+const SEGUROS = new Set([
+  ...['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'heic', 'heif', 'avif'],
+  ...['pdf', 'txt', 'md', 'csv', 'rtf', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'epub'],
+  ...['mp3', 'm4a', 'ogg', 'oga', 'opus', 'wav', 'flac', 'aac', 'mp4', 'm4v', 'mov', 'webm', 'mkv', 'avi']
+])
 
 export function extension(nombre: string): string {
   const m = /\.([a-z0-9]+)$/i.exec(nombre)
@@ -16,8 +25,9 @@ export function tipoImagen(nombre: string): string | null {
   return IMAGENES[extension(nombre)] ?? null
 }
 
+/** Lo que no se abre con un clic, sino en su carpeta: todo lo que no esté en `SEGUROS`. */
 export function esPeligroso(nombre: string): boolean {
-  return PELIGROSOS.test(nombre)
+  return !/\.[a-z0-9]+$/i.test(nombre) || !SEGUROS.has(extension(nombre))
 }
 
 /** Un nombre de archivo de fuera, seguro para el disco y la cabecera del nodo: sin rutas, tildes ni símbolos raros. */
@@ -28,7 +38,8 @@ export function nombreAdjunto(nombre: string): string {
     .replace(/[^\w. ()-]+/g, '-')
     .replace(/-{2,}/g, '-')
     .replace(/^[\s.-]+/, '')
-    .trim()
+    // Windows quita los puntos del final: «factura.exe.» sería «factura.exe».
+    .replace(/[\s.]+$/, '')
   const ext = extension(base)
   const sinExt = ext ? base.slice(0, -(ext.length + 1)) : base
   const corto = sinExt.slice(0, 80).trim() || 'archivo'

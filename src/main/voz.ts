@@ -1,12 +1,12 @@
 /**
  * Las notas de voz. Con su atajo empieza a grabar y sale una ventanita en el
  * centro de la pantalla con el tiempo y un botón de parar; con el atajo otra
- * vez, el botón o tres segundos callado después de hablar, para. El audio se guarda siempre, junto a la nota.
+ * vez, el botón o tres segundos callado después de hablar, para.
  *
- * Con Claude, además, Whisper lo pasa a texto en el propio equipo y Claude
- * Code lo resume en 140 caracteres: ese resumen es el texto de la nota. Sin
- * Claude (o si algo falla por el camino), la nota se queda solo con el audio.
- * La transcripción no se guarda.
+ * Whisper lo pasa a texto en el propio equipo y, con Claude, Claude Code lo
+ * resume en 140 caracteres: ese resumen es el texto de la nota; sin Claude,
+ * lo dicho. El audio no se guarda (14/12), salvo si no se ha podido pasar a
+ * texto (18/12): entonces se guarda como adjunto de una nota, para no perderlo.
  *
  * Whisper va en el instalador (`resources/whisper`); su modelo, unos 550 MB,
  * se baja la primera vez que se graba, mientras se habla.
@@ -50,7 +50,8 @@ let ventana: BrowserWindow | null = null
 let estado: EstadoVoz = { fase: 'quieta' }
 let descarga: Promise<string> | null = null
 let ocultar: ReturnType<typeof setTimeout> | null = null
-let whisper: ReturnType<typeof spawn> | null = null
+/** Los Whisper en marcha (la ventanita y Telegram pueden transcribir a la vez): se matan al cerrar. */
+const whispers = new Set<ReturnType<typeof spawn>>()
 /** Dónde está el centro de la ventanita: se queda ahí aunque cambie de alto. */
 let centro: { x: number; y: number } | null = null
 let opciones: {
@@ -60,6 +61,8 @@ let opciones: {
   guardar: (texto: string, recordatorio?: { evento: Date | null }) => Idea
   /** Cambia cuándo avisa un recordatorio. */
   elegirAviso: (id: string, antes: Antes) => Idea
+  /** Lo grabado que no se ha podido pasar a texto: una nota con el audio adjunto. */
+  rescatar: (audio: Uint8Array) => Idea
   usarClaude: () => boolean
 } | null = null
 
@@ -275,9 +278,17 @@ export function transcribir(wav: Uint8Array, modelo: string, exe = join(carpetaW
   writeFileSync(tmp, wav)
   const hilos = String(Math.max(1, Math.min(16, availableParallelism())))
   const args = ['-m', modelo, '-f', tmp, '-l', 'es', '-t', hilos, '-nt', '-np', '--prompt', 'BRAIN II, Claude.']
+  // Si se cuelga (modelo dañado, poca memoria), no se espera para siempre: tres veces lo que dura el audio, y un minuto.
+  const limite = 60_000 + 3 * Math.round((wav.length / (MUESTREO * 2)) * 1000)
+  let reloj: NodeJS.Timeout | undefined
+  let hijo: ReturnType<typeof spawn> | undefined
   return new Promise<string>((resolve, reject) => {
-    const hijo = spawn(exe, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
-    whisper = hijo
+    hijo = spawn(exe, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    whispers.add(hijo)
+    reloj = setTimeout(() => {
+      hijo?.kill()
+      reject(new Error('Whisper tarda demasiado: se ha parado.'))
+    }, limite)
     let out = ''
     let err = ''
     hijo.stdout!.setEncoding('utf8').on('data', (d: string) => (out += d))
@@ -289,7 +300,8 @@ export function transcribir(wav: Uint8Array, modelo: string, exe = join(carpetaW
       reject(new Error('Whisper no ha podido pasar el audio a texto.'))
     })
   }).finally(() => {
-    whisper = null
+    clearTimeout(reloj)
+    if (hijo) whispers.delete(hijo)
     rmSync(tmp, { force: true })
   })
 }
@@ -299,14 +311,23 @@ export function transcribir(wav: Uint8Array, modelo: string, exe = join(carpetaW
  * Se pasa a texto en el PC y, con Claude, se resume; sin Claude, o si el
  * resumen falla, se guarda lo dicho tal cual.
  */
-export async function recibirAudio(_audio: Uint8Array, wav: Uint8Array, _duracion: number): Promise<void> {
+export async function recibirAudio(audio: Uint8Array, wav: Uint8Array, _duracion: number): Promise<void> {
   if (!opciones || estado.fase !== 'grabando') return
-  const { carpetaClaude, guardar, usarClaude } = opciones
+  const { carpetaClaude, guardar, usarClaude, rescatar } = opciones
   try {
-    poner({ fase: descarga ? 'esperando' : 'transcribiendo' })
-    const modelo = await prepararModelo()
-    poner({ fase: 'transcribiendo' })
-    const texto = await transcribir(wav, modelo)
+    let texto: string
+    try {
+      poner({ fase: descarga ? 'esperando' : 'transcribiendo' })
+      const modelo = await prepararModelo()
+      poner({ fase: 'transcribiendo' })
+      texto = await transcribir(wav, modelo)
+    } catch (e) {
+      // Sin red la primera vez (no baja el modelo) o Whisper falla: lo grabado no se pierde.
+      if (audio.length === 0) throw e
+      console.error('[voz] sin pasar a texto; se guarda el audio', e)
+      rescatar(audio)
+      return poner({ fase: 'hecha', nota: 'No se ha podido pasar a texto: el audio queda guardado en una nota.' })
+    }
     if (!texto) throw new Error('No se ha oído nada.')
     // «Recordatorio, …»: se guarda lo de detrás y se pregunta cuándo avisar. Sin decirlo (17/12): si es una
     // cita («tengo dentista el 30 a las 7»), también; lo dice Claude al resumir o, sin Claude, que diga la hora.
@@ -339,7 +360,7 @@ export async function recibirAudio(_audio: Uint8Array, wav: Uint8Array, _duracio
 }
 
 export function cerrarVoz(): void {
-  whisper?.kill()
+  for (const w of whispers) w.kill()
   ventana?.destroy()
   ventana = null
 }

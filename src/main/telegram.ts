@@ -3,8 +3,8 @@
  * le escribe desde el móvil. La app le pregunta a Telegram cada poco, sin
  * servidor ni dirección pública, y cada mensaje de texto se guarda como un
  * nodo, igual que desde el cuadro de apuntar (también «#Tema#» y
- * «Recordatorio…»). Solo vale el chat que escribe primero tras conectar: los
- * demás se ignoran.
+ * «Recordatorio…»). Solo vale el chat que manda el código que enseña la app
+ * al conectar (18/12; antes valía el primero que escribiera): los demás se ignoran.
  *
  * Los audios se pasan a texto en el PC con Whisper y Claude los resume en un
  * nodo, como las notas de voz de la app; el audio no se guarda. Las fotos y
@@ -22,7 +22,7 @@ import { net, safeStorage } from 'electron'
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MAX_TEXTO, type EstadoTelegram } from '@shared/tipos'
-import { partirMensaje } from '@shared/telegram'
+import { nuevoCodigo, partirMensaje, traeCodigo } from '@shared/telegram'
 import { recortarNota } from '@shared/voz'
 import { buscarAviso } from '@shared/avisos'
 import { DICE_HORA, leerRecordatorio } from '@shared/recordatorios'
@@ -36,12 +36,18 @@ const ESPERA_S = 50
 const REINTENTO_RED_MS = 30_000
 /** Si Claude no ha podido acortar un mensaje, otra vez al cabo de esto. */
 const REINTENTO_CLAUDE_MS = 10 * 60_000
+/** Tras tantos intentos fallidos con Claude, el mensaje se guarda sin él (cortado, «Imagen»…) y no atasca la cola. */
+const MAX_INTENTOS = 3
 
 interface Guardado {
   token: string
   bot: string
-  /** El chat vinculado; null hasta el primer mensaje. */
+  /** El chat vinculado; null hasta que alguien manda el código. */
   chat: number | null
+  /** El código que hay que mandarle al bot para vincular el chat. */
+  codigo: string
+  /** Quién es el chat vinculado, para enseñarlo en Ajustes. */
+  nombre?: string
 }
 
 interface Mensaje {
@@ -57,6 +63,8 @@ interface Mensaje {
   grupo?: string
   /** Cuándo se escribió, en ms: el nodo lleva esa fecha y «mañana» cuenta desde ahí. */
   fecha: number
+  /** Las veces que Claude no ha podido con él: a las `MAX_INTENTOS` se guarda sin Claude. */
+  intentos?: number
 }
 
 interface Cola {
@@ -79,7 +87,9 @@ export interface OpcionesTelegram {
 let opciones: OpcionesTelegram | null = null
 let guardado: Guardado | null = null
 let cola: Cola = { offset: 0, mensajes: [] }
-let estado: EstadoTelegram = { fase: 'desconectado', bot: null, pendientes: 0, mensaje: null }
+let estado: EstadoTelegram = { fase: 'desconectado', bot: null, pendientes: 0, mensaje: null, codigo: null, chat: null }
+/** Por qué espera el primero de la cola, para que se vea en Ajustes (y no solo el contador). */
+let motivoEspera: string | null = null
 /** Sube al conectar o desconectar: el bucle de antes lo ve y se para. */
 let generacion = 0
 let peticion: AbortController | null = null
@@ -92,7 +102,14 @@ const rutaToken = (): string => join(opciones!.raiz, 'telegram.bin')
 const rutaCola = (): string => join(opciones!.raiz, 'telegram-pendientes.json')
 
 function poner(cambios: Partial<EstadoTelegram>): void {
-  estado = { ...estado, ...cambios, pendientes: cola.mensajes.length }
+  const g = guardado
+  estado = {
+    ...estado,
+    ...cambios,
+    pendientes: cola.mensajes.length,
+    codigo: g && g.chat === null ? g.codigo : null,
+    chat: g && g.chat !== null ? (g.nombre ?? null) : null
+  }
   opciones?.avisar(estado)
 }
 
@@ -101,7 +118,13 @@ function leerGuardado(): Guardado | null {
   try {
     const g = JSON.parse(safeStorage.decryptString(readFileSync(rutaToken()))) as Partial<Guardado>
     if (typeof g.token !== 'string' || typeof g.bot !== 'string') return null
-    return { token: g.token, bot: g.bot, chat: typeof g.chat === 'number' ? g.chat : null }
+    return {
+      token: g.token,
+      bot: g.bot,
+      chat: typeof g.chat === 'number' ? g.chat : null,
+      codigo: typeof g.codigo === 'string' && /^\d{6}$/.test(g.codigo) ? g.codigo : nuevoCodigo(),
+      ...(typeof g.nombre === 'string' ? { nombre: g.nombre } : {})
+    }
   } catch (e) {
     console.error('[telegram] telegram.bin ilegible', e)
     return null
@@ -125,7 +148,8 @@ function leerCola(): Cola {
             ...(typeof m.voz === 'string' ? { voz: m.voz } : {}),
             ...(m.dicho === true ? { dicho: true } : {}),
             ...(Array.isArray(m.adjuntos) ? { adjuntos: m.adjuntos.filter((a) => a && typeof a.fileId === 'string' && typeof a.nombre === 'string') } : {}),
-            ...(typeof m.grupo === 'string' ? { grupo: m.grupo } : {})
+            ...(typeof m.grupo === 'string' ? { grupo: m.grupo } : {}),
+            ...(typeof m.intentos === 'number' ? { intentos: m.intentos } : {})
           }))
       : []
     return { offset: typeof c.offset === 'number' ? c.offset : 0, mensajes }
@@ -165,8 +189,25 @@ async function llamar<T>(token: string, metodo: string, cuerpo: object, señal?:
 /** Reintentar dentro de un rato lo que no ha podido hacerse ahora (sin red, sin Claude). */
 function esperar(motivo: string, e: unknown): void {
   console.error(`[telegram] ${motivo}`, e)
+  motivoEspera = `Un mensaje espera: ${motivo}. Se reintenta en 10 minutos.`
   if (!reintento) reintento = setTimeout(() => ((reintento = null), void procesar()), REINTENTO_CLAUDE_MS)
-  poner({})
+  poner({ mensaje: motivoEspera })
+}
+
+/**
+ * Claude no ha podido con el primero de la cola. Las primeras veces, espera y se reintenta; a la
+ * `MAX_INTENTOS`, devuelve true y el mensaje se guarda sin Claude: uno que falla siempre (una foto
+ * que Claude no acepta) no gasta cuota sin fin ni deja atascados a los de detrás.
+ */
+function rendirse(m: Mensaje, motivo: string, e: unknown): boolean {
+  m.intentos = (m.intentos ?? 0) + 1
+  escribirCola()
+  if (m.intentos >= MAX_INTENTOS) {
+    console.error(`[telegram] ${motivo}; se guarda sin Claude`, e)
+    return true
+  }
+  esperar(motivo, e)
+  return false
 }
 
 /** Un archivo de Telegram, bajado a memoria. Sin conexión, lanza: se reintenta. */
@@ -184,7 +225,10 @@ async function bajarArchivo(fileId: string): Promise<Uint8Array> {
 function siguiente(): void {
   cola.mensajes.shift()
   escribirCola()
-  poner({})
+  if (motivoEspera) {
+    motivoEspera = null
+    poner({ mensaje: null })
+  } else poner({})
 }
 
 /** Guarda el nodo y sus archivos. Lo que el almacén no acepta no se reintenta: se queda en el chat. */
@@ -210,7 +254,7 @@ async function procesar(): Promise<void> {
         try {
           audio = await bajarArchivo(m.voz)
         } catch (e) {
-          return esperar('no se ha podido bajar el audio', e)
+          return esperar('sin conexión para bajar un audio', e)
         }
         let dicho = ''
         try {
@@ -241,7 +285,7 @@ async function procesar(): Promise<void> {
           try {
             ;({ nota, cita } = await resumirVoz(dicho, opciones.carpetaClaude))
           } catch (e) {
-            return esperar('no se ha podido resumir el audio', e)
+            if (!rendirse(m, 'Claude no ha podido resumir un audio', e)) return
           }
         }
         const fecha = new Date(m.fecha)
@@ -260,7 +304,7 @@ async function procesar(): Promise<void> {
         try {
           bajados.push({ nombre: a.nombre, datos: await bajarArchivo(a.fileId) })
         } catch (e) {
-          if (!(e instanceof ErrorTelegram && e.codigo === 400)) return esperar('no se ha podido bajar un adjunto', e)
+          if (!(e instanceof ErrorTelegram && e.codigo === 400)) return esperar('sin conexión para bajar un adjunto', e)
           console.error('[telegram] adjunto sin bajar', e)
           mandarTelegram(`No he podido guardar «${a.nombre}»: Telegram no deja a los bots bajar archivos de más de 20 MB.`)
         }
@@ -277,7 +321,7 @@ async function procesar(): Promise<void> {
           try {
             texto = await describirImagen(imagen.datos, tipoImagen(imagen.nombre)!, opciones.carpetaClaude)
           } catch (e) {
-            return esperar('no se ha podido describir la imagen', e)
+            if (!rendirse(m, 'Claude no ha podido mirar una imagen', e)) return
           }
         }
         guardarConAdjuntos(texto, new Date(m.fecha), bajados)
@@ -291,7 +335,8 @@ async function procesar(): Promise<void> {
           try {
             texto = delante + (await acortar(cuerpo, opciones.carpetaClaude))
           } catch (e) {
-            return esperar('no se ha podido acortar', e)
+            if (!rendirse(m, 'Claude no ha podido acortar un mensaje largo', e)) return
+            texto = delante + recortarNota(cuerpo)
           }
         } else texto = delante + recortarNota(cuerpo)
       }
@@ -317,7 +362,7 @@ interface Update {
     document?: Archivo
     audio?: Archivo
     video?: Archivo
-    chat: { id: number; type: string }
+    chat: { id: number; type: string; first_name?: string; last_name?: string; username?: string }
   }
 }
 
@@ -356,8 +401,14 @@ async function bucle(gen: number): Promise<void> {
         const m = u.message
         if (!m || m.chat.type !== 'private') continue
         if (guardado.chat === null) {
+          // Solo el chat que manda el código: el bot es público y cualquiera puede escribirle.
+          if (!traeCodigo(m.text ?? '', guardado.codigo)) continue
+          const nombre = [m.chat.first_name, m.chat.last_name].filter(Boolean).join(' ') || (m.chat.username ? `@${m.chat.username}` : '')
           guardado.chat = m.chat.id
+          if (nombre) guardado.nombre = nombre.slice(0, 60)
           escribirGuardado()
+          mandarTelegram('Vinculado. Cada mensaje que me mandes será un nodo en BRAIN II.')
+          continue
         }
         if (m.chat.id !== guardado.chat) continue
         const texto = (m.text ?? m.caption ?? '').trim()
@@ -375,8 +426,9 @@ async function bucle(gen: number): Promise<void> {
         } else mandarTelegram('Solo entiendo texto, audios, fotos y archivos.')
       }
       if (updates.length > 0) escribirCola()
-      poner({ fase: guardado.chat === null ? 'esperando' : 'conectado', mensaje: null })
-      void procesar()
+      poner({ fase: guardado.chat === null ? 'esperando' : 'conectado', mensaje: motivoEspera })
+      // Con un reintento ya puesto, se espera a él: si no, el mismo fallo se repetiría en cada vuelta (~50 s).
+      if (!reintento) void procesar()
     } catch (e) {
       if (gen !== generacion) return
       if (e instanceof ErrorTelegram && e.codigo === 401) {
@@ -403,7 +455,7 @@ export function estadoTelegram(): EstadoTelegram {
   return estado
 }
 
-/** Comprueba el token con Telegram, lo guarda y empieza a escuchar; el primer chat que escriba queda vinculado. */
+/** Comprueba el token con Telegram, lo guarda y empieza a escuchar; queda vinculado el chat que mande el código. */
 export async function conectarTelegram(token: string): Promise<EstadoTelegram> {
   const t = String(token).trim()
   if (!/^\d+:[\w-]{20,}$/.test(t)) {
@@ -411,13 +463,13 @@ export async function conectarTelegram(token: string): Promise<EstadoTelegram> {
     return estado
   }
   if (!safeStorage.isEncryptionAvailable()) {
-    poner({ fase: 'desconectado', mensaje: 'Windows no deja cifrar el token en este equipo.' })
+    poner({ fase: 'desconectado', mensaje: 'Este equipo no deja cifrar el token.' })
     return estado
   }
   poner({ fase: 'conectando', mensaje: null })
   try {
     const yo = await llamar<{ username: string }>(t, 'getMe', {}, AbortSignal.timeout(15_000))
-    guardado = { token: t, bot: yo.username, chat: null }
+    guardado = { token: t, bot: yo.username, chat: null, codigo: nuevoCodigo() }
     escribirGuardado()
     cola = { offset: 0, mensajes: cola.mensajes }
     escribirCola()

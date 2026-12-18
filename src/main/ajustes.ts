@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { ESFUERZOS_POR_DEFECTO, MODELOS_POR_DEFECTO, type Esfuerzo, type Modelo, type Uso } from '@shared/tipos'
 import { SEGUIR_POR_DEFECTO } from '@shared/atajos'
 import { esEsfuerzo, esModelo } from './modelos'
+import { apartarRoto } from './rotos'
 
 export interface Ajustes {
   /** En formato de Electron: «Control+Shift+N». */
@@ -41,6 +42,8 @@ export const POR_DEFECTO: Ajustes = { atajo: 'Control+Shift+N', atajoVoz: 'Contr
 export class AlmacenAjustes {
   private readonly ruta: string
   private ajustes: Ajustes
+  /** Lo leído tal cual: las claves que esta versión no conoce (de una más nueva) se vuelven a escribir (18/12). */
+  private leido: Record<string, unknown> = {}
 
   constructor(raiz: string) {
     this.ruta = join(raiz, 'ajustes.json')
@@ -48,6 +51,7 @@ export class AlmacenAjustes {
     if (existsSync(this.ruta)) {
       try {
         const leidos = JSON.parse(readFileSync(this.ruta, 'utf8')) as Partial<Ajustes>
+        if (leidos && typeof leidos === 'object' && !Array.isArray(leidos)) this.leido = leidos as Record<string, unknown>
         if (typeof leidos.atajo === 'string' && leidos.atajo) this.ajustes.atajo = leidos.atajo
         if (typeof leidos.atajoVoz === 'string' && leidos.atajoVoz) this.ajustes.atajoVoz = leidos.atajoVoz
         if (typeof leidos.atajoSeguir === 'string' && leidos.atajoSeguir) this.ajustes.atajoSeguir = leidos.atajoSeguir
@@ -62,7 +66,7 @@ export class AlmacenAjustes {
         if (esEsfuerzo(leidos.esfuerzoPensar)) this.ajustes.esfuerzoPensar = leidos.esfuerzoPensar
         if (leidos.uso && typeof leidos.uso.visto === 'number') this.ajustes.uso = leidos.uso
       } catch (e) {
-        console.error('[ajustes] ajustes.json roto; se usan los de siempre', e)
+        apartarRoto(this.ruta, e)
       }
     }
   }
@@ -74,7 +78,7 @@ export class AlmacenAjustes {
   poner(cambios: Partial<Ajustes>): void {
     this.ajustes = { ...this.ajustes, ...cambios }
     const tmp = `${this.ruta}.tmp`
-    writeFileSync(tmp, JSON.stringify(this.ajustes, null, 2) + '\n', 'utf8')
+    writeFileSync(tmp, JSON.stringify({ ...this.leido, ...this.ajustes }, null, 2) + '\n', 'utf8')
     renameSync(tmp, this.ruta)
   }
 }

@@ -141,11 +141,11 @@ function SeccionTelegram(): React.JSX.Element | null {
           <div className="fila">
             <span className="estado-claude">
               <i style={{ background: 'var(--aviso)' }} />
-              Escribe a @{estado.bot} para vincularlo
+              Mándale a @{estado.bot} este código: <b className="codigo-tg">{estado.codigo}</b>
             </span>
             {desconectar}
           </div>
-          <div className="nota">Solo valdrá el chat que le escriba primero.</div>
+          <div className="nota">Solo quedará vinculado el chat que mande el código; los demás se ignoran.</div>
         </>
       )}
       {estado.fase === 'conectado' && (
@@ -154,6 +154,7 @@ function SeccionTelegram(): React.JSX.Element | null {
             <span className="estado-claude">
               <i style={{ background: '#6fd08c' }} />
               Conectado · @{estado.bot}
+              {estado.chat ? ` con ${estado.chat}` : ''}
               {esperando}
             </span>
             {desconectar}

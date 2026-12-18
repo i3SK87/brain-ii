@@ -1,5 +1,5 @@
-import { app, BrowserWindow, Menu, Notification, Tray, session, shell } from 'electron'
-import { existsSync } from 'node:fs'
+import { app, BrowserWindow, Menu, Notification, Tray, dialog, session, shell } from 'electron'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Almacen } from './almacen'
 import { registrarIpc } from './ipc'
@@ -14,6 +14,46 @@ import { menuDeTexto, prepararCorrector } from './ortografia'
 import { aTexto } from '@shared/atajos'
 import { arrancarConElSistema } from './arranque'
 import { permisoConcedido } from './permisos'
+import { rotosApartados } from './rotos'
+import { ARCHIVO_VERSION, esMasVieja } from '@shared/version'
+
+/**
+ * Una copia de BRAIN II más vieja que la que abrió los datos por última vez no los abre (18/12):
+ * reescribiría notas y nexos sin lo que no conoce. Pasó al apagar el PC a la fuerza a mitad de
+ * una actualización: volvió a arrancar la versión de antes. Solo la app instalada lo mira y lo apunta.
+ */
+function versionDeLosDatos(datos: string): boolean {
+  if (!app.isPackaged) return true
+  const ruta = join(datos, ARCHIVO_VERSION)
+  let ultima = ''
+  try {
+    ultima = String((JSON.parse(readFileSync(ruta, 'utf8')) as { version?: unknown }).version ?? '')
+  } catch {
+    // Sin archivo (o roto): se apunta esta.
+  }
+  const esta = app.getVersion()
+  if (ultima && esMasVieja(esta, ultima)) {
+    const r = dialog.showMessageBoxSync({
+      type: 'warning',
+      title: 'BRAIN II',
+      message: `Esta copia de BRAIN II (${esta}) es más vieja que la que abrió tus datos la última vez (${ultima}).`,
+      detail: 'Para no estropearlos, no se abre. Instala la última versión y ábrela otra vez.',
+      buttons: ['Descargar la última', 'Salir'],
+      defaultId: 0,
+      cancelId: 1
+    })
+    if (r === 0) void shell.openExternal('https://github.com/i3SK87/brain-ii/releases/latest')
+    return false
+  }
+  if (ultima !== esta) {
+    try {
+      writeFileSync(ruta, JSON.stringify({ version: esta }) + '\n', 'utf8')
+    } catch (e) {
+      console.error('[datos] no se ha podido apuntar la versión', e)
+    }
+  }
+  return true
+}
 
 const FONDO = '#0b0b0d'
 const NOMBRE = 'BRAIN II'
@@ -135,6 +175,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     if (process.platform === 'win32') app.setAppUserModelId('com.brainii.desktop')
     const datos = app.getPath('userData')
+    if (!versionDeLosDatos(datos)) return app.exit(0)
     const almacen = new Almacen(datos)
     const ajustes = new AlmacenAjustes(datos)
     // Una carpeta vacía para que Claude Code no cargue instrucciones de ningún proyecto.
@@ -168,6 +209,14 @@ if (!app.requestSingleInstanceLock()) {
         for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('galaxia:cambio')
         return idea
       },
+      rescatar: (audio) => {
+        const ahora = new Date()
+        const hora = ahora.toLocaleString('es-ES', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
+        const idea = almacen.adjuntar(almacen.guardar(`Nota de voz sin pasar a texto (${hora})`, ahora).id, 'nota-de-voz.webm', audio)
+        for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('galaxia:cambio')
+        trasGuardar()
+        return idea
+      },
       usarClaude: () => ajustes.get().usarClaude
     })
     iniciarTelegram({
@@ -195,6 +244,19 @@ if (!app.requestSingleInstanceLock()) {
     crearBandeja()
     // Escondida, la galaxia no se crea hasta que se abre: no gasta en la bandeja.
     if (!arrancaEscondida) crearVentana()
+    // Algún archivo de datos no se podía leer: se ha apartado entero, sin escribir encima. Se dice.
+    const rotos = rotosApartados()
+    if (rotos.length > 0)
+      void dialog
+        .showMessageBox({
+          type: 'warning',
+          title: 'BRAIN II',
+          message: rotos.length === 1 ? `No se ha podido leer ${rotos[0].archivo}.` : `No se han podido leer ${rotos.length} archivos de datos.`,
+          detail: `Para no escribir encima, se ha apartado tal cual: ${rotos.map((r) => `${r.archivo} → ${r.copia}`).join(', ')}. Lo que tenía está ahí; BRAIN II sigue sin ello.`,
+          buttons: ['Vale', 'Ver la carpeta'],
+          defaultId: 0
+        })
+        .then((r) => r.response === 1 && void shell.openPath(datos))
     iniciarActualizaciones(
       (e) => ventana?.webContents.send('actualizacion:cambio', e),
       // Arrancada en la bandeja, el botón de la ventana no se ve: una notificación lo dice.
