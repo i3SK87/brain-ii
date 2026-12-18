@@ -765,12 +765,12 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
         // Hecho sin desarrollo (18/12): cerrado, como un desarrollo concluido; «Reabrir» lo deja como estaba.
         <div className="desarrollo">
           <div className="proyecto-terminado" role="status">
-            ✓ NEXO HECHO
+            ✓ NEXO CONCLUIDO
           </div>
           <span className="pista">
             Todos sus nodos están hechos ·{' '}
             <button type="button" className="enlace reabrir" title="Sus nodos vuelven a estar pendientes" onClick={() => void hacer(() => window.brain.red.darPorHecho(sintesis.id, false))}>
-              Reabrir
+              Reanudar
             </button>
           </span>
         </div>
@@ -802,7 +802,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
               <>
                 {' · '}
                 <button type="button" className="enlace reabrir" title="Sus nodos pasan a hechos y el nexo se cierra" onClick={() => void hacer(() => window.brain.red.darPorHecho(sintesis.id, true))}>
-                  Darlo por hecho
+                  Concluir sin desarrollar
                 </button>
               </>
             )}
@@ -813,9 +813,9 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
           // Un nexo que no se programa (un plan, un viaje…) se cierra igual (18/12, él: «un botón y ya»).
           <div className="desarrollo">
             <button type="button" className="abrir-proyecto" onClick={() => void hacer(() => window.brain.red.darPorHecho(sintesis.id, true))}>
-              ✓ DAR POR HECHO
+              CONCLUIR NEXO
             </button>
-            <span className="pista">Sus nodos pasan a hechos y el nexo se cierra</span>
+            <span className="pista">Sus nodos pasan a hechos y el nexo se pliega</span>
           </div>
         )
       )}
