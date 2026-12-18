@@ -1,0 +1,245 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Almacen } from '../src/main/almacen'
+import { type Lanzador } from '../src/main/clasificar'
+import { CAMARA_NORMAL, PX, PY, ZOOM_ENTRAR, aireDe, circulos, escena, nexosPlegados, ramasDe, type Reloj } from '../src/shared/galaxia'
+import { gruposDeUniones, planCumbres, planUniones, planVacio } from '../src/shared/red'
+import type { Galaxia, Idea, Sintesis } from '../src/shared/tipos'
+import { interpretarEnlaces, promptEnlaces, relacionarUniones, unirUniones } from '../src/main/red'
+import { carpeta, cierto, igual, prueba } from './ayudas'
+
+export async function pruebasRamificaciones(): Promise<void> {
+  console.log('Ramificaciones')
+  {
+    const idea = (id: string, sub?: string): Idea => ({ id, texto: id, fecha: '2026-12-01T00:00:00Z', temas: ['t'], subtemas: sub ? { t: sub } : {} })
+    const ids = (r: { sub: string; ideas: Idea[] }[]): string[] => r.map((x) => `${x.sub}:${x.ideas.map((i) => i.id).join('+')}`)
+    const h = (a: string, b: string): { a: string; b: string } => ({ a, b })
+    await prueba('ramas sin números: salen las líneas de hilos que no se tocan; las sueltas se quedan', () => {
+      // Dos líneas (pan y planificación) y una suelta: salen las dos.
+      const lista = [idea('p1', 'pan'), idea('p2', 'pan'), idea('p3', 'pan'), idea('l1', 'plan'), idea('l2', 'plan'), idea('s1')]
+      const hilos = [h('p1', 'p2'), h('p2', 'p3'), h('l1', 'l2')]
+      igual(ids(ramasDe(lista, 't', hilos)), ['pan:p1+p2+p3', 'plan:l1+l2'])
+      // Una sola línea: la categoría es esa línea, no hay rama.
+      igual(ids(ramasDe(lista, 't', [h('p1', 'p2'), h('p2', 'p3')])), [])
+      // Sin sueltas, la línea mayor se queda como categoría.
+      igual(ids(ramasDe(lista.slice(0, 5), 't', hilos)), ['plan:l1+l2'])
+      // Un hilo entre las dos las junta en una: ya no hay ramas.
+      igual(ids(ramasDe(lista, 't', [...hilos, h('p3', 'l1')])), [])
+      // Dos notas de pan sin hilos no son rama, aunque compartan subcategoría.
+      igual(ids(ramasDe([idea('a', 'pan'), idea('b', 'pan'), idea('c'), idea('d')], 't', [h('c', 'd')])), [])
+      // La devuelta a mano se queda dentro, y deja de contar como línea.
+      igual(ids(ramasDe(lista, 't', hilos, ['l1,l2'])), [])
+      // Con un nexo plegado en la categoría, una sola línea ya sale en rama; y si todas están en línea, también la mayor (16/12).
+      igual(ids(ramasDe(lista.slice(3), 't', hilos)), [])
+      igual(ids(ramasDe(lista.slice(3), 't', hilos, [], 1)), ['plan:l1+l2'])
+      igual(ids(ramasDe(lista.slice(3, 5), 't', hilos, [], 1)), ['plan:l1+l2'])
+      // Nombre: la subcategoría que más se repite; sin ninguna, '' (la nombra su nota con más hilos).
+      const sin = ramasDe([idea('x1'), idea('x2'), idea('x3'), idea('y1'), idea('y2'), idea('z')], 't', [h('x1', 'x2'), h('x2', 'x3'), h('y1', 'y2')])
+      igual(sin.map((r) => [r.sub, r.nucleo]), [['', 'x2'], ['', 'y1']])
+    })
+    await prueba('ramas en la escena: sus notas, alrededor de su rama, y la rama fuera del cúmulo', () => {
+      const g: Galaxia = {
+        ideas: [...['a1', 'a2', 'a3', 'a4'].map((x) => idea(x, 'a')), idea('b1', 'b'), idea('b2', 'b'), idea('s1'), idea('s2')],
+        temas: [{ id: 't', nombre: 'Cocina', color: '#f0a070', subtemas: [{ id: 'a', nombre: 'Panadería' }, { id: 'b', nombre: 'Compra' }] }],
+        hilos: [{ a: 'a1', b: 'a2', motivo: 'm' }, { a: 'a2', b: 'a3', motivo: 'm' }, { a: 'a3', b: 'a4', motivo: 'm' }, { a: 'b1', b: 'b2', motivo: 'm' }]
+      }
+      const e = escena({ galaxia: g, reloj: { t: 0, giro: 0, fases: {}, abiertos: {} } as Reloj, foco: null, camara: CAMARA_NORMAL, llegadas: {} })
+      igual(e.ramas.map((r) => [r.id, r.nombre, r.sub]), [['t/a1', 'Panadería', 'a'], ['t/b1', 'Compra', 'b']])
+      const r = e.ramas[0]
+      const t = e.temas[0]
+      igual(e.ideas.filter((n) => n.rama === 't/a1').map((n) => n.id).sort(), ['a1', 'a2', 'a3', 'a4'])
+      // En el plano: la vista va tumbada (lo vertical, encogido), y un cúmulo es una elipse en pantalla.
+      const lejos = (n: { x: number; y: number }, c: { x: number; y: number }): number => Math.hypot(n.x - c.x, ((n.y - c.y) * PX) / PY)
+      for (const n of e.ideas.filter((x) => x.rama === 't/a1')) cierto(lejos(n, r) < lejos(n, t), `${n.id} más cerca de su tema que de su rama`)
+      cierto(lejos(r, t) > t.radio + r.radio, 'la rama pisa el cúmulo de su tema')
+      cierto(lejos(e.ramas[0], e.ramas[1]) > e.ramas[0].radio + e.ramas[1].radio, 'las dos ramas se pisan')
+      // La recta de una nota de la rama va al centro de la rama, no al tema.
+      const l = e.lineas.find((x) => x.idea === 'a1')!
+      igual([Math.round(l.x2), Math.round(l.y2)], [Math.round(r.x), Math.round(r.y)])
+    })
+    await prueba('grafo más legible: un nexo pliega sus nodos (no se pintan) y ocupa el sitio de su rama (16/12)', () => {
+      const t2 = { id: 'u', nombre: 'Compras', color: '#70c0a0', subtemas: [] }
+      const g: Galaxia = {
+        ideas: [
+          ...['a1', 'a2', 'a3'].map((x) => idea(x, 'a')),
+          ...['b1', 'b2'].map((x) => idea(x, 'b')),
+          ...['c1', 'c2'].map((x) => idea(x, 'c')),
+          idea('s1'),
+          { ...idea('h1'), temas: ['u'] },
+          { ...idea('h2'), temas: ['u'] }
+        ],
+        temas: [{ id: 't', nombre: 'Cocina', color: '#f0a070', subtemas: [{ id: 'a', nombre: 'Panadería' }, { id: 'b', nombre: 'Compra' }, { id: 'c', nombre: 'Cena' }] }, t2],
+        hilos: [h('a1', 'a2'), h('a2', 'a3'), h('a3', 'h1'), h('b1', 'b2'), h('c1', 'c2')].map((x) => ({ ...x, motivo: 'm' })),
+        sintesis: [{ id: 'N', titulo: 'Pan', texto: '', fecha: '2026-12-01T00:00:00Z', de: ['a1', 'a2', 'a3', 'h1'], auto: true, plegada: true }]
+      }
+      // Sin plegar, se ve desplegado: nada plegado y su rama sigue.
+      igual(nexosPlegados({ ...g, sintesis: [{ ...g.sintesis![0], plegada: undefined }] }), [])
+      // Vive en Cocina (3 de sus 4 nodos), aunque uno sea de Compras.
+      igual(nexosPlegados(g), [{ id: 'N', casa: 't', notas: ['a1', 'a2', 'a3', 'h1'] }])
+      const e = escena({ galaxia: g, reloj: { t: 0, giro: 0, fases: {}, abiertos: {} } as Reloj, foco: null, camara: CAMARA_NORMAL, llegadas: {} })
+      // La rama de Panadería ya no sale: la ocupa el nexo. Las otras dos siguen.
+      igual(e.ramas.map((r) => r.id), ['t/b1', 't/c1'])
+      igual(e.nexos.map((n) => [n.id, n.tema, n.notas]), [['N', 't', ['a1', 'a2', 'a3', 'h1']]])
+      igual(e.ideas.filter((n) => n.nexo === 'N').map((n) => n.id).sort(), ['a1', 'a2', 'a3', 'h1'])
+      // La de Compras va con su nexo, no a su categoría; las demás de Compras, en la suya.
+      const n = e.nexos[0]
+      const tema = e.temas[0]
+      const lejos = (p: { x: number; y: number }, c: { x: number; y: number }): number => Math.hypot(p.x - c.x, ((p.y - c.y) * PX) / PY)
+      for (const x of e.ideas.filter((i) => i.nexo === 'N')) cierto(lejos(x, n) < 0.5, `${x.id} no está en el centro de su nexo`)
+      cierto(lejos(n, tema) > tema.radio + n.radio, 'el nexo pisa el cúmulo de su categoría')
+      for (const r of e.ramas) cierto(lejos(n, r) > n.radio + r.radio, `el nexo pisa la rama ${r.id}`)
+      igual(e.ideas.find((i) => i.id === 'h2')?.nexo, undefined)
+      // Su recta va al centro del nexo: una sola, aunque la nota sea de otra categoría.
+      const l = e.lineas.filter((x) => x.idea === 'h1')
+      igual(l.map((x) => [Math.round(x.x2), Math.round(x.y2)]), [[Math.round(n.x), Math.round(n.y)]])
+      // Una nota cae en un solo nexo: el más antiguo. Los nexos de nexos no pliegan nada.
+      const dos: Galaxia = { ...g, sintesis: [...g.sintesis!, { id: 'M', titulo: 'Otro', texto: '', fecha: '2026-12-02T00:00:00Z', de: ['a3', 'b1', 'b2'], plegada: true }, { id: 'C', titulo: 'Arriba', texto: '', fecha: '2026-12-03T00:00:00Z', de: ['c1'], uniones: ['N', 'M'] }] }
+      igual(nexosPlegados(dos).map((x) => [x.id, x.notas]), [['N', ['a1', 'a2', 'a3', 'h1']], ['M', ['b1', 'b2']]])
+    })
+    await prueba('absorber sin saltos: lo de la categoría va de donde estaba a su sitio nuevo (16/12)', () => {
+      const g: Galaxia = {
+        ideas: [...['a1', 'a2', 'a3'].map((x) => idea(x, 'a')), ...['b1', 'b2'].map((x) => idea(x, 'b')), ...['c1', 'c2'].map((x) => idea(x, 'c')), idea('s1')],
+        temas: [{ id: 't', nombre: 'Cocina', color: '#f0a070', subtemas: [{ id: 'a', nombre: 'Panadería' }, { id: 'b', nombre: 'Compra' }, { id: 'c', nombre: 'Cena' }] }],
+        hilos: [h('a1', 'a2'), h('a2', 'a3'), h('b1', 'b2'), h('c1', 'c2')].map((x) => ({ ...x, motivo: 'm' })),
+        sintesis: [{ id: 'N', titulo: 'Pan', texto: '', fecha: '2026-12-01T00:00:00Z', de: ['a1', 'a2', 'a3'], auto: true }]
+      }
+      const reloj = (t: number): Reloj => ({ t, giro: 0, fases: { t: 0 }, abiertos: {} }) as Reloj
+      const antes = escena({ galaxia: g, reloj: reloj(5), foco: null, camara: CAMARA_NORMAL, llegadas: {} })
+      const plegada: Galaxia = { ...g, sintesis: [{ ...g.sintesis![0], plegada: true }] }
+      const transicion = { t0: 5, dura: 1, desde: antes.planos }
+      const sitio = (e: typeof antes, id: string): [number, number] => {
+        const x = e.ideas.find((i) => i.id === id) ?? e.ramas.find((r) => r.id === id)!
+        return [Math.round(x.x), Math.round(x.y)]
+      }
+      const nada = escena({ galaxia: plegada, reloj: reloj(5), foco: null, camara: CAMARA_NORMAL, llegadas: {} })
+      const alEmpezar = escena({ galaxia: plegada, reloj: reloj(5), foco: null, camara: CAMARA_NORMAL, llegadas: {}, transicion })
+      const alAcabar = escena({ galaxia: plegada, reloj: reloj(6), foco: null, camara: CAMARA_NORMAL, llegadas: {}, transicion })
+      const sinTransicion = escena({ galaxia: plegada, reloj: reloj(6), foco: null, camara: CAMARA_NORMAL, llegadas: {} })
+      cierto(['b1', 'c1', 's1', 't/b1', 't/c1'].some((id) => sitio(nada, id).join() !== sitio(antes, id).join()), 'sin transición, algo salta (si no, la prueba no prueba nada)')
+      for (const id of ['b1', 'b2', 'c1', 'c2', 's1', 't/b1', 't/c1']) {
+        igual(sitio(alEmpezar, id), sitio(antes, id), `${id} salta al absorber`)
+        igual(sitio(alAcabar, id), sitio(sinTransicion, id), `${id} no llega a su sitio`)
+      }
+    })
+    await prueba('de cerca no se abre nada: solo se acerca (15/12)', () => {
+      igual([aireDe(0.5), aireDe(1), aireDe(ZOOM_ENTRAR)], [1, 1, 1])
+      const g: Galaxia = { ideas: ['a', 'b', 'c', 'd', 'e'].map((x) => idea(x)), temas: [{ id: 't', nombre: 'Cocina', color: '#f0a070', subtemas: [] }] }
+      const radio = (z: number): number => {
+        const e = escena({ galaxia: g, reloj: { t: 0, giro: 0, fases: {}, abiertos: {} } as Reloj, foco: null, camara: { ...CAMARA_NORMAL, z }, llegadas: {} })
+        const c = e.temas[0]
+        return Math.max(...e.ideas.map((n) => Math.hypot(n.x - c.x, n.y - c.y))) / z
+      }
+      cierto(Math.abs(radio(ZOOM_ENTRAR) - radio(1)) < 0.01, `se abren: ${radio(1)} → ${radio(ZOOM_ENTRAR)}`)
+    })
+    await prueba('las categorías que ya no caben con aire abren un círculo nuevo por fuera (18/12)', () => {
+      const temas = Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, nombre: `T${i}`, color: '#f0a070', subtemas: [] }))
+      const pocas: Galaxia = { ideas: temas.map((t) => ({ ...idea(`${t.id}-0`), temas: [t.id] })), temas }
+      const llenas: Galaxia = { ideas: temas.flatMap((t) => Array.from({ length: 120 }, (_, j) => ({ ...idea(`${t.id}-${j}`), temas: [t.id] }))), temas }
+      const r = { t: 0, giro: 0, fases: {}, abiertos: {} } as Reloj
+      const a = circulos(pocas, r)
+      const b = circulos(llenas, r)
+      igual(a.radios.map(Math.round), [320], 'sin llenarse, el círculo de siempre:')
+      cierto(b.radios.length > 1, `llenas, no se abre otro círculo: ${b.radios.map(Math.round)}`)
+      for (let k = 1; k < b.radios.length; k++) cierto(b.radios[k] > b.radios[k - 1], 'cada círculo, por fuera del anterior')
+      // Ninguna categoría pisa a otra: sus centros, bien separados.
+      for (let i = 0; i < b.centros.length; i++)
+        for (let j = i + 1; j < b.centros.length; j++) cierto(Math.hypot(b.centros[i].x - b.centros[j].x, b.centros[i].y - b.centros[j].y) > 60, `las categorías ${i} y ${j}, encima`)
+      // Muchas pequeñas: también se abren círculos, sin límite.
+      const muchas = Array.from({ length: 60 }, (_, i) => ({ id: `m${i}`, nombre: `M${i}`, color: '#f0a070', subtemas: [] }))
+      const c = circulos({ ideas: muchas.map((t) => ({ ...idea(`${t.id}-0`), temas: [t.id] })), temas: muchas }, r)
+      cierto(c.radios.length >= 3, `60 categorías en ${c.radios.length} círculos`)
+      const e = escena({ galaxia: llenas, reloj: r, foco: null, camara: CAMARA_NORMAL, llegadas: {} })
+      igual(e.circulos.length, b.radios.length)
+      cierto(e.borde.rx > e.circulos[0].rx, 'el borde, por dentro del círculo')
+    })
+    await prueba('borrar una subcategoría desde su rama: las notas se quedan y la rama vuelve', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'brain-subtema-'))
+      try {
+        const al = new Almacen(dir)
+        const n = ['#Cocina/Pan# uno', '#Cocina/Pan# dos', '#Cocina/Compra# tres', '#Cocina/Compra# cuatro', '#Cocina# cinco'].map((x) => al.guardar(x))
+        al.ponerHilos([{ a: n[0].id, b: n[1].id, motivo: 'm' }, { a: n[2].id, b: n[3].id, motivo: 'm' }])
+        const cocina = al.galaxia().temas[0]
+        const pan = cocina.subtemas.find((x) => x.nombre === 'Pan')!
+        al.borrarSubtema(cocina.id, pan.id, [n[1].id, n[0].id])
+        const g = new Almacen(dir).galaxia()
+        igual(g.ideas.length, 5, 'ninguna nota se va')
+        igual(g.ideas.filter((i) => i.temas[0] === cocina.id).length, 5, 'siguen en Cocina')
+        igual(g.ideas.filter((i) => i.subtemas[cocina.id] === pan.id).length, 0, 'sin la subcategoría')
+        igual(g.temas[0].subtemas.map((x) => x.nombre), ['Compra'])
+        igual(g.fundidas, [[n[0].id, n[1].id].sort().join(',')])
+        const suyas = g.ideas.filter((i) => i.temas[0] === cocina.id)
+        igual(ramasDe(suyas, cocina.id, g.hilos, g.fundidas).length, 0, 'pan vuelve y compra se queda sola: sin ramas')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+    const u = (id: string, extra: Partial<Sintesis> = {}): Sintesis => ({ id, titulo: id, texto: 'x', fecha: '2026-12-01T00:00:00Z', de: [`${id}1`, `${id}2`], auto: true, ...extra })
+    const gal = (sintesis: Sintesis[], enlaces: { a: string; b: string }[]): Galaxia => ({ ideas: [], temas: [], sintesis, enlaces: enlaces.map((e) => ({ ...e, motivo: 'm' })) })
+    const nunca = (): boolean => false
+    await prueba('uniones de uniones: salen, siguen a sus líneas doradas y se van', () => {
+      igual(gruposDeUniones(['a', 'b', 'c', 'd'], [{ a: 'a', b: 'b' }, { a: 'b', b: 'c' }]), [['a', 'b', 'c']])
+      igual(planCumbres(gal([u('A'), u('B'), u('C')], [{ a: 'A', b: 'B' }]), nunca), { crear: [['A', 'B']], rehacer: [], iguales: [], retirar: [] })
+      const m = u('M', { uniones: ['A', 'B'], de: ['A1', 'A2', 'B1', 'B2'] })
+      igual(planCumbres(gal([u('A'), u('B'), u('C'), m], [{ a: 'A', b: 'B' }]), nunca).iguales, [{ id: 'M', uniones: ['A', 'B'] }])
+      igual(planCumbres(gal([u('A'), u('B'), u('C'), m], [{ a: 'A', b: 'B' }, { a: 'C', b: 'B' }]), nunca).rehacer, [{ id: 'M', uniones: ['A', 'B', 'C'] }])
+      igual(planCumbres(gal([u('A'), u('B'), m], []), nunca).retirar, ['M'])
+      igual(planCumbres(gal([u('A'), u('B'), m], []).sintesis ? gal([u('A'), u('B'), { ...m, proyecto: { carpeta: 'c', desde: 'x' } }], []) : gal([], []), nunca).retirar, [], 'con proyecto se queda')
+      igual(planCumbres(gal([u('A'), u('B')], [{ a: 'A', b: 'B' }]), () => true).crear, [], 'la borrada no vuelve')
+    })
+    await prueba('las uniones de abajo no siguen a la de arriba (planUniones la deja aparte)', () => {
+      const idea2 = (id: string): Idea => ({ id, texto: id, fecha: '2026-12-01T00:00:00Z', temas: ['t'], subtemas: {} })
+      const g: Galaxia = {
+        ideas: ['a', 'b', 'c', 'd', 'e', 'f'].map(idea2),
+        temas: [],
+        hilos: [{ a: 'a', b: 'b', motivo: 'm' }, { a: 'b', b: 'c', motivo: 'm' }, { a: 'd', b: 'e', motivo: 'm' }, { a: 'e', b: 'f', motivo: 'm' }],
+        sintesis: [u('A', { de: ['a', 'b', 'c'] }), u('D', { de: ['d', 'e', 'f'] }), u('M', { uniones: ['A', 'D'], de: ['a', 'b', 'c', 'd', 'e', 'f'] })]
+      }
+      cierto(planVacio(planUniones(g, nunca)), JSON.stringify(planUniones(g, nunca)))
+    })
+    await prueba('líneas doradas: lo que dice Claude se filtra', () => {
+      const salida = JSON.stringify({ type: 'result', is_error: false, structured_output: { enlaces: [{ a: 'A', b: 'B', motivo: '«Cocinar lo que cultivo».' }, { a: 'B', b: 'A', motivo: 'repetida' }, { a: 'A', b: 'A', motivo: 'ella misma' }, { a: 'A', b: 'Z', motivo: 'no existe' }, { a: 'A', b: 'C', motivo: '' }] } })
+      igual(interpretarEnlaces(salida, [{ id: 'A' }, { id: 'B' }, { id: 'C' }]), [{ a: 'A', b: 'B', motivo: 'Cocinar lo que cultivo' }])
+      cierto(promptEnlaces([{ id: 'A', titulo: 'Huerto', texto: 'x'.repeat(2000) }]).length < 2000, 'el plan va recortado')
+    })
+    await prueba('unir uniones y relacionarlas: lo que se le pide a Claude y lo que se lee', async () => {
+      let visto = ''
+      const falso: Lanzador = async (_exe, _args, e) => {
+        visto = e
+        return JSON.stringify({ type: 'result', is_error: false, structured_output: { titulo: 'Cocina de la huerta', texto: '**Qué es.** Cultivar y cocinar.\n\n**Siguiente paso.** Lista de siembra.', app: true } })
+      }
+      const hecho = await unirUniones([{ titulo: 'Huerto en la terraza', texto: 'plan huerto' }, { titulo: 'Recetario con compra', texto: 'plan recetas' }], ['cocinar lo que cultivo'], carpeta, { rechazadas: [{ titulo: 'Huerta y fogón', texto: 'otra' }] }, falso, 'claude.exe')
+      igual(hecho, { titulo: 'Cocina de la huerta', texto: '**Qué es.** Cultivar y cocinar.\n\n**Siguiente paso.** Lista de siembra.', app: true })
+      for (const t of ['Huerto en la terraza', 'Recetario con compra', 'cocinar lo que cultivo', 'Huerta y fogón']) cierto(visto.includes(t), `el encargo no lleva «${t}»`)
+      let error = ''
+      await unirUniones([{ titulo: 'Sola', texto: 'x' }], [], carpeta, {}, falso, 'claude.exe').catch((e: Error) => (error = e.message))
+      cierto(error.includes('dos nexos'), 'con una sola no se une')
+      const enlaces: Lanzador = async () => JSON.stringify({ type: 'result', is_error: false, structured_output: { enlaces: [{ a: 'A', b: 'B', motivo: 'cocinar lo que cultivo' }] } })
+      igual(await relacionarUniones([{ id: 'A', titulo: 'a', texto: 'x' }, { id: 'B', titulo: 'b', texto: 'y' }], carpeta, enlaces, 'claude.exe'), [{ a: 'A', b: 'B', motivo: 'cocinar lo que cultivo' }])
+    })
+    await prueba('la unión de uniones en el almacén: se guarda, se borra sin frenar a las de abajo', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'brain-cumbre-'))
+      try {
+        const al = new Almacen(dir)
+        const n = ['1', '2', '3', '4'].map((x) => al.guardar(`Nota ${x}`))
+        const A = al.crearSintesis('Huerto', 'plan A', [n[0].id, n[1].id], new Date(), true, false)
+        const B = al.crearSintesis('Recetario', 'plan B', [n[2].id, n[3].id], new Date(), true, true)
+        const f0 = al.firmaUniones([A.id, B.id])
+        al.ponerEnlaces([{ a: A.id, b: B.id, motivo: 'cocinar lo que cultivo' }], f0)
+        const M = al.crearCumbre('Cocina de la huerta', 'plan M', [A.id, B.id], true)
+        const otra = new Almacen(dir)
+        const leida = otra.galaxia().sintesis!.find((s) => s.id === M.id)!
+        igual([leida.uniones, leida.de.length, leida.auto], [[A.id, B.id], 4, true])
+        igual(otra.galaxia().enlaces, [{ a: A.id, b: B.id, motivo: 'cocinar lo que cultivo' }])
+        igual([otra.firmaEnlaces(), otra.firmaCumbre(M.id)], [f0, f0])
+        otra.cambiarSintesis(A.id, 'Huerto', 'plan A cambiado')
+        cierto(otra.firmaUniones([A.id, B.id]) !== f0, 'la firma no cambia con el plan')
+        otra.borrarSintesis(M.id)
+        igual([otra.cumbreDescartada([A.id, B.id]), otra.grupoDescartado([n[0].id, n[1].id])], [true, false])
+        igual(otra.unionesBase().map((s) => s.id).sort(), [A.id, B.id].sort())
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+  }
+}

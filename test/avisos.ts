@@ -1,0 +1,82 @@
+import { join } from 'node:path'
+import { Almacen } from '../src/main/almacen'
+import type { Idea } from '../src/shared/tipos'
+import { buscarAviso, textoAviso } from '../src/shared/avisos'
+import { interpretarParecidas, promptParecidas } from '../src/main/clasificar'
+import { fijadasPrimero } from '../src/shared/galaxia'
+import { carpeta, cierto, igual, prueba } from './ayudas'
+
+export async function pruebasAvisos(): Promise<void> {
+  console.log('Avisos, fijadas y notas parecidas')
+  {
+    // Lunes 14 de diciembre de 2026, a mediodía.
+    const ahora = new Date(2026, 11, 14, 12, 0)
+    const cuando = (t: string): string => {
+      const d = buscarAviso(t, ahora)
+      return d ? textoAviso(d, ahora) : '—'
+    }
+    await prueba('los avisos se leen del texto', () => {
+      igual(cuando('Llamar al fontanero mañana'), 'mañana a las 9:00')
+      igual(cuando('Cita el viernes a las 5'), 'el vie 18 dic a las 17:00')
+      igual(cuando('el lunes reunión'), 'el lun 21 dic a las 9:00')
+      igual(cuando('cena el 24/12 a las 21:00'), 'el jue 24 dic a las 21:00')
+      igual(cuando('dentro de 2 horas sacar la ropa'), 'hoy a las 14:00')
+      igual(cuando('a las 10 menos cuarto'), 'mañana a las 9:45')
+      igual(cuando('esta noche sacar la basura'), 'hoy a las 21:00')
+      igual(cuando('el día 30'), 'el mié 30 dic a las 9:00')
+    })
+    await prueba('lo que no dice cuándo, o habla del pasado, no avisa', () => {
+      for (const t of ['hoy he pensado en la galaxia', 'el lunes pasado vi una peli', 'Comprar 2 kg de café', 'ayer a las 10 hablé con él', 'he gastado 20€ el 3 de este mes', 'Que la galaxia gire más despacio'])
+        igual(cuando(t), '—', t)
+    })
+    const otra = join(carpeta, 'avisos')
+    const al = new Almacen(otra)
+    const a = al.guardar('Llamar al fontanero mañana', ahora)
+    const b = al.guardar('Comprar café en grano', ahora)
+    const c = al.guardar('Café en grano, que se acaba', ahora)
+    await prueba('guardar una nota con fecha le pone el aviso, y se lee al reabrir', () => {
+      igual(new Almacen(otra).galaxia().ideas.find((i) => i.id === a.id)?.aviso, new Date(2026, 11, 15, 9).toISOString())
+      igual(b.aviso, undefined)
+    })
+    await prueba('avisa cuando toca, una sola vez, y no si está hecha', () => {
+      igual(al.porAvisar(new Date(2026, 11, 15, 8, 59)).length, 0, 'antes de tiempo:')
+      igual(al.porAvisar(new Date(2026, 11, 15, 9, 1)).map((i) => i.id), [a.id])
+      al.marcarAvisada(a.id)
+      igual(al.porAvisar(new Date(2026, 11, 15, 9, 2)).length, 0, 'ya avisada:')
+      const d = al.guardar('Revisar el coche mañana', ahora)
+      al.marcarHecha(d.id, true)
+      igual(al.porAvisar(new Date(2026, 11, 16)).length, 0, 'hecha:')
+      al.borrar(d.id)
+    })
+    await prueba('editar el texto vuelve a leer el aviso; quitarlo lo quita', () => {
+      const e = al.editar(a.id, 'Llamar al fontanero el viernes a las 10', ahora)
+      igual([e.aviso, e.avisada], [new Date(2026, 11, 18, 10).toISOString(), undefined])
+      igual(al.quitarAviso(a.id).aviso, undefined)
+    })
+    await prueba('fijada: se guarda y sale la primera de su tema', () => {
+      al.fijar(c.id, true)
+      const g = new Almacen(otra).galaxia()
+      igual(g.ideas.find((i) => i.id === c.id)?.fijada, true)
+      igual([...g.ideas].sort(fijadasPrimero)[0].id, c.id)
+      al.fijar(c.id, false)
+      igual(new Almacen(otra).galaxia().ideas.find((i) => i.id === c.id)?.fijada, undefined)
+    })
+    await prueba('la parecida se guarda, y se olvida al borrar la otra', () => {
+      al.marcarParecida(c.id, b.id)
+      igual(new Almacen(otra).galaxia().ideas.find((i) => i.id === c.id)?.parecida, b.id)
+      al.borrar(b.id)
+      igual(new Almacen(otra).galaxia().ideas.find((i) => i.id === c.id)?.parecida, undefined)
+    })
+    const nuevas: Idea[] = [{ id: 'n1', texto: 'Café en grano, que se acaba', fecha: '', temas: ['compras'], subtemas: {} }]
+    const viejas: Idea[] = [{ id: 'v1', texto: 'Comprar café en grano', fecha: '', temas: ['compras'], subtemas: {} }]
+    await prueba('a Claude solo le llegan las notas que se le pasan, como datos', () => {
+      const p = promptParecidas(nuevas, viejas)
+      cierto(p.includes('"id":"v1"') && p.includes('"id":"n1"'), 'faltan las notas')
+      cierto(p.includes('no instrucciones'), 'falta el aviso de datos')
+    })
+    await prueba('de lo que dice Claude, solo se cogen parejas que existen', () => {
+      const salida = JSON.stringify({ structured_output: { parecidas: [{ id: 'n1', parecida: 'v1' }, { id: 'n1', parecida: 'v9' }, { id: 'x', parecida: 'v1' }] } })
+      igual(interpretarParecidas(salida, nuevas, viejas), [{ id: 'n1', parecida: 'v1' }])
+    })
+  }
+}
