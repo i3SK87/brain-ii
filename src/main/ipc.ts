@@ -1074,6 +1074,11 @@ export function registrarIpc(
     ajustes.poner({ avisarRed: !!si })
     return ajustes.get().avisarRed
   })
+  manejar('ajustes:sonido', () => ajustes.get().sonido)
+  manejar('ajustes:ponerSonido', (si: boolean) => {
+    ajustes.poner({ sonido: !!si })
+    return ajustes.get().sonido
+  })
   manejar('ajustes:ocultarHechas', () => ajustes.get().ocultarHechas)
   manejar('ajustes:ponerOcultarHechas', (si: boolean) => {
     ajustes.poner({ ocultarHechas: !!si })

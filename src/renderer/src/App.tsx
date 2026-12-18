@@ -53,6 +53,7 @@ import { Buscador } from './piezas/Buscador'
 import { Logo } from './piezas/Logo'
 import { Tarjeta, type NodoDeGrupo } from './piezas/Tarjeta'
 import calavera from './recursos/calavera.webp'
+import { activarSonido, sonar } from './sonido'
 
 const POLVO = crearPolvo()
 
@@ -292,6 +293,42 @@ export function App(): React.JSX.Element {
   const [foco, setFoco] = useState<string | null>(null)
   /** Dentro de la categoría elegida, la subcategoría (rama) o el hexágono en el que se ha entrado. */
   const [subfoco, setSubfoco] = useState<Subfoco>(null)
+
+  // Sonidos (18/12, la paleta «Niebla»): entrar y salir con el zoom, abrir y cerrar paneles, un nodo nuevo
+  // y el clic de cualquier botón. Lo que pasa a la vez suena una sola vez: lo más importante (sonido.ts).
+  const nivel = useRef<{ hondo: number; donde: string } | null>(null)
+  useEffect(() => {
+    const ahora = { hondo: (foco ? 1 : 0) + (subfoco ? 1 : 0), donde: `${foco}|${subfoco?.id ?? ''}` }
+    const antes = nivel.current
+    nivel.current = ahora
+    if (!antes || antes.donde === ahora.donde) return
+    sonar(ahora.hondo < antes.hondo ? 'salir' : 'entrar')
+  }, [foco, subfoco])
+  const panelesAntes = useRef<string | null>(null)
+  useEffect(() => {
+    const ahora = [ajustes, papelera, manual, !!abierta].map(Number).join('') + (abierta ?? '')
+    const antes = panelesAntes.current
+    panelesAntes.current = ahora
+    if (antes === null || antes === ahora) return
+    const abiertos = (k: string): number => [...k.slice(0, 4)].filter((x) => x === '1').length
+    sonar(abiertos(ahora) < abiertos(antes) ? 'cerrar' : 'abrir')
+  }, [ajustes, papelera, manual, abierta])
+  const conocidas = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    const ids = new Set(galaxia.ideas.map((i) => i.id))
+    const antes = conocidas.current
+    conocidas.current = ids
+    if (!antes || antes.size === 0) return
+    // Uno apuntado aquí, ahora (no los que llegan de Telegram ni las ideas de Claude).
+    if (galaxia.ideas.some((i) => !antes.has(i.id) && !i.origen && Date.now() - Date.parse(i.fecha) < 15000)) sonar('nueva')
+  }, [galaxia])
+  useEffect(() => {
+    const clic = (e: MouseEvent): void => {
+      if ((e.target as Element | null)?.closest?.('button, a[href], [role="button"], [role="switch"]')) sonar('clic')
+    }
+    document.addEventListener('click', clic)
+    return () => document.removeEventListener('click', clic)
+  }, [])
   const [consulta, setConsulta] = useState('')
   const [arrastrando, setArrastrando] = useState(false)
   const [, setTic] = useState(0)
@@ -418,6 +455,7 @@ export function App(): React.JSX.Element {
     }, traer)
     window.brain.clasificar.estado().then(setClas, () => undefined)
     window.brain.ajustes.usarClaude().then(setUsarClaude, () => undefined)
+    window.brain.ajustes.sonido().then(activarSonido, () => undefined)
     // La primera vez, si falta Claude Code (o su sesión): la bienvenida con el tutorial.
     Promise.all([window.brain.claude.estado(), window.brain.ajustes.bienvenidaVista(), window.brain.ajustes.usarClaude()]).then(
       ([e, vista, usar]) => {
@@ -805,6 +843,7 @@ export function App(): React.JSX.Element {
    * la siguiente de su tema, si queda alguna.
    */
   const borrarIdea = async (id: string): Promise<void> => {
+    sonar('borrar')
     const n = ultimaEscena.current?.ideas.find((i) => i.id === id)
     if (n && !quieto.current) {
       // Hacia fuera desde el centro de la pantalla, algo inclinada hacia abajo, como cae una fugaz.

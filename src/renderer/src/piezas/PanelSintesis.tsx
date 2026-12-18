@@ -1,3 +1,4 @@
+import { sonar } from '../sonido'
 import { Icono } from './Iconos'
 import { nexoHecho } from '@shared/vista'
 import { useEffect, useRef, useState } from 'react'
@@ -779,7 +780,10 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
           // Intercambiados (16/12): el botón grande da el desarrollo por concluido; abrirlo, en la línea de debajo.
           <div className="desarrollo">
             {todosHechos && <span className="hitos-listo">Están todos los hitos hechos: ¿lo das por concluido?</span>}
-            <button type="button" className={todosHechos ? 'abrir-proyecto listo' : 'abrir-proyecto'} onClick={() => void hacer(() => window.brain.red.terminarProyecto(sintesis.id, true))}>
+            <button type="button" className={todosHechos ? 'abrir-proyecto listo' : 'abrir-proyecto'} onClick={() => {
+              sonar('nexo')
+              void hacer(() => window.brain.red.terminarProyecto(sintesis.id, true))
+            }}>
               CONCLUIR DESARROLLO
             </button>
             <span className="pista">
@@ -795,7 +799,10 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
           {/* Encima del botón (18/12, él). */}
           {!sintesis.uniones && (
             <span className="pista">
-              <button type="button" className="enlace reabrir" title="Sus nodos pasan a hechos y el nexo se pliega" onClick={() => void hacer(() => window.brain.red.darPorHecho(sintesis.id, true))}>
+              <button type="button" className="enlace reabrir" title="Sus nodos pasan a hechos y el nexo se pliega" onClick={() => {
+              sonar('nexo')
+              void hacer(() => window.brain.red.darPorHecho(sintesis.id, true))
+            }}>
                 Concluir sin desarrollar
               </button>
             </span>
@@ -810,7 +817,10 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
         !sintesis.uniones && (
           // Un nexo que no se programa (un plan, un viaje…) se cierra igual (18/12, él: «un botón y ya»).
           <div className="desarrollo">
-            <button type="button" className="abrir-proyecto" onClick={() => void hacer(() => window.brain.red.darPorHecho(sintesis.id, true))}>
+            <button type="button" className="abrir-proyecto" onClick={() => {
+              sonar('nexo')
+              void hacer(() => window.brain.red.darPorHecho(sintesis.id, true))
+            }}>
               CONCLUIR NEXO
             </button>
             <span className="pista">Sus nodos pasan a hechos y el nexo se pliega</span>

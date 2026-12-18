@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { EstadoCalendario, EstadoTelegram } from '@shared/tipos'
 import { usarAtajo } from './Atajo'
 import { SeccionModelos, SeccionUso } from './Uso'
+import { activarSonido } from '../sonido'
 
 /**
  * Los recordatorios en Google Calendar: conectar, esperar el permiso o cómo va.
@@ -212,11 +213,13 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Pro
   const [claude, setClaude] = useState<{ encontrado: boolean; sesion: boolean } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [avisarRed, setAvisarRed] = useState<boolean | null>(null)
+  const [sonido, setSonido] = useState<boolean | null>(null)
   const panel = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     window.brain.claude.estado().then(setClaude, () => undefined)
     window.brain.ajustes.avisarRed().then(setAvisarRed, () => undefined)
+    window.brain.ajustes.sonido().then(setSonido, () => undefined)
   }, [])
 
   // Un clic fuera lo cierra (la rueda se cuida sola: abre y cierra).
@@ -305,6 +308,30 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Pro
         <FilaAtajo cual="voz" nombre="Nodo de voz" />
         <FilaAtajo cual="seguir" nombre="Guardar y seguir" />
       </section>
+      {sonido !== null && (
+        <section>
+          <h3>Sonido</h3>
+          <div className="fila">
+            <b id="con-sonido">Sonidos de botones y zoom</b>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={sonido}
+              aria-labelledby="con-sonido"
+              className={sonido ? 'interruptor si' : 'interruptor'}
+              onClick={() =>
+                window.brain.ajustes.ponerSonido(!sonido).then(
+                  (si) => {
+                    setSonido(si)
+                    activarSonido(si)
+                  },
+                  (e: unknown) => setError(e instanceof Error ? e.message : String(e))
+                )
+              }
+            />
+          </div>
+        </section>
+      )}
       <section>
         <h3>Nodos</h3>
         <div className="fila">

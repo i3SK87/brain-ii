@@ -1,3 +1,4 @@
+import { sonar } from '../sonido'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { leerEtiqueta } from '@shared/temas'
 import { normalizar } from '@shared/galaxia'
@@ -396,6 +397,7 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
   }
 
   const marcarHecha = async (): Promise<void> => {
+    if (!idea.hecha) sonar('hecho')
     try {
       await window.brain.ideas.marcarHecha(idea.id, !idea.hecha)
     } catch (e) {

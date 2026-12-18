@@ -22,6 +22,8 @@ export interface Ajustes {
   ocultarHechas: boolean
   /** Avisos de Windows con lo que hace la red sola: uniones nuevas, desarrollos, ideas. */
   avisarRed: boolean
+  /** Los sonidos de los botones y del zoom (18/12). */
+  sonido: boolean
   /** Ya se vio la bienvenida (el tutorial para instalar Claude Code): no vuelve a salir sola. */
   bienvenidaVista: boolean
   /** El modelo para ordenar (clasificar, títulos, parecidas, hilos) y el de pensar (ideas, uniones, voz). */
@@ -34,7 +36,7 @@ export interface Ajustes {
   uso?: Uso
 }
 
-export const POR_DEFECTO: Ajustes = { atajo: 'Control+Shift+N', atajoVoz: 'Control+Shift+G', atajoSeguir: SEGUIR_POR_DEFECTO, usarClaude: true, ocultarHechas: false, avisarRed: true, bienvenidaVista: false, modeloOrdenar: MODELOS_POR_DEFECTO.ordenar, modeloPensar: MODELOS_POR_DEFECTO.pensar, esfuerzoOrdenar: ESFUERZOS_POR_DEFECTO.ordenar, esfuerzoPensar: ESFUERZOS_POR_DEFECTO.pensar }
+export const POR_DEFECTO: Ajustes = { atajo: 'Control+Shift+N', atajoVoz: 'Control+Shift+G', atajoSeguir: SEGUIR_POR_DEFECTO, usarClaude: true, ocultarHechas: false, avisarRed: true, sonido: true, bienvenidaVista: false, modeloOrdenar: MODELOS_POR_DEFECTO.ordenar, modeloPensar: MODELOS_POR_DEFECTO.pensar, esfuerzoOrdenar: ESFUERZOS_POR_DEFECTO.ordenar, esfuerzoPensar: ESFUERZOS_POR_DEFECTO.pensar }
 
 export class AlmacenAjustes {
   private readonly ruta: string
@@ -52,6 +54,7 @@ export class AlmacenAjustes {
         if (typeof leidos.usarClaude === 'boolean') this.ajustes.usarClaude = leidos.usarClaude
         if (typeof leidos.ocultarHechas === 'boolean') this.ajustes.ocultarHechas = leidos.ocultarHechas
         if (typeof leidos.avisarRed === 'boolean') this.ajustes.avisarRed = leidos.avisarRed
+        if (typeof leidos.sonido === 'boolean') this.ajustes.sonido = leidos.sonido
         if (typeof leidos.bienvenidaVista === 'boolean') this.ajustes.bienvenidaVista = leidos.bienvenidaVista
         if (esModelo(leidos.modeloOrdenar)) this.ajustes.modeloOrdenar = leidos.modeloOrdenar
         if (esModelo(leidos.modeloPensar)) this.ajustes.modeloPensar = leidos.modeloPensar

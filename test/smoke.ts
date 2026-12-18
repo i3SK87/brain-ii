@@ -5,6 +5,7 @@
  *
  *   npm test
  */
+import { ganador } from '../src/shared/sonido'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -437,6 +438,12 @@ async function main(): Promise<void> {
     igual(interpretarRevision(salida, nota, [{ con: 'p', texto: 'p', motivo: 'm' }], [{ id: 'q', texto: 'q' }]), { siguen: ['p'], nuevos: [{ a: 'n', b: 'q', motivo: 'Algo' }] })
   })
 
+  await prueba('sonidos: lo que coincide suena una vez, lo más importante', () => {
+    igual(ganador(['clic', 'abrir', 'entrar']), 'entrar', 'entrar en un nexo y abrir su panel: entrar')
+    igual(ganador(['clic', 'hecho']), 'hecho', 'el clic de «Hecho» no tapa el hecho')
+    igual(ganador(['cerrar', 'clic']), 'cerrar')
+    igual(ganador([]), undefined)
+  })
   await prueba('plan de uniones: crecer, partirse, juntarse, núcleo de los cúmulos grandes', () => {
     const idea = (id: string, f = '2026-12-01T00:00:00Z'): Idea => ({ id, texto: id, fecha: f, temas: ['t'], subtemas: {} })
     const hilo = (a: string, b: string): Hilo => ({ a, b, motivo: 'm' })
