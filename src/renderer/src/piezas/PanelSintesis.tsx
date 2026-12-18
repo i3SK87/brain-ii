@@ -792,21 +792,19 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
         )
       ) : desarrollable ? (
         <div className="desarrollo">
+          {/* Encima del botón (18/12, él). */}
+          {!sintesis.uniones && (
+            <span className="pista">
+              <button type="button" className="enlace reabrir" title="Sus nodos pasan a hechos y el nexo se pliega" onClick={() => void hacer(() => window.brain.red.darPorHecho(sintesis.id, true))}>
+                Concluir sin desarrollar
+              </button>
+            </span>
+          )}
           <button type="button" className="boton-desarrollar" onClick={() => setDesarrollando(true)}>
             <IconoCodigo />
             DESARROLLAR
           </button>
-          <span className="pista">
-            Claude Code lo programa en una carpeta nueva
-            {!sintesis.uniones && (
-              <>
-                {' · '}
-                <button type="button" className="enlace reabrir" title="Sus nodos pasan a hechos y el nexo se cierra" onClick={() => void hacer(() => window.brain.red.darPorHecho(sintesis.id, true))}>
-                  Concluir sin desarrollar
-                </button>
-              </>
-            )}
-          </span>
+          <span className="pista">Claude Code lo programa en una carpeta nueva</span>
         </div>
       ) : (
         !sintesis.uniones && (
