@@ -879,3 +879,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .icono-cabeza:hover { background: rgba(255, 255, 255, .07); color: var(--texto); }
 .sintesis .cerrar-panel.icono-cabeza { margin-right: -6px; }
 .sintesis .plegar-panel.icono-cabeza svg { transition: none; }
+/* Con un panel encima (Ajustes, Papelera, el manual), lo de debajo se apaga un poco y no se pulsa (18/12, él:
+   «que siga siendo legible el menú que hay por encima»). El historial va a la izquierda y no tapa nada. */
+.tarjeta, .sintesis { transition: opacity .2s ease, filter .2s ease; }
+.galaxia:has(> .ajustes:not(.historial)) :is(.tarjeta, .sintesis) { opacity: .28; filter: saturate(.4); pointer-events: none; }
