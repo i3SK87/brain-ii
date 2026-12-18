@@ -895,6 +895,35 @@ export async function pruebasRed(): Promise<void> {
     igual(cambiosPendientes(deseados, [], ahora).crear.length, 3, 'crea los que faltan')
   })
 
+  await prueba('calendario: los nodos de un nexo a la misma hora van en un solo evento', () => {
+    const ahora = new Date('2026-12-18T10:00:00Z')
+    const sabado = '2026-12-19T08:00:00.000Z'
+    const base = { fecha: ahora.toISOString(), temas: [], subtemas: {} }
+    const ideas: Idea[] = [
+      { ...base, id: '20261216-065302-bc59', texto: 'Victoria’s Secret el sábado', aviso: sabado },
+      { ...base, id: '20261216-200315-bfcf', texto: 'Todas las compras, el sábado', aviso: sabado },
+      { ...base, id: '20261216-200316-cccc', texto: 'Del nexo, pero a otra hora', aviso: '2026-12-19T16:00:00.000Z' },
+      { ...base, id: '20261216-200317-dddd', texto: 'Suelto a la misma hora', aviso: sabado },
+      { ...base, id: '20261216-200318-eeee', texto: 'Del nexo, pero hecho', aviso: sabado, hecha: true }
+    ]
+    const nexo = { id: '20261216-065608-e0f4', titulo: 'Sábado en Barcelona', de: ['20261216-065302-bc59', '20261216-200315-bfcf', '20261216-200316-cccc', '20261216-200318-eeee'] }
+    const d = eventosDeseados(ideas, ahora, 'Europe/Madrid', [nexo])
+    igual(d.map((e) => e.summary), ['Del nexo, pero a otra hora', 'Suelto a la misma hora', 'Sábado en Barcelona'], 'los dos del sábado, juntos con el nombre del nexo')
+    const junto = d[2]
+    igual(junto.start.dateTime, sabado, 'a su hora')
+    igual(junto.reminders.overrides.map((o) => o.minutes), [0], 'un solo aviso, sin repetir')
+    cierto(junto.description.includes('• Victoria’s Secret el sábado') && junto.description.includes('• Todas las compras, el sábado'), 'los nodos, en la descripción')
+    cierto(!junto.description.includes('pero hecho'), 'sin el hecho')
+    cierto(/^[0-9a-v]{5,1024}$/.test(junto.id), 'id que acepta Google')
+    igual(eventosDeseados(ideas, ahora, 'Europe/Madrid', [nexo])[2].extendedProperties.private.firma, junto.extendedProperties.private.firma, 'firma estable')
+    igual(eventosDeseados(ideas, ahora, 'Europe/Madrid').length, 4, 'sin nexos, uno por nodo como antes')
+    const viejos = ['20261216-065302-bc59', '20261216-200315-bfcf'].map((id) => ({ id: idDeEvento(id), firma: 'x', inicio: Date.parse(sabado) }))
+    igual(cambiosPendientes(d, viejos, ahora).borrar.length, 2, 'los dos eventos sueltos de antes se borran')
+    const otroNexo = { id: '20261217-000000-ffff', titulo: 'Otro', de: ['20261216-065302-bc59', '20261216-200317-dddd'] }
+    const dos = eventosDeseados(ideas, ahora, 'Europe/Madrid', [nexo, otroNexo])
+    igual(dos.map((e) => e.summary), ['Del nexo, pero a otra hora', 'Suelto a la misma hora', 'Sábado en Barcelona'], 'un nodo en dos nexos va solo con el primero')
+  })
+
   await prueba('recordatorios: el día se lee desde hoy', () => {
     const ev = new Date(2026, 11, 15, 19, 30)
     const ayer = new Date(2026, 11, 14, 12, 0)

@@ -1197,6 +1197,7 @@ export class Almacen {
     escribir(join(this.carpetaPapelera, `${s.id}.md`), sintesisAArchivo({ ...s, de }))
     rmSync(join(this.carpetaUniones, `${s.id}.md`), { force: true })
     this.sintesis.delete(s.id)
+    this.alCambiarNota()
     this.papelera = this.papelera.filter((e) => e.id !== s.id)
     this.papelera.push({ id: s.id, texto: s.titulo, borrada: ahora.toISOString(), ...(categoria ? { categoria } : {}), temas: [], hilos: [], union: { de } })
     this.guardarPapelera()
@@ -1210,6 +1211,8 @@ export class Almacen {
     mkdirSync(this.carpetaUniones, { recursive: true })
     escribir(join(this.carpetaUniones, `${s.id}.md`), sintesisAArchivo(s))
     this.sintesis.set(s.id, s)
+    // Un nexo junta en un evento los avisos de sus nodos a la misma hora: el calendario lo tiene que saber.
+    this.alCambiarNota()
   }
 
   private guardarHilos(): void {

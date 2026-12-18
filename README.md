@@ -55,7 +55,7 @@ Más detalles en la [guía oficial](https://code.claude.com/docs/en/setup).
 
 Después, una ventana tras otra y todas con **Saltar**, porque no hacen falta:
 
-- **Google Calendar**: conectar tu cuenta para que el móvil avise de los recordatorios (no sale si este equipo no tiene las credenciales de Google).
+- **Google Calendar**: conectar tu cuenta para que el móvil avise de los recordatorios (no sale si este equipo no tiene las credenciales de Google). Los nodos de un mismo nexo que avisan a la misma hora suben como un solo evento, con el nombre del nexo.
 - **Telegram**: crear un bot con @BotFather, pegar su token y escribirle, para mandar nodos desde el móvil.
 
 El tutorial también se abre desde Ajustes y desde el aviso de abajo.

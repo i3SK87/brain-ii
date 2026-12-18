@@ -1,4 +1,4 @@
-import type { Idea } from './tipos'
+import type { Idea, Sintesis } from './tipos'
 
 /**
  * Los recordatorios (y las notas que dicen cuándo), como eventos de Google Calendar.
@@ -84,17 +84,64 @@ export function eventoDeRecordatorio(idea: Idea, zona: string): EventoDeCalendar
   }
 }
 
+/** Lo que hace falta de un nexo para juntar sus nodos en un evento. */
+export type NexoDeCalendario = Pick<Sintesis, 'id' | 'titulo' | 'de'>
+
+/**
+ * Varios nodos del mismo nexo que empiezan a la misma hora, como un solo
+ * evento con el nombre del nexo (18/12, él: dos avisos para «comprar el
+ * sábado» sobraban). Los avisos son los de todos, sin repetir.
+ */
+export function eventoDeNexo(nexo: NexoDeCalendario, nodos: readonly Idea[], zona: string): EventoDeCalendario {
+  const summary = nexo.titulo.trim() || 'Nexo'
+  const lista = nodos.map((n) => `• ${n.texto.trim() || 'Recordatorio'}`).join('\n')
+  const description = `Nexo de BRAIN II.\n\n${lista}\n\nLo pone BRAIN II: si los borras o los marcas como hechos, el evento se va solo.`
+  const inicio = new Date(nodos[0].evento ?? nodos[0].aviso!)
+  const fin = new Date(inicio.getTime() + DURACION_MIN * 60_000)
+  const minutos = [...new Set(nodos.flatMap((n) => minutosDeAviso(n)))].sort((a, b) => b - a)
+  return {
+    id: idDeEvento(`${nexo.id}-${inicio.getTime().toString(32)}`),
+    summary,
+    description,
+    start: { dateTime: inicio.toISOString(), timeZone: zona },
+    end: { dateTime: fin.toISOString(), timeZone: zona },
+    transparency: 'transparent',
+    reminders: { useDefault: false, overrides: minutos.map((m) => ({ method: 'popup' as const, minutes: m })) },
+    extendedProperties: {
+      private: { brain: '1', firma: firmaDe([summary, description, inicio.toISOString(), fin.toISOString(), zona, minutos.join(',')]) }
+    }
+  }
+}
+
 /**
  * Lo que tiene que haber en el calendario: los recordatorios con fecha y las
- * notas que dicen cuándo, que aún no han llegado y no están hechos.
+ * notas que dicen cuándo, que aún no han llegado y no están hechos. Los de un
+ * mismo nexo a la misma hora van juntos en un evento; un nodo que esté en
+ * varios nexos va con el primero en el que se junta con otro.
  */
-export function eventosDeseados(ideas: readonly Idea[], ahora: Date, zona: string): EventoDeCalendario[] {
-  return ideas
-    .filter((i) => {
-      const cuando = i.evento ?? i.aviso
-      return cuando && !i.hecha && !Number.isNaN(Date.parse(cuando)) && Date.parse(cuando) >= ahora.getTime()
-    })
-    .map((i) => eventoDeRecordatorio(i, zona))
+export function eventosDeseados(ideas: readonly Idea[], ahora: Date, zona: string, nexos: readonly NexoDeCalendario[] = []): EventoDeCalendario[] {
+  const inicioDe = (i: Idea): number => Date.parse((i.evento ?? i.aviso)!)
+  const pendientes = ideas.filter((i) => {
+    const cuando = i.evento ?? i.aviso
+    return cuando && !i.hecha && !Number.isNaN(Date.parse(cuando)) && Date.parse(cuando) >= ahora.getTime()
+  })
+  const porId = new Map(pendientes.map((i) => [i.id, i]))
+  const juntados = new Set<string>()
+  const eventos: EventoDeCalendario[] = []
+  for (const nexo of nexos) {
+    const porHora = new Map<number, Idea[]>()
+    for (const id of nexo.de) {
+      const i = porId.get(id)
+      if (!i || juntados.has(id)) continue
+      porHora.set(inicioDe(i), [...(porHora.get(inicioDe(i)) ?? []), i])
+    }
+    for (const nodos of porHora.values()) {
+      if (nodos.length < 2) continue
+      nodos.forEach((n) => juntados.add(n.id))
+      eventos.push(eventoDeNexo(nexo, nodos, zona))
+    }
+  }
+  return [...pendientes.filter((i) => !juntados.has(i.id)).map((i) => eventoDeRecordatorio(i, zona)), ...eventos]
 }
 
 /** Lo que hay en Google: su id, su firma (null si no es de BRAIN II) y cuándo empieza. */
