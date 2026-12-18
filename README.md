@@ -40,6 +40,7 @@ Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una ga
 - Arriba a la izquierda, bajo el nombre, la versión. Arriba, por grupos: el buscador y la lista; el **historial** (lo que has hecho y lo que ha hecho la red, con un clic para ir a cada cosa) y la **papelera** (todo lo borrado se recupera durante 24 horas); el **manual** ilustrado (ⓘ) y los ajustes. Con Ajustes, la Papelera o el manual abiertos, las tarjetas de debajo se apagan para que se lea bien el panel.
 - Abajo, una línea discreta dice lo que está haciendo Claude en cada momento (clasificar, unir, reescribir un nexo…) y, al acabar, avisa de lo nuevo: dónde ha ido un nodo nuevo y qué dice.
 - «Ocultar las hechas» (en Ajustes) quita del mapa las notas hechas, salvo las que están dentro de un nexo.
+- **Sonidos** suaves y graves (la paleta «Niebla», sintetizados en el momento): al entrar y salir con el zoom en una categoría, subcategoría o nexo, al abrir y cerrar paneles, al apuntar un nodo, marcarlo hecho, borrarlo o concluir un nexo, y un clic en los botones. Si coinciden, suena uno solo. Se quitan en Ajustes › Sonido.
 - Los recordatorios avisan una hora antes si no eliges otra cosa. Una cita («dentista el día 30 a las 7») es un recordatorio aunque no lo diga.
 - Arranca con Windows y vive en la bandeja.
 
