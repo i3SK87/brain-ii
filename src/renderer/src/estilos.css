@@ -327,7 +327,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .zoom .lineas-nexos.apagado { color: var(--apagado); }
 
 /* Recordatorios: elegir cuándo avisa, en el cuadro de apuntar y en la ventanita de voz. */
-.cuadro textarea.con-recordatorio { height: 96px; }
 .cuadro .recordatorio { display: flex; align-items: center; gap: 8px; padding: 6px 16px 9px 24px; font: 400 11px var(--mono); color: #f0c674; }
 .cuadro .recordatorio .que { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .opciones { display: flex; align-items: center; gap: 6px; }
@@ -357,8 +356,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .cuenta-nexo.late { transform-box: fill-box; transform-origin: center; animation: late-cuenta .35s ease-out; }
 @keyframes late-cuenta { from { transform: scale(1.6); opacity: .3; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .cuenta-nexo.late { animation: none; } }
-.motivo-hilo { font: 400 10.5px var(--mono); fill: var(--texto); pointer-events: none; }
-.pastilla-hilo { fill: #1b1b20; stroke: #2f2f36; stroke-width: 1; }
 
 .tarjeta h4, .sintesis h4 { margin: 2px 0 0; font: 600 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--apagado); }
 .tarjeta.grupo { height: auto; max-height: calc(50vh - 92px); }
@@ -367,9 +364,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta .cabeza-grupo .nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tarjeta .cabeza-grupo .cuenta { flex: none; font-weight: 400; font-size: 11px; color: var(--apagado); }
 .tarjeta .hilo.hecha .t { color: var(--apagado); }
-.tarjeta .seccion { padding-top: 10px; border-top: 1px solid var(--borde); }
-.tarjeta .seccion h4 { display: flex; justify-content: space-between; gap: 8px; text-transform: none; letter-spacing: .02em; font-size: 11px; color: var(--claro); }
-.tarjeta .seccion h4 .cuenta { color: var(--apagado); font-weight: 400; }
 .tarjeta .hilos, .tarjeta .propone { display: flex; flex-direction: column; gap: 6px; }
 .tarjeta .hilo { display: flex; align-items: flex-start; gap: 8px; }
 .tarjeta .hilo i { flex: none; width: 6px; height: 6px; border-radius: 50%; margin-top: 6px; }
@@ -427,7 +421,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .carrusel-meta .titulo-nodo { flex: 1; min-width: 0; font: 600 12.5px var(--mono); color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Altura fija (16/12): al pasar con las flechas, el panel no sube ni baja. Una sola línea arriba y el texto, siempre 5 líneas (cabe un nodo de 140). */
 .sintesis .carrusel-meta { display: flex; align-items: center; justify-content: flex-end; gap: 10px; height: 18px; white-space: nowrap; }
-.sintesis .carrusel-meta .de-cat { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sintesis .carrusel-meta .fecha { flex: none; font: 400 11px var(--mono); color: var(--apagado); white-space: nowrap; }
 .sintesis .carrusel-meta .hecha { color: #6fd08c; }
 .sintesis .carrusel-nodo .texto { font: 400 13.5px/1.55 var(--mono); color: var(--texto); white-space: pre-wrap; overflow-wrap: anywhere; height: 7.75em; overflow-y: auto; }
@@ -437,10 +430,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .de .chip { max-width: 100%; }
 .sintesis .de .corta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 330px; }
 .sintesis .de + .de { margin-top: 6px; }
-.sintesis .de-cat { display: flex; align-items: center; gap: 6px; font: 600 11px var(--mono); color: var(--texto); }
-.sintesis .de-cat ~ .chip { margin-left: 8px; }
-.sintesis .de-cat i { width: 6px; height: 6px; border-radius: 50%; }
-.sintesis .de-cat .cuenta { color: var(--apagado); }
 .sintesis .de .chip.union { flex-wrap: wrap; text-align: left; }
 .sintesis .titulo-editar { height: 34px; padding: 0 10px; background: #0f0f12; border: 1px solid var(--borde-fuerte); border-radius: 7px; color: var(--texto); font: 600 15px var(--mono); }
 .sintesis .texto-editar { flex: 1; min-height: 0; resize: none; background: #0f0f12; border: 1px solid var(--borde-fuerte); border-radius: 8px; padding: 10px 12px; color: var(--texto); font: 400 12.5px/1.6 var(--mono); }
@@ -466,7 +455,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .acciones-punto .enlace.icono { height: 20px; padding: 0 3px; }
 /* «Por decidir» (17/12): cada pregunta se responde o se quita, sin crear nodos. */
 .sintesis ul.por-decidir li { display: flex; flex-direction: column; gap: 4px; }
-.sintesis ul.por-decidir .fila-pregunta { display: flex; align-items: flex-start; gap: 8px; }
 .sintesis ul.por-decidir .texto-punto { flex: 1; min-width: 0; }
 .sintesis ul.por-decidir li:hover .acciones-punto, .sintesis ul.por-decidir li:focus-within .acciones-punto { opacity: 1; }
 .sintesis .acciones-punto .enlace.responder { height: 20px; padding: 0 6px; font: 500 11px var(--mono); color: #f0c674; }
@@ -565,7 +553,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .ajustes .uso-fila .cifra { color: var(--texto); }
 .ajustes .modelo-fila + .modelo-fila { margin-top: 6px; }
 .ajustes .modelo-elegir { display: flex; gap: 6px; }
-.ajustes .nota.conlleva { color: var(--claro); }
 .ajustes .elegir-modelo { flex: none; height: 28px; padding: 0 8px; background: #1a1a1f; border: 1px solid var(--borde); border-radius: 7px; color: var(--texto); font: 400 11px var(--mono); cursor: pointer; }
 .ajustes .elegir-modelo:hover { border-color: #4a4a52; }
 .ajustes .elegir-modelo:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
@@ -681,14 +668,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .cuadro .mas:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
 .cuadro .mas svg { transition: transform .15s ease-out; }
 .cuadro .mas.abierta svg { transform: rotate(180deg); }
-.cuadro .mas-opciones { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 16px 10px 24px; font: 400 11px var(--mono); color: var(--apagado); }
-.cuadro .mas-opciones .seguir { height: 24px; display: flex; align-items: center; gap: 8px; padding: 0 5px 0 10px; background: transparent; color: var(--claro); border: 1px solid var(--borde); border-radius: 7px; font: 600 11px var(--mono); cursor: pointer; }
-.cuadro .mas-opciones .seguir:hover:not(:disabled) { color: var(--texto); border-color: #4a4a52; }
-.cuadro .mas-opciones .seguir:disabled { color: var(--apagado); cursor: default; }
-.cuadro .mas-opciones .seguir:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; }
-.cuadro .mas-opciones kbd { padding: 1px 5px; }
-.cuadro textarea.con-mas { height: 98px; }
-.cuadro textarea.con-recordatorio.con-mas { height: 60px; }
 /* Las acciones de las ideas propuestas, dentro de su caja: el pie de la tarjeta queda para la nota. */
 /* Las propuestas de Claude, en su tarjeta, a la izquierda de la del nodo (16/12). */
 .tarjeta.propuestas { right: calc(24px + 344px + 12px); overflow: hidden; }
@@ -710,7 +689,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 /* El lector de la tarjeta de una categoría: un nodo entero, con ‹ › para pasar (16/12). */
 .tarjeta.lector .cabeza-grupo .volver { margin-left: -4px; }
 .tarjeta.lector .cabeza-grupo .nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tarjeta.lector .seccion-de { color: var(--apagado); font-weight: 400; }
 .tarjeta.lector .pie { display: flex; justify-content: flex-end; margin: 0 -8px -8px 0; }
 /* Categoría o nexo (16/12): en el carrusel del nexo y en el de la categoría. El activo es donde estás; el otro lleva a él. */
 .conmutador { display: flex; min-width: 0; padding: 2px; gap: 2px; border: 1px solid var(--borde-fuerte); border-radius: 8px; }
@@ -724,9 +702,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta.lector .cabeza-grupo .conmutador { flex: 0 1 auto; margin-right: auto; }
 /* Las subcategorías, debajo de «Nexo / Categoría» (16/12): un chip y ‹ › si hay varias. */
 .subcategorias { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.fila-chips { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.fila-chips .subcategorias { flex: 0 1 auto; }
-.fila-chips .chip-sub .corta { max-width: 140px; }
 .subcategorias .flecha { width: 22px; height: 22px; display: grid; place-items: center; background: none; border: 0; border-radius: 5px; color: var(--claro); font: 400 15px var(--mono); cursor: pointer; padding: 0; }
 .subcategorias .flecha:hover { background: #1c1c21; color: var(--texto); }
 .subcategorias .chip-sub { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--tema, #5d5d66) 40%, transparent); border-radius: 999px; background: none; font: 400 11px var(--mono); color: var(--claro); cursor: pointer; }

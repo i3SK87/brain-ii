@@ -80,18 +80,24 @@ BRAIN II no tiene servidor: los nodos se guardan en tu equipo, en
   chat es un nodo, también con «#Tema#» y «Recordatorio…». Los audios se pasan a
   texto en el PC con Whisper y Claude los resume, como las notas de voz; el audio
   no se guarda. Las fotos y los archivos (hasta 20 MB, el límite de Telegram para los bots) se
-  guardan con el nodo en `ideas/adjuntos/`; las imágenes se ven en la tarjeta y
-  cualquier adjunto se abre con un clic (los ejecutables solo se enseñan en su
-  carpeta). El texto del nodo es el pie de foto o, si no hay, lo que Claude ve en
+  guardan con el nodo en `ideas/adjuntos/`; las imágenes se ven en la tarjeta.
+  Con un clic se abren las imágenes, los PDF, los documentos sin macros, el texto,
+  el audio y el vídeo; cualquier otro archivo solo se enseña en su carpeta. El texto del nodo es el pie de foto o, si no hay, lo que Claude ve en
   la imagen; las fotos de un mismo álbum van al mismo nodo. Si no entiende un
   audio, o le mandas algo que no puede guardar, te lo dice en el chat. Solo vale el chat
-  que le escribe primero tras conectar. Si pasa de 140 caracteres, Claude lo
-  reescribe en 140; si no puede en ese momento, el mensaje espera y se
-  reintenta. Los mensajes entran con BRAIN II abierta; con el PC apagado,
+  que le manda el código de seis cifras que enseña Ajustes al conectar; los demás
+  se ignoran. Si pasa de 140 caracteres, Claude lo reescribe en 140; si no puede en
+  ese momento, el mensaje espera y se reintenta a los 10 minutos (a la tercera, se
+  guarda recortado sin Claude). Los mensajes entran con BRAIN II abierta; con el PC apagado,
   Telegram los guarda unas 24 horas. El token se guarda cifrado con tu usuario
   de Windows.
   Cada nexo nuevo que crea la red te llega al mismo chat: su título y un resumen.
 - Ninguno de estos datos se comparte con nadie más.
+- Si un archivo de datos no se puede leer, BRAIN II no escribe encima: lo aparta
+  tal cual (`x.json.roto-fecha`) y te avisa al abrir. Una copia de BRAIN II más
+  vieja que la última que abrió tus datos no los abre: te pide instalar la última.
+- Una nota de voz que no se ha podido pasar a texto no se pierde: su audio queda
+  adjunto a una nota.
 
 ## Desarrollo
 

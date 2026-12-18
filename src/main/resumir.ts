@@ -13,8 +13,6 @@ import { recortarNota } from '@shared/voz'
 import { REGLA_CITA } from '@shared/recordatorios'
 import { buscarClaude, lanzarClaude, leerSalida, type Lanzador } from './clasificar'
 
-/** El modelo que resume las notas de voz (clasificar sigue con Haiku). */
-export const MODELO_RESUMEN = 'sonnet'
 
 export const ESQUEMA_NOTA = {
   type: 'object',

@@ -18,8 +18,6 @@ import { buscarClaude, lanzarClaude, leerSalida, type Lanzador } from './clasifi
 import { argumentosPara } from './modelos'
 import { MAX_MOTIVO, MAX_SINTESIS, MAX_TITULO, MAX_TITULO_CORTO } from './almacen'
 
-/** Para pensar (expandir y unir), si no se elige otro en Ajustes: Sonnet. */
-export const MODELO_RED = 'sonnet'
 /** Cuántas notas guardadas, como mucho, se enseñan para buscar hilos (las más nuevas). */
 export const MAX_CONTEXTO_HILOS = 150
 /** Hilos como mucho por cada nota nueva: mejor pocos y buenos. */

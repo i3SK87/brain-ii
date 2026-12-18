@@ -27,7 +27,7 @@ import { esNombreAdjunto, esPeligroso, nombreAdjunto, tipoImagen } from '../src/
 import type { Galaxia, Hilo, Idea, Sintesis } from '../src/shared/tipos'
 import { esEnlaceWeb, nexoHecho, sinHechas, trozosConEnlaces } from '../src/shared/vista'
 import { buscarAviso, textoAviso } from '../src/shared/avisos'
-import { antesElegido, leerRecordatorio, opcionesAviso, textoAlDia, textoAntes } from '../src/shared/recordatorios'
+import { antesElegido, leerRecordatorio, opcionesAviso, textoAlDia } from '../src/shared/recordatorios'
 import { interpretarParecidas, promptParecidas } from '../src/main/clasificar'
 import { fijadasPrimero } from '../src/shared/galaxia'
 import { bloques, curva, curvaFija, grupos, hilosDe, ramas, sitioJuntoATema, sitioSintesis, trozos, vecinas } from '../src/shared/red'
@@ -979,7 +979,7 @@ async function main(): Promise<void> {
       igual([tema.nombre, tema.aMano, idea.soloSubtema], ['Recordatorios', true, true])
       igual(idea.texto, 'Tengo cita con el dentista el jueves a las siete y media de la tarde')
       igual([idea.evento, idea.aviso, idea.avisoLuego], [jueves.toISOString(), new Date(2026, 11, 16, 19, 30).toISOString(), undefined])
-      igual(textoAntes(idea.evento!, idea.aviso!), '1 día antes')
+      igual(Date.parse(idea.evento!) - Date.parse(idea.aviso!), 86_400_000, '1 día antes')
     })
     await prueba('sin elegir avisa una hora antes (17/12), y los dos avisan uno detrás de otro', () => {
       const r = al.guardar(frase, ahora)
@@ -1348,6 +1348,29 @@ async function red(): Promise<void> {
     const s = { id: 'x', titulo: 'Título: con dos puntos', texto: 'Uno\n\n- dos', fecha: '2026-12-14T10:00:00.000Z', de: ['a-1', 'b-2'] }
     igual(sintesisDeArchivo('x', sintesisAArchivo(s)), s)
     igual(sintesisDeArchivo('x', 'sin cabecera'), null)
+  })
+  await prueba('los hilos de una nota que no se puede leer al arrancar no se pierden al guardar la red', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'brain-ii-ilegible-'))
+    try {
+      const al = new Almacen(dir)
+      const x = al.guardar('Uno')
+      const y = al.guardar('Dos')
+      const z = al.guardar('Tres')
+      al.ponerHilos([{ a: x.id, b: y.id, motivo: 'm' }])
+      // Que no se pueda leer: en su sitio, una carpeta con su nombre (como un archivo bloqueado).
+      const ruta = join(dir, 'ideas', `${y.id}.md`)
+      const texto = readFileSync(ruta, 'utf8')
+      rmSync(ruta)
+      mkdirSync(ruta)
+      const otra = new Almacen(dir)
+      igual(otra.galaxia().hilos, [], 'no se enseña')
+      otra.ponerHilos([{ a: x.id, b: z.id, motivo: 'otro' }])
+      rmSync(ruta, { recursive: true })
+      writeFileSync(ruta, texto, 'utf8')
+      igual(new Almacen(dir).galaxia().hilos!.length, 2, 'vuelve cuando se puede leer')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
   await prueba('un hilos.json roto no impide arrancar', () => {
     writeFileSync(join(otra, 'hilos.json'), '{roto', 'utf8')

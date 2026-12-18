@@ -2400,10 +2400,6 @@ export function App(): React.JSX.Element {
           sintesis={sintesisAbierta}
           galaxia={galaxia}
           usarClaude={usarClaude}
-          alVer={(id) => {
-            setAbierta(null)
-            setSel(id)
-          }}
           alVerUnion={irANexo}
           empezarEn={empezarEn}
           alEncenderSitio={setSitioEncendido}
@@ -2449,7 +2445,6 @@ export function App(): React.JSX.Element {
           alEncender={setEncendida}
           alEncenderHilo={setHiloEncendido}
           alEncenderRama={setSitioEncendido}
-          enLista={modo === 'lista'}
           grupo={grupoTarjeta}
           alIrCategoria={(t) => {
             setSel(null)

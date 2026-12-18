@@ -338,6 +338,11 @@ export class Almacen {
   private ideas = new Map<string, Idea>()
   private temas: Tema[] = []
   private hilos: Hilo[] = []
+  /**
+   * Los hilos de notas que no se han podido leer al arrancar (otro programa las tenía abiertas, 18/12):
+   * no se enseñan, pero se vuelven a guardar tal cual; antes se perdían al guardar la red.
+   */
+  private hilosApartados: Hilo[] = []
   private sintesis = new Map<string, Sintesis>()
   private propuestas = new Map<string, Propuesta[]>()
   private descartadas: Descartada[] = []
@@ -399,6 +404,7 @@ export class Almacen {
 
   private cargar(): void {
     this.ideas.clear()
+    const ilegibles = new Set<string>()
     for (const nombre of readdirSync(this.carpeta)) {
       if (!nombre.endsWith('.md')) continue
       const id = nombre.slice(0, -3)
@@ -408,6 +414,7 @@ export class Almacen {
         if (idea.texto || idea.audio) this.ideas.set(id, idea)
       } catch (e) {
         console.error('[almacén] no se ha podido leer', nombre, e)
+        ilegibles.add(id)
       }
     }
     this.temas = []
@@ -444,12 +451,15 @@ export class Almacen {
     }
     // La red: los hilos cuyas dos notas siguen ahí, y las síntesis.
     this.hilos = []
+    this.hilosApartados = []
     if (existsSync(this.rutaHilos)) {
       try {
         const leidos = JSON.parse(readFileSync(this.rutaHilos, 'utf8')) as Hilo[]
+        const esta = (id: unknown): boolean => typeof id === 'string' && (this.ideas.has(id) || ilegibles.has(id))
         if (Array.isArray(leidos))
           for (const h of leidos)
-            if (h && this.ideas.has(h.a) && this.ideas.has(h.b) && h.a !== h.b && !this.hilos.some((x) => mismoHilo(x, h.a, h.b)))
+            if (h && (ilegibles.has(h.a) || ilegibles.has(h.b)) && esta(h.a) && esta(h.b)) this.hilosApartados.push(h)
+            else if (h && this.ideas.has(h.a) && this.ideas.has(h.b) && h.a !== h.b && !this.hilos.some((x) => mismoHilo(x, h.a, h.b)))
               this.hilos.push({ a: h.a, b: h.b, motivo: String(h.motivo ?? '').slice(0, MAX_MOTIVO), ...(h.rama ? { rama: true } : {}) })
       } catch (e) {
         // Apartado, la red se vuelve a tejer entera (`redTejida` mira si existe).
@@ -1203,7 +1213,7 @@ export class Almacen {
   }
 
   private guardarHilos(): void {
-    escribir(this.rutaHilos, JSON.stringify(this.hilos, null, 2) + '\n')
+    escribir(this.rutaHilos, JSON.stringify([...this.hilos, ...this.hilosApartados], null, 2) + '\n')
   }
 
   sinClasificar(): Idea[] {

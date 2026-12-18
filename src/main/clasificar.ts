@@ -26,8 +26,6 @@ export function limitePara(args: string[]): number {
   const esfuerzo = i >= 0 ? args[i + 1] : undefined
   return esfuerzo === 'max' ? 3 * LIMITE_MS : esfuerzo === 'xhigh' ? 2 * LIMITE_MS : LIMITE_MS
 }
-/** El modelo que clasifica. Haiku para empezar; si se queda corto, «sonnet» u «opus». */
-export const MODELO = 'haiku'
 
 export const ESQUEMA = {
   type: 'object',

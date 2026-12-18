@@ -403,11 +403,6 @@ export function anclaRama(galaxia: Galaxia, temaId: string, ramaId: string, relo
   return r ? proyectar(r.centro, reloj.giro, escalaParaCaber(c.fuera)) : null
 }
 
-/** De un punto de la pantalla al lienzo sin cámara, y al revés. */
-export function deCamara(p: Punto, cam: Camara): Punto {
-  return { x: cam.x + (p.x - CX) / cam.z, y: cam.y + (p.y - CY) / cam.z }
-}
-
 export interface Entrada {
   galaxia: Galaxia
   reloj: Reloj

@@ -17,8 +17,6 @@ interface Props {
   sintesis: Sintesis
   galaxia: Galaxia
   usarClaude: boolean
-  /** Abrir una de sus notas en la tarjeta. */
-  alVer: (id: string) => void
   /** Abrir otra unión: de las que sale, con las que está conectada o de la que forma parte. */
   alVerUnion?: (id: string) => void
   /** El nodo que se lee en el carrusel brilla más en la galaxia; null al salir. */
@@ -55,7 +53,7 @@ function Linea({ trozos }: { trozos: Trozo[] }): React.JSX.Element {
 const MARCA: Record<EstadoPunto, string> = { hecho: '✓', descartado: '–', parcial: '◐', pendiente: '' }
 const NOMBRE_PUNTO: Record<EstadoPunto, string> = { hecho: 'Hecho', descartado: 'Descartado', parcial: 'Hecho en parte', pendiente: 'Por hacer' }
 
-export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion, alEncender, alEncenderSitio, alMirar, nodosDeCategoria, subcategoriasDe, empezarEn, alCerrar }: Props): React.JSX.Element {
+export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEncender, alEncenderSitio, alMirar, nodosDeCategoria, subcategoriasDe, empezarEn, alCerrar }: Props): React.JSX.Element {
   const [editando, setEditando] = useState(false)
   const [titulo, setTitulo] = useState('')
   const [texto, setTexto] = useState('')
@@ -71,6 +69,8 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
   const campo = useRef<HTMLInputElement>(null)
   /** El nodo que se lee en el carrusel de «Sale de» (16/12: «prefiero ver el carrusel de notas ahí»). */
   const [leyendo, setLeyendo] = useState(0)
+  /** El id del nodo que se leía: si la lista cambia (se borra uno de antes), se sigue en él y no en su sitio (18/12). */
+  const leido = useRef<string | undefined>(undefined)
   /** Por dónde navega el carrusel: el nexo (null) o una de sus categorías, sin salir del panel (16/12). */
   const [donde, setDonde] = useState<string | null>(null)
   /** La subcategoría que enseña el chip y si el carrusel lee sus nodos (16/12). */
@@ -92,6 +92,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
     setPlegada(false)
     setDesarrollando(false)
     setLeyendo(0)
+    leido.current = undefined
     setDonde(null)
     setSub(0)
     setEnSub(false)
@@ -248,6 +249,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
     setDonde(t)
     setEnSub(false)
     setLeyendo(0)
+    leido.current = undefined
     alMirar?.(t, t ? deCategoria(t) : [])
   }
   const irASitio = (k: number): void => {
@@ -257,6 +259,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
     setSub(k)
     setEnSub(true)
     setLeyendo(0)
+    leido.current = undefined
     alMirar?.(x.tema, x.nodos, x.rama)
   }
   const sitioVisto = sitios.length ? (sitios[kSitio].rama ?? sitios[kSitio].tema) : undefined
@@ -268,6 +271,14 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
   const nLeyendo = enOrden.length ? ((leyendo % enOrden.length) + enOrden.length) % enOrden.length : 0
   const actual = enOrden[nLeyendo]
   const pasar = (paso: number): void => setLeyendo((n) => n + paso)
+  const claveOrden = enOrden.map((i) => i.id).join('|')
+  useEffect(() => {
+    const k = leido.current ? enOrden.findIndex((i) => i.id === leido.current) : -1
+    if (k >= 0 && k !== nLeyendo) setLeyendo(k)
+  }, [claveOrden]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    leido.current = actual?.id
+  }, [actual?.id])
   const carrusel = !sintesis.uniones && notas.length > 0
   // El nodo que se lee brilla en la galaxia (16/12: «con cada nota que esté viendo en el carrusel, tiene que
   // brillar su nodo correspondiente»). Los plegados en el nexo no se ven, y su hexágono no se ilumina por ellos (16/12).

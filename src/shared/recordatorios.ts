@@ -78,12 +78,6 @@ export function antesElegido(r: { evento?: string; aviso?: string; avisoLuego?: 
   return ANTES.find((o) => o.ms.length === antes.length && o.ms.every((ms, i) => ms === antes[i]))?.clave ?? 'ninguno'
 }
 
-/** «1 día antes», «1 hora antes» o nada, comparando un aviso con su evento. */
-export function textoAntes(evento: string, aviso: string): string {
-  const ms = Date.parse(evento) - Date.parse(aviso)
-  return ms === DIA ? '1 día antes' : ms === HORA ? '1 hora antes' : ''
-}
-
 const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
 const NUMEROS = 'un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|\\d+'
 const L = '(?<![\\p{L}\\d])'
