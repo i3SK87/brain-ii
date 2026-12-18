@@ -1929,7 +1929,10 @@ export function App(): React.JSX.Element {
       <header className="barra">
         <div className={temaFoco ? 'marca con-tema' : 'marca'}>
           <Logo />
-          <span className="nombre-app">BRAIN II</span>
+          <span className="nombre-app">
+            BRAIN II
+            <span className="version-app">v{__VERSION__}</span>
+          </span>
           {temaFoco && (
             <>
               <span className="barra-sep">/</span>

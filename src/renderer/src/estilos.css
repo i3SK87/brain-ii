@@ -870,3 +870,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta.unidos { overflow-y: auto; }
 .tarjeta .hilo .en-nexo { display: block; font: 400 11px var(--mono); color: #f0c674; opacity: .8; }
 .sintesis .se-puede.hecho-ya { color: #7fd29a; border-color: rgba(127, 210, 154, .45); }
+/* La versión, debajo del título (18/12). */
+.marca .nombre-app { display: flex; flex-direction: column; line-height: 1.15; }
+.marca .version-app { font: 400 10px var(--mono); letter-spacing: .06em; color: var(--apagado); }

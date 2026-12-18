@@ -1,6 +1,7 @@
 import { resolve } from 'node:path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
+import { version } from './package.json'
 
 export default defineConfig({
   main: {
@@ -19,6 +20,8 @@ export default defineConfig({
   },
   renderer: {
     root: resolve(__dirname, 'src/renderer'),
+    // La versión, debajo del título (18/12, él): sale de package.json al compilar.
+    define: { __VERSION__: JSON.stringify(version) },
     build: {
       minify: 'esbuild',
       // La calavera pesa 1,3 MB: que vaya como archivo, no incrustada.
