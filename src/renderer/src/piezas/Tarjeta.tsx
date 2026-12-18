@@ -120,7 +120,8 @@ interface Props {
 
 /** La tarjeta de abajo a la derecha: la idea elegida, con Editar y Borrar. */
 /**
- * La foto en grande, dentro de la app (18/12, él: «hay que abrirla en la app, no con Windows»).
+ * La foto en grande, dentro de la app (18/12, él: «hay que abrirla en la app, no con Windows»):
+ * en el centro, con buen margen y la app oscurecida detrás («tampoco a pantalla completa»).
  * Esc, la × o un clic fuera de la foto la cierran; con varias, ← → pasan de una a otra.
  * Mientras está abierta, las teclas son suyas: no llegan a la red ni a la tarjeta.
  */
@@ -150,23 +151,28 @@ function Visor({ fotos, imagenes, inicial, alCerrar }: { fotos: string[]; imagen
   const url = imagenes[fotos[i]]
   return createPortal(
     <div className="visor" role="dialog" aria-modal="true" aria-label={`Imagen ${fotos[i]}`} onClick={() => cerrar.current()}>
-      {url ? <img src={url} alt="" onClick={(e) => e.stopPropagation()} /> : <span className="cargando" />}
-      <button type="button" ref={boton} className="cerrar-visor" title="Cerrar (Esc)" aria-label="Cerrar la imagen" onClick={() => cerrar.current()}>
-        <Icono que="cerrar" tam={18} />
-      </button>
-      {n > 1 && (
-        <>
-          <button type="button" className="pasar-foto antes" aria-label="Foto anterior" onClick={pasar(-1)}>
-            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 4 6 9l5 5" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      <div className="marco-visor" onClick={(e) => e.stopPropagation()}>
+        <div className="cabeza-visor">
+          <span className="nombre-foto">{fotos[i]}</span>
+          <button type="button" ref={boton} className="accion icono" title="Cerrar (Esc)" aria-label="Cerrar la imagen" onClick={() => cerrar.current()}>
+            <Icono que="cerrar" tam={14} />
           </button>
-          <button type="button" className="pasar-foto despues" aria-label="Foto siguiente" onClick={pasar(1)}>
-            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="m7 4 5 5-5 5" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          </button>
-          <span className="cuenta-fotos">
-            {i + 1} / {n}
-          </span>
-        </>
-      )}
+        </div>
+        <div className="foto-visor">{url ? <img src={url} alt="" /> : <span className="cargando" />}</div>
+        {n > 1 && (
+          <div className="pie-visor">
+            <button type="button" className="accion icono" aria-label="Foto anterior" onClick={pasar(-1)}>
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M8.5 3 4.5 7l4 4" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+            <span className="cuenta-fotos">
+              {i + 1} / {n}
+            </span>
+            <button type="button" className="accion icono" aria-label="Foto siguiente" onClick={pasar(1)}>
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="m5.5 3 4 4-4 4" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+          </div>
+        )}
+      </div>
     </div>,
     document.body
   )
