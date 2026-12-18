@@ -931,7 +931,9 @@ export class Almacen {
       const ruta = join(s.proyecto.carpeta, CARPETA_BRAIN, ARCHIVO_HITOS)
       let md: string
       try {
-        const marca = `${ruta}|${statSync(ruta).mtimeMs}`
+        // Con el tamaño también: dos escrituras en el mismo milisegundo tienen la misma hora.
+        const st = statSync(ruta)
+        const marca = `${ruta}|${st.mtimeMs}|${st.size}`
         if (this.hitosLeidos.get(s.id) === marca) continue
         md = readFileSync(ruta, 'utf8')
         this.hitosLeidos.set(s.id, marca)
@@ -955,7 +957,8 @@ export class Almacen {
   private sincronizarHechas(nexo: string, ruta: string): boolean {
     let md: string
     try {
-      const marca = `${ruta}|${statSync(ruta).mtimeMs}`
+      const st = statSync(ruta)
+      const marca = `${ruta}|${st.mtimeMs}|${st.size}`
       if (this.hitosLeidos.get(`hechas:${nexo}`) === marca) return false
       md = readFileSync(ruta, 'utf8')
       this.hitosLeidos.set(`hechas:${nexo}`, marca)
