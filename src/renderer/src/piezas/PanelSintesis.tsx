@@ -326,10 +326,11 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
             <polygon points="0,-6 5.2,-3 5.2,3 0,6 -5.2,3 -5.2,-3" fill="currentColor" />
           </svg>
           {sintesis.uniones ? (
-            <>Junta {sintesis.uniones.length} nexos · sigue a sus nexos</>
+            <>{sintesis.uniones.length} nexos</>
           ) : (
             <>
-              Junta {sintesis.de.length} {sintesis.de.length === 1 ? 'nodo' : 'nodos'}
+              {/* Sin «Junta» (18/12, él: «me sobra»). */}
+              {sintesis.de.length} {sintesis.de.length === 1 ? 'nodo' : 'nodos'}
               {/* Sin «sigue a sus nodos» (16/12: «ahorremos un poquito en cosas innecesarias»). */}
               {!sintesis.auto && sintesis.desfasada ? ' · desfasado: pulsa Rehacer' : ''}
             </>
@@ -351,19 +352,24 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVer, alVerUnion
         {!editando && (
           <button
             type="button"
-            className="enlace plegar-panel"
+            className="enlace plegar-panel icono-cabeza"
             aria-label={plegada ? 'Desplegar' : 'Replegar'}
             aria-expanded={!plegada}
             title={plegada ? 'Desplegar' : 'Replegar'}
             onClick={() => setPlegada((p) => !p)}
           >
-            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-              <path d="M2.5 7.5 6 4l3.5 3.5" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* El de siempre para plegar un panel (18/12, él): la ventana con su franja arriba y la flecha hacia donde va. */}
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="2" y="2" width="12" height="12" rx="2.2" fill="none" stroke="currentColor" strokeWidth="1.3" />
+              <path d="M2 4.2A2.2 2.2 0 0 1 4.2 2h7.6A2.2 2.2 0 0 1 14 4.2V6H2z" fill="currentColor" />
+              <path d={plegada ? 'M5.8 9 8 11.2 10.2 9' : 'M5.8 11 8 8.8 10.2 11'} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
         )}
-        <button type="button" className="enlace cerrar-panel" aria-label="Cerrar (Esc)" title="Cerrar (Esc)" onClick={alCerrar}>
-          ×
+        <button type="button" className="enlace cerrar-panel icono-cabeza" aria-label="Cerrar (Esc)" title="Cerrar (Esc)" onClick={alCerrar}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
         </button>
       </div>
       {editando ? (

@@ -81,6 +81,8 @@ interface Props {
   alVer: (id: string) => void
   /** Con el ratón (o el foco) en una nota unida: su nodo brilla más en la galaxia; null al salir. */
   alEncender?: (id: string | null) => void
+  /** El de «Unido a» con el ratón encima: brilla él y su hilo, sin apagar el que se lee (18/12). */
+  alEncenderHilo?: (id: string | null) => void
   /** La subcategoría que enseña el chip: brilla en la galaxia (16/12); null al salir. */
   alEncenderRama?: (id: string | null) => void
   /** En la vista de lista no hay nodos: se pulsa una nota. */
@@ -160,7 +162,7 @@ function Adjuntos({ id, archivos, alError }: { id: string; archivos: string[]; a
   )
 }
 
-export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, alEncenderRama, enLista, grupo, alIrCategoria, alIrSubcategoria, red, enCategoria }: Props): React.JSX.Element | null {
+export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, alEncenderHilo, alEncenderRama, enLista, grupo, alIrCategoria, alIrSubcategoria, red, enCategoria }: Props): React.JSX.Element | null {
   /** El lector de la tarjeta de una categoría (16/12, él): el nodo que se lee, o la lista. */
   const [leyendo, setLeyendo] = useState<string | null>(null)
   // Se entra leyendo, en el carrusel (16/12: «quiero ver el carrusel de nodos»). Cada saco por su lado (16/12:
@@ -815,7 +817,7 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
           {red.hilos.map((h) => (
             <div className="hilo" key={h.otra.id}>
               <i style={{ background: h.color }} />
-              <button type="button" className="ir" title="Abrir ese nodo" onClick={() => alVer(h.otra.id)} onMouseEnter={() => alEncender?.(h.otra.id)} onMouseLeave={() => alEncender?.(null)} onFocus={() => alEncender?.(h.otra.id)} onBlur={() => alEncender?.(null)}>
+              <button type="button" className="ir" title="Abrir ese nodo" onClick={() => alVer(h.otra.id)} onMouseEnter={() => alEncenderHilo?.(h.otra.id)} onMouseLeave={() => alEncenderHilo?.(null)} onFocus={() => alEncenderHilo?.(h.otra.id)} onBlur={() => alEncenderHilo?.(null)}>
                 <span className="t">{h.otra.texto || 'Nodo de voz'}</span>
                 {h.motivo && <span className="m">{h.motivo}</span>}
                 {h.enNexo && <span className="en-nexo">⬢ dentro de «{h.enNexo}»</span>}

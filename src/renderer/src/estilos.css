@@ -402,7 +402,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 /* Replegado: solo la cabecera y el título, y el panel encoge hasta ellos. */
 .sintesis.plegada { bottom: auto; }
 .sintesis.plegada > :not(.cabeza):not(.titulo) { display: none; }
-.sintesis.plegada .plegar-panel svg { transform: rotate(180deg); }
+
 .sintesis.plegada .titulo { cursor: pointer; }
 .sintesis .titulo { margin: 0; font: 600 18px/1.35 var(--mono); color: var(--texto); }
 .sintesis .cuerpo { flex: 1; min-height: 0; overflow-y: auto; font: 400 12.5px/1.6 var(--mono); color: var(--claro); padding-right: 6px; transition: opacity .3s ease; }
@@ -873,3 +873,8 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 /* La versión, debajo del título (18/12). */
 .marca .nombre-app { display: flex; flex-direction: column; line-height: 1.15; }
 .marca .version-app { font: 400 10px var(--mono); letter-spacing: .06em; color: var(--apagado); }
+/* Plegar y cerrar el menú de un nexo (18/12): iconos del mismo tamaño y trazo, con fondo al pasar. */
+.sintesis .icono-cabeza { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border-radius: 7px; color: var(--claro); text-decoration: none; }
+.sintesis .icono-cabeza:hover { background: rgba(255, 255, 255, .07); color: var(--texto); }
+.sintesis .cerrar-panel.icono-cabeza { margin-right: -6px; }
+.sintesis .plegar-panel.icono-cabeza svg { transition: none; }

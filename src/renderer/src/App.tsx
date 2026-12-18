@@ -281,6 +281,9 @@ export function App(): React.JSX.Element {
   /** La nota de «Unida a» o «Sale de» con el ratón encima: su nodo brilla más (14/12). */
   const [encendida, setEncendida] = useState<string | null>(null)
   useEffect(() => setEncendida(null), [sel, abierta])
+  // El de «Unido a» con el ratón encima, aparte (18/12, él): así el nodo que se lee no pierde su brillo.
+  const [hiloEncendido, setHiloEncendido] = useState<string | null>(null)
+  useEffect(() => setHiloEncendido(null), [sel, abierta])
   /**
    * La categoría o subcategoría que enseña un chip (el de la tarjeta o el de sitios del nexo): su puntito
    * brilla en el lienzo; sus nodos no, que ya brillan cuando toca (16/12). Lo apaga quien lo enciende.
@@ -1550,7 +1553,7 @@ export function App(): React.JSX.Element {
           hilosPintados.map((h) => {
             // Con el ratón en uno de «Unido a», su hilo con el nodo de la tarjeta se enciende (18/12, él).
             // Por sus puntas: la de una nota plegada es su hexágono, que lleva una sola línea por pareja.
-            const ce = encendida ? punta(encendida)?.clave : undefined
+            const ce = hiloEncendido ? punta(hiloEncendido)?.clave : undefined
             const cv = ideaVista ? punta(ideaVista.id)?.clave : undefined
             const luz = !!ce && !!cv && ((h.ca === ce && h.cb === cv) || (h.cb === ce && h.ca === cv))
             return (
@@ -1632,9 +1635,9 @@ export function App(): React.JSX.Element {
             onClick={() => pulsarNota(n.id)}
             onContextMenu={(e) => abrirMenuCosa(e, 'nodo', n.id, () => elegirIdea(n.id))}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarNota(n.id)}
-            style={{ opacity: encendida === n.id ? 1 : n.o, transition: 'opacity .6s ease' }}
+            style={{ opacity: encendida === n.id || hiloEncendido === n.id ? 1 : n.o, transition: 'opacity .6s ease' }}
           >
-            {encendida === n.id && (
+            {(encendida === n.id || hiloEncendido === n.id) && (
               <g className="encendida" aria-hidden="true">
                 <circle r={24} fill={`url(#${brilloDe(n.color)})`} opacity={0.8} />
                 <circle r={10} fill="none" stroke={n.color} strokeOpacity={0.8} strokeWidth={1.1} />
@@ -2382,11 +2385,12 @@ export function App(): React.JSX.Element {
           parecida={parecida}
           // Desde «Unido a» (o «Ver» de una parecida), la cámara va también a ese nodo o a su nexo (18/12, él).
           alVer={(id) => {
-            setEncendida(null)
+            setHiloEncendido(null)
             if (modo === 'galaxia') irAIdea(id)
             else setSel(id)
           }}
           alEncender={setEncendida}
+          alEncenderHilo={setHiloEncendido}
           alEncenderRama={setSitioEncendido}
           enLista={modo === 'lista'}
           grupo={grupoTarjeta}
