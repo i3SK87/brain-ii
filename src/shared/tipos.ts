@@ -148,6 +148,11 @@ export interface Galaxia {
   sintesis?: Sintesis[]
   /** Las líneas doradas entre uniones que tienen que ver. */
   enlaces?: EnlaceUnion[]
+  /**
+   * Los «todos» (19/12, él): grupos de al menos tres nexos que son piezas de un mismo todo, según
+   * Claude. Cada grupo tiene su nexo mayor por encima; un nexo está como mucho en uno.
+   */
+  todos?: string[][]
   /** Las ramas devueltas a su categoría a mano: las notas de cada una, separadas por comas y en orden. */
   fundidas?: string[]
   /** El título corto de cada nota larga (por id), resumido por Claude: cabe entero, sin «…». */

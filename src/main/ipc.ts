@@ -18,7 +18,7 @@ import { mensajeNexo } from '@shared/telegram'
 import type { AlmacenAjustes } from './ajustes'
 import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar, Galaxia, Idea, Sintesis } from '@shared/tipos'
-import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, corregir, expandir, expandirSiDa, mirarAbsorber, mirarApps, mirarRamas, relacionarUniones, revisarHilos, titular, unir, unirUniones } from './red'
+import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, corregir, expandir, expandirSiDa, mirarAbsorber, mirarApps, mirarRamas, relacionarUniones, revisarHilos, titular, unir, unirUniones, buscarTodos, type Pieza, type NexoParaTodos } from './red'
 import { juntar } from './resumir'
 import { abrirClaude, archivosDelProyecto, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
 import { ordenPorFecha } from '@shared/galaxia'
@@ -37,7 +37,7 @@ function cercaDe(g: Galaxia, idea: Idea): Idea[] {
     .sort((a, b) => ordenPorFecha(b, a))
     .slice(0, 40)
 }
-import { esEnlaceWeb } from '@shared/vista'
+import { esEnlaceWeb, nexoHecho } from '@shared/vista'
 
 /** Cada respuesta va en un sobre: así los errores llegan con su mensaje y no como «Error invoking remote method». */
 function manejar(canal: string, fn: (...args: never[]) => unknown): void {
@@ -288,14 +288,30 @@ export function registrarIpc(
     const hechos = [...(de('hecho') ?? []), ...notasHechas]
     return { orden: s.orden, decididas: s.decididas, quitadas: s.quitadas, hechos: hechos.length > 0 ? hechos : undefined, descartados: de('descartado') }
   }
+  /** Un nexo como pieza de un todo (19/12): con cómo va, para que el nexo mayor diga qué está hecho. */
+  const comoPieza = (g: Galaxia, s: Sintesis): Pieza => ({
+    titulo: s.titulo,
+    texto: s.texto,
+    estado: s.proyecto?.terminado ? 'concluido' : nexoHecho(s, g.ideas) ? 'todo hecho' : s.proyecto ? 'en desarrollo' : 'en idea'
+  })
+  /** Un nexo para buscar los todos (19/12): con la categoría de la mayoría de sus nodos. */
+  const paraTodos = (g: Galaxia, s: Sintesis): NexoParaTodos => {
+    const cuenta = new Map<string, number>()
+    for (const id of s.de) for (const t of g.ideas.find((i) => i.id === id)?.temas.slice(0, 1) ?? []) cuenta.set(t, (cuenta.get(t) ?? 0) + 1)
+    const tema = [...cuenta].sort((a, b) => b[1] - a[1])[0]?.[0]
+    const categoria = g.temas.find((t) => t.id === tema)?.nombre
+    return { id: s.id, titulo: s.titulo, texto: s.texto, ...(categoria ? { categoria } : {}) }
+  }
   const motivosEntre = (g: Galaxia, uniones: string[]): string[] =>
     (g.enlaces ?? []).filter((e) => uniones.includes(e.a) && uniones.includes(e.b)).map((e) => e.motivo)
 
   /** Si las líneas doradas están pensadas con las uniones de ahora (si no, hay que volver a preguntar). */
   const enlacesAlDia = (): boolean => {
     const firma = almacen.firmaUniones(almacen.unionesBase().map((s) => s.id))
-    return almacen.firmaEnlaces() === firma || enlacesFallidos === firma
+    return (almacen.firmaEnlaces() === firma || enlacesFallidos === firma) && (almacen.firmaTodos() === firma || todosFallidos === firma)
   }
+  /** Igual con los todos (19/12). */
+  let todosFallidos = ''
   /** Si preguntar por las líneas doradas falla, no se reintenta con las mismas uniones hasta el próximo arranque. */
   let enlacesFallidos = ''
 
@@ -325,6 +341,17 @@ export function registrarIpc(
         return avisos
       }
     }
+    // Los todos (19/12, él): qué nexos son piezas de un mismo todo. Aparte de las líneas.
+    if (almacen.firmaTodos() !== firma && todosFallidos !== firma) {
+      try {
+        const g = almacen.galaxia()
+        almacen.ponerTodos(await buscarTodos(bases.slice(0, MAX_RELACIONAR).map((s) => paraTodos(g, s)), carpetaClaude), firma)
+      } catch (e) {
+        console.error('[todos]', e)
+        todosFallidos = firma
+        return avisos
+      }
+    }
     const plan = planCumbres(almacen.galaxia(), (u) => almacen.cumbreDescartada(u))
     for (const id of plan.retirar) {
       const s = almacen.galaxia().sintesis?.find((x) => x.id === id)
@@ -341,8 +368,8 @@ export function registrarIpc(
       if (!s) continue
       try {
         // Rehecha sola, también con su título nuevo, como las de abajo (19/12).
-        const hecho = await unirUniones(hijas(g, r.uniones), motivosEntre(g, r.uniones), carpetaClaude, { rechazadas: almacen.rechazadasCumbre(r.uniones), ...loSuyo(s) })
-        const nueva = almacen.rehacerCumbre(s.id, hecho.titulo, hecho.texto, r.uniones, hecho.app)
+        const hecho = await unirUniones(hijas(g, r.uniones).map((x) => comoPieza(g, x)), motivosEntre(g, r.uniones), carpetaClaude, { rechazadas: almacen.rechazadasCumbre(r.uniones), ...loSuyo(s) })
+        const nueva = almacen.rehacerCumbre(s.id, hecho.titulo, hecho.texto, r.uniones, false)
         avisos.push(`«${s.titulo}» se ha rehecho con ${r.uniones.length} nexos${otroNombre(s.titulo, nueva.titulo)}.`)
         cambio()
       } catch (e) {
@@ -352,10 +379,10 @@ export function registrarIpc(
     for (const grupo of plan.crear) {
       const g = almacen.galaxia()
       try {
-        const hecho = await unirUniones(hijas(g, grupo), motivosEntre(g, grupo), carpetaClaude, { rechazadas: almacen.rechazadasCumbre(grupo) })
-        const nueva = almacen.crearCumbre(hecho.titulo, hecho.texto, grupo, hecho.app)
-        novedades.push({ tipo: 'union', id: nueva.id, titulo: nueva.titulo, app: hecho.app === true })
-        mandarTelegram(mensajeNexo({ titulo: nueva.titulo, texto: hecho.texto, nodos: grupo.length, deNexos: true, app: hecho.app === true }))
+        const hecho = await unirUniones(hijas(g, grupo).map((x) => comoPieza(g, x)), motivosEntre(g, grupo), carpetaClaude, { rechazadas: almacen.rechazadasCumbre(grupo) })
+        const nueva = almacen.crearCumbre(hecho.titulo, hecho.texto, grupo, false)
+        novedades.push({ tipo: 'union', id: nueva.id, titulo: nueva.titulo, app: false })
+        mandarTelegram(mensajeNexo({ titulo: nueva.titulo, texto: nueva.texto, nodos: grupo.length, deNexos: true, app: false }))
         avisos.push(`Nexo de nexos: «${hecho.titulo}».`)
         cambio()
       } catch (e) {
@@ -798,6 +825,7 @@ export function registrarIpc(
     const g = almacen.galaxia()
     const idea = g.ideas.find((i) => i.id === String(id))
     if (!idea?.texto.trim()) throw new Error('Ese nodo no tiene texto que expandir.')
+    if (idea.hecha) throw new Error('Un nodo hecho no propone ideas.')
     const previas = Array.isArray(ya) ? ya.map(String).slice(0, 30) : []
     const lista = await expandir(comoNota(idea, g), cercaDe(g, idea).map((i) => comoNota(i, g)), previas, carpetaClaude)
     almacen.ponerPropuestas(idea.id, lista)
@@ -830,8 +858,8 @@ export function registrarIpc(
     if (s.uniones) {
       const hijas = s.uniones.map((u) => g.sintesis?.find((x) => x.id === u)).filter((x): x is Sintesis => !!x)
       if (hijas.length < 2) throw new Error('Le quedan menos de dos nexos.')
-      const hecho = await unirUniones(hijas, motivosEntre(g, s.uniones), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasCumbre(s.uniones), ...loSuyo(s) })
-      const nueva = almacen.rehacerCumbre(s.id, hecho.titulo, hecho.texto, s.uniones, hecho.app)
+      const hecho = await unirUniones(hijas.map((x) => comoPieza(g, x)), motivosEntre(g, s.uniones), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasCumbre(s.uniones), ...loSuyo(s) })
+      const nueva = almacen.rehacerCumbre(s.id, hecho.titulo, hecho.texto, s.uniones, false)
       cambio()
       return nueva
     }
@@ -898,8 +926,8 @@ export function registrarIpc(
       if (s.uniones) {
         const hijas = s.uniones.map((u) => g.sintesis?.find((x) => x.id === u)).filter((x): x is Sintesis => !!x)
         if (hijas.length < 2) return s
-        const hecho = await unirUniones(hijas, motivosEntre(g, s.uniones), carpetaClaude, { rechazadas: almacen.rechazadasCumbre(s.uniones), ...loSuyo(s) })
-        const nueva = almacen.rehacerCumbre(s.id, hecho.titulo, sinNuevas(hecho.texto), s.uniones, hecho.app)
+        const hecho = await unirUniones(hijas.map((x) => comoPieza(g, x)), motivosEntre(g, s.uniones), carpetaClaude, { rechazadas: almacen.rechazadasCumbre(s.uniones), ...loSuyo(s) })
+        const nueva = almacen.rehacerCumbre(s.id, hecho.titulo, sinNuevas(hecho.texto), s.uniones, false)
         cambio()
         return nueva
       }

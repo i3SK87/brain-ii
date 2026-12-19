@@ -329,6 +329,8 @@ interface Descartada {
   texto?: string
   /** Si era una unión de uniones: cuáles juntaba (su `de` va vacío, para no frenar las uniones de abajo). */
   uniones?: string[]
+  /** Si era el nexo mayor de un todo (19/12). Las de antes (inventaban un proyecto) no frenan a los todos. */
+  todo?: boolean
 }
 
 /** Las líneas entre uniones, la firma de las uniones con las que se pensaron y la de cada unión de uniones. */
@@ -336,6 +338,9 @@ interface Enlaces {
   firma: string
   enlaces: EnlaceUnion[]
   cumbres: Record<string, string>
+  /** Los todos (19/12) y la firma de las uniones con las que se pensaron. */
+  todos: string[][]
+  firmaTodos: string
 }
 
 export class Almacen {
@@ -370,7 +375,7 @@ export class Almacen {
   private readonly rutaRamasVistas: string
   private readonly rutaPropuestas: string
   private readonly rutaDescartadas: string
-  private enlaces: Enlaces = { firma: '', enlaces: [], cumbres: {} }
+  private enlaces: Enlaces = { firma: '', enlaces: [], cumbres: {}, todos: [], firmaTodos: '' }
   private readonly rutaEnlaces: string
   /** Las ramas devueltas a su categoría (ver `Galaxia.fundidas`). */
   private fundidas: string[] = []
@@ -486,7 +491,7 @@ export class Almacen {
       if (Array.isArray(d)) return [{ de: d.map(String) }]
       const x = d as Partial<Descartada> | null
       return x && Array.isArray(x.de)
-        ? [{ ...(typeof x.id === 'string' ? { id: x.id } : {}), de: x.de.map(String), titulo: String(x.titulo ?? ''), texto: String(x.texto ?? ''), ...(Array.isArray(x.uniones) ? { uniones: x.uniones.map(String) } : {}) }]
+        ? [{ ...(typeof x.id === 'string' ? { id: x.id } : {}), de: x.de.map(String), titulo: String(x.titulo ?? ''), texto: String(x.texto ?? ''), ...(Array.isArray(x.uniones) ? { uniones: x.uniones.map(String) } : {}), ...(x.todo === true ? { todo: true } : {}) }]
         : []
     })
     const fu = leerJson<unknown>(this.rutaFundidas, [])
@@ -497,7 +502,9 @@ export class Almacen {
       enlaces: Array.isArray(en.enlaces)
         ? en.enlaces.filter((e) => e && typeof e.a === 'string' && typeof e.b === 'string').map((e) => ({ a: e.a, b: e.b, motivo: String(e.motivo ?? '').slice(0, MAX_MOTIVO) }))
         : [],
-      cumbres: en.cumbres && typeof en.cumbres === 'object' ? Object.fromEntries(Object.entries(en.cumbres).filter(([, v]) => typeof v === 'string')) : {}
+      cumbres: en.cumbres && typeof en.cumbres === 'object' ? Object.fromEntries(Object.entries(en.cumbres).filter(([, v]) => typeof v === 'string')) : {},
+      todos: Array.isArray(en.todos) ? en.todos.filter((t) => Array.isArray(t)).map((t) => t.map(String)) : [],
+      firmaTodos: typeof en.firmaTodos === 'string' ? en.firmaTodos : ''
     }
     const pr = leerJson<{ hilos?: unknown; propuestas?: unknown }>(this.rutaPorRevisar, {})
     const ids = (x: unknown): string[] => (Array.isArray(x) ? x.map(String).filter((id) => this.ideas.has(id)) : [])
@@ -563,8 +570,10 @@ export class Almacen {
       hilos: this.hilos,
       sintesis: [...this.sintesis.values()],
       enlaces: this.enlacesVivos(),
+      todos: this.todosVivos(),
       fundidas: [...this.fundidas],
-      propuestas: Object.fromEntries(this.propuestas),
+      // Un nodo hecho no propone ideas (19/12, él): las que tuviera no se ven.
+      propuestas: Object.fromEntries([...this.propuestas].filter(([id]) => !this.ideas.get(id)?.hecha)),
       titulos: Object.fromEntries([...this.titulos].filter(([id, t]) => this.ideas.get(id)?.texto === t.de).map(([id, t]) => [id, t.titulo]))
     })
     g.descartadas = this.sinUnion(g).length
@@ -695,7 +704,8 @@ export class Almacen {
 
   /** Lo que Claude propone para una nota: sustituye lo de antes (sin propuestas, se quita). */
   ponerPropuestas(id: string, lista: Propuesta[]): void {
-    if (!this.ideas.has(id)) return
+    // Hecho, no propone (19/12).
+    if (!this.ideas.has(id) || (lista.length > 0 && this.ideas.get(id)!.hecha)) return
     if (lista.length > 0) this.propuestas.set(id, lista.map((p) => ({ texto: p.texto, motivo: p.motivo })))
     else this.propuestas.delete(id)
     this.guardarPropuestas()
@@ -984,7 +994,9 @@ export class Almacen {
 
   /** Los nexos desplegados cuyo grupo Claude aún no ha mirado (o ha cambiado desde entonces). */
   porMirarAbsorber(): Sintesis[] {
-    return [...this.sintesis.values()].filter((s) => !s.uniones && !s.plegada && s.de.length >= 2 && s.absorberVisto !== this.huellaNexo(s)).map((s) => structuredClone(s))
+    // Los que ha absorbido su nexo mayor ya van dentro, con sus nodos (19/12).
+    const enMayor = new Set([...this.sintesis.values()].filter((s) => s.uniones && s.plegada).flatMap((s) => s.uniones!))
+    return [...this.sintesis.values()].filter((s) => !s.uniones && !s.plegada && !enMayor.has(s.id) && s.de.length >= 2 && s.absorberVisto !== this.huellaNexo(s)).map((s) => structuredClone(s))
   }
 
   /** Lo que dice Claude de cada uno: si toca sugerir absorberlo, y por qué. Devuelve cuántos sugiere. */
@@ -1089,9 +1101,25 @@ export class Almacen {
 
   // ── Uniones de uniones (15/12) ──────────────────────────────────────────
 
-  /** Las líneas entre uniones que siguen ahí (las dos, uniones de abajo). */
+  /** Los todos con los nexos que siguen ahí (19/12): los que se quedan con menos de tres, fuera. */
+  private todosVivos(): string[][] {
+    const base = (id: string): boolean => !!this.sintesis.get(id) && !this.sintesis.get(id)!.uniones
+    return this.enlaces.todos.map((t) => t.filter(base)).filter((t) => t.length >= 3)
+  }
+
+  /** La firma con la que se pensaron los todos: si es la de ahora, no hace falta volver a preguntar. */
+  firmaTodos(): string {
+    return this.enlaces.firmaTodos
+  }
+
+  ponerTodos(lista: string[][], firma: string): void {
+    this.enlaces = { ...this.enlaces, firmaTodos: firma, todos: lista.map((t) => [...t]) }
+    this.guardarEnlaces()
+  }
+
+  /** Las líneas entre uniones que siguen ahí (las dos, uniones de abajo; también las concluidas, 19/12). */
   private enlacesVivos(): EnlaceUnion[] {
-    const base = (id: string): boolean => !!this.sintesis.get(id) && !this.sintesis.get(id)!.uniones && !this.sintesis.get(id)!.proyecto?.terminado
+    const base = (id: string): boolean => !!this.sintesis.get(id) && !this.sintesis.get(id)!.uniones
     return this.enlaces.enlaces.filter((e) => base(e.a) && base(e.b))
   }
 
@@ -1110,9 +1138,12 @@ export class Almacen {
   }
 
   /** Las uniones de abajo (las que no juntan otras uniones). */
-  /** Las uniones de notas que pueden tener líneas doradas: las concluidas no (17/12). */
+  /**
+   * Las uniones de notas que pueden tener líneas doradas: todas, también las concluidas (19/12, él:
+   * «quiero ver los enlaces, concluidos o no»; desde el 17/12 se dejaban fuera).
+   */
   unionesBase(): Sintesis[] {
-    return [...this.sintesis.values()].filter((s) => !s.uniones && !s.proyecto?.terminado).map((s) => structuredClone(s))
+    return [...this.sintesis.values()].filter((s) => !s.uniones).map((s) => structuredClone(s))
   }
 
   /** Las notas de los nexos cerrados (concluidos, o con todo hecho, 18/12): no reciben hilos nuevos (17/12). */
@@ -1144,7 +1175,11 @@ export class Almacen {
   crearCumbre(titulo: string, texto: string, uniones: string[], app: boolean, ahora = new Date()): Sintesis {
     const suyas = uniones.filter((u) => this.sintesis.has(u) && !this.sintesis.get(u)!.uniones)
     if (suyas.length < 2) throw new Error('Hacen falta al menos dos nexos.')
-    const s: Sintesis = { id: nuevoId(ahora), ...limpiarSintesis(titulo, texto), fecha: ahora.toISOString(), de: this.notasDeUniones(suyas), auto: true, app, uniones: suyas }
+    // Un todo (19/12): sin «Por decidir» y, con todas sus piezas acabadas, nace con ellas absorbidas.
+    const ideas = [...this.ideas.values()]
+    const acabado = suyas.every((u) => nexoCerrado(this.sintesis.get(u)!, ideas))
+    const limpio = limpiarSintesis(titulo, texto)
+    const s: Sintesis = { id: nuevoId(ahora), ...limpio, texto: sinPorDecidir(limpio.texto), fecha: ahora.toISOString(), de: this.notasDeUniones(suyas), auto: true, app, uniones: suyas, ...(acabado ? { plegada: true } : {}) }
     this.escribirSintesis(s)
     this.enlaces.cumbres[s.id] = this.firmaUniones(suyas)
     this.guardarEnlaces()
@@ -1155,7 +1190,8 @@ export class Almacen {
     const s = this.sintesis.get(id)
     if (!s?.uniones) throw new Error('Ese nexo ya no existe.')
     const suyas = uniones.filter((u) => this.sintesis.has(u) && !this.sintesis.get(u)!.uniones)
-    const nueva: Sintesis = { ...s, ...limpiarSintesis(titulo, texto), de: this.notasDeUniones(suyas), uniones: suyas, app: app || !!s.proyecto }
+    const limpio = limpiarSintesis(titulo, texto)
+    const nueva: Sintesis = { ...s, ...limpio, texto: sinPorDecidir(limpio.texto), de: this.notasDeUniones(suyas), uniones: suyas, app: app || !!s.proyecto }
     delete nueva.editada
     delete nueva.desfasada
     nueva.texto = conLoSuyo(nueva.texto, s)
@@ -1165,9 +1201,9 @@ export class Almacen {
     return structuredClone(nueva)
   }
 
-  /** Si esas uniones ya tuvieron una unión de arriba que se borró. */
+  /** Si esas uniones ya tuvieron un nexo mayor (de un todo, 19/12) que se borró. Las de antes no cuentan. */
   cumbreDescartada(uniones: string[]): boolean {
-    return this.descartadas.some((d) => !!d.uniones && uniones.every((u) => d.uniones!.includes(u)))
+    return this.descartadas.some((d) => !!d.uniones && !!d.todo && uniones.every((u) => d.uniones!.includes(u)))
   }
 
   /** Las uniones borradas que tocaban estas notas (las que tienen texto): para que Claude no las repita. */
@@ -1177,7 +1213,7 @@ export class Almacen {
 
   /** Las uniones de arriba borradas que juntaban alguna de estas uniones. */
   rechazadasCumbre(uniones: string[]): { titulo: string; texto: string }[] {
-    return this.descartadas.filter((d) => d.titulo && d.uniones?.some((u) => uniones.includes(u))).map((d) => ({ titulo: d.titulo!, texto: d.texto ?? '' }))
+    return this.descartadas.filter((d) => d.titulo && d.todo && d.uniones?.some((u) => uniones.includes(u))).map((d) => ({ titulo: d.titulo!, texto: d.texto ?? '' }))
   }
 
   /** Las notas de una síntesis que aún existen. */
@@ -1197,7 +1233,7 @@ export class Almacen {
     if (!s) return
     this.unionAPapelera(s, s.de, ahora)
     // La de arriba se recuerda por sus uniones, no por sus notas: si no, frenaría las uniones de abajo.
-    this.descartadas.push(s.uniones ? { id: s.id, de: [], titulo: s.titulo, texto: s.texto, uniones: s.uniones } : { id: s.id, de: s.de, titulo: s.titulo, texto: s.texto })
+    this.descartadas.push(s.uniones ? { id: s.id, de: [], titulo: s.titulo, texto: s.texto, uniones: s.uniones, todo: true } : { id: s.id, de: s.de, titulo: s.titulo, texto: s.texto })
     this.guardarDescartadas()
   }
 

@@ -16,7 +16,7 @@
  * pinta: así un tema puede frenar (al pasar el ratón por encima) sin que sus
  * ideas den un salto.
  */
-import type { Galaxia, Idea } from './tipos'
+import type { Galaxia, Idea, Sintesis } from './tipos'
 
 export const ANCHO = 1280
 export const ALTO = 800
@@ -187,10 +187,19 @@ export interface Linea {
   idea?: string
 }
 
+/** El hueco de un nexo con sus nodos sueltos, o de un nexo mayor, en su categoría (19/12): dónde va su hexágono. */
+export interface HuecoEnEscena extends Punto {
+  id: string
+  tema: string
+  fijo: Punto
+}
+
 export interface Escena {
   temas: TemaEnEscena[]
   ramas: RamaEnEscena[]
   nexos: NexoEnEscena[]
+  /** Los nexos sueltos y los nexos mayores, cada uno en su hueco (19/12, él: «que sea legible»). */
+  huecos: HuecoEnEscena[]
   ideas: IdeaEnEscena[]
   lineas: Linea[]
   rayos: Linea[]
@@ -313,7 +322,7 @@ function calcularCirculos(galaxia: Galaxia, reloj: Reloj): Circulos {
     let e = 30
     for (const { p } of d.ideas) e = Math.max(e, Math.hypot(p.x - c.x, p.y - c.y) + 14)
     // Con su nombre, que va a lo ancho: lo que asoma por los lados también cuenta para encuadrar (18/12).
-    for (const r of [...d.ramas, ...d.nexos]) e = Math.max(e, Math.hypot(r.centro.x - c.x, r.centro.y - c.y) + Math.max(r.alcance, r.ancho ?? 0) + 10)
+    for (const r of [...d.ramas, ...d.nexos, ...d.huecos]) e = Math.max(e, Math.hypot(r.centro.x - c.x, r.centro.y - c.y) + Math.max(r.alcance, r.ancho ?? 0) + 10)
     return e
   })
   const grupos: number[][] = []
@@ -464,6 +473,7 @@ interface Dispuestas {
   alcance: number
   ramas: { id: string; sub: string; nucleo: string; notas: string[]; centro: Punto; fijo: Punto; alcance: number; ancho?: number }[]
   nexos: { id: string; notas: string[]; centro: Punto; fijo: Punto; alcance: number; ancho?: number }[]
+  huecos: { id: string; centro: Punto; fijo: Punto; alcance: number; ancho?: number }[]
 }
 
 /** Un nexo que pliega sus nodos: cuáles y en qué categoría vive. */
@@ -506,7 +516,9 @@ function calcularPlegados(galaxia: Galaxia): NexoPlegado[] {
   const cogidas = new Set<string>()
   const fuera: NexoPlegado[] = []
   // Solo los que él ha plegado (16/12: «elegir yo»): los demás se ven desplegados, con sus nodos.
-  const lista = (galaxia.sintesis ?? []).filter((s) => !s.uniones && s.plegada).sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.id < b.id ? -1 : 1))
+  // Y los que ha absorbido su nexo mayor, enteros (19/12, él: absorber un nexo es meterlo con sus nodos).
+  const enMayor = new Set((galaxia.sintesis ?? []).filter((s) => s.uniones && s.plegada).flatMap((s) => s.uniones!))
+  const lista = (galaxia.sintesis ?? []).filter((s) => !s.uniones && (s.plegada || enMayor.has(s.id))).sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.id < b.id ? -1 : 1))
   for (const s of lista) {
     const notas = [...new Set(s.de)].filter((id) => !cogidas.has(id) && !!ideas.get(id)?.temas.some((t) => orden.has(t)))
     if (notas.length === 0) continue
@@ -522,8 +534,66 @@ function calcularPlegados(galaxia: Galaxia): NexoPlegado[] {
   return fuera
 }
 
+/**
+ * Los nexos que no pliegan sus nodos y los nexos mayores (19/12, él: «recuerdas lo que dijimos sobre los
+ * círculos concéntricos?»): cada uno con su hueco en su categoría, como un nexo plegado, para que su
+ * hexágono y su nombre no se pisen y la categoría crezca con ellos (y, si no cabe, se abra otro círculo).
+ * Un nexo absorbido por su nexo mayor no tiene hueco: va dentro del de su nexo mayor (`dentro`).
+ */
+export interface NexoConHueco {
+  id: string
+  casa: string
+  mayor: boolean
+  /** Las piezas de un nexo mayor (las que tienen hueco en su misma categoría), para ponerlo por fuera de ellas. */
+  piezas: string[]
+  /** Los nexos plegados que ha absorbido: sus nodos van en su hueco. */
+  dentro: NexoPlegado[]
+}
+const memoriaHuecos = new WeakMap<Galaxia, NexoConHueco[]>()
+export function nexosConHueco(galaxia: Galaxia): NexoConHueco[] {
+  return deMemoria(memoriaHuecos, galaxia, () => {
+    const orden = new Map(galaxia.temas.map((t, i) => [t.id, i]))
+    const ideas = new Map(galaxia.ideas.map((i) => [i.id, i]))
+    const plegados = nexosPlegados(galaxia)
+    const plegado = new Map(plegados.map((n) => [n.id, n]))
+    const mayores = (galaxia.sintesis ?? []).filter((s) => s.uniones)
+    const absorbido = new Map(mayores.filter((m) => m.plegada).flatMap((m) => m.uniones!.map((u) => [u, m.id] as const)))
+    const casaDe = (notas: string[]): string | undefined => {
+      const cuenta = new Map<string, number>()
+      for (const id of notas) {
+        const t = ideas.get(id)?.temas.find((x) => orden.has(x))
+        if (t) cuenta.set(t, (cuenta.get(t) ?? 0) + 1)
+      }
+      return [...cuenta].sort((a, b) => b[1] - a[1] || orden.get(a[0])! - orden.get(b[0])!)[0]?.[0]
+    }
+    const porFecha = (a: Sintesis, b: Sintesis): number => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.id < b.id ? -1 : 1)
+    const fuera: NexoConHueco[] = []
+    const casaNexo = new Map<string, string>()
+    for (const s of (galaxia.sintesis ?? []).filter((x) => !x.uniones).sort(porFecha)) {
+      const casa = plegado.get(s.id)?.casa ?? casaDe(s.de)
+      if (!casa) continue
+      casaNexo.set(s.id, casa)
+      if (!plegado.has(s.id) && !absorbido.has(s.id)) fuera.push({ id: s.id, casa, mayor: false, piezas: [], dentro: [] })
+    }
+    for (const m of [...mayores].sort(porFecha)) {
+      const cuenta = new Map<string, number>()
+      for (const u of m.uniones!) {
+        const c = casaNexo.get(u)
+        if (c) cuenta.set(c, (cuenta.get(c) ?? 0) + 1)
+      }
+      const casa = [...cuenta].sort((a, b) => b[1] - a[1] || orden.get(a[0])! - orden.get(b[0])!)[0]?.[0]
+      if (!casa) continue
+      const dentro = m.plegada ? m.uniones!.map((u) => plegado.get(u)).filter((n): n is NexoPlegado => !!n) : []
+      fuera.push({ id: m.id, casa, mayor: true, piezas: m.plegada ? [] : m.uniones!.filter((u) => casaNexo.get(u) === casa), dentro })
+    }
+    return fuera
+  })
+}
+
 /** Lo que ocupa en el plano un nexo con sus nodos plegados: el sitio de su hexágono y su número. */
 const HUECO_NEXO = 30
+/** Y un nexo mayor, que es más grande. */
+const HUECO_MAYOR = 44
 /** Lo que ocupa una letra de los nombres del lienzo, en el plano y más o menos (18/12: que no se pisen). */
 const LETRA_PLANO = 5.8
 
@@ -613,9 +683,18 @@ function enAnillos(lista: Idea[], centro: Punto, r0: number, paso: number, fase:
 }
 
 /** Lo de una categoría que solo depende de los datos: sus notas, sus ramas y sus nexos, con sus nombres. */
+interface Cumulo {
+  id: string
+  ideas: Idea[]
+  r0: number
+  rama: RamaDe | null
+  nombre: string
+  /** Un nexo con sus nodos sueltos o un nexo mayor: solo su hexágono (19/12). */
+  hueco?: NexoConHueco
+}
 interface Estructura {
   centro: Idea[]
-  cumulos: { id: string; ideas: Idea[]; r0: number; rama: RamaDe | null; nombre: string }[]
+  cumulos: Cumulo[]
   porNombres: number
 }
 const memoriaEstructura = new WeakMap<Galaxia, WeakMap<NexoPlegado[], Map<string, Estructura>>>()
@@ -637,11 +716,20 @@ function estructura(galaxia: Galaxia, temaId: string, plegados: NexoPlegado[]): 
   const porId = new Map(galaxia.ideas.map((i) => [i.id, i]))
   const tema = galaxia.temas.find((t) => t.id === temaId)
   // Los cúmulos aparte de la categoría: sus ramas y, después, sus nexos, en el sitio de una rama más.
-  const cumulos = [
+  const titulo = (id: string): string => galaxia.sintesis?.find((z) => z.id === id)?.titulo ?? ''
+  // Los nexos, plegados o no, en el orden en que nacieron: al plegar o soltar uno, no cambia de hueco (19/12).
+  // Los absorbidos por su nexo mayor van dentro del de él; los nexos mayores, después de todos.
+  const huecos = nexosConHueco(galaxia).filter((h) => h.casa === temaId)
+  const dentroDeMayor = new Set(huecos.flatMap((h) => h.dentro.map((n) => n.id)))
+  const fecha = (id: string): string => galaxia.sintesis?.find((z) => z.id === id)?.fecha ?? ''
+  const nexosAqui: Cumulo[] = [
+    ...plegados.filter((n) => n.casa === temaId && !dentroDeMayor.has(n.id)).map((n): Cumulo => ({ id: n.id, ideas: n.notas.map((id) => porId.get(id)!).sort(ordenPorFecha), r0: 0, rama: null, nombre: titulo(n.id) })),
+    ...huecos.filter((h) => !h.mayor).map((h): Cumulo => ({ id: h.id, ideas: [], r0: 0, rama: null, nombre: titulo(h.id), hueco: h }))
+  ].sort((a, b) => (fecha(a.id) < fecha(b.id) ? -1 : fecha(a.id) > fecha(b.id) ? 1 : a.id < b.id ? -1 : 1))
+  const cumulos: Cumulo[] = [
     ...enRama.map((r) => ({ id: r.id, ideas: r.ideas, r0: 32, rama: r, nombre: tema?.subtemas.find((st) => st.id === r.sub)?.nombre ?? galaxia.titulos?.[r.nucleo] ?? '' })),
-    ...plegados
-      .filter((n) => n.casa === temaId)
-      .map((n) => ({ id: n.id, ideas: n.notas.map((id) => porId.get(id)!).sort(ordenPorFecha), r0: 0, rama: null, nombre: galaxia.sintesis?.find((z) => z.id === n.id)?.titulo ?? '' }))
+    ...nexosAqui,
+    ...huecos.filter((h) => h.mayor).map((h): Cumulo => ({ id: h.id, ideas: [], r0: 0, rama: null, nombre: titulo(h.id), hueco: h }))
   ]
   // Con varios, lo bastante lejos para que sus nombres no se pisen (18/12, él: «lo importante es que sea legible»):
   // dos vecinos quedan a 0,75 radianes, así que su cuerda tiene que dar para el nombre más largo.
@@ -660,20 +748,45 @@ function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, 
   const ideas = [...centro.ideas]
   const ramas: Dispuestas['ramas'] = []
   const nexos: Dispuestas['nexos'] = []
+  const huecos: Dispuestas['huecos'] = []
   // Hacia fuera de la red, desde su tema: las ramas salen a los lados; por fuera del todo, las uniones.
   const fuera = Math.atan2(quieto.y, quieto.x)
   const nombre = (x: (typeof cumulos)[number]): string => x.nombre
-  cumulos.forEach((x, k) => {
+  /** Dónde ha ido cada cúmulo: el ángulo y la distancia (para poner un nexo mayor por fuera de sus piezas). */
+  const puestos = new Map<string, { a: number; d: number; alcance: number }>()
+  let k = 0
+  for (const x of cumulos) {
     // Un nexo solo ocupa su hexágono: sus nodos no se pintan en el lienzo (16/12: «solo saldrán dentro de su menú»).
-    const suAlcance = x.rama ? Math.max(22, (anillos(x.ideas.length, x.r0, 20).at(-1)?.r ?? 0) * abre + 8) : HUECO_NEXO * aire
-    // Pasadas las seis direcciones, otra vuelta más lejos.
-    const vuelta = Math.floor(k / RAMA_ANGULOS.length)
-    const d = Math.max(alcance + 48 * aire + suAlcance, porNombres * aire) + vuelta * (2 * suAlcance + 40)
-    const a = fuera + RAMA_ANGULOS[k % RAMA_ANGULOS.length] + vuelta * 0.4
+    const mayor = !!x.hueco?.mayor
+    const suAlcance = x.rama ? Math.max(22, (anillos(x.ideas.length, x.r0, 20).at(-1)?.r ?? 0) * abre + 8) : (mayor ? HUECO_MAYOR : HUECO_NEXO) * aire
+    // Un nexo mayor, por fuera de sus piezas (19/12): recto hacia fuera de la red, más allá de lo más lejano
+    // de su categoría (sus piezas la rodean: su dirección media podía apuntar a la calavera).
+    const piezas = (x.hueco?.piezas ?? []).map((id) => puestos.get(id)).filter((p) => !!p)
+    let a: number
+    let d: number
+    if (piezas.length) {
+      a = fuera
+      d = Math.max(alcance, ...[...puestos.values()].map((p) => p.d + p.alcance)) + suAlcance + 40 * aire
+    } else {
+      // Pasadas las seis direcciones, otra vuelta más lejos.
+      const vuelta = Math.floor(k / RAMA_ANGULOS.length)
+      d = Math.max(alcance + 48 * aire + suAlcance, porNombres * aire) + vuelta * (2 * suAlcance + 40)
+      a = fuera + RAMA_ANGULOS[k % RAMA_ANGULOS.length] + vuelta * 0.4
+      k++
+    }
+    puestos.set(x.id, { a, d, alcance: suAlcance })
     const c = { x: base.x + Math.cos(a) * d, y: base.y + Math.sin(a) * d }
     const fijo = { x: quieto.x + Math.cos(a) * d, y: quieto.y + Math.sin(a) * d }
     const notas = x.ideas.map((i) => i.id)
-    if (x.rama) {
+    if (x.hueco) {
+      huecos.push({ id: x.id, centro: c, fijo, alcance: suAlcance, ancho: (nombre(x).length * LETRA_PLANO) / 2 })
+      // Los nexos que ha absorbido, dentro de él: sus nodos, en su centro.
+      for (const n of x.hueco.dentro) {
+        const suyas = n.notas.map((id) => galaxia.ideas.find((i) => i.id === id)).filter((i): i is Idea => !!i)
+        ideas.push(...suyas.map((idea) => ({ idea, p: c, nexo: n.id })))
+        nexos.push({ id: n.id, notas: n.notas, centro: c, fijo, alcance: suAlcance })
+      }
+    } else if (x.rama) {
       ideas.push(...enAnillos(x.ideas, c, x.r0, 20, fase, abre, x.id).ideas)
       ramas.push({ id: x.id, sub: x.rama.sub, nucleo: x.rama.nucleo, notas, centro: c, fijo, alcance: suAlcance, ancho: (nombre(x).length * LETRA_PLANO) / 2 })
     } else {
@@ -681,8 +794,8 @@ function disponer(galaxia: Galaxia, temaId: string, base: Punto, quieto: Punto, 
       ideas.push(...x.ideas.map((idea) => ({ idea, p: c, nexo: x.id })))
       nexos.push({ id: x.id, notas, centro: c, fijo, alcance: suAlcance, ancho: (nombre(x).length * LETRA_PLANO) / 2 })
     }
-  })
-  return { ideas, alcance, ramas, nexos }
+  }
+  return { ideas, alcance, ramas, nexos, huecos }
 }
 
 /** Lo que brilla una idea hecha, respecto a las demás. */
@@ -723,6 +836,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
   const radioTema = new Map<string, number>()
   const ramasPuestas: { id: string; tema: string; sub: string; nucleo: string; notas: string[]; centro: Punto; fijo: Punto; radio: number }[] = []
   const nexos: NexoEnEscena[] = []
+  const huecos: HuecoEnEscena[] = []
   const aire = aireDe(zoomRelativo ?? camara.z)
   const plegados = nexosPlegados(galaxia)
   const plegadas = new Set(plegados.flatMap((n) => n.notas))
@@ -765,6 +879,8 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
     radioTema.set(tema.id, d.alcance * aPantalla)
     for (const r of d.ramas) ramasPuestas.push({ id: r.id, tema: tema.id, sub: r.sub, nucleo: r.nucleo, notas: r.notas, centro: centros.get(r.id)!, fijo: pantalla(r.fijo), radio: r.alcance * aPantalla })
     for (const n of d.nexos) nexos.push({ id: n.id, tema: tema.id, notas: n.notas, ...centrosNexo.get(n.id)!, radio: n.alcance * aPantalla, fijo: pantalla(n.fijo) })
+    // Con la misma clave que plegado: al plegar o soltar sus nodos, el hexágono no se mueve.
+    for (const h of d.huecos) huecos.push({ id: h.id, tema: tema.id, ...pantalla(deCamino(`nexo:${h.id}`, h.centro, base)), fijo: pantalla(h.fijo) })
   }
 
   // Las de dos temas, entre los dos (las plegadas en un nexo ya van en él).
@@ -850,6 +966,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
     temas,
     ramas,
     nexos,
+    huecos,
     ideas,
     lineas,
     rayos,

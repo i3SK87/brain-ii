@@ -4,9 +4,9 @@ import { join } from 'node:path'
 import { Almacen } from '../src/main/almacen'
 import { type Lanzador } from '../src/main/clasificar'
 import { CAMARA_NORMAL, PX, PY, ZOOM_ENTRAR, aireDe, circulos, escena, nexosPlegados, ramasDe, type Reloj } from '../src/shared/galaxia'
-import { gruposDeUniones, planCumbres, planUniones, planVacio } from '../src/shared/red'
+import { colocarRotulos, gruposDeUniones, planCumbres, planUniones, planVacio } from '../src/shared/red'
 import type { Galaxia, Idea, Sintesis } from '../src/shared/tipos'
-import { interpretarEnlaces, promptEnlaces, relacionarUniones, unirUniones } from '../src/main/red'
+import { buscarTodos, interpretarEnlaces, interpretarTodos, promptEnlaces, relacionarUniones, unirUniones, type NexoParaTodos } from '../src/main/red'
 import { carpeta, cierto, igual, prueba } from './ayudas'
 
 export async function pruebasRamificaciones(): Promise<void> {
@@ -256,15 +256,58 @@ export async function pruebasRamificaciones(): Promise<void> {
     const u = (id: string, extra: Partial<Sintesis> = {}): Sintesis => ({ id, titulo: id, texto: 'x', fecha: '2026-12-01T00:00:00Z', de: [`${id}1`, `${id}2`], auto: true, ...extra })
     const gal = (sintesis: Sintesis[], enlaces: { a: string; b: string }[]): Galaxia => ({ ideas: [], temas: [], sintesis, enlaces: enlaces.map((e) => ({ ...e, motivo: 'm' })) })
     const nunca = (): boolean => false
-    await prueba('uniones de uniones: salen, siguen a sus líneas doradas y se van', () => {
+    const conTodos = (sintesis: Sintesis[], todos: string[][], enlaces: { a: string; b: string }[] = []): Galaxia => ({ ...gal(sintesis, enlaces), todos })
+    await prueba('nexo mayor (19/12): sale de los todos, no de las líneas doradas', () => {
       igual(gruposDeUniones(['a', 'b', 'c', 'd'], [{ a: 'a', b: 'b' }, { a: 'b', b: 'c' }]), [['a', 'b', 'c']])
-      igual(planCumbres(gal([u('A'), u('B'), u('C')], [{ a: 'A', b: 'B' }]), nunca), { crear: [['A', 'B']], rehacer: [], iguales: [], retirar: [] })
-      const m = u('M', { uniones: ['A', 'B'], de: ['A1', 'A2', 'B1', 'B2'] })
-      igual(planCumbres(gal([u('A'), u('B'), u('C'), m], [{ a: 'A', b: 'B' }]), nunca).iguales, [{ id: 'M', uniones: ['A', 'B'] }])
-      igual(planCumbres(gal([u('A'), u('B'), u('C'), m], [{ a: 'A', b: 'B' }, { a: 'C', b: 'B' }]), nunca).rehacer, [{ id: 'M', uniones: ['A', 'B', 'C'] }])
-      igual(planCumbres(gal([u('A'), u('B'), m], []), nunca).retirar, ['M'])
-      igual(planCumbres(gal([u('A'), u('B'), m], []).sintesis ? gal([u('A'), u('B'), { ...m, proyecto: { carpeta: 'c', desde: 'x' } }], []) : gal([], []), nunca).retirar, [], 'con proyecto se queda')
-      igual(planCumbres(gal([u('A'), u('B')], [{ a: 'A', b: 'B' }]), () => true).crear, [], 'la borrada no vuelve')
+      igual(planCumbres(gal([u('A'), u('B'), u('C')], [{ a: 'A', b: 'B' }, { a: 'B', b: 'C' }]), nunca).crear, [], 'las líneas solas no hacen un nexo mayor')
+      igual(planCumbres(conTodos([u('A'), u('B'), u('C'), u('D')], [['A', 'B', 'C']]), nunca), { crear: [['A', 'B', 'C']], rehacer: [], iguales: [], retirar: [] })
+      igual(planCumbres(conTodos([u('A'), u('B'), u('C')], [['A', 'B']]), nunca).crear, [], 'con dos no es un todo')
+      igual(planCumbres(conTodos([u('A'), u('B'), u('C'), u('D'), u('E')], [['A', 'B', 'C'], ['C', 'D', 'E']]), nunca).crear, [['A', 'B', 'C']], 'un nexo, en un solo todo')
+      const m = u('M', { uniones: ['A', 'B', 'C'], de: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] })
+      igual(planCumbres(conTodos([u('A'), u('B'), u('C'), m], [['A', 'B', 'C']]), nunca).iguales, [{ id: 'M', uniones: ['A', 'B', 'C'] }])
+      igual(planCumbres(conTodos([u('A'), u('B'), u('C'), u('D'), m], [['A', 'B', 'C', 'D']]), nunca).rehacer, [{ id: 'M', uniones: ['A', 'B', 'C', 'D'] }])
+      igual(planCumbres(conTodos([u('A'), u('B'), u('C'), m], []), nunca).retirar, ['M'])
+      igual(planCumbres(conTodos([u('A'), u('B'), u('C'), { ...m, proyecto: { carpeta: 'c', desde: 'x' } }], []), nunca).retirar, [], 'con proyecto se queda')
+      igual(planCumbres(conTodos([u('A'), u('B'), u('C')], [['A', 'B', 'C']]), () => true).crear, [], 'el borrado no vuelve')
+      // Los concluidos también son piezas.
+      const acabada = (id: string): Sintesis => u(id, { proyecto: { carpeta: 'c', desde: 'x', terminado: 'y' } })
+      igual(planCumbres(conTodos([acabada('A'), acabada('B'), u('C')], [['A', 'B', 'C']]), nunca).crear, [['A', 'B', 'C']], 'con concluidos: su nexo mayor')
+    })
+    await prueba('los nombres de los hexágonos no se pisan (19/12)', () => {
+      const c = (x: number, y: number) => ({ x, y, rx: 20, ry: 5 })
+      // Dos hexágonos juntos: el segundo no cabe debajo (pisaría al primero) y se va a su derecha.
+      const sitios = (x: number) => [c(x, 30), c(x + 45, 0), c(x - 45, 0), c(x, -30)]
+      igual([...colocarRotulos([{ id: 'A', sitios: sitios(0) }, { id: 'B', sitios: sitios(10) }], []).entries()], [['A', 0], ['B', 1]])
+      // Sin sitio en ninguna parte no se esconde: donde estaba o, si es nuevo, donde menos pisa.
+      const lleno = [{ x: 0, y: 0, rx: 500, ry: 500 }]
+      igual([...colocarRotulos([{ id: 'A', sitios: sitios(0), antes: 2 }, { id: 'B', sitios: sitios(0) }], lleno).entries()], [['A', 2], ['B', 1]])
+      igual(colocarRotulos([{ id: 'A', sitios: sitios(0) }], [{ x: 0, y: 0, rx: 30, ry: 40 }]).get('A'), 1, 'donde menos pisa')
+      // Los nodos desempatan: mejor a un lado que encima de ellos.
+      igual(colocarRotulos([{ id: 'A', sitios: sitios(0) }], [], [{ x: 0, y: 30 }, { x: 5, y: 32 }]).get('A'), 1)
+      // Se queda donde estaba mientras quepa, aunque haya otro sitio mejor; y nunca fuera de la pantalla.
+      igual(colocarRotulos([{ id: 'A', sitios: sitios(0), antes: 3 }], []).get('A'), 3)
+      igual(colocarRotulos([{ id: 'A', sitios: sitios(30) }], [], [], { ancho: 1280, alto: 800 }).get('A'), 0)
+      igual(colocarRotulos([{ id: 'A', sitios: [c(5, 30), c(60, 30)] }], [], [], { ancho: 1280, alto: 800 }).get('A'), 1, 'el primero se sale por la izquierda')
+    })
+    await prueba('los todos: lo que dice Claude se filtra y lo que se le pide', async () => {
+      const salida = JSON.stringify({ type: 'result', is_error: false, structured_output: { todos: [{ nexos: ['A', 'B', 'C', 'Z'] }, { nexos: ['C', 'D', 'E'] }, { nexos: ['D', 'E'] }] } })
+      igual(interpretarTodos(salida, ['A', 'B', 'C', 'D', 'E'].map((id) => ({ id }))), [['A', 'B', 'C']], 'ids que existen, un nexo en un solo todo y de tres en adelante')
+      let visto = ''
+      const falso: Lanzador = async (_exe, _args, e) => {
+        visto = e
+        return JSON.stringify({ type: 'result', is_error: false, structured_output: { todos: [{ nexos: ['A', 'B', 'C'] }] } })
+      }
+      const n = (id: string, titulo: string): NexoParaTodos => ({ id, titulo, texto: 'x', categoria: 'BRAIN II' })
+      igual(await buscarTodos([n('A', 'Dentro de un Nexo'), n('B', 'Reglas de los nexos'), n('C', 'Pin y candado')], carpeta, falso, 'claude.exe'), [['A', 'B', 'C']])
+      for (const t of ['Dentro de un Nexo', 'piezas de un mismo todo', 'BRAIN II']) cierto(visto.includes(t), `el encargo no lleva «${t}»`)
+      igual(await buscarTodos([n('A', 'a'), n('B', 'b')], carpeta, falso, 'claude.exe'), [], 'con dos ni se pregunta')
+      // El nexo mayor describe el todo: con el estado de cada pieza y sin inventar un proyecto.
+      const plan: Lanzador = async (_exe, _args, e) => {
+        visto = e
+        return JSON.stringify({ type: 'result', is_error: false, structured_output: { titulo: 'Los nexos de BRAIN II', texto: '**Qué es.** x', app: true } })
+      }
+      await unirUniones([{ titulo: 'Dentro de un Nexo', texto: 'x', estado: 'concluido' }, { titulo: 'Reglas', texto: 'y', estado: 'en idea' }, { titulo: 'Pin', texto: 'z' }], [], carpeta, {}, plan, 'claude.exe')
+      for (const t of ['ese todo', 'concluido', 'No inventes un proyecto nuevo', '**Las piezas.**']) cierto(visto.includes(t), `el encargo del nexo mayor no lleva «${t}»`)
     })
     await prueba('las uniones de abajo no siguen a la de arriba (planUniones la deja aparte)', () => {
       const idea2 = (id: string): Idea => ({ id, texto: id, fecha: '2026-12-01T00:00:00Z', temas: ['t'], subtemas: {} })
@@ -316,6 +359,24 @@ export async function pruebasRamificaciones(): Promise<void> {
         otra.borrarSintesis(M.id)
         igual([otra.cumbreDescartada([A.id, B.id]), otra.grupoDescartado([n[0].id, n[1].id])], [true, false])
         igual(otra.unionesBase().map((s) => s.id).sort(), [A.id, B.id].sort())
+        // Concluida, sigue con sus líneas doradas y cuenta para su nexo mayor (19/12, él: «concluidos o no»).
+        otra.ponerProyecto(A.id, dir)
+        otra.terminarProyecto(A.id, true)
+        const f1 = otra.firmaUniones([A.id, B.id])
+        otra.ponerEnlaces([{ a: A.id, b: B.id, motivo: 'cocinar lo que cultivo' }], f1)
+        const tras = new Almacen(dir)
+        igual(tras.unionesBase().map((s) => s.id).sort(), [A.id, B.id].sort(), 'la concluida sigue contando')
+        igual(tras.galaxia().enlaces?.length, 1, 'y su línea dorada se ve')
+        // Un todo (19/12): sin «Por decidir»; con todas sus piezas acabadas, nace con ellas absorbidas.
+        const C = tras.crearSintesis('Despensa', 'plan C', [n[0].id, n[2].id], new Date(), true, false)
+        const plan = '**Qué es.** La cocina.\n\n**Por decidir.**\n- Los sonidos, apagados: así no molestan.'
+        const T = tras.crearCumbre('Cocina', plan, [A.id, B.id, C.id], false)
+        igual([T.plegada, T.texto.includes('Por decidir')], [undefined, false], 'con piezas sin acabar, suelto y sin «Por decidir»')
+        tras.borrarSintesis(T.id)
+        tras.darPorHecho(C.id, true)
+        tras.ponerProyecto(B.id, dir)
+        tras.terminarProyecto(B.id, true)
+        igual(tras.crearCumbre('Cocina', plan, [A.id, B.id, C.id], false).plegada, true, 'todas acabadas: nace absorbido')
       } finally {
         rmSync(dir, { recursive: true, force: true })
       }

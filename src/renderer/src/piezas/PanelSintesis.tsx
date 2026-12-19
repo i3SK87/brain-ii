@@ -270,8 +270,9 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
   // Se puede desarrollar si Claude dice que es una app (y Claude está encendido: es quien la programa).
   const yaHecho = nexoHecho(sintesis, galaxia.ideas)
   // Cerrado (concluido o hecho), sin nada por decidir (18/12, él).
-  const textoVisto = yaHecho || sintesis.proyecto?.terminado ? sinPorDecidir(sintesis.texto) : sintesis.texto
-  const desarrollable = usarClaude && !editando && !yaHecho && (sintesis.app || !!sintesis.proyecto)
+  const textoVisto = yaHecho || sintesis.proyecto?.terminado || sintesis.uniones ? sinPorDecidir(sintesis.texto) : sintesis.texto
+  // Un todo no se desarrolla (19/12, él: «¿desarrollar qué?»): se desarrollan sus piezas.
+  const desarrollable = usarClaude && !editando && !yaHecho && !sintesis.uniones && (sintesis.app || !!sintesis.proyecto)
   const hitos = avanceDelOrden(sintesis.texto, sintesis.proyecto?.hitos)
   // El «Orden», punto a punto (17/12): lo único que se edita a mano, salvo con el desarrollo concluido.
   const puntos = puntosDelOrden(sintesis.texto)
@@ -390,7 +391,20 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
   }, [carrusel, editando, plegada, enOrden.length])
   // Una unión de uniones sale de uniones, no de notas sueltas.
   const hijas = (sintesis.uniones ?? []).map((id) => galaxia.sintesis?.find((s) => s.id === id)).filter((s) => !!s)
-  const motivos = (galaxia.enlaces ?? []).filter((e) => sintesis.uniones?.includes(e.a) && sintesis.uniones?.includes(e.b))
+  /**
+   * Absorber o soltar. Un nexo mayor absorbe en cadena (19/12, él: «quiero que sea una cadena»): primero
+   * cada uno de sus nexos con los nodos fuera absorbe los suyos y, cuando han entrado, él absorbe a sus nexos.
+   */
+  const absorberOSoltar = async (): Promise<unknown> => {
+    if (sintesis.uniones && !sintesis.plegada) {
+      const sueltos = hijas.filter((h) => !h!.plegada)
+      for (const h of sueltos) await window.brain.red.plegarNexo(h!.id, true)
+      // Lo que tardan en entrar sus nodos: uno tras otro, como en App (0,75 s y 0,06 s más por nodo).
+      const mas = Math.max(0, ...sueltos.map((h) => h!.de.length))
+      if (sueltos.length) await new Promise((r) => setTimeout(r, (0.75 + 0.06 * Math.max(0, mas - 1)) * 1000 + 250))
+    }
+    return window.brain.red.plegarNexo(sintesis.id, !sintesis.plegada)
+  }
   // Los otros hexágonos conectados: los de sus líneas doradas (con el porqué) y la unión de uniones de la que forma parte.
   const conectadas = (galaxia.enlaces ?? [])
     .filter((e) => e.a === sintesis.id || e.b === sintesis.id)
@@ -409,10 +423,14 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
   // Pasar de un nexo a otro sin salir del menú (16/12: «estaría bien poder navegar entre nexos»): en fila por
   // categorías (18/12): la cuenta es la de su categoría y, al acabarla, las flechas siguen por la siguiente.
   // Su nombre abre la lista de todos, agrupada. Ir a otro es como pulsar su hexágono.
-  const fila = nexosEnFila(galaxia, foco)
+  const filaRed = nexosEnFila(galaxia, foco)
+  // Dentro de un nexo mayor con sus nexos absorbidos (19/12, él: «¿por qué pone 6 de 6? Si solo hay dentro
+  // 5»): las flechas van del nexo mayor a sus nexos, en el orden de su lista, y vuelven a él.
+  const mayor = sintesis.uniones && sintesis.plegada ? sintesis : galaxia.sintesis?.find((c) => c.uniones && c.plegada && c.uniones.includes(sintesis.id))
+  const fila = mayor ? [mayor.id, ...mayor.uniones!].map((id) => filaRed.find((x) => x.id === id)).filter((x) => !!x) : filaRed
   const enNexos = fila.findIndex((x) => x.id === sintesis.id)
   const temaNexo = enNexos >= 0 ? fila[enNexos].tema : null
-  const deSuTema = fila.filter((x) => x.tema === temaNexo)
+  const deSuTema = mayor ? fila.slice(1) : fila.filter((x) => x.tema === temaNexo)
   const catNexo = galaxia.temas.find((t) => t.id === temaNexo)
   const tituloNexo = (id: string): string => galaxia.sintesis?.find((x) => x.id === id)?.titulo ?? ''
   const vecino = (paso: number): string => fila[(enNexos + paso + fila.length) % fila.length].id
@@ -445,12 +463,14 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
               ‹
             </button>
             <span>
-              {deSuTema.findIndex((x) => x.id === sintesis.id) + 1} / {deSuTema.length}
+              {mayor?.id === sintesis.id
+                ? `${deSuTema.length} ${deSuTema.length === 1 ? 'nexo' : 'nexos'}`
+                : `${deSuTema.findIndex((x) => x.id === sintesis.id) + 1} / ${deSuTema.length}`}
             </span>
             <button type="button" className="flecha" disabled={fila.length < 2} aria-label="Nexo siguiente" title={fila.length > 1 ? `Siguiente: ${tituloNexo(vecino(1))}` : 'Siguiente'} onClick={() => otroNexo(1)}>
               ›
             </button>
-            <ListaNexos fila={fila} galaxia={galaxia} actual={sintesis.id} nombre={catNexo ? enFrase(catNexo.nombre) : 'Sin categoría'} color={catNexo?.color} alElegir={(id) => alVerUnion?.(id)} />
+            <ListaNexos fila={filaRed} galaxia={galaxia} actual={sintesis.id} nombre={catNexo ? enFrase(catNexo.nombre) : 'Sin categoría'} color={catNexo?.color} alElegir={(id) => alVerUnion?.(id)} />
           </div>
         )}
         {!editando && (
@@ -716,7 +736,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
           </div>
           {sintesis.uniones && hijas.length > 0 && (
             <>
-              <h4>Sale de</h4>
+              <h4>{sintesis.plegada ? 'Dentro' : 'Sus piezas'}</h4>
               <div className="de">
                 {hijas.map((u) => (
                   <button type="button" key={u!.id} className="chip" title={u!.titulo} onClick={() => alVerUnion?.(u!.id)}>
@@ -727,11 +747,6 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
                   </button>
                 ))}
               </div>
-              {motivos.length > 0 && (
-                <p className="motivos">
-                  {motivos.map((m) => m.motivo).join(' · ')}
-                </p>
-              )}
             </>
           )}
           {carrusel && (
@@ -828,13 +843,14 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
               <Icono que="borrar" />
             </button>
             {/* Absorber sus nodos en el hexágono o soltarlos en el lienzo (16/12): lo elige él, nexo a nexo. */}
-            {!sintesis.uniones && (
+            {/* Un todo, igual con sus nexos (19/12, él: «igual que se hace un nivel por debajo»). */}
+            {(
               <button
                 type="button"
                 className="accion icono"
-                title={sintesis.plegada ? 'Soltar sus nodos en el lienzo' : 'Absorber sus nodos en el hexágono'}
-                aria-label={sintesis.plegada ? 'Soltar sus nodos' : 'Absorber sus nodos'}
-                onClick={() => void hacer(() => window.brain.red.plegarNexo(sintesis.id, !sintesis.plegada))}
+                title={sintesis.uniones ? (sintesis.plegada ? 'Soltar sus nexos en el lienzo' : 'Absorber sus nexos en el hexágono') : sintesis.plegada ? 'Soltar sus nodos en el lienzo' : 'Absorber sus nodos en el hexágono'}
+                aria-label={sintesis.uniones ? (sintesis.plegada ? 'Soltar sus nexos' : 'Absorber sus nexos') : sintesis.plegada ? 'Soltar sus nodos' : 'Absorber sus nodos'}
+                onClick={() => void hacer(() => absorberOSoltar())}
               >
                 <Icono que={sintesis.plegada ? 'desplegar' : 'plegar'} />
               </button>

@@ -143,6 +143,59 @@ export function solape(a: Required<Caja>, b: Caja): number {
   return dx > 0 && dy > 0 ? dx * dy : 0
 }
 
+/** Un nombre por colocar: sus sitios posibles, en orden de preferencia, y si tiene que verse sí o sí. */
+export interface RotuloPorColocar {
+  id: string
+  sitios: Required<Caja>[]
+  siempre?: boolean
+  /** Donde estaba: se queda ahí mientras quepa, para que no salte de un lado a otro al girar la red. */
+  antes?: number
+}
+
+/**
+ * Dónde va el nombre de cada hexágono para que no pise a otro (19/12, él: «recuerdas lo que dijimos
+ * sobre los círculos concéntricos?», que sea legible a cualquier distancia). Uno tras otro, en su orden:
+ * el primer sitio que no pisa nada `fijo` ni a los ya puestos, con los `blandos` (nodos) como desempate.
+ * Nunca se esconde (19/12, él: «títulos que desaparecen y vuelven a aparecer»): si no cabe en ninguno,
+ * se queda donde estaba o, si es nuevo, donde menos pisa.
+ */
+export function colocarRotulos(rotulos: RotuloPorColocar[], fijos: Required<Caja>[], blandos: Caja[] = [], pantalla?: { ancho: number; alto: number }): Map<string, number> {
+  const puestos: Required<Caja>[] = []
+  const fuera = new Map<string, number>()
+  // Lo que se sale de la pantalla tampoco vale: no se lee.
+  const sale = (c: Required<Caja>): boolean => !!pantalla && (c.x - c.rx < 0 || c.x + c.rx > pantalla.ancho || c.y - c.ry < 0 || c.y + c.ry > pantalla.alto)
+  const pisa = (c: Required<Caja>): boolean => sale(c) || fijos.some((f) => solape(c, f) > 1) || puestos.some((f) => solape(c, f) > 1)
+  const cuanto = (c: Required<Caja>): number => (sale(c) ? 1e9 : 0) + [...fijos, ...puestos].reduce((t, f) => t + solape(c, f), 0)
+  for (const r of rotulos) {
+    let mejor = -1
+    let coste = Infinity
+    const previo = r.antes !== undefined && r.antes >= 0 ? r.sitios[r.antes] : undefined
+    if (previo && !pisa(previo)) {
+      fuera.set(r.id, r.antes!)
+      puestos.push(previo)
+      continue
+    }
+    r.sitios.forEach((c, k) => {
+      if (pisa(c)) return
+      const n = k * 0.6 + blandos.filter((b) => solape(c, b) > 0).length
+      if (n < coste) {
+        coste = n
+        mejor = k
+      }
+    })
+    if (mejor < 0) {
+      if (previo) mejor = r.antes!
+      else {
+        const pisado = r.sitios.map(cuanto)
+        mejor = pisado.indexOf(Math.min(...pisado))
+      }
+    }
+    fuera.set(r.id, mejor)
+    puestos.push(r.sitios[mejor])
+  }
+  return fuera
+}
+
 /**
  * El sitio de una síntesis: en medio de sus notas, pero sin pisar la calavera
  * y sin que el hexágono ni su rótulo (de `anchoRotulo`) tapen lo que haya
@@ -188,6 +241,8 @@ export function sitioSintesis(puntos: Punto[], sol: Punto, otras: Caja[] = [], a
 /** Las notas que se proponen al empezar a unir desde una: ella y las de sus hilos. */
 /** Un grupo de notas unidas por hilos se une solo a partir de estas notas… */
 export const MIN_GRUPO = 3
+/** Los nexos que hacen falta, como mínimo, para un todo (19/12, él). */
+export const MIN_TODO = 3
 /**
  * …y con hasta estas. Un cúmulo más grande también tiene su unión (15/12, él:
  * «la cúspide de un cúmulo»), hecha con su núcleo: las MAX_GRUPO notas más
@@ -469,10 +524,18 @@ export interface PlanCumbres {
 export function planCumbres(g: Galaxia, descartada: (uniones: string[]) => boolean): PlanCumbres {
   const plan: PlanCumbres = { crear: [], rehacer: [], iguales: [], retirar: [] }
   const todas = g.sintesis ?? []
-  // Las concluidas no tienen líneas doradas (17/12).
-  // Ni las que tienen todos sus nodos hechos (18/12): lo hecho no se junta en un nexo de nexos.
-  const bases = todas.filter((s) => !s.uniones && !s.proyecto?.terminado && !nexoHecho(s, g.ideas)).map((s) => s.id)
-  const gs = gruposDeUniones(bases, g.enlaces ?? [])
+  // Todas, también las concluidas y las que tienen todo hecho (19/12, él: «concluidos o no»).
+  const bases = new Set(todas.filter((s) => !s.uniones).map((s) => s.id))
+  // Los grupos son los todos que dice Claude (19/12, él: «3, 4 o 5 nexos que forman parte de un todo»),
+  // no las líneas doradas: esas solo enseñan qué tiene que ver con qué. Un nexo, en un solo todo.
+  const usados = new Set<string>()
+  const gs: string[][] = []
+  for (const t of g.todos ?? []) {
+    const suyos = [...new Set(t)].filter((id) => bases.has(id) && !usados.has(id))
+    if (suyos.length < MIN_TODO) continue
+    suyos.forEach((id) => usados.add(id))
+    gs.push(suyos)
+  }
   const cogidos = new Set<number>()
   const cumbres = todas
     .filter((s) => s.uniones)
