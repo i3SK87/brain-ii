@@ -20,7 +20,7 @@ import { rematar, sintesisAArchivo, sintesisDeArchivo, soloCorrige } from '../sr
 import { sucesos, tandas } from '../src/shared/historial'
 import { ACEPTADA, conLoSuyo, lineaDecidida, mismaPregunta, puntosDe } from '../src/shared/apartados'
 import { leerHechas } from '../src/shared/hitos'
-import { avanceDelOrden, conOrden, cuentaHitos, hitosAMarkdown, hitosAlDia, hitosDelPlan, hitosEnOrden, leerHitos, puntosDelOrden } from '../src/shared/hitos'
+import { avanceDelOrden, conOrden, cuentaHitos, hitosAMarkdown, hitosAlDia, hitosDelPlan, hitosEnOrden, hitosSueltos, leerHitos, puntosDelOrden } from '../src/shared/hitos'
 import { corregir, interpretarCorregir, promptCorregir } from '../src/main/red'
 import { cambiosPendientes, eventoDeRecordatorio, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
 import { carpeta, cierto, igual, lanza, prueba } from './ayudas'
@@ -455,6 +455,16 @@ export async function pruebasRed(): Promise<void> {
     ])
     igual(marcas.map((m) => m?.estado ?? null), ['hecho', 'hecho', 'pendiente', 'descartado', 'parcial', null])
     igual(marcas[4]?.hitos.length, 2, 'un punto partido en dos hitos')
+    // Los que no casan con ningún punto no se pierden (19/12): el menú del nexo los enseña aparte.
+    const reescrito = ['Detectar la fecha al dictar y crear la alarma.', 'Avisar si la fecha no se entiende.']
+    const deAntes = [
+      { texto: 'Icono de alarma en el nodo', estado: 'hecho' as const, fecha: '2026-12-19T08:00:00.000Z' },
+      { texto: 'Separar audios largos', estado: 'hecho' as const },
+      { texto: 'Detectar la fecha al dictar', estado: 'pendiente' as const }
+    ]
+    igual(hitosSueltos(reescrito, deAntes).map((h) => h.texto), ['Icono de alarma en el nodo', 'Separar audios largos'], 'los que el «Orden» nuevo ya no nombra')
+    igual(hitosSueltos([], deAntes).length, 3, 'sin «Orden» en lista, todos')
+    igual(hitosSueltos(reescrito, undefined), [])
     // Manda el «Orden» (17/12): cuentan sus puntos; un hito que ya no está en él no cuenta.
     const texto = '**Qué es.** Algo.\n\n**Orden.**\n- Entrada y salida seguras: sin perder nada.\n- **Navegación**: historial atrás/adelante.\n\n**Por decidir.**\n- ¿Una?'
     igual(puntosDelOrden(texto), ['Entrada y salida seguras: sin perder nada.', '**Navegación**: historial atrás/adelante.'])

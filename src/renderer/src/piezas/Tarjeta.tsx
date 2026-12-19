@@ -12,6 +12,7 @@ import { textoAvisoCorto } from '@shared/avisos'
 import { Campana, Candado, Chincheta, Clip, Icono } from './Iconos'
 import { tipoImagen } from '@shared/adjuntos'
 import { Subcategorias } from './Subcategorias'
+import { Hexagono } from './Hexagono'
 
 export function fechaCorta(iso: string): string {
   const d = new Date(iso)
@@ -108,6 +109,9 @@ interface Props {
   /** La red: sus hilos y lo que propone Claude al expandirla. */
   red: {
     hilos: Array<{ otra: Idea; motivo: string; color: string; enNexo?: string }>
+    /** El nexo del que es este nodo, si es de alguno (19/12, él: «en su menú de unido a no aparece el nexo»). */
+    nexo?: { id: string; titulo: string }
+    alNexo?: (id: string) => void
     usarClaude: boolean
     /** Lo propuesto al expandir esta nota, si se ha pedido. */
     ramas: { propuestas: Propuesta[]; cargando: boolean; error: string | null } | null
@@ -878,18 +882,29 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
 </div>
         </div>
       )}
-      {red.hilos.length > 0 && !editando && (
+      {(red.hilos.length > 0 || red.nexo) && !editando && (
         <div className={red.ramas ? 'tarjeta unidos con-propone' : 'tarjeta unidos'} role="region" aria-label="Unido a">
           <h4>Unido a</h4>
           {/* En su menú, a la izquierda, como «Claude propone» (18/12, él): todos, con su barra si no caben. */}
           <div className="lista-unidos">
+          {/* Lo primero, su nexo: es de él, no solo tiene que ver. */}
+          {red.nexo && (
+            <div className="hilo su-nexo">
+              <span className="hex"><Hexagono tam={9} /></span>
+              <button type="button" className="ir" title="Ir a su nexo" onClick={() => red.alNexo?.(red.nexo!.id)}>
+                <span className="t">{red.nexo.titulo}</span>
+                <span className="m">Su nexo: este nodo es parte de él</span>
+              </button>
+            </div>
+          )}
           {red.hilos.map((h) => (
             <div className="hilo" key={h.otra.id}>
               <i style={{ background: h.color }} />
               <button type="button" className="ir" title="Abrir ese nodo" onClick={() => alVer(h.otra.id)} onMouseEnter={() => alEncenderHilo?.(h.otra.id)} onMouseLeave={() => alEncenderHilo?.(null)} onFocus={() => alEncenderHilo?.(h.otra.id)} onBlur={() => alEncenderHilo?.(null)}>
                 <span className="t">{h.otra.texto || 'Nodo de voz'}</span>
                 {h.motivo && <span className="m">{h.motivo}</span>}
-                {h.enNexo && <span className="en-nexo">⬢ dentro de «{h.enNexo}»</span>}
+                {/* De quién se habla: del otro nodo, no de este (19/12: se leía como si este fuera del nexo). */}
+                {h.enNexo && <span className="en-nexo">⬢ ese nodo es del nexo «{h.enNexo}»</span>}
               </button>
               <button
                 type="button"

@@ -23,7 +23,7 @@ import { juntar } from './resumir'
 import { abrirClaude, archivosDelProyecto, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
 import { ordenPorFecha } from '@shared/galaxia'
 import { MIN_GRUPO, MIN_TODO, acortar, avisoNodosNuevos, hilosDe, piezasDe, planCumbres, planUniones, planVacio } from '@shared/red'
-import { alRepasar, cerrarRepaso, repasando } from './repaso'
+import { alRepasar, cerrarRepaso } from './repaso'
 
 /** Notas que expande Claude sola, como mucho, en cada tanda. */
 const MAX_EXPANDIR_SOLAS = 3
@@ -114,6 +114,28 @@ export function registrarIpc(
   almacen.alFusionar = avisarFusiones
   // Las que se fusionaron al arrancar.
   avisarFusiones()
+  /**
+   * Los nodos hechos y sueltos unidos a un nexo cerrado entran en él (19/12, él: «se han quedado ahí solos en
+   * la categoría… lo veo raro»), con su aviso. Se mira al arrancar y cada vez que algo se da por hecho, se
+   * concluye, se recupera o gana hilos.
+   */
+  const recogerHechas = (): void => {
+    const lista = almacen.recogerHechas()
+    if (lista.length === 0) return
+    cambio()
+    const g = almacen.galaxia()
+    const avisos = lista.map((x) => {
+      const nota = g.titulos?.[x.nota] ?? g.ideas.find((i) => i.id === x.nota)?.texto ?? ''
+      return `«${acortar(nota, 40)}», ya hecho, entra en «${acortar(g.sintesis?.find((s) => s.id === x.nexo)?.titulo ?? '', 40)}».`
+    })
+    if (estado.fase === 'quieto') poner({ fase: 'quieto', aviso: [...(estado.aviso ? [estado.aviso] : []), ...avisos].join('\n') })
+    else avisosSueltos.push(...avisos)
+  }
+  try {
+    recogerHechas()
+  } catch (e) {
+    console.error('[recoger hechas]', e)
+  }
 
   // Los modelos elegidos, y el uso de la cuenta que cuenta cada llamada: se guarda y se avisa.
   ponerModelos({ ordenar: ajustes.get().modeloOrdenar, pensar: ajustes.get().modeloPensar })
@@ -219,7 +241,10 @@ export function registrarIpc(
       carpetaClaude
     )
     const n = almacen.ponerHilos(hilos)
-    if (n > 0) cambio()
+    if (n > 0) {
+      cambio()
+      recogerHechas()
+    }
     return n
   }
 
@@ -493,6 +518,7 @@ export function registrarIpc(
         // Editado otra vez mientras Claude miraba (19/12): se queda por revisar, con el texto nuevo.
         if (textoAhora(id) === idea.texto) almacen.revisada(id, 'hilos')
         if (hecho.quitados + hecho.puestos > 0) cambio()
+        if (hecho.puestos > 0) recogerHechas()
         fallos = 0
       } catch (e) {
         fallos++
@@ -904,6 +930,7 @@ export function registrarIpc(
   manejar('red:darPorHecho', (id: string, hecho: boolean) => {
     const s = almacen.darPorHecho(String(id), !!hecho)
     cambio()
+    recogerHechas()
     // Su supernexo cuenta cómo va cada pieza (19/12): se pone al día.
     trasGuardar()
     return s
@@ -911,6 +938,7 @@ export function registrarIpc(
   manejar('ideas:hecha', (id: string, hecha: boolean) => {
     const idea = almacen.marcarHecha(String(id), !!hecha)
     cambio()
+    recogerHechas()
     trasGuardar()
     return idea
   })
@@ -1200,9 +1228,31 @@ export function registrarIpc(
   }
   // El repaso de los desarrollos, a la vista (19/12, él: «no me entero de que lo está haciendo»): abajo dice cuál
   // repasa mientras Claude lee y, al acabar, lo que ha marcado. Las marcas se leen en el momento.
-  manejar('repaso:estado', () => repasando())
+  // Y el repaso general (19/12): los nodos de una categoría que Claude ve programados en su código se marcan
+  // como hechos, con su aviso; de ahí, la red sigue sola (entran en su nexo cerrado, el nexo madura…).
+  let fraseRepaso: string | null = null
+  manejar('repaso:estado', () => fraseRepaso)
   alRepasar((e) => {
-    avisarTodas('repaso:cambio', e.titulo)
+    fraseRepaso = e.titulo === null ? null : e.categoria ? `Comparando los nodos de «${acortar(e.titulo, 28)}» con su código…` : `Repasando el desarrollo de «${acortar(e.titulo, 32)}»…`
+    avisarTodas('repaso:cambio', fraseRepaso)
+    if (e.programados) {
+      const marcados = almacen.marcarProgramados(e.programados.ids)
+      const g = almacen.galaxia()
+      const nombre = (id: string): string => acortar(g.titulos?.[id] ?? g.ideas.find((i) => i.id === id)?.texto ?? '', 40)
+      const aviso =
+        marcados.length === 0
+          ? `«${acortar(e.programados.nombre, 40)}», comparada con su código: nada nuevo que marcar.`
+          : marcados.length <= 3
+            ? marcados.map((id) => `«${nombre(id)}» ya está en el código: hecho.`).join('\n')
+            : `${marcados.length} nodos de «${acortar(e.programados.nombre, 40)}» ya están en el código: hechos.`
+      if (estado.fase === 'quieto') poner({ fase: 'quieto', aviso })
+      else avisosSueltos.push(aviso)
+      if (marcados.length > 0) {
+        cambio()
+        recogerHechas()
+        trasGuardar()
+      }
+    }
     if (!e.hecho) return
     mirarHitos()
     const { titulo, hitos, notas } = e.hecho
@@ -1241,6 +1291,7 @@ export function registrarIpc(
   manejar('red:terminarProyecto', (id: string, terminado: boolean) => {
     almacen.terminarProyecto(unionDe(id).id, !!terminado)
     cambio()
+    recogerHechas()
     trasGuardar()
   })
   manejar('red:abrirProyecto', async (id: string) => {
@@ -1284,6 +1335,7 @@ export function registrarIpc(
   manejar('papelera:recuperar', (ids: string[]) => {
     const vueltas = almacen.recuperar(Array.isArray(ids) ? ids.map(String) : [])
     cambio()
+    recogerHechas()
     // Una que vuelve sin categoría (la suya ya no estaba) se clasifica otra vez; y la
     // red se reajusta con lo que vuelve (sus uniones la recogen, o sale una nueva).
     if (vueltas.ideas.length > 0) trasGuardar()

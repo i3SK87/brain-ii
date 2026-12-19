@@ -1169,6 +1169,34 @@ export class Almacen {
     return n > 0
   }
 
+  /**
+   * Los nodos pendientes de una categoría, para compararlos con su código (19/12, el repaso general): con
+   * texto y sin los que ya se marcaron solos una vez. Si él desmarcó uno, se queda así y no se pregunta más.
+   */
+  pendientesDe(tema: string): Array<{ id: string; texto: string }> {
+    return [...this.ideas.values()]
+      .filter((i) => !i.hecha && i.texto.trim() && i.temas.includes(tema) && !this.hechasAplicadas.has(i.id))
+      .sort((a, b) => (a.id < b.id ? -1 : 1))
+      .map((i) => ({ id: i.id, texto: i.texto }))
+  }
+
+  /**
+   * Los nodos que Claude ha visto programados en el código (19/12): se marcan como hechos una sola vez, como
+   * los de un `hechas.md`. Devuelve los que ha marcado.
+   */
+  marcarProgramados(ids: string[]): string[] {
+    const marcados: string[] = []
+    for (const id of new Set(ids)) {
+      const idea = this.ideas.get(id)
+      if (!idea || idea.hecha || this.hechasAplicadas.has(id)) continue
+      this.hechasAplicadas.add(id)
+      this.marcarHecha(id, true)
+      marcados.push(id)
+    }
+    if (marcados.length > 0) escribir(this.rutaHechasAplicadas, JSON.stringify([...this.hechasAplicadas], null, 2) + '\n')
+    return marcados
+  }
+
   /** Su carpeta ya no está: vuelve a poder desarrollarse. */
   quitarProyecto(id: string): void {
     const s = this.sintesis.get(id)
@@ -1451,6 +1479,43 @@ export class Almacen {
       fusionadas ||= maduras.length > 0
     }
     if (fusionadas) this.alFusionar()
+  }
+
+  /**
+   * Un nodo hecho y suelto, unido por hilos a un nexo ya cerrado, entra en él (19/12, él: «se han quedado ahí
+   * solos en la categoría, cuando el nexo al que pertenecen ya se ha completado y está dentro del supernexo… lo
+   * veo raro»). En el que más hilos tenga con sus nodos; el nexo no se rehace, y sigue cerrado. Quitar el hilo
+   * lo evita. Devuelve los que han entrado, cada uno con su nexo.
+   */
+  recogerHechas(): { nota: string; nexo: string }[] {
+    const dentro: { nota: string; nexo: string }[] = []
+    // Por pasadas: uno que entra puede traer detrás a otro hecho unido solo a él.
+    for (;;) {
+      const ideas = [...this.ideas.values()]
+      const suNexo = new Map<string, string>()
+      for (const s of this.sintesis.values()) if (!s.uniones) for (const id of s.de) suNexo.set(id, s.id)
+      const cerrados = new Set([...this.sintesis.values()].filter((s) => !s.uniones && nexoCerrado(s, ideas)).map((s) => s.id))
+      let alguno = false
+      for (const i of cerrados.size > 0 ? ideas : []) {
+        if (!i.hecha || !i.texto.trim() || suNexo.has(i.id)) continue
+        const cuenta = new Map<string, number>()
+        for (const h of this.hilos) {
+          if (h.a !== i.id && h.b !== i.id) continue
+          const n = suNexo.get(h.a === i.id ? h.b : h.a)
+          if (n && cerrados.has(n)) cuenta.set(n, (cuenta.get(n) ?? 0) + 1)
+        }
+        if (cuenta.size === 0) continue
+        const fecha = (id: string): string => this.sintesis.get(id)?.fecha ?? ''
+        const [nexo] = [...cuenta].sort((a, b) => b[1] - a[1] || (fecha(a[0]) < fecha(b[0]) ? 1 : -1))[0]
+        const s = this.sintesis.get(nexo)
+        if (!s) continue
+        this.escribirSintesis({ ...s, de: [...s.de, i.id] })
+        suNexo.set(i.id, nexo)
+        dentro.push({ nota: i.id, nexo })
+        alguno = true
+      }
+      if (!alguno) return dentro
+    }
   }
 
   /** Las fusiones por avisar, y se vacían. */

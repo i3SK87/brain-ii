@@ -1,5 +1,6 @@
 import type { Galaxia } from '../src/shared/tipos'
 import { esEnlaceWeb, nexoHecho, nexosEnFila, sinHechas, trozosConEnlaces } from '../src/shared/vista'
+import { sitioDelAviso } from '../src/shared/hueco'
 import { cierto, igual, prueba } from './ayudas'
 
 export async function pruebasOcultarYEnlaces(): Promise<void> {
@@ -63,6 +64,30 @@ export async function pruebasOcultarYEnlaces(): Promise<void> {
       cierto(esEnlaceWeb('https://ejemplo.com'), 'https')
       cierto(!esEnlaceWeb('file:///C:/Windows/system32/calc.exe'), 'file')
       cierto(!esEnlaceWeb('javascript:alert(1)'), 'javascript')
+    })
+    await prueba('el aviso de abajo no tapa los paneles del nodo: se queda, va al hueco de la izquierda o se pone encima (19/12)', () => {
+      // Una ventana de 1264 × 1346, como la suya a media pantalla: el aviso centrado, la tarjeta a la derecha.
+      const aviso = { izq: 410, arriba: 1254, der: 854, abajo: 1324 }
+      const tarjeta = { izq: 896, arriba: 924, der: 1240, abajo: 1324 }
+      const unidos = { izq: 540, arriba: 924, der: 884, abajo: 1324 }
+      const propone = { izq: 184, arriba: 924, der: 528, abajo: 1324 }
+      const o = { aviso, desde: 245, ancho: 1264, alto: 1346, barra: 64 }
+      igual(sitioDelAviso({ ...o, paneles: [] }), { donde: 'igual' })
+      igual(sitioDelAviso({ ...o, paneles: [tarjeta] }), { donde: 'igual' }, 'con la tarjeta sola no la toca')
+      // Con «Unido a», el hueco de la izquierda (de 257 a 528) no da para sus 444: encima de los paneles.
+      // Centrado sobre ellos (de 540 a 1240), y sin salirse de la ventana.
+      igual(sitioDelAviso({ ...o, paneles: [tarjeta, unidos] }), { donde: 'encima', centro: 890, abajo: 1346 - 924 + 12 })
+      igual(sitioDelAviso({ ...o, paneles: [tarjeta, unidos, propone] }), { donde: 'encima', centro: 712, abajo: 434 })
+      igual(sitioDelAviso({ ...o, ancho: 1000, paneles: [tarjeta, unidos] }), { donde: 'encima', centro: 1000 - 222 - 12, abajo: 434 })
+      // Un aviso corto sí cabe en el hueco: va ahí, centrado.
+      igual(sitioDelAviso({ ...o, aviso: { ...aviso, izq: 532, der: 732 }, paneles: [tarjeta, unidos] }), { donde: 'hueco', centro: 393 })
+      // En una ventana ancha, el aviso entero cabe a la izquierda.
+      igual(sitioDelAviso({ ...o, aviso: { ...aviso, izq: 738, der: 1182 }, paneles: [{ ...unidos, izq: 840, der: 1184 }] }), { donde: 'hueco', centro: 543 })
+      // Un panel que llega casi arriba no deja sitio encima: al hueco, tan estrecho como sea.
+      const alto = { ...unidos, arriba: 88 }
+      igual(sitioDelAviso({ ...o, paneles: [tarjeta, alto] }), { donde: 'hueco', centro: 393, ancho: 271 })
+      // Sin hueco ni arriba ni a la izquierda, se queda donde estaba.
+      igual(sitioDelAviso({ ...o, paneles: [tarjeta, alto, { ...propone, arriba: 88 }] }), { donde: 'igual' })
     })
   }
 }

@@ -10,7 +10,7 @@ import { TextoConEnlaces, fechaCorta } from './Tarjeta'
 import { ordenPorFecha } from '@shared/galaxia'
 import { Hexagono } from './Hexagono'
 import { Subcategorias } from './Subcategorias'
-import { avanceDelOrden, hitosEnOrden, puntosDelOrden, type EstadoPunto } from '@shared/hitos'
+import { avanceDelOrden, hitosEnOrden, hitosSueltos, puntosDelOrden, type EstadoPunto, type Hito } from '@shared/hitos'
 import { ACEPTADA, puntosDe, sinPorDecidir } from '@shared/apartados'
 
 interface Props {
@@ -138,6 +138,50 @@ function ListaNexos({ fila, galaxia, actual, nombre, color, alElegir }: { fila: 
 /** La marca de un punto del «Orden» según sus hitos. */
 const MARCA: Record<EstadoPunto, string> = { hecho: '✓', descartado: '–', parcial: '◐', pendiente: '' }
 const NOMBRE_PUNTO: Record<EstadoPunto, string> = { hecho: 'Hecho', descartado: 'Descartado', parcial: 'Hecho en parte', pendiente: 'Por hacer' }
+
+/**
+ * Los hitos del desarrollo que el «Orden» ya no nombra (19/12, él: «me ponen que están hechos, pero en el menú
+ * del nexo no veo ningún hito que tenga que ver»): al reescribir Claude el plan mirando a lo que falta, lo
+ * hecho no casaba con ningún punto y no salía. Aquí siempre se ve: lo hecho con su fecha, y lo que quedaba.
+ */
+function HitosSueltos({ hitos }: { hitos: Hito[] }): React.JSX.Element | null {
+  if (hitos.length === 0) return null
+  const lista = (hs: Hito[]): React.JSX.Element => (
+    <ul className="orden sueltos">
+      {hs.map((h) => (
+        <li key={h.texto} className={`punto-${h.estado}`}>
+          <span className={`marca-hito ${h.estado}`} aria-label={NOMBRE_PUNTO[h.estado]}>
+            {MARCA[h.estado]}
+          </span>
+          <span className="texto-punto">{h.texto}</span>
+          {h.fecha && <span className="cuando">{fechaCorta(h.fecha)}</span>}
+        </li>
+      ))}
+    </ul>
+  )
+  const resueltos = hitos.filter((h) => h.estado !== 'pendiente')
+  const pendientes = hitos.filter((h) => h.estado === 'pendiente')
+  return (
+    <>
+      {resueltos.length > 0 && (
+        <>
+          <p>
+            <b>Ya hecho.</b>
+          </p>
+          {lista(resueltos)}
+        </>
+      )}
+      {pendientes.length > 0 && (
+        <>
+          <p>
+            <b>Queda de antes.</b>
+          </p>
+          {lista(pendientes)}
+        </>
+      )}
+    </>
+  )
+}
 
 /**
  * Al abrir un cuadro para escribir (responder un «Por decidir» o editar un punto del «Orden»): el foco en él y
@@ -701,7 +745,8 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
               const marcas = sintesis.proyecto ? hitosEnOrden(puntos, sintesis.proyecto.hitos) : []
               const editable = ordenEditable && puntos.length === b.elementos.length
               return (
-                <ul key={i} className="orden">
+                <Fragment key={i}>
+                <ul className="orden">
                   {b.elementos.map((el, j) => {
                     const m = marcas[j]
                     return (
@@ -771,8 +816,13 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
                     )
                   })}
                 </ul>
+                {/* Los hitos que el «Orden» ya no nombra, justo debajo (19/12). */}
+                {sintesis.proyecto && puntos.length > 0 && <HitosSueltos hitos={hitosSueltos(puntos, sintesis.proyecto.hitos)} />}
+                </Fragment>
               )
             })}
+            {/* Sin «Orden» en lista, todos los hitos van aquí: antes no salían en ningún sitio. */}
+            {sintesis.proyecto && puntos.length === 0 && <HitosSueltos hitos={sintesis.proyecto.hitos ?? []} />}
           </div>
           {sintesis.uniones && hijas.length > 0 && (
             <>

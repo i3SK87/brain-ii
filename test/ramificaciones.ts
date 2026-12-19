@@ -431,6 +431,33 @@ export async function pruebasRamificaciones(): Promise<void> {
         rmSync(dir, { recursive: true, force: true })
       }
     })
+    await prueba('un nodo hecho y suelto, unido por hilos a un nexo cerrado, entra en él (19/12)', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'brain-recoger-'))
+      try {
+        const al = new Almacen(dir)
+        const n = ['1', '2', '3', '4', '5', '6', '7', '8'].map((x) => al.guardar(`Nota ${x}`))
+        const A = al.crearSintesis('Cerrado', 'plan A', [n[0].id, n[1].id], new Date(), true, false)
+        const B = al.crearSintesis('Abierto', 'plan B', [n[5].id, n[6].id], new Date(), true, false)
+        // n3, hecho y unido a A; n4, unido a A pero pendiente; n5, hecho y unido solo a n3; n8, hecho y unido al abierto.
+        al.ponerHilos([
+          { a: n[2].id, b: n[0].id, motivo: 'm' },
+          { a: n[3].id, b: n[1].id, motivo: 'm' },
+          { a: n[4].id, b: n[2].id, motivo: 'm' },
+          { a: n[7].id, b: n[5].id, motivo: 'm' }
+        ])
+        for (const k of [2, 4, 7]) al.marcarHecha(n[k].id, true)
+        igual(al.recogerHechas(), [], 'con el nexo abierto, nadie entra')
+        al.marcarHecha(n[0].id, true)
+        al.marcarHecha(n[1].id, true)
+        igual(al.recogerHechas(), [{ nota: n[2].id, nexo: A.id }, { nota: n[4].id, nexo: A.id }], 'el hecho unido a él, y detrás el unido a ese')
+        const g = new Almacen(dir).galaxia()
+        igual(g.sintesis!.find((s) => s.id === A.id)!.de, [n[0].id, n[1].id, n[2].id, n[4].id])
+        igual(g.sintesis!.find((s) => s.id === B.id)!.de, [n[5].id, n[6].id], 'al abierto no entra nadie así')
+        igual(al.recogerHechas(), [], 'una vez dentro, ya está')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
     await prueba('hijo en espera (19/12, «Ciclo de vida del nexo»): su estado y su vínculo, aparte de la absorción', () => {
       const ideas = [
         { id: 'h1', texto: 'h1', fecha: '2026-12-01T00:00:00Z', temas: ['t'], subtemas: {}, hecha: true },

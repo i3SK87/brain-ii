@@ -310,6 +310,8 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .clasificar, .atajo, .tarjeta, .zoom { z-index: 2; }
 /* Los avisos de abajo (los de Clasificar y los del atajo), por encima de cualquier menú abierto (19/12, él). */
 .clasificar, .atajo { z-index: 50; }
+/* Apartado al hueco de la izquierda de los paneles de un nodo, cuando no cabe entero: tan ancho como el hueco (19/12). */
+.clasificar.estrecho .actividad, .clasificar.estrecho .estado { max-width: 100%; }
 .lista h2 { margin: 18px 0 6px 10px; font: 400 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--apagado); }
 .lista section:first-child h2 { margin-top: 6px; }
 .lista ul { list-style: none; margin: 0; padding: 0; }
@@ -483,6 +485,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .marca-hito.parcial { border-color: rgba(111, 208, 140, .6); color: #6fd08c; }
 .sintesis .marca-hito.sin { border-color: transparent; font-size: 12px; color: var(--claro); }
 .sintesis .cuerpo li.punto-descartado { color: var(--apagado); text-decoration: line-through; }
+.sintesis .cuerpo ul.orden.sueltos .cuando { flex: none; font-size: 11px; color: var(--apagado); white-space: nowrap; }
 .sintesis .hitos-listo { text-align: center; font: 500 11px var(--mono); color: #6fd08c; }
 .abrir-proyecto.listo { border-color: #6fd08c; color: #6fd08c; box-shadow: 0 0 14px rgba(111, 208, 140, .25); }
 .abrir-proyecto.listo:hover { background: rgba(111, 208, 140, .08); }
@@ -879,6 +882,9 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta.unidos .lista-unidos { flex: 0 0 auto; overflow-y: visible; margin-right: 0; padding-right: 0; }
 .tarjeta.unidos { overflow-y: auto; }
 .tarjeta .hilo .en-nexo { display: block; font: 400 11px var(--mono); color: #f0c674; opacity: .8; }
+/* El nexo del que es el nodo, lo primero de «Unido a» (19/12). */
+.tarjeta .hilo.su-nexo .hex { flex: none; width: 6px; margin-top: 4px; display: flex; justify-content: center; }
+.tarjeta .hilo.su-nexo .t { color: #f0c674; }
 .sintesis .se-puede.hecho-ya { color: #7fd29a; border-color: rgba(127, 210, 154, .45); }
 /* La versión, debajo del título (18/12). */
 /* Colgando debajo, sin mover el título (18/12, él: «BRAIN II arriba y Compras abajo»): en línea con las migas. */

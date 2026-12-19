@@ -120,13 +120,10 @@ export function cuentaHitos(hitos: Hito[] | undefined): { hechos: number; total:
 /** Cómo está un punto del «Orden»: según sus hitos; «parcial» si unos están resueltos y otros no. */
 export type EstadoPunto = EstadoHito | 'parcial'
 
-/**
- * Los hitos marcados sobre los puntos del «Orden» (17/12, él: «el apartado Orden ya tiene los hitos»).
- * Cada hito va al punto que más palabras suyas tiene (al menos la mitad): así aguanta que Claude
- * Code los acorte o parta un punto en dos. Para cada punto: su estado y sus hitos; sin hitos, null.
- */
-export function hitosEnOrden(puntos: string[], hitos: Hito[] | undefined): Array<{ estado: EstadoPunto; hitos: Hito[] } | null> {
+/** Cada hito, al punto del «Orden» que más palabras suyas tiene (al menos la mitad); el que no casa con ninguno, suelto. */
+function repartir(puntos: string[], hitos: Hito[] | undefined): { suyos: Hito[][]; sueltos: Hito[] } {
   const suyos: Hito[][] = puntos.map(() => [])
+  const sueltos: Hito[] = []
   const dePuntos = puntos.map(palabras)
   for (const h of hitos ?? []) {
     const p = palabras(h.texto)
@@ -141,8 +138,27 @@ export function hitosEnOrden(puntos: string[], hitos: Hito[] | undefined): Array
       }
     })
     if (mejor >= 0) suyos[mejor].push(h)
+    else sueltos.push(h)
   }
-  return suyos.map((hs) => {
+  return { suyos, sueltos }
+}
+
+/**
+ * Los hitos que no casan con ningún punto del «Orden» (19/12, él: «me ponen que están hechos, pero en el menú
+ * del nexo no veo ningún hito que tenga que ver»): cuando Claude reescribe el plan mirando a lo que falta, lo
+ * hecho deja de parecerse a los puntos y no se pintaba en ningún sitio. El menú los enseña aparte.
+ */
+export function hitosSueltos(puntos: string[], hitos: Hito[] | undefined): Hito[] {
+  return repartir(puntos, hitos).sueltos
+}
+
+/**
+ * Los hitos marcados sobre los puntos del «Orden» (17/12, él: «el apartado Orden ya tiene los hitos»).
+ * Cada hito va al punto que más palabras suyas tiene (al menos la mitad): así aguanta que Claude
+ * Code los acorte o parta un punto en dos. Para cada punto: su estado y sus hitos; sin hitos, null.
+ */
+export function hitosEnOrden(puntos: string[], hitos: Hito[] | undefined): Array<{ estado: EstadoPunto; hitos: Hito[] } | null> {
+  return repartir(puntos, hitos).suyos.map((hs) => {
     if (hs.length === 0) return null
     const resueltos = hs.filter((h) => h.estado !== 'pendiente')
     const estado: EstadoPunto =

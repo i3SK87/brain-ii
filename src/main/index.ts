@@ -10,7 +10,7 @@ import { AlmacenAjustes } from './ajustes'
 import { iniciarAvisos } from './avisos'
 import { iniciarCalendario, pedirSincronizacion } from './calendario'
 import { cerrarTelegram, iniciarTelegram } from './telegram'
-import { cerrarRepaso, iniciarRepaso } from './repaso'
+import { categoriasConCodigo, cerrarRepaso, iniciarRepaso } from './repaso'
 import { menuDeTexto, prepararCorrector } from './ortografia'
 import { aTexto } from '@shared/atajos'
 import { arrancarConElSistema } from './arranque'
@@ -276,7 +276,9 @@ if (!app.requestSingleInstanceLock()) {
     iniciarRepaso(
       datos,
       () => (almacen.galaxia().sintesis ?? []).flatMap((s) => (s.proyecto && !s.proyecto.terminado ? [{ id: s.id, titulo: s.titulo, carpeta: s.proyecto.carpeta }] : [])),
-      () => ajustes.get().usarClaude
+      () => ajustes.get().usarClaude,
+      // Y detrás, el repaso general (19/12): los nodos pendientes de la categoría de BRAIN II, con su código.
+      (codigo) => categoriasConCodigo(almacen.galaxia().temas, codigo).map((c) => ({ ...c, nodos: almacen.pendientesDe(c.id) }))
     )
     // Sin botón de Clasificar: lo que se quedara sin clasificar (un fallo, sin conexión) se reintenta al arrancar.
     trasGuardar()

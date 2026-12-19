@@ -47,6 +47,7 @@ import { Bienvenida, type EstadoClaude, type PasoTutorial } from './piezas/Bienv
 import { MedidorUso } from './piezas/Uso'
 import { Lista } from './piezas/Lista'
 import { nexoHecho, sinHechas } from '@shared/vista'
+import { useAvisoSinTapar } from './piezas/avisoSinTapar'
 import { avanceDelOrden } from '@shared/hitos'
 import { Atajo } from './piezas/Atajo'
 import { Buscador } from './piezas/Buscador'
@@ -255,6 +256,8 @@ export function App(): React.JSX.Element {
   const [usarClaude, setUsarClaude] = useState(true)
   /** El desarrollo que Claude repasa ahora, al arrancar (19/12, él: «creía que el programa no estaba haciendo nada»). */
   const [repaso, setRepaso] = useState<string | null>(null)
+  /** El aviso de abajo no tapa los paneles del nodo abierto (19/12): se aparta a su izquierda o se pone encima. */
+  const refAviso = useAvisoSinTapar()
   /** Si está Claude Code y con sesión; y la bienvenida con su tutorial, abierta. */
   const [claude, setClaude] = useState<EstadoClaude | null>(null)
   const [bienvenida, setBienvenida] = useState(false)
@@ -1536,6 +1539,8 @@ export function App(): React.JSX.Element {
   const ideaLector = idLector ? (galaxia.ideas.find((i) => i.id === idLector) ?? null) : null
   const posLector = ideaLector ? listaLector.findIndex((n) => n.id === ideaLector.id) : -1
   const ideaVista = ideaSel ?? ideaLector
+  /** El nexo del que es el nodo que se lee, para decirlo en su tarjeta (19/12). */
+  const nexoDeVista = ideaVista ? (galaxia.sintesis ?? []).find((x) => !x.uniones && x.de.includes(ideaVista.id)) : undefined
   // Con «Ocultar los hechos», el que se marca como hecho se queda mientras se lee (se puede deshacer) y, al
   // dejar de leerlo, se apaga poco a poco antes de irse (19/12, él: «que se apague poco a poco en vez de esfumarse»).
   const idVista = ideaVista?.id ?? null
@@ -2705,7 +2710,7 @@ export function App(): React.JSX.Element {
           )
         })()}
 
-      <div className="clasificar">
+      <div className="clasificar" ref={refAviso}>
         {usarClaude && !faltaClaude && clas.fase === 'quieto' && !clas.aviso && (galaxia.descartadas ?? 0) > 0 && (
           <button
             type="button"
@@ -2727,8 +2732,8 @@ export function App(): React.JSX.Element {
         ) : usarClaude && textoEstado(clas) ? (
           <Actividad clas={clas} />
         ) : usarClaude && repaso ? (
-          // Sin otra cosa que contar, el repaso de los desarrollos: mientras Claude lee el código.
-          <Actividad clas={{ fase: 'clasificando', cuantas: 0, que: `Repasando el desarrollo de «${acortar(repaso, 32)}»…` }} />
+          // Sin otra cosa que contar, el repaso al arrancar: mientras Claude lee el código.
+          <Actividad clas={{ fase: 'clasificando', cuantas: 0, que: repaso }} />
         ) : porAbsorber ? (
           // Claude cree que es momento de absorber un nexo (16/12): lo dice con su porqué y decide él.
           <span className="estado absorber" role="status">
@@ -2873,13 +2878,15 @@ export function App(): React.JSX.Element {
             enfocarRama(foco, r)
           }}
           red={{
+            ...(nexoDeVista ? { nexo: { id: nexoDeVista.id, titulo: nexoDeVista.titulo }, alNexo: irANexo } : {}),
             hilos: ideaVista
               ? hilosDe(galaxia, ideaVista.id).map((h) => {
                   const otra = galaxia.ideas.find((i) => i.id === h.otra)!
                   // Con su título corto, si es larga: entera, sin «…» (14/12).
                   // Si está plegada en un nexo, se dice en cuál: su línea va a ese hexágono (18/12).
+                  // Si es el mismo nexo que el de este nodo, no hace falta: ya sale arriba.
                   const suNexo = nexoDeNota.get(otra.id)
-                  const enNexo = suNexo ? galaxia.sintesis?.find((s) => s.id === suNexo)?.titulo : undefined
+                  const enNexo = suNexo && suNexo !== nexoDeVista?.id ? galaxia.sintesis?.find((s) => s.id === suNexo)?.titulo : undefined
                   return { otra: { ...otra, texto: galaxia.titulos?.[otra.id] ?? otra.texto }, motivo: h.motivo, color: galaxia.temas.find((t) => t.id === otra.temas[0])?.color ?? '#5d5d66', ...(enNexo ? { enNexo } : {}) }
                 })
               : [],
