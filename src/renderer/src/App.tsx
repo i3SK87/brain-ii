@@ -1476,10 +1476,9 @@ export function App(): React.JSX.Element {
     }
   }
 
-  const borrarTema = async (id: string): Promise<void> => {
-    // Las notas que se van salen disparadas a la vez, como una lluvia de estrellas:
-    // todas hacia el mismo lado, cada una con un poco de retraso y de giro.
-    const seVan = new Set(galaxia.ideas.filter((i) => i.temas.length === 1 && i.temas[0] === id).map((i) => i.id))
+  // Las notas que se van salen disparadas a la vez, como una lluvia de estrellas:
+  // todas hacia el mismo lado, cada una con un poco de retraso y de giro.
+  const lluvia = (seVan: Set<string>): void => {
     if (!quieto.current) {
       const nodos = (ultimaEscena.current?.ideas ?? []).filter((n) => seVan.has(n.id))
       nodos.forEach((n, k) => {
@@ -1491,6 +1490,20 @@ export function App(): React.JSX.Element {
       })
     }
     if (sel && seVan.has(sel)) setSel(null)
+  }
+
+  const borrarSubtemaConNodos = async (temaId: string, subId: string): Promise<void> => {
+    lluvia(new Set(galaxia.ideas.filter((i) => i.temas.length === 1 && i.temas[0] === temaId && i.subtemas[temaId] === subId).map((i) => i.id)))
+    try {
+      await window.brain.temas.borrarSubtemaConNodos(temaId, subId)
+      setMenuTema(null)
+    } catch (e) {
+      setErrorMenu(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  const borrarTema = async (id: string): Promise<void> => {
+    lluvia(new Set(galaxia.ideas.filter((i) => i.temas.length === 1 && i.temas[0] === id).map((i) => i.id)))
     try {
       await window.brain.temas.borrar(id)
       if (estado.current.foco === id) enfocar(null)
@@ -2236,21 +2249,57 @@ export function App(): React.JSX.Element {
                 <div className="menu-titulo" style={{ color: tema.color }}>
                   {rama.nombre.toLocaleUpperCase('es-ES')} <span className="menu-de">· en {tema.nombre}</span>
                 </div>
-                <button
-                  type="button"
-                  role="menuitem"
-                  autoFocus
-                  onClick={() => {
-                    setMenuTema(null)
-                    pulsarRama(tema.id, rama.id)
-                  }}
-                >
-                  {estaDentro(tema.id, rama.id) ? 'Alejar' : 'Acercar'}
-                </button>
-                <button type="button" role="menuitem" onClick={() => void borrarSubtema(tema.id, rama)}>
-                  {rama.sub ? 'Borrar subcategoría' : `Devolver a ${tema.nombre}`}
-                </button>
-                <div className="menu-nota">{rama.sub ? `Sus nodos se quedan en ${tema.nombre}, sin esta subcategoría.` : `Sus nodos vuelven al centro de ${tema.nombre}.`}</div>
+                {!menuTema.confirmar && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    autoFocus
+                    onClick={() => {
+                      setMenuTema(null)
+                      pulsarRama(tema.id, rama.id)
+                    }}
+                  >
+                    {estaDentro(tema.id, rama.id) ? 'Alejar' : 'Acercar'}
+                  </button>
+                )}
+                {!menuTema.confirmar && <div className="menu-raya" role="separator" />}
+                {!menuTema.confirmar && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    title={rama.sub ? `Sus nodos se quedan en ${tema.nombre}, sin esta subcategoría` : `Sus nodos vuelven al centro de ${tema.nombre}`}
+                    onClick={() => void borrarSubtema(tema.id, rama)}
+                  >
+                    {rama.sub ? 'Quitar subcategoría' : `Devolver a ${tema.nombre}`}
+                  </button>
+                )}
+                {/* Borrarla con sus nodos (19/12, él), con el mismo «¿Seguro?» que la categoría. */}
+                {rama.sub &&
+                  (() => {
+                    const sub = rama.sub
+                    const suyas = galaxia.ideas.filter((i) => i.temas.includes(tema.id) && i.subtemas[tema.id] === sub)
+                    const solo = suyas.filter((i) => i.temas.length === 1).length
+                    const compartidas = suyas.length - solo
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          autoFocus={menuTema.confirmar}
+                          className="peligro"
+                          title={menuTema.confirmar ? undefined : 'Sus nodos van a la papelera (24 h)'}
+                          onClick={() => (menuTema.confirmar ? void borrarSubtemaConNodos(tema.id, sub) : setMenuTema({ ...menuTema, confirmar: true }))}
+                        >
+                          {menuTema.confirmar ? `¿Seguro? ${solo} ${solo === 1 ? 'nodo va' : 'nodos van'} a la papelera` : 'Borrar con sus nodos'}
+                        </button>
+                        {menuTema.confirmar && compartidas > 0 && (
+                          <div className="menu-nota">
+                            {compartidas === 1 ? 'Un nodo que también está en otra categoría se queda en esa.' : `${compartidas} nodos que también están en otra categoría se quedan en esa.`}
+                          </div>
+                        )}
+                      </>
+                    )
+                  })()}
                 {errorMenu && <div className="menu-nota aviso">{errorMenu}</div>}
               </div>
             )

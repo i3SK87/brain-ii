@@ -174,6 +174,31 @@ export async function pruebasRamificaciones(): Promise<void> {
         rmSync(dir, { recursive: true, force: true })
       }
     })
+    await prueba('borrar una subcategoría con sus nodos: a la papelera, y vuelven a ella', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'brain-subtema-'))
+      try {
+        const al = new Almacen(dir)
+        const n = ['#Cocina/Pan# uno', '#Cocina/Pan# dos', '#Cocina/Pan# seis', '#Cocina/Compra# tres', '#Cocina# cinco'].map((x) => al.guardar(x))
+        al.cambiarCategoria(n[1].id, null, 'Casa')
+        const cocina = al.galaxia().temas.find((t) => t.nombre === 'Cocina')!
+        const pan = cocina.subtemas.find((x) => x.nombre === 'Pan')!
+        igual(al.borrarSubtemaConNodos(cocina.id, pan.id), 2, 'dos a la papelera')
+        const g = new Almacen(dir).galaxia()
+        igual(g.ideas.map((i) => i.id).sort(), [n[1].id, n[3].id, n[4].id].sort(), 'se quedan la compartida y las demás')
+        const casa = g.temas.find((t) => t.nombre === 'Casa')!
+        igual(g.ideas.find((i) => i.id === n[1].id)!.temas, [casa.id], 'la compartida, solo en Casa')
+        igual(g.temas.find((t) => t.id === cocina.id)!.subtemas.map((x) => x.nombre), ['Compra'])
+        const al2 = new Almacen(dir)
+        al2.recuperar([n[0].id, n[2].id])
+        const g2 = al2.galaxia()
+        const cocina2 = g2.temas.find((t) => t.nombre === 'Cocina')!
+        const pan2 = cocina2.subtemas.find((x) => x.nombre === 'Pan')
+        cierto(!!pan2, 'Pan vuelve a existir')
+        igual(g2.ideas.filter((i) => i.subtemas[cocina2.id] === pan2!.id).length, 2, 'y sus nodos vuelven a Pan')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
     const u = (id: string, extra: Partial<Sintesis> = {}): Sintesis => ({ id, titulo: id, texto: 'x', fecha: '2026-12-01T00:00:00Z', de: [`${id}1`, `${id}2`], auto: true, ...extra })
     const gal = (sintesis: Sintesis[], enlaces: { a: string; b: string }[]): Galaxia => ({ ideas: [], temas: [], sintesis, enlaces: enlaces.map((e) => ({ ...e, motivo: 'm' })) })
     const nunca = (): boolean => false

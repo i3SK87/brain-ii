@@ -1019,6 +1019,13 @@ export function registrarIpc(
     almacen.borrarSubtema(String(temaId), subId ? String(subId) : null, Array.isArray(notas) ? notas.map(String) : [])
     cambio()
   })
+  manejar('temas:borrarSubtemaConNodos', (temaId: string, subId: string) => {
+    const n = almacen.borrarSubtemaConNodos(String(temaId), String(subId))
+    cambio()
+    // Las uniones que tocaban sus nodos y siguen en pie se rehacen sin ellos.
+    trasGuardar()
+    return n
+  })
   manejar('papelera:ver', () => almacen.verPapelera())
   manejar('papelera:recuperar', (ids: string[]) => {
     const vueltas = almacen.recuperar(Array.isArray(ids) ? ids.map(String) : [])

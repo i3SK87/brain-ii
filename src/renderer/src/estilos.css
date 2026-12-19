@@ -671,6 +671,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .menu-tema button.peligro { color: var(--aviso); }
 .menu-tema .menu-nota { padding: 4px 8px 4px; font-size: 11px; line-height: 1.45; color: var(--apagado); }
 .menu-tema .menu-nota.aviso { color: var(--aviso); }
+.menu-tema .menu-raya { height: 1px; margin: 5px 6px; background: var(--borde); }
 /* La bandejita del cuadro de apuntar (15/12, él): arriba lo de siempre, debajo lo menos usado.
    Abierta, la nota pierde alto para que el cuadro no crezca. */
 .cuadro .pie .estado { display: flex; align-items: center; gap: 10px; min-width: 0; }

@@ -1575,6 +1575,45 @@ export class Almacen {
     }
   }
 
+  /**
+   * Borrar una subcategoría con sus nodos (19/12, él): como al borrar una
+   * categoría, sus nodos van a la papelera, salvo los que también están en otra
+   * categoría, que se quedan solo en esa. Los nexos que se quedan con menos de
+   * dos nodos se van con ellos. Al recuperarlos vuelven a la subcategoría (la
+   * papelera guarda su nombre). Devuelve cuántos nodos han ido a la papelera.
+   */
+  borrarSubtemaConNodos(temaId: string, subId: string, ahora = new Date()): number {
+    const tema = this.temas.find((t) => t.id === temaId)
+    if (!tema) throw new Error('Esa categoría ya no existe.')
+    const sub = tema.subtemas.find((s) => s.id === subId)
+    if (!sub) throw new Error('Esa subcategoría ya no existe.')
+    const etiqueta = `${tema.nombre} › ${sub.nombre}`
+    const deAntes = new Map([...this.sintesis.values()].map((s) => [s.id, s.de]))
+    const seVan = new Set<string>()
+    let n = 0
+    for (const idea of [...this.ideas.values()]) {
+      if (!idea.temas.includes(temaId) || idea.subtemas[temaId] !== subId) continue
+      seVan.add(idea.id)
+      if (idea.temas.length === 1) {
+        this.aPapelera(idea.id, ahora, etiqueta)
+        n++
+        continue
+      }
+      const nueva: Idea = { ...idea, temas: idea.temas.filter((t) => t !== temaId), subtemas: { ...idea.subtemas } }
+      delete nueva.subtemas[temaId]
+      this.escribirIdea(nueva)
+    }
+    for (const s of [...this.sintesis.values()]) {
+      if (!s.de.some((id) => seVan.has(id)) || s.de.filter((id) => this.ideas.has(id)).length >= 2) continue
+      this.unionAPapelera(s, deAntes.get(s.id) ?? s.de, ahora, etiqueta)
+    }
+    this.temas = this.temas.map((t) => (t.id === temaId ? { ...t, subtemas: t.subtemas.filter((s) => s.id !== subId) } : t))
+    this.guardarTemas()
+    this.quitarTemasVacios()
+    this.alCambiarNota()
+    return n
+  }
+
   /** Lo que hay en la papelera, lo último borrado primero. */
   verPapelera(ahora = new Date()): EnPapelera[] {
     return structuredClone([...this.papelera].sort((a, b) => (a.borrada < b.borrada ? 1 : -1))).map((e) =>
