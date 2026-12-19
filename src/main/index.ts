@@ -10,6 +10,7 @@ import { AlmacenAjustes } from './ajustes'
 import { iniciarAvisos } from './avisos'
 import { iniciarCalendario, pedirSincronizacion } from './calendario'
 import { cerrarTelegram, iniciarTelegram } from './telegram'
+import { iniciarRepaso } from './repaso'
 import { menuDeTexto, prepararCorrector } from './ortografia'
 import { aTexto } from '@shared/atajos'
 import { arrancarConElSistema } from './arranque'
@@ -271,6 +272,12 @@ if (!app.requestSingleInstanceLock()) {
       for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('calendario:cambio', e)
     })
     almacen.alCambiarNota = pedirSincronizacion
+    // Los desarrollos abiertos, repasados por Claude al arrancar (19/12): marca lo que ya está programado.
+    iniciarRepaso(
+      datos,
+      () => (almacen.galaxia().sintesis ?? []).flatMap((s) => (s.proyecto && !s.proyecto.terminado ? [{ id: s.id, titulo: s.titulo, carpeta: s.proyecto.carpeta }] : [])),
+      () => ajustes.get().usarClaude
+    )
     // Sin botón de Clasificar: lo que se quedara sin clasificar (un fallo, sin conexión) se reintenta al arrancar.
     trasGuardar()
   })

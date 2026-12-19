@@ -24,6 +24,7 @@ import { pruebasAvisos } from './avisos'
 import { pruebasClaude } from './claude'
 import { pruebasGalaxia } from './galaxia'
 import { pruebasRed } from './red'
+import { pruebasRepaso } from './repaso'
 
 async function todas(): Promise<void> {
   await pruebasAlmacen()
@@ -41,6 +42,7 @@ async function todas(): Promise<void> {
   await pruebasClaude()
   await pruebasGalaxia()
   await pruebasRed()
+  await pruebasRepaso()
 }
 
 todas()
