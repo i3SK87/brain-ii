@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { HORAS_PAPELERA, type EnPapelera } from '@shared/tipos'
+import { Icono } from './Iconos'
 
-/** «quedan 23 h» o «quedan 40 min»: lo que le falta para irse del todo. */
+/** «23 h» o «40 min»: lo que le falta para irse del todo (19/12, él: más compacto). */
 function queda(borrada: string, ahora: number): string {
   const ms = Date.parse(borrada) + HORAS_PAPELERA * 3_600_000 - ahora
-  if (ms <= 60_000) return 'se va ya'
+  if (ms <= 60_000) return 'ya'
   const min = Math.floor(ms / 60_000)
-  return min >= 60 ? `quedan ${Math.floor(min / 60)} h` : `quedan ${min} min`
+  return min >= 60 ? `${Math.floor(min / 60)} h` : `${min} min`
 }
 
 /** Lo de una categoría borrada va junto (sus uniones, las últimas); las notas y las uniones borradas sueltas, aparte. */
@@ -19,8 +20,8 @@ function agrupar(lista: EnPapelera[]): Array<{ categoria: string | null; uniones
       ;(e.union ? uniones : sueltas).push(e)
       continue
     }
-    // La misma categoría borrada a la vez: un grupo (si se borró dos veces, dos grupos).
-    const g = grupos.find((x) => x.categoria === e.categoria && x.notas[0].borrada === e.borrada)
+    // La misma categoría o subcategoría, un solo grupo, aunque se borrara en dos veces (19/12, él).
+    const g = grupos.find((x) => x.categoria === e.categoria)
     if (g) g.notas.push(e)
     else grupos.push({ categoria: e.categoria, notas: [e] })
   }
@@ -75,51 +76,57 @@ export function Papelera({ alCerrar }: Props): React.JSX.Element {
 
   return (
     <div className="ajustes papelera" ref={panel} role="dialog" aria-label="Papelera">
-      <h2>
-        PAPELERA
+      {/* Compacta (19/12, él): sin la frase de las 24 h (va en el título), y «Recuperar» como icono. */}
+      <h2 title={`Lo borrado se va del todo a las ${HORAS_PAPELERA} h`}>
+        <span>
+          PAPELERA <span className="horas">· {HORAS_PAPELERA} h</span>
+        </span>
         <button type="button" className="cerrar-ajustes" aria-label="Cerrar la papelera" onClick={alCerrar}>
           ×
         </button>
       </h2>
-      <div className="nota">
-        Lo borrado se queda aquí {HORAS_PAPELERA} h y luego se va del todo.
-      </div>
       {lista && lista.length === 0 && <div className="vacia">Vacía.</div>}
       {lista &&
-        agrupar(lista).map((g) => (
-          <section key={g.categoria ? `${g.categoria}-${g.notas[0].borrada}` : g.uniones ? 'uniones' : 'sueltas'}>
-            {g.categoria ? (
-              <div className="fila">
-                <h3>Categoría «{g.categoria}»</h3>
+        agrupar(lista).map((g) => {
+          const color = g.notas.find((n) => n.temas?.[0]?.color)?.temas?.[0]?.color
+          return (
+            <section key={g.categoria ?? (g.uniones ? 'uniones' : 'sueltas')}>
+              <div className="cabeza-grupo">
+                <h3 title={g.categoria ?? undefined}>
+                  {g.categoria && color && <i style={{ background: color }} />}
+                  <span className="corta">{g.categoria ?? (g.uniones ? 'Nexos' : 'Nodos')}</span>
+                </h3>
                 {g.notas.length > 1 && (
-                  <button type="button" className="cambiar" onClick={() => recuperar(g.notas.map((n) => n.id))}>
-                    Recuperar todo
+                  <button type="button" className="recuperar todo" title={`Recuperar todo (${g.notas.length})`} aria-label={`Recuperar los ${g.notas.length}`} onClick={() => recuperar(g.notas.map((n) => n.id))}>
+                    <span>{g.notas.length}</span>
+                    <Icono que="deshacer" tam={12} />
                   </button>
                 )}
               </div>
-            ) : (
-              <h3>{g.uniones ? 'Nexos' : 'Nodos'}</h3>
-            )}
-            <ul>
-              {g.notas.map((n) => (
-                <li key={n.id}>
-                  {n.union && (
-                    <svg className="hexagono-borrado" width="10" height="10" viewBox="-5 -5 10 10" role="img" aria-label="Unión">
-                      <polygon points="0,-4.6 4,-2.3 4,2.3 0,4.6 -4,2.3 -4,-2.3" />
-                    </svg>
-                  )}
-                  <span className="texto-borrado" title={n.texto}>
-                    {n.texto || 'Nodo de voz'}
-                  </span>
-                  <span className="queda">{queda(n.borrada, ahora)}</span>
-                  <button type="button" className="cambiar" onClick={() => recuperar([n.id])}>
-                    Recuperar
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+              <ul>
+                {g.notas.map((n) => (
+                  <li key={n.id}>
+                    {n.union && (
+                      <svg className="hexagono-borrado" width="9" height="9" viewBox="-5 -5 10 10" role="img" aria-label="Nexo">
+                        <polygon points="0,-4.6 4,-2.3 4,2.3 0,4.6 -4,2.3 -4,-2.3" />
+                      </svg>
+                    )}
+                    {/* Su título corto si lo tiene (19/12, él); el texto entero, al pasar el ratón. */}
+                    <span className="texto-borrado" title={n.texto}>
+                      {n.titulo || n.texto || 'Nodo de voz'}
+                    </span>
+                    <span className="queda" title={`Se va del todo en ${queda(n.borrada, ahora)}`}>
+                      {queda(n.borrada, ahora)}
+                    </span>
+                    <button type="button" className="recuperar" title="Recuperar" aria-label={`Recuperar ${n.titulo || n.texto || 'el nodo de voz'}`} onClick={() => recuperar([n.id])}>
+                      <Icono que="deshacer" tam={12} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
+        })}
       {error && <div className="nota aviso">{error}</div>}
     </div>
   )

@@ -9,7 +9,7 @@ import { ElegirCategoria } from './ElegirCategoria'
 import { Reproductor } from './Reproductor'
 import { trozosConEnlaces } from '@shared/vista'
 import { textoAvisoCorto } from '@shared/avisos'
-import { Campana, Chincheta, Clip, Icono } from './Iconos'
+import { Campana, Candado, Chincheta, Clip, Icono } from './Iconos'
 import { tipoImagen } from '@shared/adjuntos'
 import { Subcategorias } from './Subcategorias'
 
@@ -559,6 +559,16 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
             >
               <Chincheta llena={!!idea.fijada} />
             </button>
+            <button
+              type="button"
+              className={idea.bloqueada ? 'flecha bloqueada' : 'flecha'}
+              aria-pressed={!!idea.bloqueada}
+              aria-label={idea.bloqueada ? 'Desbloquear el nodo' : 'Bloquear el nodo: no se borra mientras lo esté'}
+              title={idea.bloqueada ? 'Desbloquear' : 'Bloquear'}
+              onClick={() => void hacer(() => window.brain.ideas.bloquear(idea.id, !idea.bloqueada))}
+            >
+              <Candado cerrado={!!idea.bloqueada} />
+            </button>
             {idea.texto && (
               <button
                 type="button"
@@ -754,7 +764,13 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
           </>
         ) : (
           <>
-            <button type="button" className="accion peligro aparte" title="A la papelera (24 h)" onClick={() => void borrar()}>
+            <button
+              type="button"
+              className="accion peligro aparte"
+              disabled={!!idea.bloqueada}
+              title={idea.bloqueada ? 'Bloqueado: desbloquéalo para poder borrarlo' : 'A la papelera (24 h)'}
+              onClick={() => void borrar()}
+            >
               <Icono que="borrar" tam={13} />
               Borrar
             </button>

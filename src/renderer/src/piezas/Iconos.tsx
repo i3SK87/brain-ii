@@ -1,5 +1,8 @@
 /** Iconos pequeños que se repiten: la campana de los avisos, la chincheta de las fijadas y los del pie del panel de un nexo. */
 
+/** El dorado de lo fijado: la chincheta de la tarjeta y el anillo del nodo en la red (19/12). */
+export const DORADO_FIJADA = '#f0c674'
+
 export function Campana(): React.JSX.Element {
   return (
     <svg width="11" height="12" viewBox="0 0 11 12" aria-hidden="true">
@@ -18,17 +21,37 @@ export function Clip(): React.JSX.Element {
   )
 }
 
+/** Los trazos de la chincheta (Lucide «pin»), en 24×24: la aguja y la cabeza. */
+export const AGUJA_CHINCHETA = 'M12 17v5'
+export const CABEZA_CHINCHETA =
+  'M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1Z'
+
 export function Chincheta({ llena = false, tam = 13 }: { llena?: boolean; tam?: number }): React.JSX.Element {
   return (
     <svg width={tam} height={tam} viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 17v5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+      <path d={AGUJA_CHINCHETA} stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
       <path
-        d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1Z"
+        d={CABEZA_CHINCHETA}
         stroke="currentColor"
         strokeWidth="2.1"
         strokeLinejoin="round"
         fill={llena ? 'currentColor' : 'none'}
       />
+    </svg>
+  )
+}
+
+/** Los trazos del candado (Lucide «lock» y «lock-open»), en 24×24: el cuerpo y el arco, cerrado o abierto. */
+export const CUERPO_CANDADO = 'M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z'
+export const ARCO_CANDADO = 'M7 11V7a5 5 0 0 1 10 0v4'
+const ARCO_ABIERTO = 'M7 11V7a5 5 0 0 1 9.9-1'
+
+/** Lo bloqueado (19/12, «Chincheta que protege»): no se borra mientras lo esté. */
+export function Candado({ cerrado = false, tam = 13 }: { cerrado?: boolean; tam?: number }): React.JSX.Element {
+  return (
+    <svg width={tam} height={tam} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={cerrado ? ARCO_CANDADO : ARCO_ABIERTO} />
+      <path d={CUERPO_CANDADO} fill={cerrado ? 'currentColor' : 'none'} />
     </svg>
   )
 }

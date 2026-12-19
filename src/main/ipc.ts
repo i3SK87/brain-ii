@@ -62,6 +62,11 @@ export type TrasGuardar = () => void
 /** Uniones como mucho que se le enseñan a Claude para buscar líneas doradas (las más nuevas). */
 const MAX_RELACIONAR = 40
 
+/** En el aviso de un nexo rehecho solo: su nombre nuevo, si ha cambiado (19/12). */
+function otroNombre(antes: string, ahora: string): string {
+  return antes === ahora ? '' : ` y ahora se llama «${ahora}»`
+}
+
 export function registrarIpc(
   almacen: Almacen,
   ajustes: AlmacenAjustes,
@@ -76,7 +81,17 @@ export function registrarIpc(
   let otraVez = false
   /** Lo nuevo de la red en esta tanda: sale en un aviso de Windows cuando acaba. */
   const novedades: Novedad[] = []
+  /**
+   * Lo que pasa a medio camino y no tiene aviso propio (19/12, él: «mientras me avise de que ha
+   * pasado»): un nexo de subcategoría que crece y cambia de nombre. Sale en el aviso de abajo con lo
+   * demás de la tanda, al quedarse quieta la app.
+   */
+  const avisosSueltos: string[] = []
   const poner = (e: EstadoClasificar): void => {
+    if (e.fase === 'quieto' && avisosSueltos.length > 0) {
+      const sueltos = avisosSueltos.splice(0)
+      e = { ...e, aviso: [...(e.aviso ? [e.aviso] : []), ...sueltos].join('\n') }
+    }
     estado = e
     avisarTodas('clasificar:cambio', e)
     if (e.fase !== 'clasificando' && novedades.length > 0) {
@@ -107,6 +122,8 @@ export function registrarIpc(
     const queda = g.ideas.find((i) => i.id === quedaId)
     const va = g.ideas.find((i) => i.id === vaId)
     if (!queda || !va || queda.id === va.id) return
+    // Uno bloqueado no se va (19/12): se quedan marcados como parecidos, sin juntar.
+    if (va.bloqueada) throw new Error('El que se iría está bloqueado.')
     const texto = await juntar(queda.texto, va.texto, carpetaClaude)
     // Si mientras Claude las juntaba se ha tocado alguna (editada, borrada), no se pisa (18/12): se quedan marcadas.
     const ahora = almacen.galaxia().ideas
@@ -231,9 +248,9 @@ export function registrarIpc(
       if (!s || notas.length < 2) continue
       try {
         const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(r.de), ...loSuyo(s) })
-        // Rehecha sola, conserva su título (15/12): solo cambia el plan. Con «Rehacer» a mano sí puede cambiar.
-        almacen.rehacerSintesis(s.id, s.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, s.desfasada, s)
-        avisos.push(`«${s.titulo}» se ha rehecho con ${notas.length} nodos.`)
+        // Rehecha sola, también con su título nuevo (19/12, él: «si hay cambios se reconfigura»).
+        const nueva = almacen.rehacerSintesis(s.id, hecho.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, s.desfasada, s)
+        avisos.push(`«${s.titulo}» se ha rehecho con ${notas.length} nodos${otroNombre(s.titulo, nueva.titulo)}.`)
         cambio()
       } catch (e) {
         console.error('[rehacer unión]', e)
@@ -323,10 +340,10 @@ export function registrarIpc(
       const s = g.sintesis?.find((x) => x.id === r.id)
       if (!s) continue
       try {
-        // Rehecha sola conserva su título, como las de abajo.
+        // Rehecha sola, también con su título nuevo, como las de abajo (19/12).
         const hecho = await unirUniones(hijas(g, r.uniones), motivosEntre(g, r.uniones), carpetaClaude, { rechazadas: almacen.rechazadasCumbre(r.uniones), ...loSuyo(s) })
-        almacen.rehacerCumbre(s.id, s.titulo, hecho.texto, r.uniones, hecho.app)
-        avisos.push(`«${s.titulo}» se ha rehecho con ${r.uniones.length} nexos.`)
+        const nueva = almacen.rehacerCumbre(s.id, hecho.titulo, hecho.texto, r.uniones, hecho.app)
+        avisos.push(`«${s.titulo}» se ha rehecho con ${r.uniones.length} nexos${otroNombre(s.titulo, nueva.titulo)}.`)
         cambio()
       } catch (e) {
         console.error('[rehacer unión de uniones]', e)
@@ -510,8 +527,11 @@ export function registrarIpc(
       try {
         const hecho = await unir(notas.map((i) => comoNota(i, ahora)), carpetaClaude, { rechazadas: almacen.rechazadasPara(de), ...(r.nexo ? loSuyo(r.nexo) : {}) })
         almacen.sacarDeNexos(x.nodos, r.nexo?.id)
-        if (r.nexo) almacen.rehacerSintesis(r.nexo.id, r.nexo.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, undefined, r.nexo)
-        else {
+        // Ampliado, también con su título nuevo (19/12).
+        if (r.nexo) {
+          const nueva = almacen.rehacerSintesis(r.nexo.id, hecho.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, undefined, r.nexo)
+          if (nueva.titulo !== r.nexo.titulo) avisosSueltos.push(`«${r.nexo.titulo}» ha crecido con ${x.nodos.length === 1 ? 'un nodo' : `${x.nodos.length} nodos`}${otroNombre(r.nexo.titulo, nueva.titulo)}.`)
+        } else {
           const nueva = almacen.crearSintesis(hecho.titulo, hecho.texto, notas.map((i) => i.id), new Date(), true, hecho.app)
           almacen.marcarRama(nueva.id, r.rama)
           novedades.push({ tipo: 'union', id: nueva.id, titulo: nueva.titulo, app: hecho.app === true })
@@ -737,6 +757,11 @@ export function registrarIpc(
     cambio()
     return idea
   })
+  manejar('ideas:bloquear', (id: string, si: boolean) => {
+    const idea = almacen.bloquear(String(id), !!si)
+    cambio()
+    return idea
+  })
   manejar('ideas:quitarAviso', (id: string) => {
     const idea = almacen.quitarAviso(String(id))
     cambio()
@@ -828,19 +853,29 @@ export function registrarIpc(
   })
   /**
    * Tras tocar lo suyo (responder, editar o borrar un punto del «Orden», quitar una pregunta), Claude
-   * reescribe lo demás del nexo en el momento (17/12, él: «se reconfigurará todo lo demás»), con el
-   * mismo título. Si falla, lo tocado ya está guardado.
+   * reescribe lo demás del nexo en el momento (17/12, él: «se reconfigurará todo lo demás»). También
+   * el título (19/12, él: «si hay cambios se reconfigura»): antes se quedaba el de antes aunque la
+   * decisión lo contradijera. Si falla, lo tocado ya está guardado.
    */
   /**
    * Lo que Claude hace con un nexo a petición suya, en el aviso de abajo (18/12, él: «no sé qué está
    * cargando»): «Reescribiendo…» mientras, y «reescrito» al acabar. Si ya hay otra tarea en marcha, no la pisa.
    */
   const conActividad = async <T,>(titulo: string, fn: () => Promise<T>): Promise<T> => {
-    if (estado.fase === 'clasificando') return fn()
+    if (estado.fase === 'clasificando') {
+      // Con otra tarea en marcha no tiene aviso propio: si cambia de nombre, sale con el de esa tarea.
+      const r = await fn()
+      const ahora = (r as { titulo?: unknown } | null)?.titulo
+      if (typeof ahora === 'string' && ahora !== titulo) avisosSueltos.push(`«${acortar(titulo, 40)}», reescrito. Ahora se llama «${acortar(ahora, 40)}».`)
+      return r
+    }
     poner({ fase: 'clasificando', cuantas: 0, que: `Reescribiendo el nexo «${acortar(titulo, 40)}»…` })
     try {
       const r = await fn()
-      poner({ fase: 'quieto', aviso: `«${acortar(titulo, 40)}», reescrito.` })
+      // Si al reescribirlo ha cambiado de nombre (19/12), se dice.
+      const ahora = (r as { titulo?: unknown } | null)?.titulo
+      const nombre = typeof ahora === 'string' && ahora !== titulo ? ` Ahora se llama «${acortar(ahora, 40)}».` : ''
+      poner({ fase: 'quieto', aviso: `«${acortar(titulo, 40)}», reescrito.${nombre}` })
       return r
     } catch (e) {
       // El error ya lo enseña su panel.
@@ -864,14 +899,14 @@ export function registrarIpc(
         const hijas = s.uniones.map((u) => g.sintesis?.find((x) => x.id === u)).filter((x): x is Sintesis => !!x)
         if (hijas.length < 2) return s
         const hecho = await unirUniones(hijas, motivosEntre(g, s.uniones), carpetaClaude, { rechazadas: almacen.rechazadasCumbre(s.uniones), ...loSuyo(s) })
-        const nueva = almacen.rehacerCumbre(s.id, s.titulo, sinNuevas(hecho.texto), s.uniones, hecho.app)
+        const nueva = almacen.rehacerCumbre(s.id, hecho.titulo, sinNuevas(hecho.texto), s.uniones, hecho.app)
         cambio()
         return nueva
       }
       const notas = almacen.notasDe(s.id).filter((i) => i.texto.trim())
       if (notas.length < 2) return s
       const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(s.de), ...loSuyo(s) })
-      const nueva = almacen.rehacerSintesis(s.id, s.titulo, sinNuevas(hecho.texto), undefined, hecho.app)
+      const nueva = almacen.rehacerSintesis(s.id, hecho.titulo, sinNuevas(hecho.texto), undefined, hecho.app)
       cambio()
       return nueva
     } catch (e) {
@@ -1019,8 +1054,8 @@ export function registrarIpc(
     almacen.borrarSubtema(String(temaId), subId ? String(subId) : null, Array.isArray(notas) ? notas.map(String) : [])
     cambio()
   })
-  manejar('temas:borrarSubtemaConNodos', (temaId: string, subId: string) => {
-    const n = almacen.borrarSubtemaConNodos(String(temaId), String(subId))
+  manejar('temas:borrarNodosDeRama', (temaId: string, subId: string, notas: string[]) => {
+    const n = almacen.borrarNodosDeRama(String(temaId), String(subId), Array.isArray(notas) ? notas.map(String) : [])
     cambio()
     // Las uniones que tocaban sus nodos y siguen en pie se rehacen sin ellos.
     trasGuardar()

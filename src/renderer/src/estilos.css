@@ -270,6 +270,8 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 
 /* Fijadas: la estrella de la tarjeta. */
 .tarjeta .flecha.fijada { color: #f0c674; }
+/* Bloqueadas (19/12): el candado, en blanco. */
+.tarjeta .flecha.bloqueada { color: #e6e6ea; }
 
 /* Avisos y notas parecidas: una línea en la tarjeta y en el cuadro de apuntar. */
 .cuadro .pie .aviso-nota { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; color: #f0c674; white-space: nowrap; }
@@ -305,6 +307,8 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 /* A la izquierda de la tarjeta, centrada en lo que queda. */
 .lista-dentro { max-width: 640px; margin-left: max(24px, calc((100vw - 368px - 640px) / 2)); padding: 4px 0 130px; }
 .clasificar, .atajo, .tarjeta, .zoom { z-index: 2; }
+/* Los avisos de abajo (los de Clasificar y los del atajo), por encima de cualquier menú abierto (19/12, él). */
+.clasificar, .atajo { z-index: 50; }
 .lista h2 { margin: 18px 0 6px 10px; font: 400 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--apagado); }
 .lista section:first-child h2 { margin-top: 6px; }
 .lista ul { list-style: none; margin: 0; padding: 0; }
@@ -627,16 +631,27 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .clasificar .revisar:hover { color: #f0c674; }
 
 /* La papelera, en el mismo sitio y con el mismo aire que los ajustes. */
-.ajustes.papelera { width: 360px; }
-.papelera .vacia { color: var(--apagado); font-size: 11px; }
-.papelera section h3 { margin: 0; }
-.papelera section > h3 { margin-bottom: 8px; }
-.papelera section > .fila { margin-bottom: 6px; min-height: 0; }
-.papelera ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.papelera li { display: flex; align-items: baseline; gap: 8px; }
-.papelera .texto-borrado { flex: 1; min-width: 0; line-height: 1.45; color: var(--texto); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
-.papelera .queda { flex: none; font-size: 10.5px; color: var(--apagado); }
-.papelera .hexagono-borrado { flex: none; align-self: center; fill: #f0c674; fill-opacity: .85; }
+.ajustes.papelera { width: 320px; padding: 14px 12px 8px; gap: 6px; }
+.papelera h2 { padding: 0 6px; }
+.papelera h2 .horas { color: var(--apagado); font-weight: 400; letter-spacing: 0; }
+.papelera .vacia { padding: 8px 6px 2px; color: var(--apagado); font-size: 11px; }
+.papelera section { padding-top: 6px; }
+.papelera h2 + section { margin-top: 6px; }
+.papelera .cabeza-grupo { display: flex; align-items: center; gap: 8px; min-height: 22px; padding: 0 0 2px 6px; }
+.papelera .cabeza-grupo h3 { flex: 1; min-width: 0; margin: 0; display: flex; align-items: center; gap: 7px; }
+.papelera .cabeza-grupo h3 i { flex: none; width: 6px; height: 6px; border-radius: 50%; }
+.papelera .cabeza-grupo h3 .corta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.papelera ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.papelera li { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 0 0 6px; border-radius: 6px; }
+.papelera li:hover { background: #1a1a1f; }
+.papelera .texto-borrado { flex: 1; min-width: 0; font-size: 12px; color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.papelera .queda { flex: none; font-size: 10.5px; color: var(--apagado); font-variant-numeric: tabular-nums; }
+.papelera .hexagono-borrado { flex: none; fill: #f0c674; fill-opacity: .85; }
+.papelera .recuperar { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 24px; height: 24px; padding: 0 5px; background: none; border: 0; border-radius: 5px; color: var(--apagado); font: 400 10.5px var(--mono); cursor: pointer; }
+.papelera li .recuperar { margin-right: 2px; }
+.papelera .recuperar:hover { background: #24242a; color: var(--texto); }
+.papelera li:hover .recuperar { color: var(--claro); }
+.papelera .recuperar:focus-visible { outline: 1px solid var(--claro); }
 .ajustes.historial { left: 24px; right: auto; top: 78px; width: 340px; max-height: calc(100vh - 170px); gap: 12px; }
 .historial .vacia { color: var(--apagado); font-size: 11px; }
 .historial .tandas { display: flex; flex-direction: column; gap: 14px; }
@@ -669,7 +684,10 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .menu-tema button { display: block; width: 100%; text-align: left; padding: 7px 8px; background: none; border: 0; border-radius: 6px; color: var(--texto); font: inherit; cursor: pointer; }
 .menu-tema button:hover, .menu-tema button:focus-visible { background: #1c1c21; outline: none; }
 .menu-tema button.peligro { color: var(--aviso); }
+.menu-tema button:disabled { color: var(--claro); opacity: .55; cursor: default; background: none; }
 .menu-tema .menu-nota { padding: 4px 8px 4px; font-size: 11px; line-height: 1.45; color: var(--apagado); }
+/* Los que se salvan por estar bloqueados (19/12): en claro, como el candado. */
+.menu-tema .menu-nota.salvadas { color: #d4d4da; }
 .menu-tema .menu-nota.aviso { color: var(--aviso); }
 .menu-tema .menu-raya { height: 1px; margin: 5px 6px; background: var(--borde); }
 /* La bandejita del cuadro de apuntar (15/12, él): arriba lo de siempre, debajo lo menos usado.

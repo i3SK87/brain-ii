@@ -174,27 +174,81 @@ export async function pruebasRamificaciones(): Promise<void> {
         rmSync(dir, { recursive: true, force: true })
       }
     })
-    await prueba('borrar una subcategoría con sus nodos: a la papelera, y vuelven a ella', () => {
+    await prueba('borrar con sus nodos desde la rama: solo los de la rama, y vuelven a ella', () => {
       const dir = mkdtempSync(join(tmpdir(), 'brain-subtema-'))
       try {
         const al = new Almacen(dir)
-        const n = ['#Cocina/Pan# uno', '#Cocina/Pan# dos', '#Cocina/Pan# seis', '#Cocina/Compra# tres', '#Cocina# cinco'].map((x) => al.guardar(x))
+        const n = ['#Cocina/Pan# uno', '#Cocina/Pan# dos', '#Cocina/Pan# seis', '#Cocina/Pan# siete', '#Cocina/Compra# tres', '#Cocina# cinco', '#Cocina/Horno# ocho', '#Cocina/Horno# nueve'].map((x) => al.guardar(x))
         al.cambiarCategoria(n[1].id, null, 'Casa')
         const cocina = al.galaxia().temas.find((t) => t.nombre === 'Cocina')!
         const pan = cocina.subtemas.find((x) => x.nombre === 'Pan')!
-        igual(al.borrarSubtemaConNodos(cocina.id, pan.id), 2, 'dos a la papelera')
+        // La rama que se ve tiene uno, dos, seis y «ocho» (de Horno, colgada por un hilo); «siete» es de Pan
+        // pero no está en ella (como los de un nexo).
+        igual(al.borrarNodosDeRama(cocina.id, pan.id, [n[0].id, n[1].id, n[2].id, n[6].id]), 3, 'tres a la papelera, también la de Horno')
         const g = new Almacen(dir).galaxia()
-        igual(g.ideas.map((i) => i.id).sort(), [n[1].id, n[3].id, n[4].id].sort(), 'se quedan la compartida y las demás')
+        igual(g.ideas.map((i) => i.id).sort(), [n[1].id, n[3].id, n[4].id, n[5].id, n[7].id].sort(), 'se quedan la compartida, la de fuera de la rama y las demás')
         const casa = g.temas.find((t) => t.nombre === 'Casa')!
         igual(g.ideas.find((i) => i.id === n[1].id)!.temas, [casa.id], 'la compartida, solo en Casa')
-        igual(g.temas.find((t) => t.id === cocina.id)!.subtemas.map((x) => x.nombre), ['Compra'])
+        igual(g.ideas.find((i) => i.id === n[3].id)!.subtemas[cocina.id], pan.id, 'la de fuera de la rama sigue en Pan')
+        igual(g.temas.find((t) => t.id === cocina.id)!.subtemas.map((x) => x.nombre).sort(), ['Compra', 'Horno', 'Pan'], 'Pan y Horno siguen: aún les queda una')
         const al2 = new Almacen(dir)
         al2.recuperar([n[0].id, n[2].id])
-        const g2 = al2.galaxia()
-        const cocina2 = g2.temas.find((t) => t.nombre === 'Cocina')!
-        const pan2 = cocina2.subtemas.find((x) => x.nombre === 'Pan')
-        cierto(!!pan2, 'Pan vuelve a existir')
-        igual(g2.ideas.filter((i) => i.subtemas[cocina2.id] === pan2!.id).length, 2, 'y sus nodos vuelven a Pan')
+        igual(al2.galaxia().ideas.filter((i) => i.subtemas[cocina.id] === pan.id).length, 3, 'recuperadas, vuelven a Pan')
+        // Sin nodos que le queden, la subcategoría se quita.
+        const compra = cocina.subtemas.find((x) => x.nombre === 'Compra')!
+        al2.borrarNodosDeRama(cocina.id, compra.id, [n[4].id])
+        igual(al2.galaxia().temas.find((t) => t.id === cocina.id)!.subtemas.map((x) => x.nombre).sort(), ['Horno', 'Pan'], 'Compra, vacía, se quita')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+    await prueba('bloqueados (19/12): no se borran sueltos, ni con su rama, ni con su categoría', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'brain-bloqueo-'))
+      try {
+        const al = new Almacen(dir)
+        const n = ['#Cocina/Pan# uno', '#Cocina/Pan# dos', '#Cocina/Pan# tres', '#Cocina# cuatro'].map((x) => al.guardar(x))
+        al.bloquear(n[1].id, true)
+        let error = ''
+        try {
+          al.borrar(n[1].id)
+        } catch (e) {
+          error = (e as Error).message
+        }
+        cierto(/bloqueado/.test(error), 'suelto: no se borra y lo dice')
+        cierto(al.galaxia().ideas.some((i) => i.id === n[1].id), 'y sigue en la red')
+        const cocina = al.galaxia().temas[0]
+        const pan = cocina.subtemas.find((x) => x.nombre === 'Pan')!
+        igual(al.borrarNodosDeRama(cocina.id, pan.id, [n[0].id, n[1].id, n[2].id]), 2, 'con su rama: se van los otros dos')
+        let g = new Almacen(dir).galaxia()
+        const queda = g.ideas.find((i) => i.id === n[1].id)!
+        igual([queda.temas, queda.subtemas[cocina.id]], [[cocina.id], undefined], 'el bloqueado pasa a Cocina, sin subcategoría')
+        igual(g.temas[0].subtemas.length, 0, 'Pan se va igual')
+        igual(al.borrarTema(cocina.id), 1, 'con su categoría: se va «cuatro»')
+        g = new Almacen(dir).galaxia()
+        igual(g.ideas.map((i) => i.id), [n[1].id], 'el bloqueado se queda')
+        igual(g.temas.map((t) => t.id), [cocina.id], 'y Cocina sigue, solo con él')
+        al.bloquear(n[1].id, false)
+        igual(al.borrarTema(cocina.id), 1, 'desbloqueado, ya se borra')
+        igual(new Almacen(dir).galaxia().temas.length, 0, 'y Cocina con él')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+    await prueba('la papelera enseña el título corto, y la nota vuelve con él', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'brain-titulo-'))
+      try {
+        const al = new Almacen(dir)
+        const larga = al.guardar('#Cocina# Comprar harina de fuerza y levadura fresca para el pan del domingo')
+        const corta = al.guardar('#Cocina# Sal')
+        ;(al as unknown as { titulos: Map<string, { titulo: string; de: string }> }).titulos.set(larga.id, { titulo: 'Harina y levadura', de: larga.texto })
+        al.borrar(larga.id)
+        al.borrar(corta.id)
+        const p = new Almacen(dir).verPapelera()
+        igual(p.find((e) => e.id === larga.id)?.titulo, 'Harina y levadura', 'con su título')
+        igual(p.find((e) => e.id === corta.id)?.titulo, undefined, 'la corta no tiene: se enseña su texto')
+        const al2 = new Almacen(dir)
+        al2.recuperar([larga.id])
+        igual(new Almacen(dir).galaxia().titulos?.[larga.id], 'Harina y levadura', 'vuelve con su título')
       } finally {
         rmSync(dir, { recursive: true, force: true })
       }

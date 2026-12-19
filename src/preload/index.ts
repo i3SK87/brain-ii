@@ -61,7 +61,8 @@ const api = {
     borrar: (id: string) => llamar<number>('temas:borrar', id),
     /** Desde una rama: sus notas pierden esa subcategoría (null: ninguna) y la rama vuelve a la categoría. */
     borrarSubtema: (temaId: string, subId: string | null, notas: string[]) => llamar<void>('temas:borrarSubtema', temaId, subId, notas),
-    borrarSubtemaConNodos: (temaId: string, subId: string) => llamar<number>('temas:borrarSubtemaConNodos', temaId, subId)
+    /** Desde una rama de subcategoría: solo sus nodos (los que se ven en ella) a la papelera. Devuelve cuántos. */
+    borrarNodosDeRama: (temaId: string, subId: string, notas: string[]) => llamar<number>('temas:borrarNodosDeRama', temaId, subId, notas)
   },
   papelera: {
     ver: () => llamar<EnPapelera[]>('papelera:ver'),
@@ -80,6 +81,8 @@ const api = {
     /** El audio de una nota de voz (webm). */
     audio: (id: string) => llamar<Uint8Array>('ideas:audio', id),
     fijar: (id: string, si: boolean) => llamar<Idea>('ideas:fijar', id, si),
+    /** Bloquearla (no se borra mientras lo esté) o desbloquearla. */
+    bloquear: (id: string, si: boolean) => llamar<Idea>('ideas:bloquear', id, si),
     quitarAviso: (id: string) => llamar<Idea>('ideas:quitarAviso', id),
     quitarParecida: (id: string) => llamar<Idea>('ideas:quitarParecida', id),
     /** Cuándo avisa un recordatorio: 'dia', 'hora', 'ambos' o 'ninguno'. */

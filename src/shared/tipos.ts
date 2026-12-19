@@ -27,6 +27,8 @@ export interface Idea {
   adjuntos?: string[]
   /** Fijada: brilla más en la galaxia y sale la primera de su tema. */
   fijada?: boolean
+  /** Bloqueada (19/12): lleva un candado y no se borra mientras lo esté. */
+  bloqueada?: boolean
   /** Cuándo avisa (ISO), si su texto dice cuándo. */
   aviso?: string
   /** Ya ha avisado. */
@@ -163,6 +165,8 @@ export const HORAS_PAPELERA = 24
 export interface EnPapelera {
   id: string
   texto: string
+  /** Su título corto, si lo tenía (19/12, él): es lo que enseña la papelera; el texto entero, al pasar el ratón. */
+  titulo?: string
   /** Cuándo se borró (ISO). */
   borrada: string
   /** Si se fue al borrar su categoría entera: el nombre de esa categoría. */

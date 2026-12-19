@@ -61,6 +61,16 @@ export async function pruebasAvisos(): Promise<void> {
       al.fijar(c.id, false)
       igual(new Almacen(otra).galaxia().ideas.find((i) => i.id === c.id)?.fijada, undefined)
     })
+    await prueba('bloqueada: se guarda, no se pisa con fijada y se quita', () => {
+      al.fijar(c.id, true)
+      al.bloquear(c.id, true)
+      const g = new Almacen(otra).galaxia().ideas.find((i) => i.id === c.id)
+      igual([g?.fijada, g?.bloqueada], [true, true])
+      al.fijar(c.id, false)
+      igual(new Almacen(otra).galaxia().ideas.find((i) => i.id === c.id)?.bloqueada, true)
+      al.bloquear(c.id, false)
+      igual(new Almacen(otra).galaxia().ideas.find((i) => i.id === c.id)?.bloqueada, undefined)
+    })
     await prueba('la parecida se guarda, y se olvida al borrar la otra', () => {
       al.marcarParecida(c.id, b.id)
       igual(new Almacen(otra).galaxia().ideas.find((i) => i.id === c.id)?.parecida, b.id)

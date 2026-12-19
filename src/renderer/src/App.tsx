@@ -51,6 +51,7 @@ import { avanceDelOrden } from '@shared/hitos'
 import { Atajo } from './piezas/Atajo'
 import { Buscador } from './piezas/Buscador'
 import { Logo } from './piezas/Logo'
+import { ARCO_CANDADO, CUERPO_CANDADO, DORADO_FIJADA } from './piezas/Iconos'
 import { Tarjeta, type NodoDeGrupo } from './piezas/Tarjeta'
 import calavera from './recursos/calavera.webp'
 import { activarSonido, sonar } from './sonido'
@@ -225,6 +226,24 @@ function temaDeNavegacion(idea: Idea, foco: string | null): string | null {
 /** En un hexágono, `sigue`: la categoría (o subcategoría) elegida en su menú, a la que la cámara acompaña
  * mientras la red gira, a la distancia `dx`, `dy` de su ancla (16/12). */
 type Subfoco = { tipo: 'rama'; id: string } | { tipo: 'hex'; id: string; ancla: Punto; notas: string[]; sigue?: { tema: string; rama?: string; dx: number; dy: number } } | null
+
+/**
+ * Al borrar una rama con sus nodos o una categoría (19/12, «Chincheta que protege»): cuántos van a la
+ * papelera, cuántos se quedan en otra categoría y cuántos se salvan por estar bloqueados.
+ */
+function cuentaAlBorrar(suyas: Idea[]): { solo: number; compartidas: number; bloqueadas: number } {
+  const libres = suyas.filter((i) => !i.bloqueada)
+  const solo = libres.filter((i) => i.temas.length === 1).length
+  return { solo, compartidas: libres.length - solo, bloqueadas: suyas.length - libres.length }
+}
+
+function vanAPapelera(n: number): string {
+  return n === 0 ? 'Ningún nodo va a la papelera' : `${n} ${n === 1 ? 'nodo va' : 'nodos van'} a la papelera`
+}
+
+function seSalvan(n: number): string {
+  return n === 1 ? 'Se salva 1 nodo bloqueado' : `Se salvan ${n} nodos bloqueados`
+}
 
 export function App(): React.JSX.Element {
   const [galaxia, setGalaxia] = useState<Galaxia>({ ideas: [], temas: [] })
@@ -853,6 +872,7 @@ export function App(): React.JSX.Element {
    * la siguiente de su tema, si queda alguna.
    */
   const borrarIdea = async (id: string): Promise<void> => {
+    if (galaxia.ideas.find((i) => i.id === id)?.bloqueada) throw new Error('Este nodo está bloqueado: desbloquéalo para borrarlo.')
     sonar('borrar')
     const n = ultimaEscena.current?.ideas.find((i) => i.id === id)
     if (n && !quieto.current) {
@@ -1492,10 +1512,10 @@ export function App(): React.JSX.Element {
     if (sel && seVan.has(sel)) setSel(null)
   }
 
-  const borrarSubtemaConNodos = async (temaId: string, subId: string): Promise<void> => {
-    lluvia(new Set(galaxia.ideas.filter((i) => i.temas.length === 1 && i.temas[0] === temaId && i.subtemas[temaId] === subId).map((i) => i.id)))
+  const borrarNodosDeRama = async (temaId: string, subId: string, notas: string[]): Promise<void> => {
+    lluvia(new Set(galaxia.ideas.filter((i) => notas.includes(i.id) && i.temas.length === 1 && !i.bloqueada).map((i) => i.id)))
     try {
-      await window.brain.temas.borrarSubtemaConNodos(temaId, subId)
+      await window.brain.temas.borrarNodosDeRama(temaId, subId, notas)
       setMenuTema(null)
     } catch (e) {
       setErrorMenu(e instanceof Error ? e.message : String(e))
@@ -1503,7 +1523,7 @@ export function App(): React.JSX.Element {
   }
 
   const borrarTema = async (id: string): Promise<void> => {
-    lluvia(new Set(galaxia.ideas.filter((i) => i.temas.length === 1 && i.temas[0] === id).map((i) => i.id)))
+    lluvia(new Set(galaxia.ideas.filter((i) => i.temas.length === 1 && i.temas[0] === id && !i.bloqueada).map((i) => i.id)))
     try {
       await window.brain.temas.borrar(id)
       if (estado.current.foco === id) enfocar(null)
@@ -1717,14 +1737,22 @@ export function App(): React.JSX.Element {
             {!n.hecha && <circle r={n.fijada ? 15 : 12} fill={`url(#${brilloDe(n.color)})`} style={{ opacity: n.fijada ? 1 : 0.75, transition: 'opacity 1s ease' }} />}
             {/* Para pinchar: el mismo tamaño que tenía el halo de antes, sin verse. */}
             <circle r={14} fill="#ffffff" fillOpacity={0} />
-            {n.fijada && !n.hecha && <circle r={7} fill={n.color} fillOpacity={0.35} />}
             <circle
               className="punto"
               r={n.fijada ? n.r + 1.5 : n.r}
               fill={n.color}
               style={{ animation: n.hecha ? undefined : `tw 4.5s ease-in-out ${((i * 0.7) % 4.5).toFixed(1)}s infinite`, transition: 'fill 1s ease' }}
             />
-            {sel === n.id && <circle r={9} fill="none" stroke="#e6e6ea" strokeWidth={1.2} />}
+            {/* Fijado (19/12, «Chincheta que protege»): un anillo dorado, para verlo de un vistazo (sin chincheta en el nodo, él). */}
+            {n.fijada && <circle className="marca-fijada" r={n.r + 5} fill="none" stroke={DORADO_FIJADA} strokeWidth={1.4} aria-hidden="true" />}
+            {/* Bloqueado (19/12): un candado pequeño arriba a la derecha, por fuera del anillo del pin. */}
+            {n.bloqueada && (
+              <g className="marca-bloqueada" aria-hidden="true" transform={`translate(${(n.r + 6.5).toFixed(1)} ${(-n.r - 6.5).toFixed(1)}) scale(0.36) translate(-12 -14)`}>
+                <path d={ARCO_CANDADO} fill="none" stroke="#d4d4da" strokeWidth={2.6} strokeLinecap="round" />
+                <path d={CUERPO_CANDADO} fill="#d4d4da" stroke="#0b0b0d" strokeWidth={1.4} />
+              </g>
+            )}
+            {sel === n.id && <circle r={n.fijada ? n.r + 8.5 : 9} fill="none" stroke="#e6e6ea" strokeWidth={1.2} />}
           </g>
         ))}
         {/* El circulito del centro de cada categoría y rama, donde se cruzan sus líneas: un clic acerca (o, ya dentro, aleja); el derecho abre su menú. */}
@@ -2226,15 +2254,37 @@ export function App(): React.JSX.Element {
                     {dentro ? 'Alejar' : 'Acercar'}
                   </button>
                 )}
-                <button
-                  type="button"
-                  role="menuitem"
-                  autoFocus={menuTema.confirmar}
-                  className={menuTema.confirmar ? 'peligro' : undefined}
-                  onClick={() => (menuTema.confirmar ? void borrar() : setMenuTema({ ...menuTema, confirmar: true }))}
-                >
-                  {menuTema.confirmar ? '¿Seguro? Va a la papelera' : idea ? 'Borrar nodo' : 'Borrar nexo'}
-                </button>
+                {idea && !menuTema.confirmar && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={async () => {
+                      try {
+                        await window.brain.ideas.bloquear(idea.id, !idea.bloqueada)
+                        setMenuTema(null)
+                      } catch (e) {
+                        setErrorMenu(e instanceof Error ? e.message : String(e))
+                      }
+                    }}
+                  >
+                    {idea.bloqueada ? 'Desbloquear' : 'Bloquear'}
+                  </button>
+                )}
+                {idea?.bloqueada ? (
+                  <button type="button" role="menuitem" disabled title="Desbloquéalo para poder borrarlo">
+                    Bloqueado: no se borra
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    autoFocus={menuTema.confirmar}
+                    className={menuTema.confirmar ? 'peligro' : undefined}
+                    onClick={() => (menuTema.confirmar ? void borrar() : setMenuTema({ ...menuTema, confirmar: true }))}
+                  >
+                    {menuTema.confirmar ? '¿Seguro? Va a la papelera' : idea ? 'Borrar nodo' : 'Borrar nexo'}
+                  </button>
+                )}
                 {errorMenu && <div className="menu-nota aviso">{errorMenu}</div>}
               </div>
             )
@@ -2273,13 +2323,12 @@ export function App(): React.JSX.Element {
                     {rama.sub ? 'Quitar subcategoría' : `Devolver a ${tema.nombre}`}
                   </button>
                 )}
-                {/* Borrarla con sus nodos (19/12, él), con el mismo «¿Seguro?» que la categoría. */}
+                {/* Borrar con sus nodos (19/12, él): los que se ven en esta rama, sean de la subcategoría que sean; los de sus nexos se quedan. */}
                 {rama.sub &&
                   (() => {
                     const sub = rama.sub
-                    const suyas = galaxia.ideas.filter((i) => i.temas.includes(tema.id) && i.subtemas[tema.id] === sub)
-                    const solo = suyas.filter((i) => i.temas.length === 1).length
-                    const compartidas = suyas.length - solo
+                    const suyas = galaxia.ideas.filter((i) => rama.notas.includes(i.id) && i.temas.includes(tema.id))
+                    const { solo, compartidas, bloqueadas } = cuentaAlBorrar(suyas)
                     return (
                       <>
                         <button
@@ -2287,16 +2336,17 @@ export function App(): React.JSX.Element {
                           role="menuitem"
                           autoFocus={menuTema.confirmar}
                           className="peligro"
-                          title={menuTema.confirmar ? undefined : 'Sus nodos van a la papelera (24 h)'}
-                          onClick={() => (menuTema.confirmar ? void borrarSubtemaConNodos(tema.id, sub) : setMenuTema({ ...menuTema, confirmar: true }))}
+                          title={menuTema.confirmar ? undefined : 'Los nodos de esta rama van a la papelera (24 h); los de sus nexos se quedan'}
+                          onClick={() => (menuTema.confirmar ? void borrarNodosDeRama(tema.id, sub, suyas.map((i) => i.id)) : setMenuTema({ ...menuTema, confirmar: true }))}
                         >
-                          {menuTema.confirmar ? `¿Seguro? ${solo} ${solo === 1 ? 'nodo va' : 'nodos van'} a la papelera` : 'Borrar con sus nodos'}
+                          {menuTema.confirmar ? `¿Seguro? ${vanAPapelera(solo)}` : 'Borrar con sus nodos'}
                         </button>
                         {menuTema.confirmar && compartidas > 0 && (
                           <div className="menu-nota">
                             {compartidas === 1 ? 'Un nodo que también está en otra categoría se queda en esa.' : `${compartidas} nodos que también están en otra categoría se quedan en esa.`}
                           </div>
                         )}
+                        {menuTema.confirmar && bloqueadas > 0 && <div className="menu-nota salvadas">{`${seSalvan(bloqueadas)}: se quedan en ${tema.nombre}, sin subcategoría.`}</div>}
                       </>
                     )
                   })()}
@@ -2304,9 +2354,7 @@ export function App(): React.JSX.Element {
               </div>
             )
           }
-          const suyas = galaxia.ideas.filter((i) => i.temas.includes(tema.id))
-          const solo = suyas.filter((i) => i.temas.length === 1).length
-          const compartidas = suyas.length - solo
+          const { solo, compartidas, bloqueadas } = cuentaAlBorrar(galaxia.ideas.filter((i) => i.temas.includes(tema.id)))
           return (
             <div className="menu-tema" ref={menu} role="menu" aria-label={`Categoría ${tema.nombre}`} style={{ left: menuTema.x, top: menuTema.y }}>
               <div className="menu-titulo" style={{ color: tema.color }}>
@@ -2332,13 +2380,14 @@ export function App(): React.JSX.Element {
                 className={menuTema.confirmar ? 'peligro' : undefined}
                 onClick={() => (menuTema.confirmar ? void borrarTema(tema.id) : setMenuTema({ ...menuTema, confirmar: true }))}
               >
-                {menuTema.confirmar ? `¿Seguro? ${solo} ${solo === 1 ? 'nodo va' : 'nodos van'} a la papelera` : 'Borrar categoría'}
+                {menuTema.confirmar ? `¿Seguro? ${vanAPapelera(solo)}` : 'Borrar categoría'}
               </button>
               {menuTema.confirmar && compartidas > 0 && (
                 <div className="menu-nota">
                   {compartidas === 1 ? 'Un nodo que también está en otra categoría se queda en esa.' : `${compartidas} nodos que también están en otra categoría se quedan en esa.`}
                 </div>
               )}
+              {menuTema.confirmar && bloqueadas > 0 && <div className="menu-nota salvadas">{`${seSalvan(bloqueadas)}: ${tema.nombre} sigue solo con ${bloqueadas === 1 ? 'él' : 'ellos'}.`}</div>}
               {errorMenu && <div className="menu-nota aviso">{errorMenu}</div>}
             </div>
           )

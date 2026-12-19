@@ -10,6 +10,7 @@
  *   audio: <id>.webm        (solo las notas de voz: su audio, al lado)
  *   duracion: 42            (lo que dura ese audio, en segundos)
  *   fijada: sí              (solo si está fijada)
+ *   bloqueada: sí           (solo si está bloqueada: no se borra)
  *   aviso: 2026-12-18T…     (cuándo avisa, si el texto lo dice)
  *   avisada: sí             (ya ha avisado)
  *   evento: 2026-12-17T…    (los recordatorios: cuándo es lo que recuerdan)
@@ -69,6 +70,9 @@ function escribir(ruta: string, contenido: string | Uint8Array): void {
   }
 }
 
+/** Lo que se dice al intentar borrar un nodo bloqueado (19/12, «Chincheta que protege»). */
+export const NODO_BLOQUEADO = 'Este nodo está bloqueado: desbloquéalo para borrarlo.'
+
 export function aArchivo(idea: Idea): string {
   const temas = idea.temas.map((t) => (idea.subtemas[t] ? `${t}/${idea.subtemas[t]}` : t))
   const marca =
@@ -77,6 +81,7 @@ export function aArchivo(idea: Idea): string {
     (idea.hecha ? 'hecha: sí\n' : '') +
     (idea.audio ? `audio: ${idea.audio}\nduracion: ${Math.round(idea.duracion ?? 0)}\n` : '') +
     (idea.fijada ? 'fijada: sí\n' : '') +
+    (idea.bloqueada ? 'bloqueada: sí\n' : '') +
     (idea.aviso ? `aviso: ${idea.aviso}\n` + (idea.avisada ? 'avisada: sí\n' : '') : '') +
     (idea.evento ? `evento: ${idea.evento}\n` : '') +
     (idea.avisoLuego ? `aviso-luego: ${idea.avisoLuego}\n` : '') +
@@ -88,7 +93,7 @@ export function aArchivo(idea: Idea): string {
 }
 
 /** Las claves de cabecera que conoce esta versión; las demás se guardan aparte y se reescriben tal cual. */
-const CLAVES_NOTA = new Set(['fecha', 'temas', 'reclasificar', 'solo-subtema', 'hecha', 'audio', 'duracion', 'fijada', 'aviso', 'avisada', 'evento', 'aviso-luego', 'parecida', 'origen', 'adjunto'])
+const CLAVES_NOTA = new Set(['fecha', 'temas', 'reclasificar', 'solo-subtema', 'hecha', 'audio', 'duracion', 'fijada', 'bloqueada', 'aviso', 'avisada', 'evento', 'aviso-luego', 'parecida', 'origen', 'adjunto'])
 const CLAVES_NEXO = new Set(['fecha', 'titulo', 'de', 'auto', 'editada', 'app', 'proyecto', 'proyecto-desde', 'proyecto-terminado', 'hito', 'desfasada', 'plegada', 'absorber', 'absorber-visto', 'rama', 'orden-fijo', 'orden', 'decidido', 'quitada', 'uniones'])
 
 /**
@@ -119,6 +124,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
   let audio = ''
   let duracion = 0
   let fijada = false
+  let bloqueada = false
   let aviso = ''
   let avisada = false
   let parecida = ''
@@ -140,6 +146,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
     if (clave === 'audio' && /^[\w.-]+\.webm$/.test(valor)) audio = valor
     if (clave === 'duracion' && Number.isFinite(Number(valor))) duracion = Number(valor)
     if (clave === 'fijada') fijada = valor === 'sí'
+    if (clave === 'bloqueada') bloqueada = valor === 'sí'
     if (clave === 'aviso' && !Number.isNaN(Date.parse(valor))) aviso = valor
     if (clave === 'avisada') avisada = valor === 'sí'
     if (clave === 'evento' && !Number.isNaN(Date.parse(valor))) evento = valor
@@ -166,6 +173,7 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
     idea.duracion = duracion
   }
   if (fijada) idea.fijada = true
+  if (bloqueada) idea.bloqueada = true
   if (aviso) {
     idea.aviso = aviso
     if (avisada) idea.avisada = true
@@ -498,8 +506,14 @@ export class Almacen {
       (e) => e && typeof e.id === 'string' && !this.ideas.has(e.id) && existsSync(join(this.carpetaPapelera, `${e.id}.md`))
     )
     this.titulos.clear()
-    for (const [id, t] of Object.entries(leerJson<Record<string, { titulo?: unknown; de?: unknown }>>(this.rutaTitulos, {})))
+    const titulosLeidos = leerJson<Record<string, { titulo?: unknown; de?: unknown }>>(this.rutaTitulos, {})
+    for (const [id, t] of Object.entries(titulosLeidos))
       if (this.ideas.has(id) && typeof t?.titulo === 'string' && t.titulo && typeof t.de === 'string') this.titulos.set(id, { titulo: t.titulo, de: t.de })
+    // Lo que ya estaba en la papelera sin su título (antes del 19/12): se le pone si sigue en titulos.json.
+    for (const e of this.papelera) {
+      const t = titulosLeidos[e.id]
+      if (!e.titulo && !e.union && typeof t?.titulo === 'string' && t.titulo && t.de === e.texto) e.titulo = t.titulo
+    }
     this.hechasAplicadas = new Set(leerJson<unknown[]>(this.rutaHechasAplicadas, []).filter((x): x is string => typeof x === 'string'))
     this.ramasVistas = Object.fromEntries(Object.entries(leerJson<Record<string, unknown>>(this.rutaRamasVistas, {})).filter((e): e is [string, string] => typeof e[1] === 'string'))
     this.corregidas.clear()
@@ -1390,6 +1404,14 @@ export class Almacen {
     })
   }
 
+  /** Bloquearla o desbloquearla (19/12, «Chincheta que protege»). */
+  bloquear(id: string, bloqueada: boolean): Idea {
+    return this.cambiarIdea(id, (n) => {
+      if (bloqueada) n.bloqueada = true
+      else delete n.bloqueada
+    })
+  }
+
   /** Quitarle el aviso (vuelve a leerse si se edita el texto). */
   quitarAviso(id: string): Idea {
     return this.cambiarIdea(id, (n) => ponerAvisos(n, []))
@@ -1492,9 +1514,11 @@ export class Almacen {
     return nueva
   }
 
-  /** A la papelera: se puede recuperar durante 24 h. */
+  /** A la papelera: se puede recuperar durante 24 h. Una bloqueada no se borra (19/12): antes hay que desbloquearla. */
   borrar(id: string, ahora = new Date()): void {
-    if (!this.ideas.has(id)) return
+    const idea = this.ideas.get(id)
+    if (!idea) return
+    if (idea.bloqueada) throw new Error(NODO_BLOQUEADO)
     this.aPapelera(id, ahora)
     this.quitarTemasVacios()
     this.alCambiarNota()
@@ -1517,6 +1541,8 @@ export class Almacen {
    * también están en otra categoría, que se quedan en esa. Sus hexágonos (las
    * síntesis que se dibujan junto a ella, y las que se quedan con menos de dos
    * notas) se borran con ella. Devuelve cuántas notas han ido a la papelera.
+   * Las bloqueadas se quedan (19/12, él): la categoría sigue solo con ellas, sin
+   * subcategorías, hasta que se desbloqueen y se borre otra vez.
    */
   borrarTema(temaId: string, ahora = new Date()): number {
     const tema = this.temas.find((t) => t.id === temaId)
@@ -1525,8 +1551,18 @@ export class Almacen {
     const tocadas = new Set([...this.sintesis.values()].filter((s) => s.de.some((id) => this.ideas.get(id)?.temas.includes(temaId))).map((s) => s.id))
     const deAntes = new Map([...this.sintesis.values()].map((s) => [s.id, s.de]))
     let n = 0
+    let quedan = 0
     for (const idea of [...this.ideas.values()]) {
       if (!idea.temas.includes(temaId)) continue
+      if (idea.bloqueada) {
+        quedan++
+        if (idea.subtemas[temaId]) {
+          const nueva: Idea = { ...idea, subtemas: { ...idea.subtemas } }
+          delete nueva.subtemas[temaId]
+          this.escribirIdea(nueva)
+        }
+        continue
+      }
       if (idea.temas.length === 1) {
         this.aPapelera(idea.id, ahora, tema.nombre)
         n++
@@ -1541,7 +1577,7 @@ export class Almacen {
       // A la papelera con su categoría: vuelve con «Recuperar todo». No cuenta como rechazada.
       this.unionAPapelera(s, deAntes.get(s.id) ?? s.de, ahora, tema.nombre)
     }
-    this.temas = this.temas.filter((t) => t.id !== temaId)
+    this.temas = quedan > 0 ? this.temas.map((t) => (t.id === temaId ? { ...t, subtemas: [] } : t)) : this.temas.filter((t) => t.id !== temaId)
     this.guardarTemas()
     this.quitarTemasVacios()
     this.alCambiarNota()
@@ -1576,13 +1612,16 @@ export class Almacen {
   }
 
   /**
-   * Borrar una subcategoría con sus nodos (19/12, él): como al borrar una
-   * categoría, sus nodos van a la papelera, salvo los que también están en otra
-   * categoría, que se quedan solo en esa. Los nexos que se quedan con menos de
-   * dos nodos se van con ellos. Al recuperarlos vuelven a la subcategoría (la
-   * papelera guarda su nombre). Devuelve cuántos nodos han ido a la papelera.
+   * Borrar con sus nodos, desde una rama de subcategoría (19/12, él): los nodos
+   * que se ven en esa rama, sean de la subcategoría que sean (la rama sigue a
+   * los hilos: puede llevar alguno de otra), y no los que la subcategoría tiene
+   * dentro de un nexo ni en otras ramas. Van a la papelera, salvo los que también están en
+   * otra categoría, que se quedan solo en esa. Si a la subcategoría ya no le
+   * queda ningún nodo, se quita. Al recuperarlos vuelven a ella (la papelera
+   * guarda su nombre). Devuelve cuántos nodos han ido a la papelera.
+   * Los bloqueados se quedan (19/12, él): pasan a la categoría, sin subcategoría.
    */
-  borrarSubtemaConNodos(temaId: string, subId: string, ahora = new Date()): number {
+  borrarNodosDeRama(temaId: string, subId: string, notas: string[], ahora = new Date()): number {
     const tema = this.temas.find((t) => t.id === temaId)
     if (!tema) throw new Error('Esa categoría ya no existe.')
     const sub = tema.subtemas.find((s) => s.id === subId)
@@ -1590,12 +1629,23 @@ export class Almacen {
     const etiqueta = `${tema.nombre} › ${sub.nombre}`
     const deAntes = new Map([...this.sintesis.values()].map((s) => [s.id, s.de]))
     const seVan = new Set<string>()
+    const tocadas = new Set<string>([subId])
     let n = 0
-    for (const idea of [...this.ideas.values()]) {
-      if (!idea.temas.includes(temaId) || idea.subtemas[temaId] !== subId) continue
-      seVan.add(idea.id)
+    for (const id of notas) {
+      const idea = this.ideas.get(id)
+      if (!idea || !idea.temas.includes(temaId)) continue
+      if (idea.subtemas[temaId]) tocadas.add(idea.subtemas[temaId])
+      if (idea.bloqueada) {
+        if (idea.subtemas[temaId]) {
+          const nueva: Idea = { ...idea, subtemas: { ...idea.subtemas } }
+          delete nueva.subtemas[temaId]
+          this.escribirIdea(nueva)
+        }
+        continue
+      }
+      seVan.add(id)
       if (idea.temas.length === 1) {
-        this.aPapelera(idea.id, ahora, etiqueta)
+        this.aPapelera(id, ahora, etiqueta)
         n++
         continue
       }
@@ -1607,8 +1657,13 @@ export class Almacen {
       if (!s.de.some((id) => seVan.has(id)) || s.de.filter((id) => this.ideas.has(id)).length >= 2) continue
       this.unionAPapelera(s, deAntes.get(s.id) ?? s.de, ahora, etiqueta)
     }
-    this.temas = this.temas.map((t) => (t.id === temaId ? { ...t, subtemas: t.subtemas.filter((s) => s.id !== subId) } : t))
-    this.guardarTemas()
+    // Las subcategorías que se quedan sin nodos, fuera (la de la rama y la de alguno que iba en ella).
+    const usadas = new Set([...this.ideas.values()].map((i) => i.subtemas[temaId]).filter(Boolean))
+    const vacias = new Set([...tocadas].filter((id) => !usadas.has(id)))
+    if (vacias.size > 0) {
+      this.temas = this.temas.map((t) => (t.id === temaId ? { ...t, subtemas: t.subtemas.filter((s) => !vacias.has(s.id)) } : t))
+      this.guardarTemas()
+    }
     this.quitarTemasVacios()
     this.alCambiarNota()
     return n
@@ -1660,6 +1715,11 @@ export class Almacen {
       }
       this.papelera = this.papelera.filter((x) => x.id !== id)
       this.escribirIdea(nueva)
+      // Vuelve con su título corto: no hace falta pedírselo otra vez a Claude.
+      if (e.titulo && !e.evento) {
+        this.titulos.set(id, { titulo: e.titulo, de: nueva.texto })
+        escribir(this.rutaTitulos, JSON.stringify(Object.fromEntries(this.titulos), null, 2) + '\n')
+      }
       hilosVuelta.push(...(e.hilos ?? []))
       salida.push(structuredClone(nueva))
       // Vuelve a sus nexos (18/12). Si el nexo se fue a la papelera (se quedó corto sin ella), se apunta
@@ -1765,9 +1825,11 @@ export class Almacen {
     }
     const nexos = [...this.sintesis.values()].filter((s) => s.de.includes(id)).map((s) => s.id)
     this.papelera = this.papelera.filter((e) => e.id !== id)
+    const titulo = this.titulos.get(id)
     this.papelera.push({
       id,
       texto: idea.texto,
+      ...(titulo && titulo.de === idea.texto ? { titulo: titulo.titulo } : {}),
       borrada: ahora.toISOString(),
       ...(categoria ? { categoria } : {}),
       temas,
