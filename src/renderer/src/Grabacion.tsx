@@ -177,8 +177,9 @@ export function Grabacion(): React.JSX.Element | null {
       abriendo.current = true
       pararAlEmpezar.current = false
       tirar.current = false
+      let pista: MediaStream | null = null
       try {
-        const pista = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).finally(() => (abriendo.current = false))
+        pista = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).finally(() => (abriendo.current = false))
         const grabadora = new MediaRecorder(pista, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 64000 })
         const trozos: Blob[] = []
         const acabado = new Promise<void>((ok) => grabadora.addEventListener('stop', () => ok(), { once: true }))
@@ -190,6 +191,8 @@ export function Grabacion(): React.JSX.Element | null {
         grabacion.current = { pista, grabadora, trozos, acabado, oido }
         if (pararAlEmpezar.current) await parar()
       } catch (e) {
+        // Si falla después de abrirlo (la grabadora no arranca), el micro se apaga (19/12: se quedaba encendido).
+        if (pista && grabacion.current?.pista !== pista) for (const p of pista.getTracks()) p.stop()
         void window.brain.voz.fallo(errorDeMicro(e))
       }
     }

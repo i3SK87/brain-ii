@@ -69,7 +69,10 @@ export function aId(nombre: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-  return base || 'tema'
+  if (base) return base
+  // Sin letras latinas ni cifras («🎮», «日本»), su propio id hecho con sus letras (19/12: antes todas eran «tema» y se juntaban).
+  const propio = [...nombre.trim()].filter((c) => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(c)).map((c) => c.codePointAt(0)!.toString(36)).join('-').slice(0, 40)
+  return propio ? `tema-${propio}` : 'tema'
 }
 
 /** Para comparar el nombre que da Claude con los que ya hay: sin tildes ni mayúsculas ni espacios de más. */

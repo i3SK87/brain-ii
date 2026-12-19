@@ -93,7 +93,8 @@ export function buscarAviso(texto: string, ahora = new Date()): Date | null {
   let soloHoy = false
   if (/ pasado manana /.test(t)) dia = diaDe(ahora, 2)
   else if (/ manana /.test(t.replace(/ (?:la|esta) manana /g, ' '))) dia = diaDe(ahora, 1)
-  else if (/ (?:esta tarde|esta noche) /.test(t)) dia = diaDe(ahora)
+  // «Esta mañana» es de hoy (19/12): pasada, no es un aviso para mañana a las 9.
+  else if (/ (?:esta manana|esta tarde|esta noche) /.test(t)) dia = diaDe(ahora)
   else if (/ hoy /.test(t)) {
     dia = diaDe(ahora)
     soloHoy = true

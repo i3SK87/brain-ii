@@ -90,6 +90,27 @@ export function recortarNota(texto: string, max = MAX_TEXTO): string {
   return (espacio > max * 0.6 ? corte.slice(0, espacio) : corte).replace(/[\s,;:.]+$/, '') + '…'
 }
 
+/**
+ * Lo dicho entero, en trozos de una nota cada uno (19/12): lo que se guarda si Claude no puede resumirlo, para
+ * no perder nada de lo que va después de los primeros 140 caracteres. Corta por frases y, si no, por palabras.
+ */
+export function partirEnNotas(texto: string, max = MAX_TEXTO): string[] {
+  const t = texto.replace(/\s+/g, ' ').trim()
+  if (!t) return []
+  const trozos: string[] = []
+  let resto = t
+  while (resto.length > max) {
+    const corte = resto.slice(0, max + 1)
+    const fin = Math.max(corte.lastIndexOf('. '), corte.lastIndexOf('? '), corte.lastIndexOf('! '))
+    const espacio = corte.lastIndexOf(' ')
+    const k = fin > max * 0.4 ? fin + 1 : espacio > max * 0.4 ? espacio : max
+    trozos.push(resto.slice(0, k).trim())
+    resto = resto.slice(k).trim()
+  }
+  if (resto) trozos.push(resto)
+  return trozos
+}
+
 /** Callado este tiempo después de hablar, la grabación se para sola. */
 export const SILENCIO_PARA_MS = 3000
 /** Sin haber dicho nada en este tiempo desde que empieza, también se para (15/12): se abrió sin querer o el micrófono no capta. */

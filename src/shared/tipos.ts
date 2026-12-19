@@ -124,6 +124,8 @@ export interface Sintesis {
    * tarda bastante»): se reescribe una vez, cuando ya no queda ninguna pregunta por responder o quitar.
    */
   porReescribir?: boolean
+  /** Las notas que marcó como hechas «Dar por hecho» (19/12): al reabrirlo solo se desmarcan esas. */
+  marcadas?: string[]
   /**
    * Una unión de uniones (15/12): sale de juntar estas uniones, que se
    * relacionan entre sí. Sus notas (`de`) son las de todas ellas.

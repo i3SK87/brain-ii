@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Almacen } from '../src/main/almacen'
 import { type Lanzador } from '../src/main/clasificar'
-import { aWav, haySonido, limpiarTranscripcion, recortarNota } from '../src/shared/voz'
+import { aWav, haySonido, limpiarTranscripcion, partirEnNotas, recortarNota } from '../src/shared/voz'
 import { acortar, entradaImagen, juntar, promptJuntar, interpretarNota, promptAcortar, promptResumen, resumir } from '../src/main/resumir'
 import { mensajeNexo, partirMensaje } from '../src/shared/telegram'
 import { esNombreAdjunto, esPeligroso, nombreAdjunto, tipoImagen } from '../src/shared/adjuntos'
@@ -30,6 +30,15 @@ export async function pruebasVoz(): Promise<void> {
   })
   await prueba('si Claude se pasa de 140, se corta por una palabra', () => {
     igual(recortarNota('  «Idea corta»  '), 'Idea corta')
+    {
+      // Sin Claude, lo dicho entero en trozos (19/12): nada se pierde y ninguno pasa de 140.
+      const dicho = 'Llamar a mi madre el domingo por lo de la cena. ' + 'Apuntar que hay que revisar el coche en el taller de la calle Aragón el martes por la tarde. '.repeat(3) + 'Y comprar café.'
+      const trozos = partirEnNotas(dicho)
+      cierto(trozos.length > 1 && trozos.every((t) => t.length <= 140 && t.length > 0), 'trozos de una nota')
+      igual(trozos.join(' ').replace(/\s+/g, ' '), dicho.replace(/\s+/g, ' ').trim(), 'con todo lo dicho')
+      igual(partirEnNotas('  corto  '), ['corto'])
+      igual(partirEnNotas(''), [])
+    }
     const larga = 'palabra '.repeat(30)
     const r = recortarNota(larga)
     cierto(r.length <= 140 && r.endsWith('…') && !r.includes('  '), `mal cortada: ${r}`)

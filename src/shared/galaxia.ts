@@ -719,8 +719,11 @@ function estructura(galaxia: Galaxia, temaId: string, plegados: NexoPlegado[]): 
   const titulo = (id: string): string => galaxia.sintesis?.find((z) => z.id === id)?.titulo ?? ''
   // Los nexos, plegados o no, en el orden en que nacieron: al plegar o soltar uno, no cambia de hueco (19/12).
   // Los absorbidos por su nexo mayor van dentro del de él; los nexos mayores, después de todos.
-  const huecos = nexosConHueco(galaxia).filter((h) => h.casa === temaId)
-  const dentroDeMayor = new Set(huecos.flatMap((h) => h.dentro.map((n) => n.id)))
+  const todosHuecos = nexosConHueco(galaxia)
+  const huecos = todosHuecos.filter((h) => h.casa === temaId)
+  // Los de dentro de cualquier nexo mayor, también de uno que vive en otra categoría (19/12: si no, la pieza se
+  // colocaba dos veces y dejaba aquí un hueco invisible).
+  const dentroDeMayor = new Set(todosHuecos.flatMap((h) => h.dentro.map((n) => n.id)))
   const fecha = (id: string): string => galaxia.sintesis?.find((z) => z.id === id)?.fecha ?? ''
   const nexosAqui: Cumulo[] = [
     ...plegados.filter((n) => n.casa === temaId && !dentroDeMayor.has(n.id)).map((n): Cumulo => ({ id: n.id, ideas: n.notas.map((id) => porId.get(id)!).sort(ordenPorFecha), r0: 0, rama: null, nombre: titulo(n.id) })),

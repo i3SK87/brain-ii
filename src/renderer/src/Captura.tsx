@@ -148,9 +148,11 @@ export function Captura(): React.JSX.Element {
     // Un Ctrl+Enter doble (o Mayús+Enter con la tecla pulsada) guardaba la nota dos veces (18/12).
     if (!texto.trim() || guardando.current) return
     guardando.current = true
+    const enviado = texto
     try {
-      await window.brain.ideas.guardar(texto, seguir)
-      setTexto('')
+      await window.brain.ideas.guardar(enviado, seguir)
+      // Lo escrito mientras se guardaba se queda (19/12: se borraba con lo guardado).
+      setTexto((t) => (t.startsWith(enviado) ? t.slice(enviado.length).replace(/^\s+/, '') : t === enviado ? '' : t))
       setCursor(0)
       setError(null)
       setSinLista(false)

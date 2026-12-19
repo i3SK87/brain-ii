@@ -26,7 +26,7 @@ export async function pruebasAvisos(): Promise<void> {
       igual(cuando('el día 30'), 'el mié 30 dic a las 9:00')
     })
     await prueba('lo que no dice cuándo, o habla del pasado, no avisa', () => {
-      for (const t of ['hoy he pensado en la galaxia', 'el lunes pasado vi una peli', 'Comprar 2 kg de café', 'ayer a las 10 hablé con él', 'he gastado 20€ el 3 de este mes', 'Que la galaxia gire más despacio'])
+      for (const t of ['hoy he pensado en la galaxia', 'el lunes pasado vi una peli', 'Comprar 2 kg de café', 'ayer a las 10 hablé con él', 'he gastado 20€ el 3 de este mes', 'Que la galaxia gire más despacio', 'Esta mañana he ido al médico'])
         igual(cuando(t), '—', t)
     })
     const otra = join(carpeta, 'avisos')

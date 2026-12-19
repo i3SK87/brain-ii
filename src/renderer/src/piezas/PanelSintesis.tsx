@@ -494,9 +494,9 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
           <button
             type="button"
             className="enlace plegar-panel icono-cabeza"
-            aria-label={plegada ? 'Desplegar' : 'Replegar'}
+            aria-label={plegada ? 'Mostrar el panel entero' : 'Encoger el panel'}
             aria-expanded={!plegada}
-            title={plegada ? 'Desplegar' : 'Replegar'}
+            title={plegada ? 'Mostrar el panel entero' : 'Encoger el panel'}
             onClick={() => setPlegada((p) => !p)}
           >
             {/* El de siempre para plegar un panel (18/12, él): la ventana con su franja arriba y la flecha hacia donde va. */}

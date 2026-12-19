@@ -74,6 +74,8 @@ interface Props {
   total: number
   /** Pasar a la idea siguiente (1) o a la anterior (−1) de su tema. */
   alPasar: (paso: number) => void
+  /** «Ocultar los hechos» encendido: una hecha se oculta al dejar de leerla (19/12). */
+  ocultaHechas?: boolean
   /** Borra la idea (la galaxia se encarga de despedirla). */
   alBorrar: (id: string) => Promise<void>
   /** La nota a la que se parece, si Claude ha visto una, y su tema. */
@@ -226,7 +228,7 @@ function Adjuntos({ id, archivos, alError }: { id: string; archivos: string[]; a
   )
 }
 
-export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasar, alBorrar, parecida, alVer, alEncender, alEncenderHilo, alEncenderRama, grupo, alIrCategoria, alIrSubcategoria, red, enCategoria }: Props): React.JSX.Element | null {
+export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasar, ocultaHechas, alBorrar, parecida, alVer, alEncender, alEncenderHilo, alEncenderRama, grupo, alIrCategoria, alIrSubcategoria, red, enCategoria }: Props): React.JSX.Element | null {
   /** El lector de la tarjeta de una categoría (16/12, él): el nodo que se lee, o la lista. */
   const [leyendo, setLeyendo] = useState<string | null>(null)
   // Se entra leyendo, en el carrusel (16/12: «quiero ver el carrusel de nodos»). Cada saco por su lado (16/12:
@@ -533,6 +535,7 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
               Hecho
             </span>
           )}
+          {idea.hecha && ocultaHechas && <span className="se-oculta">· se oculta al cerrarla</span>}
         </span>
         {total > 1 && !editando && (
           <div className="pasar">

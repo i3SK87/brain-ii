@@ -18,7 +18,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { MUESTREO, aWav, limpiarTranscripcion, recortarNota, type EstadoVoz } from '@shared/voz'
+import { MUESTREO, aWav, limpiarTranscripcion, partirEnNotas, recortarNota, type EstadoVoz } from '@shared/voz'
 import { buscarAviso, diceHora, textoAviso } from '@shared/avisos'
 import { DICE_HORA, avisoDeCita, leerRecordatorio } from '@shared/recordatorios'
 import type { Idea } from '@shared/tipos'
@@ -194,33 +194,48 @@ async function bajarModelo(carpeta: string, ruta: string): Promise<string> {
   mkdirSync(carpeta, { recursive: true })
   const parte = `${ruta}.part`
   enviar('voz:descarga', 0)
+  // Parada sin llegar nada en un minuto (19/12), se corta: antes la voz y Telegram se quedaban esperando para siempre.
+  const corte = new AbortController()
+  let parada: ReturnType<typeof setTimeout> | undefined
+  const vigilar = (): void => {
+    clearTimeout(parada)
+    parada = setTimeout(() => corte.abort(new Error('la descarga se ha parado')), 60_000)
+  }
+  vigilar()
+  let archivo: ReturnType<typeof createWriteStream> | undefined
   try {
-    const r = await net.fetch(MODELO_VOZ.url)
+    const r = await net.fetch(MODELO_VOZ.url, { signal: corte.signal })
     if (!r.ok || !r.body) throw new Error(`código ${r.status}`)
     const total = Number(r.headers.get('content-length')) || MODELO_VOZ.bytes
     const hash = createHash('sha256')
-    const archivo = createWriteStream(parte)
+    archivo = createWriteStream(parte)
+    const escrito = archivo
     const lector = r.body.getReader()
     let llevados = 0
     let ultimo = -1
     for (;;) {
       const { done, value } = await lector.read()
       if (done) break
+      vigilar()
       hash.update(value)
       llevados += value.length
-      if (!archivo.write(value)) await new Promise<void>((ok) => archivo.once('drain', () => ok()))
+      if (!escrito.write(value)) await new Promise<void>((ok) => escrito.once('drain', () => ok()))
       const pct = Math.floor((llevados / total) * 100)
       if (pct !== ultimo) enviar('voz:descarga', (ultimo = pct))
     }
-    await new Promise<void>((ok, mal) => archivo.end((e?: Error | null) => (e ? mal(e) : ok())))
+    await new Promise<void>((ok, mal) => escrito.end((e?: Error | null) => (e ? mal(e) : ok())))
     if (hash.digest('hex') !== MODELO_VOZ.sha256) throw new Error('el archivo ha llegado dañado')
     renameSync(parte, ruta)
     enviar('voz:descarga', null)
     return ruta
   } catch (e) {
+    if (corte.signal.aborted) e = corte.signal.reason
+    if (archivo && !archivo.closed) await new Promise<void>((ok) => archivo!.destroy().once('close', () => ok()))
     rmSync(parte, { force: true })
     enviar('voz:descarga', null)
     throw new Error(`No se ha podido bajar el modelo de voz: ${e instanceof Error ? e.message : String(e)}`)
+  } finally {
+    clearTimeout(parada)
   }
 }
 
@@ -321,14 +336,19 @@ export async function recibirAudio(audio: Uint8Array, wav: Uint8Array, _duracion
     const dicho = recordatorio ?? texto
     let nota = recortarNota(dicho)
     let cita = !usarClaude() && DICE_HORA.test(dicho)
-    if (usarClaude() && recordatorio === null) {
+    if (recordatorio === null) {
       // Si dice varias cosas, un nodo por idea (19/12, él: «si una nota de audio es muy larga, que se separe
       // en varios nodos»). Con «Recordatorio» delante es uno solo, como siempre.
-      poner({ fase: 'resumiendo' })
-      const nodos = await resumirEnNodos(dicho, carpetaClaude).catch((e: unknown) => {
-        console.error('[resumir]', e)
-        return [{ nota, cita: DICE_HORA.test(dicho) }]
-      })
+      // Sin Claude, o si falla, lo dicho entero en trozos (19/12): antes se guardaban los primeros 140 caracteres
+      // y lo demás se perdía.
+      const enTrozos = (): Array<{ nota: string; cita: boolean }> => partirEnNotas(dicho).map((n) => ({ nota: n, cita: DICE_HORA.test(n) }))
+      if (usarClaude()) poner({ fase: 'resumiendo' })
+      const nodos = usarClaude()
+        ? await resumirEnNodos(dicho, carpetaClaude).catch((e: unknown) => {
+            console.error('[resumir]', e)
+            return enTrozos()
+          })
+        : enTrozos()
       if (nodos.length > 1) {
         nodos.forEach((n, k) => {
           // Solo el último arranca el ordenado: así van todos juntos en una pasada.

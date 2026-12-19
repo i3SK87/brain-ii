@@ -141,6 +141,7 @@ button.chip:hover:not(:disabled) { background: #1c1c21; color: var(--texto); }
 button.chip:focus-visible { outline: 1px solid var(--claro); }
 button.chip:disabled { cursor: default; }
 .tarjeta .fecha .hecha { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; color: #6fd08c; vertical-align: -1px; animation: pop .45s ease-out; }
+.tarjeta .fecha .se-oculta { white-space: nowrap; margin-left: 6px; color: var(--apagado); }
 .check-hecha { transform-box: fill-box; transform-origin: center; animation: pop .45s ease-out; }
 /* El nodo de una nota unida con el ratón encima en la tarjeta: se enciende y late. */
 .encendida { animation: encender .25s ease-out, late 1.6s ease-in-out .25s infinite; transform-box: fill-box; transform-origin: center; }

@@ -235,14 +235,7 @@ export function Bienvenida({ estado, alEstado, inicio = 'claude', alCerrar, alSi
   }
 
   return (
-    <div
-      className="fondo-bienvenida"
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape') return
-        e.stopPropagation()
-        alCerrar()
-      }}
-    >
+    <div className="fondo-bienvenida">
       <div className="bienvenida" role="dialog" aria-modal="true" aria-labelledby="titulo-bienvenida">
         <div className="marca">
           BRAIN II

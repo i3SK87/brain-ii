@@ -23,7 +23,7 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path'
 import { MAX_TEXTO, type EstadoTelegram } from '@shared/tipos'
 import { nuevoCodigo, partirMensaje, traeCodigo } from '@shared/telegram'
-import { recortarNota } from '@shared/voz'
+import { partirEnNotas, recortarNota } from '@shared/voz'
 import { buscarAviso, diceHora } from '@shared/avisos'
 import { DICE_HORA, leerRecordatorio } from '@shared/recordatorios'
 import { acortar, describirImagen, resumirEnNodos, resumirVoz } from './resumir'
@@ -243,6 +243,15 @@ function guardarConAdjuntos(texto: string, fecha: Date, bajados: { nombre: strin
   }
 }
 
+/** Un audio que no se ha podido pasar a texto: un nodo con él dentro, para escucharlo o volver a dictarlo. */
+function guardarAudio(m: Mensaje, audio: Uint8Array): void {
+  const fecha = new Date(m.fecha)
+  const hora = fecha.toLocaleString('es-ES', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
+  guardarConAdjuntos(`Nota de voz sin pasar a texto (${hora})`, fecha, [{ nombre: 'nota-de-voz.ogg', datos: audio }])
+  mandarTelegram('No he podido pasar ese audio a texto: lo tienes en un nodo para escucharlo.')
+  siguiente()
+}
+
 /** Pasa a nodos los mensajes en cola, en orden. El que no puede hacerse ahora (sin red, sin Claude) se queda, y los de detrás esperan con él. */
 async function procesar(): Promise<void> {
   if (procesando || !opciones) return
@@ -256,15 +265,31 @@ async function procesar(): Promise<void> {
         try {
           audio = await bajarArchivo(m.voz)
         } catch (e) {
+          // Uno que Telegram no deja bajar (19/12: antes atascaba la cola para siempre).
+          if (e instanceof ErrorTelegram && e.codigo === 400) {
+            console.error('[telegram] audio sin bajar', e)
+            mandarTelegram('No he podido bajar ese audio: Telegram no deja a los bots bajar archivos de más de 20 MB.')
+            siguiente()
+            continue
+          }
           return esperar('sin conexión para bajar un audio', e)
+        }
+        let modelo: string
+        try {
+          modelo = await prepararModelo()
+        } catch (e) {
+          // Sin el modelo de voz (sin red la primera vez): se reintenta; si no hay manera, se guarda el audio.
+          if (!rendirse(m, 'no se ha podido preparar el modelo de voz', e)) return
+          guardarAudio(m, audio)
+          continue
         }
         let dicho = ''
         try {
-          dicho = await transcribir(await audioAWav(audio), await prepararModelo())
+          dicho = await transcribir(await audioAWav(audio), modelo)
         } catch (e) {
+          // El audio no se pierde (19/12): queda en un nodo, como las notas de voz de la app.
           console.error('[telegram] audio sin pasar a texto', e)
-          mandarTelegram('No he podido pasar ese audio a texto.')
-          siguiente()
+          guardarAudio(m, audio)
           continue
         }
         if (!dicho) {
@@ -284,25 +309,34 @@ async function procesar(): Promise<void> {
         // Una cita sin decir «Recordatorio» (17/12) también lo es: lo dice Claude al resumir; sin Claude, que diga la hora.
         let cita = !opciones.usarClaude() && DICE_HORA.test(dicho)
         const fecha = new Date(m.fecha)
-        if (opciones.usarClaude()) {
-          try {
-            if (recordatorio === null) {
-              // Si dice varias cosas, un nodo por idea (19/12); solo el último arranca el ordenado.
-              const nodos = await resumirEnNodos(dicho, opciones.carpetaClaude)
-              if (nodos.length > 1) {
-                nodos.forEach((n, k) => {
-                  const evento = n.cita ? buscarAviso(n.nota, fecha) : null
-                  try {
-                    opciones!.guardar(n.nota, fecha, evento ? { evento, conHora: diceHora(n.nota) } : undefined, k === nodos.length - 1)
-                  } catch (e) {
-                    console.error('[telegram] audio no guardado', e)
-                  }
-                })
-                siguiente()
-                continue
+        if (recordatorio === null) {
+          // Si dice varias cosas, un nodo por idea (19/12); solo el último arranca el ordenado. Sin Claude, o si
+          // no puede, lo dicho entero en trozos: antes se guardaban los primeros 140 caracteres y lo demás se perdía.
+          let nodos = partirEnNotas(dicho).map((n) => ({ nota: n, cita: !opciones!.usarClaude() && DICE_HORA.test(n) }))
+          if (opciones.usarClaude()) {
+            try {
+              nodos = await resumirEnNodos(dicho, opciones.carpetaClaude)
+            } catch (e) {
+              if (!rendirse(m, 'Claude no ha podido resumir un audio', e)) return
+              nodos = nodos.map((n) => ({ ...n, cita: DICE_HORA.test(n.nota) }))
+            }
+          }
+          if (nodos.length > 1) {
+            nodos.forEach((n, k) => {
+              const evento = n.cita ? buscarAviso(n.nota, fecha) : null
+              try {
+                opciones!.guardar(n.nota, fecha, evento ? { evento, conHora: diceHora(n.nota) } : undefined, k === nodos.length - 1)
+              } catch (e) {
+                console.error('[telegram] audio no guardado', e)
               }
-              ;({ nota, cita } = nodos[0])
-            } else ({ nota, cita } = await resumirVoz(dicho, opciones.carpetaClaude))
+            })
+            siguiente()
+            continue
+          }
+          if (nodos[0]) ({ nota, cita } = nodos[0])
+        } else if (opciones.usarClaude()) {
+          try {
+            ;({ nota, cita } = await resumirVoz(dicho, opciones.carpetaClaude))
           } catch (e) {
             if (!rendirse(m, 'Claude no ha podido resumir un audio', e)) return
           }
@@ -329,7 +363,9 @@ async function procesar(): Promise<void> {
           mandarTelegram(`No he podido guardar «${a.nombre}»: Telegram no deja a los bots bajar archivos de más de 20 MB.`)
         }
       }
-      if (m.adjuntos?.length && !m.texto) {
+      const { delante, cuerpo } = partirMensaje(m.texto ?? '')
+      // Sin pie, o con un pie que solo dice la categoría («#Tema#») o «Recordatorio» (19/12: esas fotos se tiraban).
+      if (m.adjuntos?.length && !cuerpo) {
         if (bajados.length === 0) {
           siguiente()
           continue
@@ -344,11 +380,10 @@ async function procesar(): Promise<void> {
             if (!rendirse(m, 'Claude no ha podido mirar una imagen', e)) return
           }
         }
-        guardarConAdjuntos(texto, new Date(m.fecha), bajados)
+        guardarConAdjuntos(delante && !delante.endsWith(" ") ? `${delante} ${texto}` : delante + texto, new Date(m.fecha), bajados)
         siguiente()
         continue
       }
-      const { delante, cuerpo } = partirMensaje(m.texto)
       let texto = m.texto
       if (cuerpo.length > MAX_TEXTO) {
         if (opciones.usarClaude()) {

@@ -292,6 +292,11 @@ export async function sincronizarCalendario(): Promise<EstadoCalendario> {
     poner({ fase: leerGuardado() ? 'error' : 'desconectado', mensaje: legible(error) })
   } finally {
     enMarcha = false
+    // Un cambio pedido mientras una pasada fallaba no se pierde (19/12): otra, dentro de un rato.
+    if (otraVez) {
+      otraVez = false
+      pedirSincronizacion()
+    }
   }
   return estado
 }

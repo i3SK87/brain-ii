@@ -7,6 +7,7 @@ export async function pruebasTemas(): Promise<void> {
     igual(aId('Apps propias'), 'apps-propias')
     igual(aId('Café'), 'cafe')
     igual(aId('¿¿??'), 'tema')
+    cierto(aId('🎮') !== aId('🍕') && aId('🎮') === aId(' 🎮 ') && /^[\w-]+$/.test(aId('日本')), 'sin letras latinas, cada una el suyo (19/12)')
     igual(nombreLimpio('  café   de  especialidad '), 'Café de especialidad')
   })
   await prueba('leer la etiqueta del principio', () => {

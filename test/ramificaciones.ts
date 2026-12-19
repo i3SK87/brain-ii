@@ -298,9 +298,11 @@ export async function pruebasRamificaciones(): Promise<void> {
         return JSON.stringify({ type: 'result', is_error: false, structured_output: { todos: [{ nexos: ['A', 'B', 'C'] }] } })
       }
       const n = (id: string, titulo: string): NexoParaTodos => ({ id, titulo, texto: 'x', categoria: 'BRAIN II' })
-      igual(await buscarTodos([n('A', 'Dentro de un Nexo'), n('B', 'Reglas de los nexos'), n('C', 'Pin y candado')], carpeta, falso, 'claude.exe'), [['A', 'B', 'C']])
+      igual(await buscarTodos([n('A', 'Dentro de un Nexo'), n('B', 'Reglas de los nexos'), n('C', 'Pin y candado')], carpeta, [], falso, 'claude.exe'), [['A', 'B', 'C']])
       for (const t of ['Dentro de un Nexo', 'piezas de un mismo todo', 'BRAIN II']) cierto(visto.includes(t), `el encargo no lleva «${t}»`)
-      igual(await buscarTodos([n('A', 'a'), n('B', 'b')], carpeta, falso, 'claude.exe'), [], 'con dos ni se pregunta')
+      igual(await buscarTodos([n('A', 'a'), n('B', 'b')], carpeta, [], falso, 'claude.exe'), [], 'con dos ni se pregunta')
+      await buscarTodos([n('A', 'a'), n('B', 'b'), n('C', 'c')], carpeta, [['A', 'B', 'C', 'Z']], falso, 'claude.exe')
+      cierto(visto.includes('Grupos que ya hay: [["A","B","C"]]') && visto.includes('mantenlos'), 'con los grupos que ya hay, para que no cambien cada vez (19/12)')
       // El nexo mayor describe el todo: con el estado de cada pieza y sin inventar un proyecto.
       const plan: Lanzador = async (_exe, _args, e) => {
         visto = e

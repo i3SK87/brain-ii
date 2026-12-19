@@ -18,11 +18,12 @@ export function nexoHecho(s: { de: string[]; uniones?: string[]; proyecto?: unkn
   return s.de.every((id) => porId.get(id)?.hecha)
 }
 
-export function sinHechas(g: Galaxia): Galaxia {
+/** `quedan`: hechas que aún se ven (la que se lee en la tarjeta, las que se están apagando). */
+export function sinHechas(g: Galaxia, quedan?: ReadonlySet<string>): Galaxia {
   // Las de un nexo se quedan, plegado o no (18/12, él: «orbitando solo… y al soltarlos no veo ningún nodo»):
   // sin ellas el nexo no sabe de qué categoría es y flota solo. Para despejar un nexo, se pliega.
   const plegadas = new Set((g.sintesis ?? []).filter((s) => !s.uniones).flatMap((s) => s.de))
-  const ideas = g.ideas.filter((i) => !i.hecha || plegadas.has(i.id))
+  const ideas = g.ideas.filter((i) => !i.hecha || plegadas.has(i.id) || quedan?.has(i.id))
   const temas = g.temas
     .filter((t) => ideas.some((i) => i.temas.includes(t.id)))
     .map((t) => ({ ...t, subtemas: t.subtemas.filter((s) => ideas.some((i) => i.temas.includes(t.id) && i.subtemas[t.id] === s.id)) }))

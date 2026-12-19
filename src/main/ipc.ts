@@ -3,7 +3,7 @@ import { conApartado, mismaPregunta, puntosDe } from '@shared/apartados'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { esPeligroso, tipoImagen } from '@shared/adjuntos'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, parse } from 'node:path'
 import type { Almacen } from './almacen'
 import { MAX_POR_TEMA, buscarClaude, buscarParecidas, clasificar } from './clasificar'
 import { avisarNovedades } from './avisos'
@@ -129,6 +129,8 @@ export function registrarIpc(
     const ahora = almacen.galaxia().ideas
     const sigue = (i: Idea): boolean => ahora.find((x) => x.id === i.id)?.texto === i.texto
     if (!sigue(queda) || !sigue(va)) throw new Error('Una de las dos ha cambiado mientras se juntaban.')
+    // Bloqueado mientras tanto (19/12): antes se juntaba a medias (texto y adjuntos) y luego no se podía borrar.
+    if (ahora.find((x) => x.id === va.id)?.bloqueada) throw new Error('El que se iría se ha bloqueado.')
     almacen.editar(queda.id, texto)
     almacen.pasarAdjuntos(va.id, queda.id)
     almacen.borrar(va.id)
@@ -146,7 +148,9 @@ export function registrarIpc(
     const temas = new Set(nuevas.flatMap((i) => i.temas))
     const existentes = [...temas].flatMap((t) =>
       g.ideas
-        .filter((i) => i.temas.includes(t) && !ids.includes(i.id) && i.texto.trim())
+        // Sin las hechas (19/12): «comprar café» otra vez es una tarea nueva, no la de la semana pasada; antes se
+        // juntaba con la vieja hecha y la nueva iba a la papelera.
+        .filter((i) => i.temas.includes(t) && !ids.includes(i.id) && i.texto.trim() && !i.hecha)
         .sort((a, b) => (a.fecha < b.fecha ? 1 : -1))
         .slice(0, MAX_POR_TEMA)
     )
@@ -345,7 +349,8 @@ export function registrarIpc(
     if (almacen.firmaTodos() !== firma && todosFallidos !== firma) {
       try {
         const g = almacen.galaxia()
-        almacen.ponerTodos(await buscarTodos(bases.slice(0, MAX_RELACIONAR).map((s) => paraTodos(g, s)), carpetaClaude), firma)
+        const actuales = (g.sintesis ?? []).filter((s) => s.uniones).map((s) => s.uniones!)
+        almacen.ponerTodos(await buscarTodos(bases.slice(0, MAX_RELACIONAR).map((s) => paraTodos(g, s)), carpetaClaude, actuales), firma)
       } catch (e) {
         console.error('[todos]', e)
         todosFallidos = firma
@@ -397,6 +402,9 @@ export function registrarIpc(
    * hilos con lo que dicen ahora (quita los que ya no valen y busca nuevos) y,
    * si tenían propuestas esperando, se las vuelve a pensar. Devuelve los avisos.
    */
+  /** El texto de una nota tal como está ahora (para saber si cambió mientras Claude trabajaba). */
+  const textoAhora = (id: string): string | undefined => almacen.galaxia().ideas.find((i) => i.id === id)?.texto
+
   const revisarCambiadas = async (): Promise<string[]> => {
     let quitados = 0
     let puestos = 0
@@ -420,7 +428,8 @@ export function registrarIpc(
         const hecho = almacen.revisarHilos(id, r.siguen, r.nuevos)
         quitados += hecho.quitados
         puestos += hecho.puestos
-        almacen.revisada(id, 'hilos')
+        // Editado otra vez mientras Claude miraba (19/12): se queda por revisar, con el texto nuevo.
+        if (textoAhora(id) === idea.texto) almacen.revisada(id, 'hilos')
         if (hecho.quitados + hecho.puestos > 0) cambio()
       } catch (e) {
         console.error('[revisar hilos]', e)
@@ -431,8 +440,9 @@ export function registrarIpc(
     if (partes.length > 0) avisos.push(`La red se ha reajustado: ${partes.join(' y ')}.`)
     const otraVezPropuestas = almacen.propuestasPorRevisar()
     if (otraVezPropuestas.length > 0) {
+      const textos = new Map(otraVezPropuestas.map((id) => [id, textoAhora(id)]))
       const n = await expandirSolas(otraVezPropuestas)
-      for (const id of otraVezPropuestas) almacen.revisada(id, 'propuestas')
+      for (const id of otraVezPropuestas) if (textoAhora(id) === textos.get(id)) almacen.revisada(id, 'propuestas')
       if (n > 0) avisos.push(n === 1 ? 'Ideas repensadas para un nodo editado.' : `Ideas repensadas para ${n} nodos editados.`)
     }
     return avisos
@@ -544,32 +554,41 @@ export function registrarIpc(
       })),
       carpetaClaude
     )
+    const fallidas = new Set<string>()
     for (const x of respuesta) {
       const r = lista.find((y) => y.rama === x.rama)
       if (!r || x.nodos.length === 0 || (!r.nexo && x.nodos.length < MIN_GRUPO)) continue
       const ahora = almacen.galaxia()
-      const de = [...(r.nexo?.de ?? []), ...x.nodos]
+      // El nexo como está ahora, no como estaba antes de preguntar (19/12): otra vuelta de este mismo bucle puede
+      // haberle quitado un nodo.
+      const nexo = r.nexo ? ahora.sintesis?.find((s) => s.id === r.nexo!.id) : undefined
+      if (r.nexo && !nexo) continue
+      const de = [...new Set([...(nexo?.de ?? []), ...x.nodos])]
       const notas = de.map((id) => ahora.ideas.find((i) => i.id === id)).filter((i): i is Idea => !!i && !!i.texto.trim())
       if (notas.length < 2) continue
       try {
-        const hecho = await unir(notas.map((i) => comoNota(i, ahora)), carpetaClaude, { rechazadas: almacen.rechazadasPara(de), ...(r.nexo ? loSuyo(r.nexo) : {}) })
-        almacen.sacarDeNexos(x.nodos, r.nexo?.id)
-        // Ampliado, también con su título nuevo (19/12).
-        if (r.nexo) {
-          const nueva = almacen.rehacerSintesis(r.nexo.id, hecho.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, undefined, r.nexo)
-          if (nueva.titulo !== r.nexo.titulo) avisosSueltos.push(`«${r.nexo.titulo}» ha crecido con ${x.nodos.length === 1 ? 'un nodo' : `${x.nodos.length} nodos`}${otroNombre(r.nexo.titulo, nueva.titulo)}.`)
+        const hecho = await unir(notas.map((i) => comoNota(i, ahora)), carpetaClaude, { rechazadas: almacen.rechazadasPara(de), ...(nexo ? loSuyo(nexo) : {}) })
+        // Primero el nexo nuevo o ampliado y luego sacar sus nodos de donde estaban (19/12): si lo primero falla
+        // (el nexo ha cambiado mientras), los nodos se quedan donde estaban en vez de quedarse sueltos.
+        if (nexo) {
+          const nueva = almacen.rehacerSintesis(nexo.id, hecho.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, undefined, nexo)
+          almacen.sacarDeNexos(x.nodos, nexo.id)
+          if (nueva.titulo !== nexo.titulo) avisosSueltos.push(`«${nexo.titulo}» ha crecido con ${x.nodos.length === 1 ? 'un nodo' : `${x.nodos.length} nodos`}${otroNombre(nexo.titulo, nueva.titulo)}.`)
         } else {
           const nueva = almacen.crearSintesis(hecho.titulo, hecho.texto, notas.map((i) => i.id), new Date(), true, hecho.app)
+          almacen.sacarDeNexos(x.nodos, nueva.id)
           almacen.marcarRama(nueva.id, r.rama)
           novedades.push({ tipo: 'union', id: nueva.id, titulo: nueva.titulo, app: hecho.app === true })
           mandarTelegram(mensajeNexo({ titulo: nueva.titulo, texto: hecho.texto, nodos: notas.length, app: hecho.app === true }))
         }
         cambio()
       } catch (e) {
+        // No se da por vista (19/12): la próxima vuelta lo intenta otra vez.
+        fallidas.add(x.rama)
         console.error('[nexo de subcategoría]', e)
       }
     }
-    almacen.marcarRamasVistas(lista.map((r) => r.rama))
+    almacen.marcarRamasVistas(lista.map((r) => r.rama).filter((r) => !fallidas.has(r)))
   }
   const titularYa = async (): Promise<void> => {
     const textos = [
@@ -578,8 +597,9 @@ export function registrarIpc(
     ].slice(0, MAX_TITULAR)
     if (textos.length === 0) return
     const lista = await titular(textos, carpetaClaude)
-    almacen.ponerTitulos(lista.filter((x) => !x.id.startsWith('s:')))
-    for (const x of lista) if (x.id.startsWith('s:')) almacen.acortarTituloSintesis(x.id.slice(2), x.titulo)
+    const enviado = new Map(textos.map((t) => [t.id, t.texto]))
+    almacen.ponerTitulos(lista.filter((x) => !x.id.startsWith('s:')).map((x) => ({ ...x, de: enviado.get(x.id) })))
+    for (const x of lista) if (x.id.startsWith('s:')) almacen.acortarTituloSintesis(x.id.slice(2), x.titulo, enviado.get(x.id))
     cambio()
   }
 
@@ -627,6 +647,11 @@ export function registrarIpc(
   let redInicialFallida = false
   /** Si resumir los títulos falla sin nada que clasificar, no se reintenta hasta el próximo arranque. */
   let titularFallido = false
+  // Lo que falló, se vuelve a intentar al cabo de una hora (19/12): la app pasa días abierta en la bandeja y
+  // un fallo suelto (sin red, límite de uso) dejaba esas partes apagadas hasta reiniciarla.
+  setInterval(() => {
+    appsFallido = absorberFallido = corregirFallido = ramasFallido = titularFallido = redInicialFallida = false
+  }, 60 * 60 * 1000).unref()
   const tejerInicial = async (): Promise<void> => {
     const g = almacen.galaxia()
     const ids = g.ideas
@@ -647,8 +672,17 @@ export function registrarIpc(
     } catch (e) {
       redInicialFallida = true
       poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) })
+      // Lo que llegue o esté por clasificar no se queda esperando (19/12).
+      if (almacen.porClasificar().length > 0) otraVez = true
+      seguirSiHace()
       return
     }
+    empezar()
+  }
+  /** Si mientras se trabajaba llegó algo (`otraVez`), otra vuelta. */
+  const seguirSiHace = (): void => {
+    if (!otraVez) return
+    otraVez = false
     empezar()
   }
 
@@ -656,6 +690,8 @@ export function registrarIpc(
     if (!ajustes.get().usarClaude) throw new Error('Claude está apagado en los ajustes.')
   }
 
+  /** Cuántos nodos se clasifican como mucho en una llamada. */
+  const LOTE_CLASIFICAR = 40
   /** Clasifica las pendientes, si hay, se usa Claude y no se está clasificando ya. */
   const empezar = (): boolean => {
     if (estado.fase === 'clasificando' || !ajustes.get().usarClaude) return false
@@ -663,7 +699,9 @@ export function registrarIpc(
       void tejerInicial()
       return true
     }
-    const pendientes = almacen.porClasificar()
+    // Por tandas (19/12): muchas de golpe (una cola larga de Telegram) no caben en una sola llamada.
+    const todas = almacen.porClasificar()
+    const pendientes = todas.slice(0, LOTE_CLASIFICAR)
     if (pendientes.length === 0 && hayQueReajustar()) {
       // Nada que clasificar, pero la red tiene que seguir a lo que ha cambiado: hilos, propuestas y uniones.
       poner({ fase: 'clasificando', cuantas: 0, que: 'Reajustando la red…' })
@@ -707,7 +745,11 @@ export function registrarIpc(
         const juntados = almacen.juntar(cambios)
         const hechas = almacen.aplicar(asignaciones)
         cambio()
-        if (hechas === 0) return poner({ fase: 'error', mensaje: 'Claude Code no ha clasificado ningún nodo.' })
+        // Sin ninguna clasificada: error solo si siguen ahí sin clasificar (19/12: si se borraron o se les puso
+        // categoría a mano mientras tanto, no hay nada que decir).
+        const sinHacer = new Set(almacen.porClasificar().map((p) => p.id))
+        if (hechas === 0) return poner(pendientes.some((p) => sinHacer.has(p.id)) ? { fase: 'error', mensaje: 'Claude Code no ha clasificado ningún nodo.' } : { fase: 'quieto' })
+        if (todas.length > pendientes.length) otraVez = true
         const nuevos = avisoNodosNuevos(almacen.galaxia(), pendientes.map((p) => p.id))
         const avisos = [...(nuevos ? [nuevos] : []), ...(juntados.length > 0 ? [`Temas: ${juntados.join('; ')}.`] : [])]
         await repasarParecidas(pendientes.map((p) => p.id)).catch((e: unknown) => {
@@ -887,7 +929,8 @@ export function registrarIpc(
     const notas = almacen.notasDe(s.id).filter((i) => i.texto.trim())
     if (notas.length < 2) throw new Error('Le quedan menos de dos nodos.')
     const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasPara(s.de), ...loSuyo(s) })
-    const nueva = almacen.rehacerSintesis(s.id, hecho.titulo, hecho.texto, undefined, hecho.app)
+    // Con la marca de antes ('' si no estaba desfasado): si se desfasa mientras Claude escribe, sigue desfasado (19/12).
+    const nueva = almacen.rehacerSintesis(s.id, hecho.titulo, hecho.texto, undefined, hecho.app, s.desfasada ?? '')
     cambio()
     return nueva
   }
@@ -933,8 +976,10 @@ export function registrarIpc(
       poner({ fase: 'quieto' })
       throw e
     } finally {
-      // Lo que llegara mientras tanto, a clasificar.
-      if (almacen.porClasificar().length > 0) empezar()
+      // Lo que llegara mientras tanto, a clasificar; y lo que se tocó mientras (19/12: ediciones o borrados durante
+      // una reescritura larga no se reajustaban hasta la siguiente vuelta).
+      if (almacen.porClasificar().length > 0) otraVez = true
+      seguirSiHace()
     }
   }
   const reescribir = (s: Sintesis, queSeGuardo: string): Promise<Sintesis> => (ajustes.get().usarClaude ? conActividad(s.titulo, () => reescribirYa(s, queSeGuardo)) : Promise.resolve(s))
@@ -957,7 +1002,7 @@ export function registrarIpc(
       const notas = almacen.notasDe(s.id).filter((i) => i.texto.trim())
       if (notas.length < 2) return s
       const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(s.de), ...loSuyo(s) })
-      const nueva = almacen.rehacerSintesis(s.id, hecho.titulo, sinNuevas(hecho.texto), undefined, hecho.app)
+      const nueva = almacen.rehacerSintesis(s.id, hecho.titulo, sinNuevas(hecho.texto), undefined, hecho.app, s.desfasada ?? '')
       cambio()
       return nueva
     } catch (e) {
@@ -1005,6 +1050,8 @@ export function registrarIpc(
     })()
       .then((avisos) => poner({ fase: 'quieto', aviso: avisos.length > 0 ? avisos.join('\n') : 'Ningún nexo nuevo: esos nodos ya no forman grupo.' }))
       .catch((e: unknown) => poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))
+      // Lo guardado mientras pensaba, a ordenar (19/12: se quedaba sin clasificar).
+      .finally(seguirSiHace)
   })
 
   // «Desarrollar» (APPCEPTION): una unión que es una app pasa a ser un proyecto con Claude Code.
@@ -1084,6 +1131,9 @@ export function registrarIpc(
     const s = unionDe(id)
     if (!s.proyecto) throw new Error('Este nexo aún no tiene proyecto.')
     if (!existsSync(s.proyecto.carpeta)) {
+      // Un disco que no está (19/12): no se olvida el proyecto, solo se avisa. Si el disco está y la carpeta no,
+      // se borró o se movió: vuelve a poder desarrollarse.
+      if (!existsSync(parse(s.proyecto.carpeta).root)) throw new Error(`No encuentro el disco de su carpeta (${s.proyecto.carpeta}). Conéctalo y vuelve a probar.`)
       almacen.quitarProyecto(s.id)
       cambio()
       throw new Error('Su carpeta ya no está: se puede volver a desarrollar.')
@@ -1225,7 +1275,14 @@ export function registrarIpc(
   }))
 
   manejar('clasificar:estado', () => estado)
-  manejar('clasificar:empezar', () => empezar())
+  // Con una vuelta en marcha, se apunta para después (19/12: «Reclasificar» durante otra vuelta no hacía nada).
+  manejar('clasificar:empezar', () => {
+    if (estado.fase === 'clasificando') {
+      otraVez = true
+      return true
+    }
+    return empezar()
+  })
 
   manejar('captura:cerrar', () => esconderCaptura())
   manejar('captura:abrir', () => mostrarCaptura())

@@ -283,7 +283,7 @@ const COMO: Array<{ titulo: string; cosas: string[] }> = [
     cosas: [
       'Rueda para el zoom y arrastrar para moverte. La calavera o la tecla 0 encuadran toda la red.',
       'Ctrl+F busca nodos y categorías.',
-      'Con un nodo abierto, ← y → pasan por los demás de su categoría.',
+      'Con un nodo abierto, ← y → pasan por los demás de su grupo: los de su categoría, su subcategoría o su nexo.',
       'Alt+← y Alt+→ vuelven al nodo o nexo de antes.'
     ]
   },
@@ -358,8 +358,9 @@ export function Manual({ alCerrar }: { alCerrar: () => void }): React.JSX.Elemen
             <h3>Categorías y subcategorías</h3>
             <DibujoCategorias />
             <p>
-              Claude pone cada nodo en una <b>categoría</b>. Las categorías salen de la calavera del centro, cada una con su color. Cuando un tema reúne
-              bastantes nodos dentro de una categoría, sale una <b>subcategoría</b>: una rama con sus propios nodos. Pulsa una para entrar en ella.
+              Claude pone cada nodo en una <b>categoría</b>. Las categorías salen de la calavera del centro, cada una con su color. Cuando dentro de una
+              categoría hay dos o más líneas de pensamiento que no se tocan (nodos unidos entre sí por hilos), cada una sale como una <b>subcategoría</b>: una
+              rama con sus propios nodos. Pulsa una para entrar en ella.
             </p>
           </section>
           <section>

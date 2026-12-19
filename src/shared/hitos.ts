@@ -192,7 +192,7 @@ export function hechasAMarkdown(titulo: string): string {
     `# Notas hechas de «${titulo}»`,
     '',
     'Claude Code: cuando programes algo que sale de una nota de BRAIN II, apunta aquí su id (el que lleva',
-    'en `notas.md`), una por línea: «- 20261217-110120-29ae — Hitos del desarrollo». BRAIN II la marca',
+    'en `notas.md`), una por línea: «- AAAAMMDD-HHMMSS-xxxx — Lo que pedía». BRAIN II la marca',
     'como hecha. No borres líneas: si él la desmarca en BRAIN II, se queda desmarcada.',
     ''
   ].join('\n')

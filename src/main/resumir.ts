@@ -141,7 +141,8 @@ export async function resumirEnNodos(transcripcion: string, cwd: string, lanzar:
     const o = (n ?? {}) as { nota?: unknown; cita?: unknown }
     let nota = limpiarNota(o.nota)
     if (!nota) continue
-    if (nota.length > MAX_TEXTO) nota = recortarNota(interpretarNota(await lanzar(exe, argumentosPara('pensar', ESQUEMA_NOTA), promptAcortar(nota), cwd)))
+    // Si acortar falla, esa se corta por una palabra: no se pierden las demás (19/12).
+    if (nota.length > MAX_TEXTO) nota = recortarNota(await lanzar(exe, argumentosPara('pensar', ESQUEMA_NOTA), promptAcortar(nota), cwd).then(interpretarNota, () => nota))
     nodos.push({ nota, cita: o.cita === true })
   }
   if (nodos.length === 0) throw new Error('Claude Code no ha devuelto el nodo.')

@@ -35,7 +35,7 @@
  * Lo borrado (notas y uniones) va a `papelera/` (el archivo tal cual) con su
  * ficha en `papelera.json`, y se va del todo a las 24 h.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash, randomBytes } from 'node:crypto'
 import { esNombreAdjunto, extension, nombreAdjunto } from '@shared/adjuntos'
@@ -52,8 +52,14 @@ import { TEMA_RECORDATORIOS, avisoDeCita, cuandoEs, leerRecordatorio, textoAlDia
 
 function escribir(ruta: string, contenido: string | Uint8Array): void {
   const tmp = `${ruta}.${randomBytes(3).toString('hex')}.tmp`
-  if (typeof contenido === 'string') writeFileSync(tmp, contenido, 'utf8')
-  else writeFileSync(tmp, contenido)
+  // Al disco antes de cambiarlo por el bueno (19/12): tras un apagón, un archivo a medio escribir no sustituye al de antes.
+  const fd = openSync(tmp, 'w')
+  try {
+    writeSync(fd, typeof contenido === 'string' ? Buffer.from(contenido, 'utf8') : contenido)
+    fsyncSync(fd)
+  } finally {
+    closeSync(fd)
+  }
   // En Windows, el antivirus o el indexador pueden tener el archivo un instante: se reintenta (18/12).
   for (let i = 0; ; i++) {
     try {
@@ -94,7 +100,7 @@ export function aArchivo(idea: Idea): string {
 
 /** Las claves de cabecera que conoce esta versión; las demás se guardan aparte y se reescriben tal cual. */
 const CLAVES_NOTA = new Set(['fecha', 'temas', 'reclasificar', 'solo-subtema', 'hecha', 'audio', 'duracion', 'fijada', 'bloqueada', 'aviso', 'avisada', 'evento', 'aviso-luego', 'parecida', 'origen', 'adjunto'])
-const CLAVES_NEXO = new Set(['fecha', 'titulo', 'de', 'auto', 'editada', 'app', 'proyecto', 'proyecto-desde', 'proyecto-terminado', 'hito', 'desfasada', 'plegada', 'absorber', 'absorber-visto', 'rama', 'orden-fijo', 'orden', 'decidido', 'quitada', 'por-reescribir', 'uniones'])
+const CLAVES_NEXO = new Set(['fecha', 'titulo', 'de', 'auto', 'editada', 'app', 'proyecto', 'proyecto-desde', 'proyecto-terminado', 'hito', 'desfasada', 'plegada', 'absorber', 'absorber-visto', 'rama', 'orden-fijo', 'orden', 'decidido', 'quitada', 'por-reescribir', 'marcadas', 'uniones'])
 
 /**
  * Las líneas de una cabecera con claves que esta versión no conoce (18/12). Una versión vieja
@@ -211,6 +217,7 @@ export function sintesisAArchivo(s: Sintesis): string {
     (s.decididas ?? []).map((d) => `decidido: ${JSON.stringify(d)}\n`).join('') +
     (s.quitadas ?? []).map((q) => `quitada: ${q.replace(/\n/g, ' ')}\n`).join('') +
     (s.porReescribir ? 'por-reescribir: sí\n' : '') +
+    (s.marcadas?.length ? `marcadas: ${s.marcadas.join(', ')}\n` : '') +
     (s.uniones?.length ? `uniones: ${s.uniones.join(', ')}\n` : '') +
     ajenasAArchivo(s.ajenas)
   return `---\nfecha: ${s.fecha}\ntitulo: ${s.titulo.replace(/\n/g, ' ')}\nde: ${s.de.join(', ')}\n${marcas}---\n${s.texto}\n`
@@ -246,6 +253,10 @@ export function sintesisDeArchivo(id: string, contenido: string): Sintesis | nul
     if (clave === 'orden' && valor) s.orden = [...(s.orden ?? []), valor]
     if (clave === 'quitada' && valor) s.quitadas = [...(s.quitadas ?? []), valor]
     if (clave === 'por-reescribir' && valor === 'sí') s.porReescribir = true
+    if (clave === 'marcadas') {
+      const ids = valor.split(',').map((x) => x.trim()).filter((x) => /^[\w-]+$/.test(x))
+      if (ids.length) s.marcadas = ids
+    }
     if (clave === 'decidido') {
       try {
         const d = JSON.parse(valor) as { pregunta?: unknown; respuesta?: unknown; fecha?: unknown }
@@ -285,12 +296,21 @@ function limpiarSintesis(titulo: string, texto: string): { titulo: string; texto
 /** Un JSON de datos. Si está roto, se aparta entero (ver `rotos.ts`) y se sigue con `siFalla`: nunca se escribe encima. */
 function leerJson<T>(ruta: string, siFalla: T): T {
   if (!existsSync(ruta)) return siFalla
+  let leido: unknown
   try {
-    return JSON.parse(readFileSync(ruta, 'utf8')) as T
+    leido = JSON.parse(readFileSync(ruta, 'utf8'))
   } catch (e) {
     apartarRoto(ruta, e)
     return siFalla
   }
+  // Con otra forma de la que toca (19/12: un `null` donde va un objeto no dejaba arrancar la app), como si no estuviera.
+  const lista = Array.isArray(siFalla)
+  const objeto = (x: unknown): boolean => typeof x === 'object' && x !== null && !Array.isArray(x)
+  if ((lista && !Array.isArray(leido)) || (objeto(siFalla) && !objeto(leido))) {
+    console.error('[datos] con otra forma, se ignora:', ruta)
+    return siFalla
+  }
+  return leido as T
 }
 
 function nuevoId(fecha: Date): string {
@@ -543,12 +563,8 @@ export class Almacen {
           console.error('[almacén] no se ha podido leer', nombre, e)
         }
       }
-    // Los concluidos de antes (17/12): sus notas pendientes salen, como al concluir ahora.
-    for (const s of [...this.sintesis.values()]) {
-      if (!s.proyecto?.terminado) continue
-      const de = this.notasQueSeQuedan(s)
-      if (de.length < s.de.length) this.escribirSintesis({ ...s, de })
-    }
+    // (Hasta el 19/12 aquí se sacaban en cada arranque las pendientes de los concluidos: una nota desmarcada a
+    // mano salía de su nexo sola al reiniciar. Ya se hace solo al concluir.)
   }
 
   /**
@@ -601,11 +617,12 @@ export class Almacen {
       .map((i) => structuredClone(i))
   }
 
-  ponerTitulos(lista: { id: string; titulo: string }[]): number {
+  ponerTitulos(lista: { id: string; titulo: string; de?: string }[]): number {
     let n = 0
-    for (const { id, titulo } of lista) {
+    for (const { id, titulo, de } of lista) {
       const idea = this.ideas.get(id)
-      if (!idea || !titulo) continue
+      // Editada mientras Claude lo escribía (19/12): ese título es del texto de antes; se pedirá otro.
+      if (!idea || !titulo || (de !== undefined && de !== idea.texto)) continue
       this.titulos.set(id, { titulo, de: idea.texto })
       n++
     }
@@ -656,9 +673,10 @@ export class Almacen {
   }
 
   /** El título de una síntesis, acortado por Claude: no cuenta como retoque a mano. */
-  acortarTituloSintesis(id: string, titulo: string): void {
+  acortarTituloSintesis(id: string, titulo: string, antes?: string): void {
     const s = this.sintesis.get(id)
-    if (s && titulo) this.escribirSintesis({ ...s, titulo })
+    // Renombrado mientras tanto (19/12): se queda el suyo.
+    if (s && titulo && (antes === undefined || s.titulo === antes)) this.escribirSintesis({ ...s, titulo })
   }
 
   /** Una nota, si existe. */
@@ -746,7 +764,7 @@ export class Almacen {
     const suyas = [...new Set(de)].filter((id) => this.ideas.has(id))
     if (suyas.length < 2) throw new Error('Hacen falta al menos dos nodos.')
     const s: Sintesis = {
-      id: nuevoId(ahora),
+      id: this.idLibre(ahora),
       ...limpiarSintesis(titulo, texto),
       fecha: ahora.toISOString(),
       de: suyas,
@@ -789,6 +807,8 @@ export class Almacen {
     if (marca === undefined || nueva.desfasada === marca) delete nueva.desfasada
     // Lo que puso él se queda (17/12): su «Orden», sus respuestas y las preguntas que quitó.
     nueva.texto = conLoSuyo(nueva.texto, s)
+    // Concluido o dado por hecho (también si lo fue mientras Claude escribía): nada por decidir (19/12).
+    if (nexoCerrado(s, [...this.ideas.values()])) nueva.texto = sinPorDecidir(nueva.texto)
     this.escribirSintesis(nueva)
     return structuredClone(nueva)
   }
@@ -934,9 +954,16 @@ export class Almacen {
     const s = this.sintesis.get(id)
     if (!s || s.uniones) throw new Error('Ese nexo ya no existe.')
     if (s.proyecto) throw new Error('Tiene un desarrollo: se concluye desde su proyecto.')
-    for (const nota of s.de) if (this.ideas.has(nota)) this.marcarHecha(nota, hecho)
-    const nueva: Sintesis = hecho ? { ...s, plegada: true, texto: sinPorDecidir(s.texto) } : { ...s }
-    if (!hecho) delete nueva.plegada
+    // Al reabrirlo, solo se desmarcan las que marcó él (19/12): las que ya estaban hechas, se quedan.
+    // Sin lista (dadas por hechas antes del 19/12), todas, como antes.
+    const marcadas = hecho ? s.de.filter((nota) => this.ideas.has(nota) && !this.ideas.get(nota)!.hecha) : (s.marcadas ?? s.de)
+    for (const nota of marcadas) if (this.ideas.has(nota)) this.marcarHecha(nota, hecho)
+    const nueva: Sintesis = hecho ? { ...s, plegada: true, texto: sinPorDecidir(s.texto), marcadas } : { ...s }
+    if (!hecho) {
+      delete nueva.plegada
+      delete nueva.marcadas
+    }
+    if (nueva.marcadas?.length === 0) delete nueva.marcadas
     delete nueva.absorber
     delete nueva.desfasada
     this.escribirSintesis(nueva)
@@ -1064,6 +1091,8 @@ export class Almacen {
   /**
    * Las notas que Claude Code apuntó como programadas en el `hechas.md` de un proyecto (17/12): se marcan
    * como hechas una sola vez; si luego se desmarcan a mano, se quedan así. Devuelve si ha marcado alguna.
+   * Solo las de su nexo (19/12: dos notas que nunca estuvieron en ninguno se quedaron hechas y sueltas
+   * porque un proyecto las apuntó, y el ejemplo de la plantilla llevaba un id de verdad).
    */
   private sincronizarHechas(nexo: string, ruta: string): boolean {
     let md: string
@@ -1077,8 +1106,9 @@ export class Almacen {
       return false
     }
     let n = 0
+    const suyas = new Set(this.sintesis.get(nexo)?.de ?? [])
     for (const id of leerHechas(md)) {
-      if (this.hechasAplicadas.has(id) || !this.ideas.has(id)) continue
+      if (this.hechasAplicadas.has(id) || !this.ideas.has(id) || !suyas.has(id)) continue
       this.hechasAplicadas.add(id)
       if (!this.ideas.get(id)!.hecha) {
         this.marcarHecha(id, true)
@@ -1183,7 +1213,7 @@ export class Almacen {
     const ideas = [...this.ideas.values()]
     const acabado = suyas.every((u) => nexoCerrado(this.sintesis.get(u)!, ideas))
     const limpio = limpiarSintesis(titulo, texto)
-    const s: Sintesis = { id: nuevoId(ahora), ...limpio, texto: sinPorDecidir(limpio.texto), fecha: ahora.toISOString(), de: this.notasDeUniones(suyas), auto: true, app, uniones: suyas, ...(acabado ? { plegada: true } : {}) }
+    const s: Sintesis = { id: this.idLibre(ahora), ...limpio, texto: sinPorDecidir(limpio.texto), fecha: ahora.toISOString(), de: this.notasDeUniones(suyas), auto: true, app, uniones: suyas, ...(acabado ? { plegada: true } : {}) }
     this.escribirSintesis(s)
     this.enlaces.cumbres[s.id] = this.firmaUniones(suyas)
     this.guardarEnlaces()
@@ -1256,10 +1286,19 @@ export class Almacen {
     this.papelera = this.papelera.filter((e) => e.id !== s.id)
     this.papelera.push({ id: s.id, texto: s.titulo, borrada: ahora.toISOString(), ...(categoria ? { categoria } : {}), temas: [], hilos: [], union: { de } })
     this.guardarPapelera()
+    if (!s.uniones) this.alDiaCumbres(s.id, ahora)
   }
 
   private guardarPropuestas(): void {
     escribir(this.rutaPropuestas, JSON.stringify(Object.fromEntries(this.propuestas), null, 2) + '\n')
+  }
+
+  /** Un id que no tenga nadie (19/12): dos notas del mismo segundo, de Telegram, podían repetirlo y pisarse. */
+  private idLibre(ahora: Date): string {
+    for (;;) {
+      const id = nuevoId(ahora)
+      if (!this.ideas.has(id) && !this.sintesis.has(id) && !this.papelera.some((e) => e.id === id) && !existsSync(join(this.carpetaPapelera, `${id}.md`))) return id
+    }
   }
 
   private escribirSintesis(s: Sintesis): void {
@@ -1268,6 +1307,26 @@ export class Almacen {
     this.sintesis.set(s.id, s)
     // Un nexo junta en un evento los avisos de sus nodos a la misma hora: el calendario lo tiene que saber.
     this.alCambiarNota()
+    if (!s.uniones) this.alDiaCumbres(s.id)
+  }
+
+  /**
+   * Los supernexos que tienen esta pieza, al día (19/12): sus notas son las de sus piezas. Si la pieza ya no
+   * está, sale de sus `uniones`; con una sola pieza deja de ser un supernexo y va a la papelera (la pieza se
+   * queda, a la vista; antes se quedaba escondida como absorbida por uno que no se pintaba).
+   */
+  private alDiaCumbres(pieza: string, ahora = new Date()): void {
+    for (const c of [...this.sintesis.values()]) {
+      if (!c.uniones?.includes(pieza)) continue
+      const uniones = c.uniones.filter((u) => this.sintesis.has(u))
+      if (uniones.length < 2) {
+        this.unionAPapelera(c, c.de, ahora)
+        continue
+      }
+      const de = [...new Set(uniones.flatMap((u) => this.sintesis.get(u)!.de))]
+      if (uniones.length === c.uniones.length && de.length === c.de.length && de.every((x, k) => x === c.de[k])) continue
+      this.escribirSintesis({ ...c, uniones, de })
+    }
   }
 
   private guardarHilos(): void {
@@ -1294,7 +1353,7 @@ export class Almacen {
    * fallado). Se guarda sin clasificar.
    */
   guardarVoz(texto: string, ahora = new Date(), recordatorio?: { evento: Date | null; conHora?: boolean }, origen?: Idea['origen']): Idea {
-    const idea: Idea = { id: nuevoId(ahora), texto: limpiarTexto(texto), fecha: ahora.toISOString(), temas: [], subtemas: {}, ...(origen ? { origen } : {}) }
+    const idea: Idea = { id: this.idLibre(ahora), texto: limpiarTexto(texto), fecha: ahora.toISOString(), temas: [], subtemas: {}, ...(origen ? { origen } : {}) }
     ponerAviso(idea, ahora)
     if (recordatorio) this.hacerRecordatorio(idea, recordatorio.evento, recordatorio.conHora ?? diceHora(idea.texto), ahora)
     this.escribirIdea(idea)
@@ -1360,13 +1419,13 @@ export class Almacen {
     // «Recordatorio …»: a Recordatorios, con su aviso.
     const recordatorio = leerRecordatorio(texto)
     if (recordatorio !== null) {
-      const idea: Idea = { id: nuevoId(ahora), texto: limpiarTexto(recordatorio), fecha: ahora.toISOString(), temas: [], subtemas: {}, ...(origen ? { origen } : {}) }
+      const idea: Idea = { id: this.idLibre(ahora), texto: limpiarTexto(recordatorio), fecha: ahora.toISOString(), temas: [], subtemas: {}, ...(origen ? { origen } : {}) }
       this.hacerRecordatorio(idea, buscarAviso(idea.texto, ahora), diceHora(idea.texto), ahora)
       this.escribirIdea(idea)
       return idea
     }
     const etiqueta = leerEtiqueta(texto)
-    const idea: Idea = { id: nuevoId(ahora), texto: limpiarTexto(etiqueta ? etiqueta.resto : texto), fecha: ahora.toISOString(), temas: [], subtemas: {}, ...(origen ? { origen } : {}) }
+    const idea: Idea = { id: this.idLibre(ahora), texto: limpiarTexto(etiqueta ? etiqueta.resto : texto), fecha: ahora.toISOString(), temas: [], subtemas: {}, ...(origen ? { origen } : {}) }
     ponerAviso(idea, ahora)
     if (etiqueta) {
       const tema = this.temaPorNombre(etiqueta.tema)
@@ -1466,10 +1525,13 @@ export class Almacen {
     const hoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()).getTime()
     let n = 0
     for (const idea of [...this.ideas.values()]) {
-      if (!idea.evento || idea.hecha || !(Date.parse(idea.evento) < hoy)) continue
+      // Una sola vez (19/12): si luego se desmarca a mano, se queda desmarcado.
+      if (!idea.evento || idea.hecha || !(Date.parse(idea.evento) < hoy) || this.hechasAplicadas.has(idea.id)) continue
       this.escribirIdea({ ...idea, hecha: true })
+      this.hechasAplicadas.add(idea.id)
       n++
     }
+    if (n > 0) escribir(this.rutaHechasAplicadas, JSON.stringify([...this.hechasAplicadas], null, 2) + '\n')
     return n
   }
 
@@ -1614,7 +1676,10 @@ export class Almacen {
       this.escribirIdea(nueva)
     }
     for (const s of [...this.sintesis.values()]) {
-      if (!suyas.has(s.id) && !(tocadas.has(s.id) && s.de.length < 2)) continue
+      // Un nexo que conserva al menos dos nodos (bloqueados, o de otra categoría también) se queda, con su
+      // desarrollo (19/12: antes se iba a la papelera igual y a las 24 h se perdía su proyecto). Los
+      // supernexos se ponen al día solos con sus piezas.
+      if (s.uniones || !this.sintesis.has(s.id) || s.de.length >= 2 || !(suyas.has(s.id) || tocadas.has(s.id))) continue
       // A la papelera con su categoría: vuelve con «Recuperar todo». No cuenta como rechazada.
       this.unionAPapelera(s, deAntes.get(s.id) ?? s.de, ahora, tema.nombre)
     }
@@ -1695,7 +1760,7 @@ export class Almacen {
       this.escribirIdea(nueva)
     }
     for (const s of [...this.sintesis.values()]) {
-      if (!s.de.some((id) => seVan.has(id)) || s.de.filter((id) => this.ideas.has(id)).length >= 2) continue
+      if (!this.sintesis.has(s.id) || !s.de.some((id) => seVan.has(id)) || s.de.filter((id) => this.ideas.has(id)).length >= 2) continue
       this.unionAPapelera(s, deAntes.get(s.id) ?? s.de, ahora, etiqueta)
     }
     // Las subcategorías que se quedan sin nodos, fuera (la de la rama y la de alguno que iba en ella).
@@ -1798,12 +1863,19 @@ export class Almacen {
         this.papelera = this.papelera.filter((x) => x.id !== id)
         continue
       }
-      const de = e.union.de.filter((x) => this.ideas.has(x))
-      if (de.length < 2) {
+      // Sin los nodos que ya están en otro nexo (19/12: un nodo, en un solo nexo); un supernexo, sin las
+      // piezas que ya son de otro.
+      const enOtro = new Set([...this.sintesis.values()].filter((o) => !o.uniones).flatMap((o) => o.de))
+      const piezasEnOtro = new Set([...this.sintesis.values()].flatMap((o) => o.uniones ?? []))
+      const piezas = s.uniones?.filter((u) => this.sintesis.has(u) && !piezasEnOtro.has(u))
+      const de = piezas
+        ? [...new Set([...this.sintesis.values()].filter((o) => piezas.includes(o.id)).flatMap((o) => o.de))]
+        : e.union.de.filter((x) => this.ideas.has(x) && !enOtro.has(x))
+      if (piezas ? piezas.length < 2 : de.length < 2) {
         sinNotas++
         continue
       }
-      this.escribirSintesis({ ...s, de })
+      this.escribirSintesis({ ...s, de, ...(piezas ? { uniones: piezas } : {}) })
       rmSync(ruta, { force: true })
       this.papelera = this.papelera.filter((x) => x.id !== id)
       // Recuperada: ya no está rechazada.
@@ -1854,9 +1926,10 @@ export class Almacen {
       }
     }
     if (idea.audio && existsSync(join(this.carpeta, idea.audio))) renameSync(join(this.carpeta, idea.audio), join(this.carpetaPapelera, idea.audio))
+    // Primero la copia en la papelera y su entrada; el archivo de la red se quita al final (19/12): si algo falla
+    // entre medias, la nota sigue en la red o ya está en la papelera, nunca en ninguna.
     const archivo = join(this.carpeta, `${id}.md`)
-    if (existsSync(archivo)) renameSync(archivo, join(this.carpetaPapelera, `${id}.md`))
-    else writeFileSync(join(this.carpetaPapelera, `${id}.md`), aArchivo(idea), 'utf8')
+    escribir(join(this.carpetaPapelera, `${id}.md`), existsSync(archivo) ? readFileSync(archivo) : aArchivo(idea))
     const temas: EnPapelera['temas'] = []
     for (const t of idea.temas) {
       const tema = this.temas.find((x) => x.id === t)
@@ -1880,6 +1953,7 @@ export class Almacen {
       ...(nexos.length > 0 ? { nexos } : {})
     })
     this.guardarPapelera()
+    rmSync(archivo, { force: true })
     this.ideas.delete(id)
     // Las que decían parecerse a esta ya no tienen a cuál.
     for (const otra of [...this.ideas.values()]) if (otra.parecida === id) this.marcarParecida(otra.id, null)
@@ -1924,6 +1998,12 @@ export class Almacen {
       queda.nombre = final
       if (aMano) queda.aMano = true
       const fuera = new Set(grupo.slice(1).map((t) => t.id))
+      // La subcategoría de cada nexo de subcategoría y lo ya visto, a su sitio nuevo (19/12: se quedaban con la
+      // categoría de antes y la red podía hacer un segundo nexo para la misma subcategoría).
+      const ramaNueva = new Map<string, string>()
+      const ramasUsadas = new Set([...[...this.sintesis.values()].map((s) => s.rama), ...Object.keys(this.ramasVistas)])
+      for (const t of grupo.slice(1))
+        for (const sub of t.subtemas) if (ramasUsadas.has(`${t.id}/${sub.id}`) && !mismoNombre(sub.nombre, queda.nombre)) ramaNueva.set(`${t.id}/${sub.id}`, `${queda.id}/${this.subtemaPorNombre(queda, sub.nombre).id}`)
       for (const idea of [...this.ideas.values()]) {
         if (!idea.temas.some((t) => fuera.has(t))) continue
         const temas: string[] = []
@@ -1941,6 +2021,11 @@ export class Almacen {
         this.escribirIdea({ ...idea, temas, subtemas })
       }
       this.temas = this.temas.filter((t) => !fuera.has(t.id))
+      for (const s of [...this.sintesis.values()]) if (s.rama && ramaNueva.has(s.rama)) this.escribirSintesis({ ...s, rama: ramaNueva.get(s.rama)! })
+      if (Object.keys(this.ramasVistas).some((k) => ramaNueva.has(k))) {
+        this.ramasVistas = Object.fromEntries(Object.entries(this.ramasVistas).map(([k, v]) => [ramaNueva.get(k) ?? k, v]))
+        escribir(this.rutaRamasVistas, JSON.stringify(this.ramasVistas, null, 2) + '\n')
+      }
       hecho.push(`${antes.map((n) => `«${n}»`).join(' y ')} juntas en «${final}»`)
     }
     if (hecho.length > 0) {

@@ -12,6 +12,8 @@ interface Resultado {
   tema: string | null
   idea: string | null
   union?: string
+  /** La subcategoría, si lleva a una. */
+  sub?: string
   texto: string
   detalle: string
   color: string
@@ -22,7 +24,7 @@ interface Props {
   galaxia: Galaxia
   consulta: string
   alCambiar: (q: string) => void
-  alElegirTema: (id: string) => void
+  alElegirTema: (id: string, sub?: string) => void
   alElegirIdea: (id: string) => void
   alElegirUnion: (id: string) => void
 }
@@ -57,12 +59,12 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
         fuera.push({ clave: `t:${t.id}`, tipo: 'tema', tema: t.id, idea: null, texto: t.nombre, detalle: `${cuantas(t.id)}`, color: t.color })
       for (const s of t.subtemas)
         if (normalizar(s.nombre).includes(q))
-          fuera.push({ clave: `s:${t.id}/${s.id}`, tipo: 'tema', tema: t.id, idea: null, texto: `${t.nombre} › ${s.nombre}`, detalle: `${cuantas(t.id, s.id)}`, color: t.color })
+          fuera.push({ clave: `s:${t.id}/${s.id}`, tipo: 'tema', tema: t.id, sub: s.id, idea: null, texto: `${t.nombre} › ${s.nombre}`, detalle: `${cuantas(t.id, s.id)}`, color: t.color })
     }
     // Las uniones (15/12): por su título o por su plan; se abre su panel.
     for (const s of galaxia.sintesis ?? [])
       if (normalizar(s.titulo).includes(q) || normalizar(s.texto).includes(q))
-        fuera.push({ clave: `u:${s.id}`, tipo: 'union', tema: null, idea: null, union: s.id, texto: s.titulo, detalle: `${s.de.length}`, color: '' })
+        fuera.push({ clave: `u:${s.id}`, tipo: 'union', tema: null, idea: null, union: s.id, texto: s.titulo, detalle: s.uniones ? `${s.uniones.length} nexos` : `${s.de.length}`, color: '' })
     const colores = new Map(galaxia.temas.map((t) => [t.id, t.color]))
     // Las notas de voz salen también por su categoría (las de solo audio no tienen texto en el que buscar).
     const porCategoria = (i: Galaxia['ideas'][number]): boolean =>
@@ -94,7 +96,7 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
     setAbierto(false)
     if (r.union) alElegirUnion(r.union)
     else if (r.idea) alElegirIdea(r.idea)
-    else if (r.tema) alElegirTema(r.tema)
+    else if (r.tema) alElegirTema(r.tema, r.sub)
   }
 
   const temas = resultados.filter((r) => r.tipo === 'tema')

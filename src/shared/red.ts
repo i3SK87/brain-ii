@@ -503,6 +503,15 @@ export function nexoCerrado(s: Sintesis, ideas: Galaxia['ideas']): boolean {
   return !!s.proyecto?.terminado || nexoHecho(s, ideas)
 }
 
+/** Un supernexo acabado: todas sus piezas concluidas o con todo hecho (19/12). */
+export function todoAcabado(s: Sintesis, g: Pick<Galaxia, 'sintesis' | 'ideas'>): boolean {
+  if (!s.uniones) return false
+  return s.uniones.every((u) => {
+    const x = (g.sintesis ?? []).find((y) => y.id === u)
+    return !!x && nexoCerrado(x, g.ideas)
+  })
+}
+
 /** Lo que hay que hacer para que las uniones de uniones sigan a sus líneas doradas. */
 export interface PlanCumbres {
   /** Grupos de uniones sin unión de arriba: una nueva. */
