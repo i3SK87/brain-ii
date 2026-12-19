@@ -69,6 +69,15 @@ export function diceHora(texto: string): boolean {
   )
 }
 
+/** El día `d` de este mes o, si ya ha pasado, del que viene; null si ese mes no lo tiene. */
+function deEsteMes(d: number, ahora: Date): Date | null {
+  if (d < 1 || d > 31) return null
+  let dia = new Date(ahora.getFullYear(), ahora.getMonth(), d)
+  if (dia.getDate() !== d) return null
+  if (dia < diaDe(ahora)) dia = new Date(ahora.getFullYear(), ahora.getMonth() + 1, d)
+  return dia.getDate() === d ? dia : null
+}
+
 /** Cuándo avisa una nota, según su texto; null si no dice cuándo (o si ya ha pasado). */
 export function buscarAviso(texto: string, ahora = new Date()): Date | null {
   const t = plano(texto)
@@ -103,19 +112,26 @@ export function buscarAviso(texto: string, ahora = new Date()): Date | null {
   else if (/ (?:por la|esta) noche /.test(t)) parte = 21
   else if (/ (?:por la|esta) manana /.test(t)) parte = 9
 
-  if (!dia) {
-    const s = new RegExp(` (?:el|este|esta|para el|el proximo|el que viene|proximo) (${DIAS.join('|')})(?! pasado)( que viene)? `).exec(t)
-    if (s) {
-      const hasta = (DIAS.indexOf(s[1]) - ahora.getDay() + 7) % 7
-      dia = diaDe(ahora, hasta)
-      siPasa = 'semana'
-    }
-  }
+  // Una fecha entera («el 8 de enero», «22/12») manda sobre el día de la semana (19/12): «el viernes 8 de enero»
+  // es el 8 de enero, no el viernes que viene.
   if (!dia) {
     const f = new RegExp(` (\\d{1,2}) de (${MESES.join('|')})(?: de (\\d{4}))? `).exec(t)
     const b = / (\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))? /.exec(t)
+    // El día de la semana, con su número detrás («el lunes 4») y también sin «el» si dice la hora o el número
+    // (19/12, «Recordatorios por voz»: «dentista viernes a las 10» se iba a hoy). Sin «el» ni hora, como «el pan
+    // del domingo», no es un aviso. «Los viernes» es costumbre, no un día.
+    const s = f || b ? null : new RegExp(`(?<! los) (?:(el|este|esta|para el|el proximo|proximo) )?(?:del )?(${DIAS.join('|')})(?! pasado)(?: (\\d{1,2})(?= (?!de |euros?|eur |kg|km|minutos?|horas?|dias?)))?( que viene)? `).exec(t)
+    if (s && !s[1] && !s[3] && !s[4] && !leerHora(t)) s.length = 0
     const n = / el(?: dia)? (\d{1,2}) (?=a la|por la|$| )/.exec(t)
-    if (f) {
+    if (s?.[3]) {
+      const d = deEsteMes(Number(s[3]), ahora)
+      if (!d) return null
+      dia = d
+    } else if (s?.[2]) {
+      const hasta = (DIAS.indexOf(s[2]) - ahora.getDay() + 7) % 7
+      dia = diaDe(ahora, hasta)
+      siPasa = 'semana'
+    } else if (f) {
       const año = f[3] ? Number(f[3]) : ahora.getFullYear()
       dia = new Date(año, MESES.indexOf(f[2]), Number(f[1]))
       if (dia.getDate() !== Number(f[1])) return null
@@ -128,10 +144,8 @@ export function buscarAviso(texto: string, ahora = new Date()): Date | null {
     } else if (n && !/ el(?: dia)? \d{1,2} (?:de |euros?|eur |kg|km|minutos?|horas?|dias?|%)/.test(t)) {
       const d = Number(n[1])
       if (d >= 1 && d <= 31) {
-        dia = new Date(ahora.getFullYear(), ahora.getMonth(), d)
-        if (dia.getDate() !== d) return null
-        // Si ese día de este mes ya ha pasado, es el del mes que viene.
-        if (dia < diaDe(ahora)) dia = new Date(ahora.getFullYear(), ahora.getMonth() + 1, d)
+        dia = deEsteMes(d, ahora)
+        if (!dia) return null
       }
     }
   }

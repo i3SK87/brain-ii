@@ -3,11 +3,15 @@
 /** El dorado de lo fijado: la chincheta de la tarjeta y el anillo del nodo en la red (19/12). */
 export const DORADO_FIJADA = '#f0c674'
 
+/** Los trazos de la campana, en 11×12: el cuerpo y el badajo. También la alarma de los nodos en la red (19/12). */
+export const CUERPO_CAMPANA = 'M2.2 8.6V5.4a3.3 3.3 0 0 1 6.6 0v3.2l1 1.1H1.2Z'
+export const BADAJO_CAMPANA = 'M4.3 10.9a1.3 1.3 0 0 0 2.4 0'
+
 export function Campana(): React.JSX.Element {
   return (
     <svg width="11" height="12" viewBox="0 0 11 12" aria-hidden="true">
-      <path d="M2.2 8.6V5.4a3.3 3.3 0 0 1 6.6 0v3.2l1 1.1H1.2Z" stroke="currentColor" strokeWidth="1.15" fill="none" strokeLinejoin="round" />
-      <path d="M4.3 10.9a1.3 1.3 0 0 0 2.4 0" stroke="currentColor" strokeWidth="1.15" fill="none" strokeLinecap="round" />
+      <path d={CUERPO_CAMPANA} stroke="currentColor" strokeWidth="1.15" fill="none" strokeLinejoin="round" />
+      <path d={BADAJO_CAMPANA} stroke="currentColor" strokeWidth="1.15" fill="none" strokeLinecap="round" />
     </svg>
   )
 }

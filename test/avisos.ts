@@ -3,7 +3,7 @@ import { Almacen } from '../src/main/almacen'
 import type { Idea } from '../src/shared/tipos'
 import { buscarAviso, textoAviso } from '../src/shared/avisos'
 import { interpretarParecidas, promptParecidas } from '../src/main/clasificar'
-import { fijadasPrimero } from '../src/shared/galaxia'
+import { alarmaPendiente, fijadasPrimero } from '../src/shared/galaxia'
 import { carpeta, cierto, igual, prueba } from './ayudas'
 
 export async function pruebasAvisos(): Promise<void> {
@@ -24,6 +24,16 @@ export async function pruebasAvisos(): Promise<void> {
       igual(cuando('a las 10 menos cuarto'), 'mañana a las 9:45')
       igual(cuando('esta noche sacar la basura'), 'hoy a las 21:00')
       igual(cuando('el día 30'), 'el mié 30 dic a las 9:00')
+    })
+    await prueba('el día de la semana sin «el», con su número, y la fecha entera por delante (19/12)', () => {
+      igual(cuando('Dentista viernes a las 10'), 'el vie 18 dic a las 10:00')
+      igual(cuando('Partido a las 18:00 del domingo'), 'el dom 20 dic a las 18:00')
+      igual(cuando('Llamar a Juan, miércoles 16'), 'el mié 16 dic a las 9:00')
+      igual(cuando('Harina para el pan del domingo'), '—')
+      igual(cuando('Reunión el viernes 8 de enero'), 'el vie 8 ene 2027 a las 9:00')
+      igual(cuando('Reunión el martes 22/12'), 'el mar 22 dic a las 9:00')
+      igual(cuando('Reunión el lunes 4 a las 10'), 'el lun 4 ene 2027 a las 10:00')
+      igual(cuando('el viernes pasado fui al cine'), '—')
     })
     await prueba('lo que no dice cuándo, o habla del pasado, no avisa', () => {
       for (const t of ['hoy he pensado en la galaxia', 'el lunes pasado vi una peli', 'Comprar 2 kg de café', 'ayer a las 10 hablé con él', 'he gastado 20€ el 3 de este mes', 'Que la galaxia gire más despacio', 'Esta mañana he ido al médico'])
@@ -70,6 +80,13 @@ export async function pruebasAvisos(): Promise<void> {
       igual(new Almacen(otra).galaxia().ideas.find((i) => i.id === c.id)?.bloqueada, true)
       al.bloquear(c.id, false)
       igual(new Almacen(otra).galaxia().ideas.find((i) => i.id === c.id)?.bloqueada, undefined)
+    })
+    await prueba('la alarma en la red: solo con un aviso por saltar', () => {
+      const aviso = '2026-12-18T09:00:00.000Z'
+      igual(alarmaPendiente({ aviso }), true)
+      igual(alarmaPendiente({}), false)
+      igual(alarmaPendiente({ aviso, avisada: true }), false)
+      igual(alarmaPendiente({ aviso, hecha: true }), false)
     })
     await prueba('la parecida se guarda, y se olvida al borrar la otra', () => {
       al.marcarParecida(c.id, b.id)

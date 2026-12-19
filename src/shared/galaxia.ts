@@ -131,6 +131,8 @@ export interface IdeaEnEscena extends Punto {
   fijada: boolean
   /** Bloqueada: lleva un candado. */
   bloqueada: boolean
+  /** Con un aviso por saltar (19/12, «Recordatorios por voz»): lleva una campana. */
+  alarma: boolean
   /** Si está en la fila de abajo, su sitio en ella. */
   hueco: number | null
   /** Sus temas (los que existen); vacío si espera a clasificarse. */
@@ -362,6 +364,14 @@ function calcularCirculos(galaxia: Galaxia, reloj: Reloj): Circulos {
   })
   const fuera = grupos.flatMap((suyos, k) => suyos.map((i) => radios[k] + ext[i]))
   return { centros, radios, fuera: Math.max(ANILLOS[0].radio + RADIO_CUMULO, ...fuera) }
+}
+
+/**
+ * Si el nodo lleva la alarma en la red (19/12, «Recordatorios por voz»): tiene un
+ * aviso que aún no ha saltado y no está hecho. Al saltar o al hacerse, se quita.
+ */
+export function alarmaPendiente(idea: Pick<Idea, 'aviso' | 'avisada' | 'hecha'>): boolean {
+  return !!idea.aviso && !idea.avisada && !idea.hecha
 }
 
 /** Para pasar de una a otra en la tarjeta y en la lista: las fijadas primero, y luego por fecha. */
@@ -859,7 +869,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
     const fuera = !!focoRama && rama?.id !== focoRama
     // Las hermanas de la misma categoría se atenúan menos que lo ajeno: se tienen que poder ver (18/12, él).
     const o = (dentro(temasValidos) ? (fuera ? 0.55 : 1) : 0.12) * (brilla(idea.id) ? 1 : 0.15) * (hecha ? APAGADA : 1)
-    ideas.push({ id: idea.id, x, y, color, r: gris ? 3.5 : 4.5, o, gris, hecha, voz: !!idea.audio, fijada: !!idea.fijada, bloqueada: !!idea.bloqueada, hueco: null, temas: temasValidos, ...(rama ? (rama.nexo ? { nexo: rama.id } : { rama: rama.id }) : {}) })
+    ideas.push({ id: idea.id, x, y, color, r: gris ? 3.5 : 4.5, o, gris, hecha, voz: !!idea.audio, fijada: !!idea.fijada, bloqueada: !!idea.bloqueada, alarma: alarmaPendiente(idea), hueco: null, temas: temasValidos, ...(rama ? (rama.nexo ? { nexo: rama.id } : { rama: rama.id }) : {}) })
     const op = (p >= 1 ? (dentro(temasValidos) && brilla(idea.id) ? (fuera ? 0.14 : 0.3) : 0.04) : 0) * (hecha ? APAGADA : 1)
     // Las de un nexo, una sola recta a su hexágono (aunque sean de dos temas).
     for (const id of rama?.nexo ? temasValidos.slice(0, 1) : temasValidos) {
@@ -912,13 +922,13 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
   pendientes.forEach((idea, h) => {
     const p = huecoFila(h, pendientes.length, t)
     const o = (foco ? 0.35 : 1) * (brilla(idea.id) ? 1 : 0.15) * (idea.hecha ? APAGADA : 1)
-    ideas.push({ id: idea.id, ...p, color: '#5d5d66', r: 3.5, o, gris: true, hecha: !!idea.hecha, voz: !!idea.audio, fijada: !!idea.fijada, bloqueada: !!idea.bloqueada, hueco: h, temas: [] })
+    ideas.push({ id: idea.id, ...p, color: '#5d5d66', r: 3.5, o, gris: true, hecha: !!idea.hecha, voz: !!idea.audio, fijada: !!idea.fijada, bloqueada: !!idea.bloqueada, alarma: alarmaPendiente(idea), hueco: h, temas: [] })
   })
   // Una idea con temas que ya no existen se trata como pendiente; aquí no llega nunca, pero por si acaso.
   for (const idea of ordenadas) {
     if (validosDe(idea).length === 0 && idea.temas.length > 0) {
       const p = huecoFila(pendientes.length, pendientes.length + 1, t)
-      ideas.push({ id: idea.id, ...p, color: '#5d5d66', r: 3.5, o: 1, gris: true, hecha: !!idea.hecha, voz: !!idea.audio, fijada: !!idea.fijada, bloqueada: !!idea.bloqueada, hueco: pendientes.length, temas: [] })
+      ideas.push({ id: idea.id, ...p, color: '#5d5d66', r: 3.5, o: 1, gris: true, hecha: !!idea.hecha, voz: !!idea.audio, fijada: !!idea.fijada, bloqueada: !!idea.bloqueada, alarma: alarmaPendiente(idea), hueco: pendientes.length, temas: [] })
     }
   }
 

@@ -58,7 +58,8 @@ let opciones: {
   carpetaClaude: string
   /** Guarda la nota de voz (el resumen, o lo dicho); si es un recordatorio, cuándo es. */
   /** Con `ordenar` en false no arranca el ordenado: para los nodos de un audio partido, menos el último (19/12). */
-  guardar: (texto: string, recordatorio?: { evento: Date | null; conHora?: boolean }, ordenar?: boolean) => Idea
+  /** `grabado`, cuándo se grabó: de ahí se cuentan «mañana» o «el viernes» (19/12), no de cuando acaba de resumirse. */
+  guardar: (texto: string, grabado: Date, recordatorio?: { evento: Date | null; conHora?: boolean }, ordenar?: boolean) => Idea
   /** Lo grabado que no se ha podido pasar a texto: una nota con el audio adjunto. */
   rescatar: (audio: Uint8Array) => Idea
   usarClaude: () => boolean
@@ -314,6 +315,9 @@ export function transcribir(wav: Uint8Array, modelo: string, exe = join(carpetaW
  */
 export async function recibirAudio(audio: Uint8Array, wav: Uint8Array, _duracion: number): Promise<void> {
   if (!opciones || estado.fase !== 'grabando') return
+  // Lo dicho cuenta desde que se grabó (19/12, «Recordatorios por voz»): pasarlo a texto y resumirlo lleva un rato,
+  // y grabado a las 23:59, «mañana» no puede pasar a ser pasado mañana.
+  const grabado = new Date()
   const { carpetaClaude, guardar, usarClaude, rescatar } = opciones
   try {
     let texto: string
@@ -353,8 +357,8 @@ export async function recibirAudio(audio: Uint8Array, wav: Uint8Array, _duracion
         nodos.forEach((n, k) => {
           // Solo el último arranca el ordenado: así van todos juntos en una pasada.
           const ultimo = k === nodos.length - 1
-          const evento = n.cita ? buscarAviso(n.nota) : null
-          guardar(n.nota, evento ? { evento, conHora: diceHora(n.nota) } : undefined, ultimo)
+          const evento = n.cita ? buscarAviso(n.nota, grabado) : null
+          guardar(n.nota, grabado, evento ? { evento, conHora: diceHora(n.nota) } : undefined, ultimo)
         })
         return poner({ fase: 'hecha', nota: `${nodos.length} nodos: ${nodos.map((n) => n.nota).join(' · ')}` })
       }
@@ -370,15 +374,15 @@ export async function recibirAudio(audio: Uint8Array, wav: Uint8Array, _duracion
       cita = r.cita
     }
     // La fecha, mejor de lo dicho tal cual que del resumen.
-    const deDicho = recordatorio !== null || cita ? buscarAviso(dicho) : null
-    const cuando = recordatorio !== null || cita ? (deDicho ?? buscarAviso(nota)) : null
+    const deDicho = recordatorio !== null || cita ? buscarAviso(dicho, grabado) : null
+    const cuando = recordatorio !== null || cita ? (deDicho ?? buscarAviso(nota, grabado)) : null
     if (recordatorio === null && !cuando) {
-      guardar(nota)
+      guardar(nota, grabado)
       return poner({ fase: 'hecha', nota })
     }
     const evento = cuando
     const conHora = diceHora(deDicho ? dicho : nota)
-    guardar(nota, { evento, conHora })
+    guardar(nota, grabado, { evento, conHora })
     const aviso = evento ? avisoDeCita(evento, conHora) : null
     poner({ fase: 'hecha', nota: aviso ? `Te avisaré ${textoAviso(aviso)}. ${nota}` : evento ? `En Recordatorios, sin aviso: ya no da tiempo. ${nota}` : `En Recordatorios: ${nota}` })
   } catch (e) {

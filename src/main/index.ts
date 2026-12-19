@@ -199,8 +199,8 @@ if (!app.requestSingleInstanceLock()) {
     crearVoz(cargar, {
       raiz: datos,
       carpetaClaude,
-      guardar: (texto, recordatorio, ordenar = true) => {
-        const idea = almacen.guardarVoz(texto, new Date(), recordatorio)
+      guardar: (texto, grabado, recordatorio, ordenar = true) => {
+        const idea = almacen.guardarVoz(texto, grabado, recordatorio)
         for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('galaxia:cambio')
         if (ordenar) trasGuardar()
         return idea

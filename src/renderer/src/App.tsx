@@ -51,7 +51,7 @@ import { avanceDelOrden } from '@shared/hitos'
 import { Atajo } from './piezas/Atajo'
 import { Buscador } from './piezas/Buscador'
 import { Logo } from './piezas/Logo'
-import { ARCO_CANDADO, CUERPO_CANDADO, DORADO_FIJADA } from './piezas/Iconos'
+import { ARCO_CANDADO, BADAJO_CAMPANA, CUERPO_CAMPANA, CUERPO_CANDADO, DORADO_FIJADA } from './piezas/Iconos'
 import { Tarjeta, type NodoDeGrupo } from './piezas/Tarjeta'
 import calavera from './recursos/calavera.webp'
 import { activarSonido, sonar } from './sonido'
@@ -1962,6 +1962,14 @@ export function App(): React.JSX.Element {
               <g className="marca-bloqueada" aria-hidden="true" transform={`translate(${(-n.r - 6.5).toFixed(1)} ${(-n.r - 6.5).toFixed(1)}) scale(0.36) translate(-12 -14)`}>
                 <path d={ARCO_CANDADO} fill="none" stroke="#d4d4da" strokeWidth={2.6} strokeLinecap="round" />
                 <path d={CUERPO_CANDADO} fill="#d4d4da" stroke="#0b0b0d" strokeWidth={1.4} />
+              </g>
+            )}
+            {/* Con un aviso por saltar (19/12, «Recordatorios por voz»): una campana abajo a la izquierda, como el
+                candado arriba. Solo es una marca; la fecha se cambia en la tarjeta. */}
+            {n.alarma && (
+              <g className="marca-alarma" aria-hidden="true" transform={`translate(${(-n.r - 6.5).toFixed(1)} ${(n.r + 6.5).toFixed(1)}) scale(0.8) translate(-5.5 -6.2)`}>
+                <path d={CUERPO_CAMPANA} fill="#d4d4da" stroke="#0b0b0d" strokeWidth={0.9} strokeLinejoin="round" />
+                <path d={BADAJO_CAMPANA} fill="none" stroke="#d4d4da" strokeWidth={1.3} strokeLinecap="round" />
               </g>
             )}
             {sel === n.id && <circle r={n.fijada ? n.r + 8.5 : 9} fill="none" stroke="#e6e6ea" strokeWidth={1.2} />}
