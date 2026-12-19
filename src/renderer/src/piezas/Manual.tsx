@@ -306,6 +306,7 @@ const COMO: Array<{ titulo: string; cosas: string[] }> = [
       'Si hay algo que tengas que decidir tú, sale en «Por decidir»: dices «Sí» o «No», o pulsas «Cambiar» y lo escribes a tu manera.',
       'Un nexo puede absorber sus nodos para despejar el lienzo: el botón de las flechas, en su menú.',
       'Un supernexo absorbe en cadena: cada nexo recoge sus nodos y luego él recoge a sus nexos. Sus flechas de arriba pasan por los que tiene dentro.',
+      'Un nexo sin concluir no entra en su supernexo: espera fuera, sigue recibiendo nodos y entra solo cuando lo concluyes.',
       'Si un nexo no te convence, bórralo y pulsa «Pensar otro nexo», abajo.',
       'Un nexo con «</>» es una app: DESARROLLAR la programa con Claude Code.'
     ]
@@ -392,7 +393,9 @@ export function Manual({ alCerrar }: { alCerrar: () => void }): React.JSX.Elemen
             <p>
               Si dos nexos tienen que ver, una línea dorada los une. Y cuando tres o más son piezas de un mismo todo, sale un <b>supernexo</b> que lo
               describe. Absorbe a sus nexos como un nexo a sus nodos: primero cada uno recoge los suyos y luego él los recoge a todos; al soltarlos, salen
-              de él. No se desarrolla: lo que se desarrolla son sus piezas.
+              de él. No se desarrolla: lo que se desarrolla son sus piezas. Solo entran en él las que ya están concluidas; las demás cuelgan de él{' '}
+              <b>en espera</b>, a la vista y recibiendo nodos, y se fusionan solas (con un aviso abajo) cuando las concluyes. Si reanudas una, vuelve a
+              esperar.
             </p>
           </section>
           <section>

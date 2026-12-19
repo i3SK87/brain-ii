@@ -587,14 +587,17 @@ export function nexosConHueco(galaxia: Galaxia): NexoConHueco[] {
     }
     for (const m of [...mayores].sort(porFecha)) {
       const cuenta = new Map<string, number>()
-      for (const u of m.uniones!) {
+      // Su casa, por todas sus piezas: también los hijos en espera (19/12, «Ciclo de vida del nexo»).
+      const espera = m.espera ?? []
+      for (const u of [...m.uniones!, ...espera]) {
         const c = casaNexo.get(u)
         if (c) cuenta.set(c, (cuenta.get(c) ?? 0) + 1)
       }
       const casa = [...cuenta].sort((a, b) => b[1] - a[1] || orden.get(a[0])! - orden.get(b[0])!)[0]?.[0]
       if (!casa) continue
       const dentro = m.plegada ? m.uniones!.map((u) => plegado.get(u)).filter((n): n is NexoPlegado => !!n) : []
-      fuera.push({ id: m.id, casa, mayor: true, piezas: m.plegada ? [] : m.uniones!.filter((u) => casaNexo.get(u) === casa), dentro })
+      // Plegado, sus hijos en espera siguen fuera, a la vista.
+      fuera.push({ id: m.id, casa, mayor: true, piezas: (m.plegada ? espera : [...m.uniones!, ...espera]).filter((u) => casaNexo.get(u) === casa), dentro })
     }
     return fuera
   })

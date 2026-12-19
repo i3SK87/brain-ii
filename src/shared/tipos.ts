@@ -131,6 +131,12 @@ export interface Sintesis {
    * relacionan entre sí. Sus notas (`de`) son las de todas ellas.
    */
   uniones?: string[]
+  /**
+   * Sus hijos en espera (19/12, «Ciclo de vida del nexo»): nexos que son piezas de su todo pero aún no
+   * están desarrollados (cerrados). Cuelgan de él sin fusionarse: no están en `uniones`, sus notas no
+   * cuentan en `de` y siguen recibiendo nodos hasta que maduren. Solo en un supernexo.
+   */
+  espera?: string[]
 }
 
 /** Dos uniones que tienen que ver (15/12): una línea dorada entre ellas, con su porqué. */

@@ -1,11 +1,11 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Almacen } from '../src/main/almacen'
+import { Almacen, sintesisAArchivo, sintesisDeArchivo } from '../src/main/almacen'
 import { type Lanzador } from '../src/main/clasificar'
 import { CAMARA_NORMAL, PX, PY, ZOOM_ENTRAR, aireDe, circulos, escena, nexosPlegados, ramasDe, type Reloj } from '../src/shared/galaxia'
-import { colocarRotulos, gruposDeUniones, planCumbres, planUniones, planVacio } from '../src/shared/red'
-import type { Galaxia, Idea, Sintesis } from '../src/shared/tipos'
+import { colocarRotulos, estadoNexo, gruposDeUniones, notasCongeladas, planCumbres, planUniones, planVacio, ramasParaNexo, supernexoDe, todoAcabado } from '../src/shared/red'
+import type { Galaxia, Hilo, Idea, Sintesis } from '../src/shared/tipos'
 import { buscarTodos, interpretarEnlaces, interpretarTodos, promptEnlaces, relacionarUniones, unirUniones, type NexoParaTodos } from '../src/main/red'
 import { carpeta, cierto, igual, prueba } from './ayudas'
 
@@ -353,7 +353,8 @@ export async function pruebasRamificaciones(): Promise<void> {
         const M = al.crearCumbre('Cocina de la huerta', 'plan M', [A.id, B.id], true)
         const otra = new Almacen(dir)
         const leida = otra.galaxia().sintesis!.find((s) => s.id === M.id)!
-        igual([leida.uniones, leida.de.length, leida.auto], [[A.id, B.id], 4, true])
+        // Sin desarrollar, las dos cuelgan de él en espera (19/12, «Ciclo de vida del nexo»): sus notas no son suyas.
+        igual([leida.uniones, leida.espera, leida.de.length, leida.auto], [[], [A.id, B.id], 0, true])
         igual(otra.galaxia().enlaces, [{ a: A.id, b: B.id, motivo: 'cocinar lo que cultivo' }])
         igual([otra.firmaEnlaces(), otra.firmaCumbre(M.id)], [f0, f0])
         otra.cambiarSintesis(A.id, 'Huerto', 'plan A cambiado')
@@ -382,6 +383,164 @@ export async function pruebasRamificaciones(): Promise<void> {
       } finally {
         rmSync(dir, { recursive: true, force: true })
       }
+    })
+    await prueba('hijo en espera (19/12, «Ciclo de vida del nexo»): su estado y su vínculo, aparte de la absorción', () => {
+      const ideas = [
+        { id: 'h1', texto: 'h1', fecha: '2026-12-01T00:00:00Z', temas: ['t'], subtemas: {}, hecha: true },
+        { id: 'h2', texto: 'h2', fecha: '2026-12-01T00:00:00Z', temas: ['t'], subtemas: {}, hecha: true },
+        { id: 'a1', texto: 'a1', fecha: '2026-12-01T00:00:00Z', temas: ['t'], subtemas: {} },
+        { id: 'a2', texto: 'a2', fecha: '2026-12-01T00:00:00Z', temas: ['t'], subtemas: {} }
+      ]
+      const n = (id: string, de: string[], mas: Partial<Sintesis> = {}): Sintesis => ({ id, titulo: id, texto: '', fecha: '2026-12-01T00:00:00Z', de, ...mas })
+      const A = n('A', ['h1', 'h2'])
+      const B = n('B', ['a1', 'a2'])
+      const S = n('S', ['h1', 'h2'], { uniones: ['A'], espera: ['B'] })
+      const sueltos = { ideas, sintesis: [A, B] }
+      igual([estadoNexo(A, sueltos), estadoNexo(B, sueltos)], ['concluido', 'sin-desarrollar'], 'sin supernexo')
+      const g = { ideas, sintesis: [A, B, S] }
+      igual([estadoNexo(A, g), estadoNexo(B, g)], ['absorbido', 'espera'])
+      igual([supernexoDe('A', g.sintesis)?.absorbido, supernexoDe('B', g.sintesis)?.supernexo.id, supernexoDe('S', g.sintesis)], [true, 'S', undefined])
+      igual(estadoNexo(n('P', ['a1'], { plegada: true }), g), 'sin-desarrollar', 'plegar es solo vista')
+      igual([todoAcabado(S, g), todoAcabado({ ...S, espera: undefined }, g)], [false, true], 'con un hijo en espera no está acabado')
+      // En el archivo: la línea «espera», también sin ninguna pieza absorbida; sin dos piezas, no es supernexo.
+      const leer = (s: Sintesis): Sintesis | null => sintesisDeArchivo(s.id, sintesisAArchivo(s))
+      igual([leer(S)?.uniones, leer(S)?.espera], [['A'], ['B']])
+      const todoEnEspera = leer(n('T', [], { uniones: [], espera: ['A', 'B'] }))
+      igual([todoEnEspera?.uniones, todoEnEspera?.espera], [[], ['A', 'B']])
+      igual(leer(n('U', [], { uniones: ['A'] }))?.uniones, undefined, 'una sola pieza')
+      igual(sintesisDeArchivo('V', '---\ntitulo: V\nde: \nespera: A, B\n---\nx\n')?.espera, undefined, 'espera sin supernexo')
+      igual(sintesisDeArchivo('W', '---\ntitulo: W\nde: \nuniones: A, B\nespera: B, C\n---\nx\n')?.espera, ['C'], 'no en las dos a la vez')
+      // En el almacén: si se borra un hijo en espera, sale de su supernexo; con menos de dos piezas, el supernexo se va.
+      const dir = mkdtempSync(join(tmpdir(), 'brain-espera-'))
+      try {
+        const al = new Almacen(dir)
+        const notas = ['1', '2', '3', '4', '5', '6'].map((x) => al.guardar(`Nota ${x}`))
+        const X = al.crearSintesis('Huerto', 'plan X', [notas[0].id, notas[1].id], new Date(), true, false)
+        const Y = al.crearSintesis('Recetario', 'plan Y', [notas[2].id, notas[3].id], new Date(), true, false)
+        const Z = al.crearSintesis('Despensa', 'plan Z', [notas[4].id, notas[5].id], new Date(), true, false)
+        // Al crearlo, cada nexo se mira: el desarrollado (cerrado) se absorbe; los demás cuelgan en espera.
+        al.darPorHecho(X.id, true)
+        const M = al.crearCumbre('Cocina', 'plan M', [X.id, Y.id, Z.id], false)
+        igual([M.uniones, M.espera, M.de.length, M.plegada], [[X.id], [Y.id, Z.id], 2, undefined], 'las notas de los hijos en espera no son suyas')
+        // Al ampliarlo o rehacerlo, igual: el que ya está desarrollado entra.
+        al.darPorHecho(Y.id, true)
+        const M2 = al.rehacerCumbre(M.id, 'Cocina', 'plan M2', [X.id, Y.id, Z.id], false)
+        igual([M2.uniones, M2.espera, M2.de.length], [[X.id, Y.id], [Z.id], 4])
+        al.darPorHecho(Y.id, false)
+        // Los de antes absorbían todas sus piezas: al arrancar, las que no están desarrolladas pasan a espera.
+        writeFileSync(join(dir, 'uniones', `${M.id}.md`), sintesisAArchivo({ ...M, uniones: [X.id, Y.id, Z.id], espera: undefined, de: notas.map((x) => x.id), plegada: true }))
+        const otra = new Almacen(dir)
+        const leido = (): Sintesis | undefined => otra.galaxia().sintesis!.find((s) => s.id === M.id)
+        igual([leido()?.uniones, leido()?.espera, leido()?.de.length, leido()?.plegada], [[X.id], [Y.id, Z.id], 2, true], 'al arrancar')
+        igual(new Almacen(dir).galaxia().sintesis!.find((s) => s.id === M.id)?.espera, [Y.id, Z.id], 'y se queda así')
+        otra.borrarSintesis(Z.id)
+        igual([leido()?.uniones, leido()?.espera], [[X.id], [Y.id]])
+        otra.borrarSintesis(Y.id)
+        igual(leido(), undefined, 'con una sola pieza deja de ser supernexo')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+    await prueba('reabierto, un nexo absorbido vuelve a espera (19/12, él: «que pueda madurar otra vez»)', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'brain-reabrir-'))
+      try {
+        const al = new Almacen(dir)
+        const notas = ['1', '2', '3', '4', '5', '6', '7', '8'].map((x) => al.guardar(`Nota ${x}`))
+        const P = al.crearSintesis('Proyecto', 'plan P', [notas[0].id, notas[1].id], new Date(), true, true)
+        const H = al.crearSintesis('Hecho', 'plan H', [notas[2].id, notas[3].id], new Date(), true, false)
+        const T = al.crearSintesis('Todo hecho', 'plan T', [notas[4].id, notas[5].id], new Date(), true, false)
+        const E = al.crearSintesis('Abierto', 'plan E', [notas[6].id, notas[7].id], new Date(), true, false)
+        al.ponerProyecto(P.id, dir)
+        al.terminarProyecto(P.id, true)
+        al.darPorHecho(H.id, true)
+        al.marcarHecha(notas[4].id, true)
+        al.marcarHecha(notas[5].id, true)
+        const M = al.crearCumbre('Todo', 'plan M', [P.id, H.id, T.id, E.id], false)
+        igual([M.uniones, M.espera], [[P.id, H.id, T.id], [E.id]])
+        const ahora = (): Sintesis => al.galaxia().sintesis!.find((s) => s.id === M.id)!
+        // Reanudar su desarrollo.
+        al.terminarProyecto(P.id, false)
+        igual([ahora().uniones, ahora().espera, ahora().de.length], [[H.id, T.id], [E.id, P.id], 4], 'reanudado')
+        // Reabrir uno dado por hecho.
+        al.darPorHecho(H.id, false)
+        igual([ahora().uniones, ahora().espera], [[T.id], [E.id, P.id, H.id]], 'reabierto')
+        // Desmarcar un nodo de uno que tenía todo hecho.
+        al.marcarHecha(notas[4].id, false)
+        igual([ahora().uniones, ahora().espera, ahora().de], [[], [E.id, P.id, H.id, T.id], []], 'con un nodo pendiente')
+        // Y en espera vuelve a ser destino: sus notas ya no están congeladas.
+        igual([...al.notasCongeladas()], [])
+        igual(new Almacen(dir).galaxia().sintesis!.find((s) => s.id === M.id)?.espera, [E.id, P.id, H.id, T.id], 'se guarda')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+    await prueba('al madurar, un hijo en espera se fusiona solo en su supernexo, con aviso (19/12)', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'brain-madurar-'))
+      try {
+        const al = new Almacen(dir)
+        let avisos = 0
+        al.alFusionar = () => avisos++
+        const notas = ['1', '2', '3', '4', '5', '6', '7', '8'].map((x) => al.guardar(`Nota ${x}`))
+        const A = al.crearSintesis('Huerto', 'plan A', [notas[0].id, notas[1].id], new Date(), true, true)
+        const B = al.crearSintesis('Recetario', 'plan B', [notas[2].id, notas[3].id], new Date(), true, false)
+        const C = al.crearSintesis('Despensa', 'plan C', [notas[4].id, notas[5].id], new Date(), true, false)
+        const D = al.crearSintesis('Mercado', 'plan D', [notas[6].id, notas[7].id], new Date(), true, false)
+        al.darPorHecho(D.id, true)
+        const M = al.crearCumbre('Cocina', 'plan M', [A.id, B.id, C.id, D.id], false)
+        igual([M.uniones, M.espera, avisos], [[D.id], [A.id, B.id, C.id], 0])
+        const ahora = (): Sintesis => al.galaxia().sintesis!.find((s) => s.id === M.id)!
+        // Concluir su desarrollo.
+        al.ponerProyecto(A.id, dir)
+        al.terminarProyecto(A.id, true)
+        igual([ahora().uniones, ahora().espera, avisos], [[D.id, A.id], [B.id, C.id], 1], 'concluido')
+        igual(al.sacarFusiones(), [{ nexo: 'Huerto', supernexo: 'Cocina' }])
+        igual(al.sacarFusiones(), [], 'se avisa una vez')
+        // Darlo por hecho.
+        al.darPorHecho(B.id, true)
+        igual([ahora().uniones, ahora().espera, ahora().plegada], [[D.id, A.id, B.id], [C.id], undefined], 'dado por hecho; aún queda uno')
+        // Marcar hecho su último nodo pendiente: el último en espera; el supernexo se pliega con todas dentro.
+        al.marcarHecha(notas[4].id, true)
+        igual(ahora().espera, [C.id], 'con un nodo pendiente, sigue en espera')
+        al.marcarHecha(notas[5].id, true)
+        igual([ahora().uniones, ahora().espera, ahora().plegada, ahora().de.length], [[D.id, A.id, B.id, C.id], undefined, true, 8])
+        igual(al.sacarFusiones().map((f) => f.nexo), ['Recetario', 'Despensa'])
+        igual(avisos, 3)
+        igual(todoAcabado(ahora(), al.galaxia()), true, 'acabado: con su ✓')
+        // Si al arrancar hay uno maduro aún en espera (cerrado fuera de la app), se fusiona y queda por avisar.
+        writeFileSync(join(dir, 'uniones', `${M.id}.md`), sintesisAArchivo({ ...ahora(), uniones: [D.id, A.id, B.id], espera: [C.id], plegada: undefined }))
+        const otra = new Almacen(dir)
+        igual([otra.galaxia().sintesis!.find((s) => s.id === M.id)?.uniones, otra.sacarFusiones()], [[D.id, A.id, B.id, C.id], [{ nexo: 'Despensa', supernexo: 'Cocina' }]])
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+    await prueba('destinos (19/12, «Ciclo de vida del nexo»): ni a un nexo concluido ni a uno absorbido; a uno en espera, sí', () => {
+      const idea = (id: string, sub?: string): Idea => ({ id, texto: id, fecha: '2026-12-01T00:00:00Z', temas: ['t'], subtemas: sub ? { t: sub } : {} })
+      const n = (id: string, de: string[], mas: Partial<Sintesis> = {}): Sintesis => ({ id, titulo: id, texto: '', fecha: '2026-12-01T00:00:00Z', de, auto: true, ...mas })
+      // A: absorbido por S aunque se reanudó (abierto); B: hijo en espera de S; C: concluido; D: suelto y abierto.
+      const A = n('A', ['a1', 'a2'])
+      const B = n('B', ['b1', 'b2'])
+      const C = n('C', ['c1', 'c2'], { proyecto: { carpeta: 'x', desde: '2026-12-01T00:00:00Z', terminado: '2026-12-02T00:00:00Z' } })
+      const D = n('D', ['d1', 'd2'])
+      const S = n('S', ['a1', 'a2'], { uniones: ['A'], espera: ['B'] })
+      const ideas = ['a1', 'a2', 'b1', 'b2', 'c1', 'c2', 'd1', 'd2', 'x'].map((id) => idea(id))
+      const h = (a: string, b: string): Hilo => ({ a, b, motivo: '' })
+      const base: Galaxia = { ideas, temas: [{ id: 't', nombre: 'T', color: '#888', subtemas: [] }], sintesis: [A, B, C, D, S], hilos: [h('a1', 'a2'), h('b1', 'b2'), h('c1', 'c2'), h('d1', 'd2')] }
+      igual([...notasCongeladas(base)].sort(), ['a1', 'a2', 'c1', 'c2'])
+      // Una nota nueva con hilos a uno de ellos: solo entra en el que aún es destino.
+      const con = (otra: string): Galaxia => ({ ...base, hilos: [...base.hilos!, h('x', otra)] })
+      const entra = (otra: string): string[] => planUniones(con(otra), () => false).rehacer.filter((r) => r.de.includes('x')).map((r) => r.id)
+      igual([entra('a1'), entra('b1'), entra('c1'), entra('d1')], [[], ['B'], [], ['D']])
+      cierto(!planUniones(con('a1'), () => false).retirar.includes('A'), 'el absorbido no se retira')
+      // Nexos de subcategoría: el absorbido no crece; el hijo en espera, sí.
+      const rama = (dueño: 'A' | 'B'): Galaxia => {
+        const subIdeas = [idea('p1', 's'), idea('p2', 's'), idea('p3', 's')]
+        const R = n('R', ['p1', 'p2'], { rama: 't/s', auto: true })
+        const T: Sintesis = dueño === 'A' ? n('T', ['p1', 'p2'], { uniones: ['R'], espera: ['B'] }) : n('T', [], { uniones: [], espera: ['R', 'B'] })
+        return { ideas: [...ideas, ...subIdeas], temas: [{ id: 't', nombre: 'T', color: '#888', subtemas: [{ id: 's', nombre: 'S' }] }], sintesis: [B, R, T] }
+      }
+      igual(ramasParaNexo(rama('A')).map((r) => r.rama), [], 'absorbido: no crece ni sale otro')
+      igual(ramasParaNexo(rama('B')).map((r) => [r.rama, r.nexo?.id, r.nodos.map((x) => x.id)]), [['t/s', 'R', ['p3']]])
     })
   }
 }

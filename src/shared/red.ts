@@ -304,8 +304,9 @@ const distintas = (a: string[], b: string[]): number => a.filter((x) => !b.inclu
 export function planUniones(g0: Galaxia, descartado: (ids: string[]) => boolean, otras = false): PlanUniones {
   const plan: PlanUniones = { rehacer: [], retirar: [], crear: [] }
   // Las uniones de uniones van aparte (planCumbres): no siguen a grupos de notas. Las concluidas, quietas.
-  // Ni las que tienen todos sus nodos hechos (18/12): cerradas, como las concluidas.
-  const todas = (g0.sintesis ?? []).filter((s) => !s.uniones && !s.proyecto?.terminado && !nexoHecho(s, g0.ideas))
+  // Ni las que tienen todos sus nodos hechos (18/12): cerradas, como las concluidas. Ni las absorbidas por un
+  // supernexo (19/12, «Ciclo de vida del nexo»): ya no son destino. Los hijos en espera, sí.
+  const todas = (g0.sintesis ?? []).filter((s) => !s.uniones && !nexoFueraDeDestino(s, g0))
   // Fuera de los grupos: las notas de los concluidos y las de los nexos de subcategoría (17/12), que ya tienen dueño.
   const apartadas = new Set([...notasCongeladas(g0), ...todas.filter((s) => s.rama).flatMap((s) => s.de)])
   const g: Galaxia = apartadas.size === 0 ? g0 : { ...g0, ideas: g0.ideas.filter((i) => !apartadas.has(i.id)), hilos: (g0.hilos ?? []).filter((h) => !apartadas.has(h.a) && !apartadas.has(h.b)) }
@@ -474,13 +475,14 @@ export function ramasParaNexo(g: Galaxia): RamaParaNexo[] {
   for (const t of g.temas)
     for (const sub of t.subtemas ?? []) {
       const rama = `${t.id}/${sub.id}`
-      const nexo = nexos.find((s) => s.rama === rama && !nexoCerrado(s, g.ideas))
-      if (nexos.some((s) => s.rama === rama && nexoCerrado(s, g.ideas)) && !nexo) continue
+      // Ni a uno cerrado ni a uno absorbido por su supernexo (19/12): a uno en espera, sí.
+      const nexo = nexos.find((s) => s.rama === rama && !nexoFueraDeDestino(s, g))
+      if (nexos.some((s) => s.rama === rama && nexoFueraDeDestino(s, g)) && !nexo) continue
       const nodos: { id: string; enNexo?: string }[] = []
       for (const i of g.ideas) {
         if (i.temas[0] !== t.id || i.subtemas[t.id] !== sub.id || !i.texto.trim()) continue
         const d = dueño.get(i.id)
-        if (d && (d === nexo || d.proyecto || nexoCerrado(d, g.ideas))) continue
+        if (d && (d === nexo || d.proyecto || nexoFueraDeDestino(d, g))) continue
         nodos.push(d ? { id: i.id, enNexo: d.id } : { id: i.id })
       }
       const sueltos = nodos.filter((n) => !n.enNexo).length
@@ -493,9 +495,20 @@ export function ramasParaNexo(g: Galaxia): RamaParaNexo[] {
   return salida
 }
 
-/** Las notas de los nexos con el desarrollo concluido (17/12): congeladas, no cuentan para los grupos ni reciben hilos nuevos. */
-export function notasCongeladas(g: Galaxia): Set<string> {
-  return new Set((g.sintesis ?? []).filter((s) => !s.uniones && nexoCerrado(s, g.ideas)).flatMap((s) => s.de))
+/**
+ * Las notas de los nexos que ya no son destino (17/12; 19/12, también los absorbidos por un supernexo):
+ * congeladas, no cuentan para los grupos ni reciben hilos nuevos.
+ */
+export function notasCongeladas(g: Pick<Galaxia, 'sintesis' | 'ideas'>): Set<string> {
+  return new Set((g.sintesis ?? []).filter((s) => !s.uniones && nexoFueraDeDestino(s, g)).flatMap((s) => s.de))
+}
+
+/**
+ * Un nexo que ya no es destino de nodos nuevos (19/12, «Ciclo de vida del nexo»): cerrado, o absorbido por un
+ * supernexo (aunque se haya reanudado). Un hijo en espera sí lo es: sigue vivo hasta que madure.
+ */
+export function nexoFueraDeDestino(s: Sintesis, g: Pick<Galaxia, 'sintesis' | 'ideas'>): boolean {
+  return nexoCerrado(s, g.ideas) || (g.sintesis ?? []).some((c) => c.uniones?.includes(s.id))
 }
 
 /** Un nexo cerrado (18/12): con su desarrollo concluido o con todos sus nodos hechos. Ni se rehace ni se toca. */
@@ -506,10 +519,55 @@ export function nexoCerrado(s: Sintesis, ideas: Galaxia['ideas']): boolean {
 /** Un supernexo acabado: todas sus piezas concluidas o con todo hecho (19/12). */
 export function todoAcabado(s: Sintesis, g: Pick<Galaxia, 'sintesis' | 'ideas'>): boolean {
   if (!s.uniones) return false
+  // Con un hijo en espera, aún le falta una pieza por madurar.
+  if (s.espera?.length) return false
   return s.uniones.every((u) => {
     const x = (g.sintesis ?? []).find((y) => y.id === u)
     return !!x && nexoCerrado(x, g.ideas)
   })
+}
+
+/**
+ * El ciclo de vida de un nexo (19/12, «Ciclo de vida del nexo»):
+ * - `sin-desarrollar`: abierto y sin supernexo; recibe nodos.
+ * - `espera`: abierto y colgado de un supernexo como hijo en espera; sigue recibiendo nodos.
+ * - `absorbido`: pieza fusionada en un supernexo (`uniones`); ya no es destino.
+ * - `concluido`: cerrado (`nexoCerrado`) y sin supernexo; ya no es destino.
+ * Es aparte del plegado, que solo es vista.
+ */
+export type EstadoNexo = 'sin-desarrollar' | 'espera' | 'absorbido' | 'concluido'
+
+/** Las piezas de un supernexo: las absorbidas y, detrás, sus hijos en espera. */
+export function piezasDe(s: Pick<Sintesis, 'uniones' | 'espera'>): string[] {
+  return [...(s.uniones ?? []), ...(s.espera ?? [])]
+}
+
+/**
+ * Cómo se reparten las piezas de un supernexo al crearlo o ampliarlo (19/12, «Ciclo de vida del nexo»):
+ * las desarrolladas (cerradas) se absorben; las demás cuelgan de él como hijos en espera.
+ */
+export function repartirPiezas(piezas: string[], g: Pick<Galaxia, 'sintesis' | 'ideas'>): { uniones: string[]; espera: string[] } {
+  const porId = new Map((g.sintesis ?? []).map((s) => [s.id, s]))
+  const cerrado = (id: string): boolean => {
+    const s = porId.get(id)
+    return !!s && nexoCerrado(s, g.ideas)
+  }
+  return { uniones: piezas.filter(cerrado), espera: piezas.filter((id) => !cerrado(id)) }
+}
+
+/** El supernexo del que cuelga un nexo, y si está absorbido en él o en espera. Un nexo, en uno como mucho. */
+export function supernexoDe(id: string, sintesis: Sintesis[]): { supernexo: Sintesis; absorbido: boolean } | undefined {
+  for (const s of sintesis) {
+    if (s.uniones?.includes(id)) return { supernexo: s, absorbido: true }
+    if (s.espera?.includes(id)) return { supernexo: s, absorbido: false }
+  }
+  return undefined
+}
+
+export function estadoNexo(s: Sintesis, g: Pick<Galaxia, 'sintesis' | 'ideas'>): EstadoNexo {
+  const arriba = supernexoDe(s.id, g.sintesis ?? [])
+  if (arriba) return arriba.absorbido ? 'absorbido' : 'espera'
+  return nexoCerrado(s, g.ideas) ? 'concluido' : 'sin-desarrollar'
 }
 
 /** Lo que hay que hacer para que las uniones de uniones sigan a sus líneas doradas. */
@@ -552,7 +610,7 @@ export function planCumbres(g: Galaxia, descartada: (uniones: string[]) => boole
       let grupo = -1
       let comun = 0
       gs.forEach((x, i) => {
-        const c = x.filter((id) => s.uniones!.includes(id)).length
+        const c = x.filter((id) => piezasDe(s).includes(id)).length
         if (c > comun) {
           comun = c
           grupo = i
@@ -567,7 +625,7 @@ export function planCumbres(g: Galaxia, descartada: (uniones: string[]) => boole
       continue
     }
     cogidos.add(grupo)
-    if (mismas(gs[grupo], s.uniones!)) plan.iguales.push({ id: s.id, uniones: gs[grupo] })
+    if (mismas(gs[grupo], piezasDe(s))) plan.iguales.push({ id: s.id, uniones: gs[grupo] })
     else plan.rehacer.push({ id: s.id, uniones: gs[grupo] })
   }
   gs.forEach((grupo, i) => {

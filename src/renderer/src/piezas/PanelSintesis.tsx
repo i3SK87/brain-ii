@@ -4,7 +4,7 @@ import { nexoHecho, nexosEnFila } from '@shared/vista'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Galaxia, Sintesis } from '@shared/tipos'
-import { bloques, type Trozo } from '@shared/red'
+import { bloques, piezasDe, type Trozo } from '@shared/red'
 import { Desarrollar, IconoCodigo } from './Desarrollar'
 import { TextoConEnlaces, fechaCorta } from './Tarjeta'
 import { ordenPorFecha } from '@shared/galaxia'
@@ -407,14 +407,17 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
     return () => window.removeEventListener('keydown', tecla, true)
   }, [carrusel, editando, plegada, enOrden.length])
   // Una unión de uniones sale de uniones, no de notas sueltas.
-  const hijas = (sintesis.uniones ?? []).map((id) => galaxia.sintesis?.find((s) => s.id === id)).filter((s) => !!s)
+  // Todas sus piezas: las absorbidas y sus hijos en espera (19/12, «Ciclo de vida del nexo»).
+  const hijas = (sintesis.uniones ? piezasDe(sintesis) : []).map((id) => galaxia.sintesis?.find((s) => s.id === id)).filter((s) => !!s)
+  const enEspera = new Set(sintesis.espera ?? [])
   /**
    * Absorber o soltar. Un nexo mayor absorbe en cadena (19/12, él: «quiero que sea una cadena»): primero
    * cada uno de sus nexos con los nodos fuera absorbe los suyos y, cuando han entrado, él absorbe a sus nexos.
    */
   const absorberOSoltar = async (): Promise<unknown> => {
     if (sintesis.uniones && !sintesis.plegada) {
-      const sueltos = hijas.filter((h) => !h!.plegada)
+      // Solo entran las absorbidas: los hijos en espera siguen fuera hasta que maduren.
+      const sueltos = hijas.filter((h) => !h!.plegada && !enEspera.has(h!.id))
       for (const h of sueltos) await window.brain.red.plegarNexo(h!.id, true)
       // Lo que tardan en entrar sus nodos: uno tras otro, como en App (0,75 s y 0,06 s más por nodo).
       const mas = Math.max(0, ...sueltos.map((h) => h!.de.length))
@@ -428,6 +431,8 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
     .map((e) => ({ union: galaxia.sintesis?.find((x) => x.id === (e.a === sintesis.id ? e.b : e.a)), motivo: e.motivo }))
     .filter((x) => !!x.union)
   const encima = (galaxia.sintesis ?? []).filter((x) => x.uniones?.includes(sintesis.id))
+  // Hijo en espera (19/12): cuelga de su supernexo sin estar fusionado en él.
+  const esperaDe = (galaxia.sintesis ?? []).filter((x) => x.espera?.includes(sintesis.id))
   const chipUnion = (u: { id: string; titulo: string }, motivo?: string): React.JSX.Element => (
     <button type="button" key={u.id} className="chip union" title={motivo ? `${u.titulo}: ${motivo}` : u.titulo} onClick={() => alVerUnion?.(u.id)}>
       <svg width="10" height="10" viewBox="-6 -6 12 12" aria-hidden="true">
@@ -464,7 +469,9 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
             <polygon points="0,-6 5.2,-3 5.2,3 0,6 -5.2,3 -5.2,-3" fill="currentColor" />
           </svg>
           {sintesis.uniones ? (
-            <>{sintesis.uniones.length} nexos</>
+            <>
+              {hijas.length} nexos{enEspera.size > 0 && <>, {enEspera.size} en espera</>}
+            </>
           ) : (
             <>
               {/* Sin «Junta» (18/12, él: «me sobra»). */}
@@ -761,14 +768,21 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
           </div>
           {sintesis.uniones && hijas.length > 0 && (
             <>
-              <h4>{sintesis.plegada ? 'Dentro' : 'Sus piezas'}</h4>
+              <h4>{sintesis.plegada && enEspera.size === 0 ? 'Dentro' : 'Sus piezas'}</h4>
               <div className="de">
                 {hijas.map((u) => (
-                  <button type="button" key={u!.id} className="chip" title={u!.titulo} onClick={() => alVerUnion?.(u!.id)}>
+                  <button
+                    type="button"
+                    key={u!.id}
+                    className={enEspera.has(u!.id) ? 'chip espera' : 'chip'}
+                    title={enEspera.has(u!.id) ? `${u!.titulo}: en espera, sin desarrollar` : u!.titulo}
+                    onClick={() => alVerUnion?.(u!.id)}
+                  >
                     <svg width="10" height="10" viewBox="-6 -6 12 12" aria-hidden="true">
-                      <polygon points="0,-5.6 4.85,-2.8 4.85,2.8 0,5.6 -4.85,2.8 -4.85,-2.8" fill="#f0c674" />
+                      <polygon points="0,-5.6 4.85,-2.8 4.85,2.8 0,5.6 -4.85,2.8 -4.85,-2.8" fill={enEspera.has(u!.id) ? 'none' : '#f0c674'} stroke="#f0c674" strokeWidth="1.2" />
                     </svg>
                     <span className="corta">{u!.titulo}</span>
+                    {enEspera.has(u!.id) && <em>en espera</em>}
                   </button>
                 ))}
               </div>
@@ -845,6 +859,12 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
             <>
               <h4>Forma parte de</h4>
               <div className="de">{encima.map((u) => chipUnion(u))}</div>
+            </>
+          )}
+          {esperaDe.length > 0 && (
+            <>
+              <h4>En espera de</h4>
+              <div className="de">{esperaDe.map((u) => chipUnion(u, 'entra en él cuando esté desarrollado'))}</div>
             </>
           )}
         </>

@@ -80,7 +80,8 @@ export function nexosEnFila(g: Galaxia, foco: string | null): Array<{ id: string
     const s = porId.get(id)
     if (!s || vistos.has(id)) return []
     vistos.add(id)
-    return s.uniones ? s.uniones.flatMap((u) => notasDe(u, vistos)) : s.de
+    // Un supernexo, por todas sus piezas: también sus hijos en espera (19/12).
+    return s.uniones ? [...s.uniones, ...(s.espera ?? [])].flatMap((u) => notasDe(u, vistos)) : s.de
   }
   const orden = new Map(g.temas.map((t, k) => [t.id, k]))
   const temaDe = (id: string): string | null => {

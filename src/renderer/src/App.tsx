@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { EstadoClasificar, Galaxia, Idea, Propuesta, Sintesis } from '@shared/tipos'
-import { acortar, colocarRotulos, curvaFija, hilosDe, todoAcabado, ramas as abanico, sitioJuntoATema, sitioSintesis, type Caja } from '@shared/red'
+import { acortar, colocarRotulos, curvaFija, hilosDe, piezasDe, todoAcabado, ramas as abanico, sitioJuntoATema, sitioSintesis, type Caja } from '@shared/red'
 import { PanelSintesis } from './piezas/PanelSintesis'
 import {
   ALTO,
@@ -104,7 +104,7 @@ function gruposDe(g: Galaxia, id: string | null): Set<string> {
     const s = g.sintesis?.find((x) => x.id === u)
     if (!s) return
     s.de.forEach(temasDe)
-    s.uniones?.forEach(union)
+    if (s.uniones) piezasDe(s).forEach(union)
   }
   temasDe(id)
   union(id)
@@ -899,7 +899,7 @@ export function App(): React.JSX.Element {
           const a = hexDe.get(e.a)
           const b = hexDe.get(e.b)
           if (!a || !b || absorbidos.has(e.a) || absorbidos.has(e.b)) return []
-          const suyo = abierta === e.a || abierta === e.b || cumbres.some((c) => c.id === abierta && c.uniones!.includes(e.a) && c.uniones!.includes(e.b))
+          const suyo = abierta === e.a || abierta === e.b || cumbres.some((c) => c.id === abierta && piezasDe(c).includes(e.a) && piezasDe(c).includes(e.b))
           const op = suyo ? 0.95 : abierta || sel ? 0.08 : 0.55 * Math.min(a.o, b.o)
           // Sin el porqué encima (16/12, él): se lee en el panel, en «Conectado con».
           return [{ clave: `${e.a}|${e.b}`, x1: a.x, y1: a.y, x2: b.x, y2: b.y, op, suyo }]
@@ -909,7 +909,8 @@ export function App(): React.JSX.Element {
   const cumbresPintadas =
     modo === 'galaxia'
       ? cumbres.flatMap((s) => {
-          const hijas = s.uniones!.map((id) => hexDe.get(id)).filter((h) => !!h)
+          // Todas sus piezas, también sus hijos en espera (19/12, «Ciclo de vida del nexo»): cuelgan de él a la vista.
+          const hijas = piezasDe(s).map((id) => hexDe.get(id)).filter((h) => !!h)
           if (hijas.length < 2) return []
           const cx = hijas.reduce((t, h) => t + h!.x, 0) / hijas.length
           const cy = hijas.reduce((t, h) => t + h!.y, 0) / hijas.length
@@ -921,14 +922,16 @@ export function App(): React.JSX.Element {
           const fuera = s.plegada ? 0 : 90 * lupa
           const sitio = sujetar(s.id, hueco ?? { x: cx + (dx / l) * fuera, y: cy + (dy / l) * fuera }, sujetas.current, camara.current)
           // El nexo de nexos del que forma parte el hexágono abierto no se apaga: es de los suyos.
-          const o = subfoco?.tipo === 'hex' && subfoco.id !== s.id && !s.uniones!.includes(subfoco.id) ? 0.2 : Math.max(...hijas.map((h) => h!.o))
+          const o = subfoco?.tipo === 'hex' && subfoco.id !== s.id && !piezasDe(s).includes(subfoco.id) ? 0.2 : Math.max(...hijas.map((h) => h!.o))
           const marco = hijas.map((h) => ({ x: h!.x, y: h!.y }))
+          // Plegado, solo entran las absorbidas: los hijos en espera siguen fuera, unidos a él.
+          const enEspera = (s.espera ?? []).map((id) => hexDe.get(id)).filter((h) => !!h).map((h) => ({ x: h!.x, y: h!.y }))
           // Acabado: todas sus piezas concluidas o con todo hecho (19/12). Un todo no se desarrolla: sin «</>».
           const acabado = todoAcabado(s, galaxia)
           // El número cuenta a la vez (19/12): sube con cada nexo que entra y, al soltarlos, baja.
           const anim = absorciones.current[s.id]
           const pa = anim ? suave((reloj.current.t - anim.t0) / anim.dura) : 1
-          const dentro = s.plegada ? hijas.length : 0
+          const dentro = s.plegada ? hijas.length - enEspera.length : 0
           const guarda =
             anim && pa < 1
               ? anim.plegar
@@ -938,7 +941,7 @@ export function App(): React.JSX.Element {
           // Absorbido, sus puntos dorados van a su categoría, como los de un nexo con sus nodos dentro.
           const casa = hueco ? temasEnEscena.get(hueco.tema) : undefined
           const alTema = s.plegada && hueco && casa ? curvaFija(sitio, casa, hueco.fijo, casa.fijo, esc.sol, radioSol, `${s.id}|${hueco.tema}`, 0.06).d : null
-          return [{ id: s.id, titulo: s.titulo, ...sitio, hijas: s.plegada ? [] : marco, marco, guarda, alTema, acabado, abierta: abierta === s.id, o, app: false, proyecto: usarClaude && !!s.proyecto }]
+          return [{ id: s.id, titulo: s.titulo, ...sitio, hijas: s.plegada ? enEspera : marco, marco, guarda, alTema, acabado, abierta: abierta === s.id, o, app: false, proyecto: usarClaude && !!s.proyecto }]
         })
       : []
   cumbresSitios.current = new Map(cumbresPintadas.map((c): [string, Punto] => [c.id, { x: c.x, y: c.y }]))
@@ -1177,7 +1180,8 @@ export function App(): React.JSX.Element {
   const estaDentro = (temaId: string, ramaId?: string): boolean => (ramaId ? subfoco?.tipo === 'rama' && subfoco.id === ramaId : foco === temaId && !subfoco)
   /** Las notas de una unión de uniones: las de las uniones que junta. */
   const notasDeCumbre = (id: string): string[] => {
-    const hijas = galaxia.sintesis?.find((x) => x.id === id)?.uniones ?? []
+    const s = galaxia.sintesis?.find((x) => x.id === id)
+    const hijas = s?.uniones ? piezasDe(s) : []
     return [...new Set((galaxia.sintesis ?? []).filter((x) => hijas.includes(x.id)).flatMap((x) => x.de))]
   }
   /** Pulsar un hexágono: entrar en él y abrir su panel; pulsarlo otra vez, salir. */

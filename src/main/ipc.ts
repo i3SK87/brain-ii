@@ -22,7 +22,7 @@ import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, corregir, expandir, expandir
 import { juntar } from './resumir'
 import { abrirClaude, archivosDelProyecto, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
 import { ordenPorFecha } from '@shared/galaxia'
-import { MIN_GRUPO, acortar, avisoNodosNuevos, hilosDe, planCumbres, planUniones, planVacio } from '@shared/red'
+import { MIN_GRUPO, acortar, avisoNodosNuevos, hilosDe, piezasDe, planCumbres, planUniones, planVacio } from '@shared/red'
 
 /** Notas que expande Claude sola, como mucho, en cada tanda. */
 const MAX_EXPANDIR_SOLAS = 3
@@ -100,6 +100,19 @@ export function registrarIpc(
     }
   }
   const cambio = (): void => avisarTodas('galaxia:cambio')
+  /**
+   * Un hijo en espera que madura se fusiona solo en su supernexo (19/12, «Ciclo de vida del nexo», él: «automática
+   * con aviso»): se avisa abajo con su nombre. A media tanda, con lo demás, al acabar.
+   */
+  const avisarFusiones = (): void => {
+    const lista = almacen.sacarFusiones().map((f) => `«${acortar(f.nexo, 40)}» ha madurado: entra en «${acortar(f.supernexo, 40)}».`)
+    if (lista.length === 0) return
+    if (estado.fase === 'quieto') poner({ fase: 'quieto', aviso: lista.join('\n') })
+    else avisosSueltos.push(...lista)
+  }
+  almacen.alFusionar = avisarFusiones
+  // Las que se fusionaron al arrancar.
+  avisarFusiones()
 
   // Los modelos elegidos, y el uso de la cuenta que cuenta cada llamada: se guarda y se avisa.
   ponerModelos({ ordenar: ajustes.get().modeloOrdenar, pensar: ajustes.get().modeloPensar })
@@ -188,7 +201,7 @@ export function registrarIpc(
     const g = almacen.galaxia()
     const nuevas = g.ideas.filter((i) => ids.includes(i.id) && i.texto.trim() && i.temas.length > 0)
     if (nuevas.length === 0) return 0
-    // Los nodos de un nexo concluido no reciben hilos nuevos (17/12): ni se le enseñan a Claude.
+    // Los nodos de un nexo concluido o absorbido por un supernexo no reciben hilos nuevos (17/12, 19/12): ni se le enseñan a Claude.
     const congeladas = almacen.notasCongeladas()
     const guardadas = g.ideas
       .filter((i) => !ids.includes(i.id) && i.texto.trim() && !congeladas.has(i.id))
@@ -349,7 +362,8 @@ export function registrarIpc(
     if (almacen.firmaTodos() !== firma && todosFallidos !== firma) {
       try {
         const g = almacen.galaxia()
-        const actuales = (g.sintesis ?? []).filter((s) => s.uniones).map((s) => s.uniones!)
+        // Sus piezas, absorbidas o en espera (19/12, «Ciclo de vida del nexo»).
+        const actuales = (g.sintesis ?? []).filter((s) => s.uniones).map((s) => piezasDe(s))
         almacen.ponerTodos(await buscarTodos(bases.slice(0, MAX_RELACIONAR).map((s) => paraTodos(g, s)), carpetaClaude, actuales), firma)
       } catch (e) {
         console.error('[todos]', e)
@@ -919,10 +933,11 @@ export function registrarIpc(
     const s = g.sintesis?.find((x) => x.id === id)
     if (!s) throw new Error('Ese nexo ya no existe.')
     if (s.uniones) {
-      const hijas = s.uniones.map((u) => g.sintesis?.find((x) => x.id === u)).filter((x): x is Sintesis => !!x)
+      const piezas = piezasDe(s)
+      const hijas = piezas.map((u) => g.sintesis?.find((x) => x.id === u)).filter((x): x is Sintesis => !!x)
       if (hijas.length < 2) throw new Error('Le quedan menos de dos nexos.')
-      const hecho = await unirUniones(hijas.map((x) => comoPieza(g, x)), motivosEntre(g, s.uniones), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasCumbre(s.uniones), ...loSuyo(s) })
-      const nueva = almacen.rehacerCumbre(s.id, hecho.titulo, hecho.texto, s.uniones, false)
+      const hecho = await unirUniones(hijas.map((x) => comoPieza(g, x)), motivosEntre(g, piezas), carpetaClaude, { anterior: { titulo: s.titulo, texto: s.texto }, rechazadas: almacen.rechazadasCumbre(piezas), ...loSuyo(s) })
+      const nueva = almacen.rehacerCumbre(s.id, hecho.titulo, hecho.texto, piezas, false)
       cambio()
       return nueva
     }
@@ -992,10 +1007,11 @@ export function registrarIpc(
     const sinNuevas = (texto: string): string => conApartado(texto, 'Por decidir', pendientes, ['Siguiente paso'])
     try {
       if (s.uniones) {
-        const hijas = s.uniones.map((u) => g.sintesis?.find((x) => x.id === u)).filter((x): x is Sintesis => !!x)
+        const piezas = piezasDe(s)
+        const hijas = piezas.map((u) => g.sintesis?.find((x) => x.id === u)).filter((x): x is Sintesis => !!x)
         if (hijas.length < 2) return s
-        const hecho = await unirUniones(hijas.map((x) => comoPieza(g, x)), motivosEntre(g, s.uniones), carpetaClaude, { rechazadas: almacen.rechazadasCumbre(s.uniones), ...loSuyo(s) })
-        const nueva = almacen.rehacerCumbre(s.id, hecho.titulo, sinNuevas(hecho.texto), s.uniones, false)
+        const hecho = await unirUniones(hijas.map((x) => comoPieza(g, x)), motivosEntre(g, piezas), carpetaClaude, { rechazadas: almacen.rechazadasCumbre(piezas), ...loSuyo(s) })
+        const nueva = almacen.rehacerCumbre(s.id, hecho.titulo, sinNuevas(hecho.texto), piezas, false)
         cambio()
         return nueva
       }
