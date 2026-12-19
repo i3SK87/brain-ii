@@ -199,10 +199,10 @@ if (!app.requestSingleInstanceLock()) {
     crearVoz(cargar, {
       raiz: datos,
       carpetaClaude,
-      guardar: (texto, recordatorio) => {
+      guardar: (texto, recordatorio, ordenar = true) => {
         const idea = almacen.guardarVoz(texto, new Date(), recordatorio)
         for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('galaxia:cambio')
-        trasGuardar()
+        if (ordenar) trasGuardar()
         return idea
       },
       rescatar: (audio) => {
@@ -218,10 +218,10 @@ if (!app.requestSingleInstanceLock()) {
     iniciarTelegram({
       raiz: datos,
       carpetaClaude,
-      guardar: (texto, fecha, recordatorio) => {
+      guardar: (texto, fecha, recordatorio, ordenar = true) => {
         const idea = recordatorio ? almacen.guardarVoz(texto, fecha, recordatorio, 'telegram') : almacen.guardar(texto, fecha, 'telegram')
         for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('galaxia:cambio')
-        trasGuardar()
+        if (ordenar) trasGuardar()
         return idea
       },
       adjuntar: (id, nombre, datos) => {

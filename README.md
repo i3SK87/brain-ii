@@ -3,7 +3,7 @@
 Para apuntar las ideas que se te ocurren de repente y verlas ordenadas en una galaxia.
 
 - **Ctrl+Mayús+N** (Ctrl+Shift+N), estés donde estés (también con la app en la bandeja): sale un cuadro, escribes la idea, **Ctrl+Enter** la guarda, **Mayús+Enter** (o «Guardar y otro») la guarda y deja el cuadro abierto para apuntar otra (se cambia en Ajustes › Atajos). Las apuntadas así no se ordenan una a una: esperan a que cierres el cuadro (o guardes la última con Ctrl+Enter) y van todas juntas a la red, en una sola pasada; si el cuadro se queda abierto 2 minutos sin guardar otra, empiezan igual. Todo está a la vista, sin nada que desplegar: a la izquierda la voz y el contador; a la derecha Cerrar, Guardar y otro y Guardar; si la idea dice un día, el aviso sale en su propia línea, y **Esc** lo cierra sin guardar (con algo escrito, pide un segundo Esc para descartarlo). El atajo se cambia pulsándolo abajo a la izquierda de la galaxia. También se abre con el botón «+ Apuntar» de arriba o desde el menú de la bandeja.
-- **Ctrl+Mayús+G**: una nota de voz. Con la app abierta, la ventanita sale dentro de ella, bajo la calavera, con las ondas de tu voz mientras hablas. **Parar** la guarda (Claude la pasa a texto y la resume) y **Descartar** la tira sin guardar nada.
+- **Ctrl+Mayús+G**: una nota de voz. Con la app abierta, la ventanita sale dentro de ella, bajo la calavera, con las ondas de tu voz mientras hablas. **Parar** la guarda (Claude la pasa a texto y la resume; si dices varias cosas distintas, un nodo por cada una, y si es una sola idea, uno aunque hables mucho rato) y **Descartar** la tira sin guardar nada.
 - Como mucho **140 caracteres** por idea, como un tuit del Twitter original, con contador.
 - Con Claude, cada nodo nuevo se repasa solo: ortografía, tildes, signos de puntuación y mayúsculas, sin cambiar sus palabras ni su sentido (si la corrección se aleja de lo escrito, no se pone). La primera vez se repasan también todos los que ya había. Lo que se edita a mano se respeta.
 - Corrector en español: subraya lo mal escrito, y el clic derecho da las sugerencias y «Añadir al diccionario».
@@ -77,7 +77,7 @@ BRAIN II no tiene servidor: los nodos se guardan en tu equipo, en
 - **Telegram**, solo si conectas un bot tuyo (su token sale de @BotFather): BRAIN II
   le pregunta a Telegram por los mensajes nuevos y cada mensaje de texto de tu
   chat es un nodo, también con «#Tema#» y «Recordatorio…». Los audios se pasan a
-  texto en el PC con Whisper y Claude los resume, como las notas de voz; el audio
+  texto en el PC con Whisper y Claude los resume, como las notas de voz (varias cosas, varios nodos); el audio
   no se guarda. Las fotos y los archivos (hasta 20 MB, el límite de Telegram para los bots) se
   guardan con el nodo en `ideas/adjuntos/`; las imágenes se ven en la tarjeta y,
   con un clic, en grande dentro de la app (Esc la cierra; ← → pasan de una a otra).

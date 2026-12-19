@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { Almacen, aArchivo, deArchivo } from '../src/main/almacen'
 import { buscarClaude, construirPrompt, interpretar, type Lanzador } from '../src/main/clasificar'
 import { avisoNodosNuevos } from '../src/shared/red'
-import { promptResumen, resumirVoz } from '../src/main/resumir'
+import { promptNodosVoz, promptResumen, resumirEnNodos, resumirVoz } from '../src/main/resumir'
 import { DICE_HORA } from '../src/shared/recordatorios'
 import type { Galaxia, Idea } from '../src/shared/tipos'
 import { textoAlDia } from '../src/shared/recordatorios'
@@ -598,6 +598,19 @@ export async function pruebasRed(): Promise<void> {
     cierto(conAvance.includes('Ya está hecho: ["Uno"]') && conAvance.includes('no hacer esto') && conAvance.includes('no forma parte del plan'), 'el encargo lleva lo hecho, lo descartado y que lo de fuera del «Orden» no entra')
     lanza(() => a.responder(n.id, '¿Cuánto dura la papelera?', '  '), /Falta la respuesta/)
     rmSync(dir, { recursive: true, force: true })
+  })
+  await prueba('un audio que dice varias cosas, un nodo por idea (19/12)', async () => {
+    const responde = (nodos: unknown): Lanzador => async () => JSON.stringify({ is_error: false, structured_output: { nodos } })
+    igual(await resumirEnNodos('lo que sea', carpeta, responde([{ nota: ' «Comprar pan.» ', cita: false }, { nota: 'Dentista el 30 a las 19:00.', cita: true }]), 'claude.exe'), [{ nota: 'Comprar pan.', cita: false }, { nota: 'Dentista el 30 a las 19:00.', cita: true }])
+    igual(await resumirEnNodos('una sola idea', carpeta, responde([{ nota: 'Una idea.', cita: false }]), 'claude.exe'), [{ nota: 'Una idea.', cita: false }], 'una idea, un nodo')
+    igual((await resumirEnNodos('x', carpeta, responde([{ nota: '', cita: false }, { nota: 'Algo.' }]), 'claude.exe')), [{ nota: 'Algo.', cita: false }], 'el vacío se salta')
+    igual((await resumirEnNodos('x', carpeta, responde(Array.from({ length: 12 }, (_, k) => ({ nota: `N${k}.`, cita: false }))), 'claude.exe')).length, 8, 'ocho como mucho')
+    let vueltas = 0
+    const larga: Lanzador = async () => (++vueltas === 1 ? JSON.stringify({ is_error: false, structured_output: { nodos: [{ nota: 'x'.repeat(200), cita: false }, { nota: 'Corta.', cita: false }] } }) : JSON.stringify({ is_error: false, structured_output: { nota: 'Ya acortada.' } }))
+    igual((await resumirEnNodos('x', carpeta, larga, 'claude.exe')).map((n) => n.nota), ['Ya acortada.', 'Corta.'], 'la que se pasa, se acorta')
+    await lanza(() => resumirEnNodos('x', carpeta, responde([]), 'claude.exe'), /no ha devuelto/)
+    const p = promptNodosVoz('hola')
+    cierto(p.includes('Uno por cada idea distinta') && p.includes('un solo nodo') && p.includes('«cita»'), 'por ideas, no por longitud, y con la regla de las citas')
   })
   await prueba('citas sin decir «Recordatorio»: por voz lo dice Claude al resumir; escritas, al clasificar', async () => {
     const dice = (cita: boolean): Lanzador => async () => JSON.stringify({ is_error: false, structured_output: { nota: 'Dentista el día 30 a las 19:00.', cita } })

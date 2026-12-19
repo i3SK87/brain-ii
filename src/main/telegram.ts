@@ -26,7 +26,7 @@ import { nuevoCodigo, partirMensaje, traeCodigo } from '@shared/telegram'
 import { recortarNota } from '@shared/voz'
 import { buscarAviso, diceHora } from '@shared/avisos'
 import { DICE_HORA, leerRecordatorio } from '@shared/recordatorios'
-import { acortar, describirImagen, resumirVoz } from './resumir'
+import { acortar, describirImagen, resumirEnNodos, resumirVoz } from './resumir'
 import { tipoImagen } from '@shared/adjuntos'
 import { audioAWav, prepararModelo, transcribir } from './voz'
 import { AVISO_CIFRADO, cifradoDebil } from './cifrado'
@@ -78,7 +78,8 @@ export interface OpcionesTelegram {
   raiz: string
   carpetaClaude: string
   /** Con `recordatorio`, un audio que empezaba por «Recordatorio»: la fecha, de lo dicho. */
-  guardar: (texto: string, fecha: Date, recordatorio?: { evento: Date | null; conHora?: boolean }) => { id: string }
+  /** Con `ordenar` en false no arranca el ordenado: para los nodos de un audio partido, menos el último (19/12). */
+  guardar: (texto: string, fecha: Date, recordatorio?: { evento: Date | null; conHora?: boolean }, ordenar?: boolean) => { id: string }
   /** Guarda un archivo con el nodo. */
   adjuntar: (id: string, nombre: string, datos: Uint8Array) => void
   usarClaude: () => boolean
@@ -282,14 +283,30 @@ async function procesar(): Promise<void> {
         let nota = recortarNota(dicho)
         // Una cita sin decir «Recordatorio» (17/12) también lo es: lo dice Claude al resumir; sin Claude, que diga la hora.
         let cita = !opciones.usarClaude() && DICE_HORA.test(dicho)
+        const fecha = new Date(m.fecha)
         if (opciones.usarClaude()) {
           try {
-            ;({ nota, cita } = await resumirVoz(dicho, opciones.carpetaClaude))
+            if (recordatorio === null) {
+              // Si dice varias cosas, un nodo por idea (19/12); solo el último arranca el ordenado.
+              const nodos = await resumirEnNodos(dicho, opciones.carpetaClaude)
+              if (nodos.length > 1) {
+                nodos.forEach((n, k) => {
+                  const evento = n.cita ? buscarAviso(n.nota, fecha) : null
+                  try {
+                    opciones!.guardar(n.nota, fecha, evento ? { evento, conHora: diceHora(n.nota) } : undefined, k === nodos.length - 1)
+                  } catch (e) {
+                    console.error('[telegram] audio no guardado', e)
+                  }
+                })
+                siguiente()
+                continue
+              }
+              ;({ nota, cita } = nodos[0])
+            } else ({ nota, cita } = await resumirVoz(dicho, opciones.carpetaClaude))
           } catch (e) {
             if (!rendirse(m, 'Claude no ha podido resumir un audio', e)) return
           }
         }
-        const fecha = new Date(m.fecha)
         const deDicho = buscarAviso(dicho, fecha)
         const cuando = deDicho ?? buscarAviso(nota, fecha)
         const conHora = diceHora(deDicho ? dicho : nota)

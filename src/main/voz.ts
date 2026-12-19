@@ -23,7 +23,7 @@ import { buscarAviso, diceHora, textoAviso } from '@shared/avisos'
 import { DICE_HORA, avisoDeCita, leerRecordatorio } from '@shared/recordatorios'
 import type { Idea } from '@shared/tipos'
 import { AtajoGlobal } from './atajo'
-import { resumirVoz } from './resumir'
+import { resumirEnNodos, resumirVoz } from './resumir'
 
 /** El modelo de Whisper: large-v3-turbo comprimido, el mejor en español por lo que pesa. */
 export const MODELO_VOZ = {
@@ -57,7 +57,8 @@ let opciones: {
   raiz: string
   carpetaClaude: string
   /** Guarda la nota de voz (el resumen, o lo dicho); si es un recordatorio, cuándo es. */
-  guardar: (texto: string, recordatorio?: { evento: Date | null; conHora?: boolean }) => Idea
+  /** Con `ordenar` en false no arranca el ordenado: para los nodos de un audio partido, menos el último (19/12). */
+  guardar: (texto: string, recordatorio?: { evento: Date | null; conHora?: boolean }, ordenar?: boolean) => Idea
   /** Lo grabado que no se ha podido pasar a texto: una nota con el audio adjunto. */
   rescatar: (audio: Uint8Array) => Idea
   usarClaude: () => boolean
@@ -320,7 +321,26 @@ export async function recibirAudio(audio: Uint8Array, wav: Uint8Array, _duracion
     const dicho = recordatorio ?? texto
     let nota = recortarNota(dicho)
     let cita = !usarClaude() && DICE_HORA.test(dicho)
-    if (usarClaude()) {
+    if (usarClaude() && recordatorio === null) {
+      // Si dice varias cosas, un nodo por idea (19/12, él: «si una nota de audio es muy larga, que se separe
+      // en varios nodos»). Con «Recordatorio» delante es uno solo, como siempre.
+      poner({ fase: 'resumiendo' })
+      const nodos = await resumirEnNodos(dicho, carpetaClaude).catch((e: unknown) => {
+        console.error('[resumir]', e)
+        return [{ nota, cita: DICE_HORA.test(dicho) }]
+      })
+      if (nodos.length > 1) {
+        nodos.forEach((n, k) => {
+          // Solo el último arranca el ordenado: así van todos juntos en una pasada.
+          const ultimo = k === nodos.length - 1
+          const evento = n.cita ? buscarAviso(n.nota) : null
+          guardar(n.nota, evento ? { evento, conHora: diceHora(n.nota) } : undefined, ultimo)
+        })
+        return poner({ fase: 'hecha', nota: `${nodos.length} nodos: ${nodos.map((n) => n.nota).join(' · ')}` })
+      }
+      nota = nodos[0].nota
+      cita = nodos[0].cita
+    } else if (usarClaude()) {
       poner({ fase: 'resumiendo' })
       const r = await resumirVoz(dicho, carpetaClaude).catch((e: unknown) => {
         console.error('[resumir]', e)
