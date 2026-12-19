@@ -88,7 +88,7 @@ function DibujoCategorias(): React.JSX.Element {
     <Lienzo alto={140} etiqueta="La calavera en el centro, las categorías alrededor y una subcategoría como rama">
       <line x1="58" y1="70" x2="150" y2="38" stroke={AZUL} strokeOpacity=".6" strokeWidth="1.2" />
       <line x1="58" y1="70" x2="140" y2="108" stroke={AMBAR} strokeOpacity=".6" strokeWidth="1.2" />
-      <image href={calavera} x="28" y="40" width="60" height="61" style={{ mixBlendMode: 'screen' }} />
+      <image href={calavera} x="25.02" y="37.94" width="65.72" height="66.83" style={{ mixBlendMode: 'screen' }} />
       {/* Trabajo y sus nodos */}
       {[
         [186, 22],

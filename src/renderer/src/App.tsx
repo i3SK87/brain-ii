@@ -1714,7 +1714,8 @@ export function App(): React.JSX.Element {
           transform={`translate(${esc.sol.x.toFixed(1)} ${esc.sol.y.toFixed(1)}) scale(${esc.solEscala.toFixed(3)})`}
         >
           {/* Sin rótulo al pasar el ratón (lo pidió él): los créditos de la calavera van en el README. */}
-          <image href={calavera} x={-80} y={-82} width={160} height={163} style={{ mixBlendMode: 'screen' }} />
+          {/* Recortada con la mandíbula entera (19/12, él: «se corta por debajo»): el mismo tamaño y sitio que antes, con más borde. */}
+          <image href={calavera} x={-87.94} y={-87.49} width={175.27} height={178.57} style={{ mixBlendMode: 'screen' }} />
         </g>
 
         {/* Las ramas: de cada categoría a sus subcategorías con bastantes notas (15/12). */}
