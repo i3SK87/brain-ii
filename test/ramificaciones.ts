@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Almacen, sintesisAArchivo, sintesisDeArchivo } from '../src/main/almacen'
@@ -356,7 +356,8 @@ export async function pruebasRamificaciones(): Promise<void> {
         // Sin desarrollar, las dos cuelgan de él en espera (19/12, «Ciclo de vida del nexo»): sus notas no son suyas.
         igual([leida.uniones, leida.espera, leida.de.length, leida.auto], [[], [A.id, B.id], 0, true])
         igual(otra.galaxia().enlaces, [{ a: A.id, b: B.id, motivo: 'cocinar lo que cultivo' }])
-        igual([otra.firmaEnlaces(), otra.firmaCumbre(M.id)], [f0, f0])
+        // La del supernexo lleva además cómo va cada pieza (19/12): las dos, en idea.
+        igual([otra.firmaEnlaces(), otra.firmaCumbre(M.id)], [f0, `${f0}:ii`])
         otra.cambiarSintesis(A.id, 'Huerto', 'plan A cambiado')
         cierto(otra.firmaUniones([A.id, B.id]) !== f0, 'la firma no cambia con el plan')
         otra.borrarSintesis(M.id)
@@ -380,6 +381,52 @@ export async function pruebasRamificaciones(): Promise<void> {
         tras.ponerProyecto(B.id, dir)
         tras.terminarProyecto(B.id, true)
         igual(tras.crearCumbre('Cocina', plan, [A.id, B.id, C.id], false).plegada, true, 'todas acabadas: nace absorbido')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+    await prueba('un supernexo con piezas en espera se recupera de la papelera, y cada pieza donde le toca (19/12)', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'brain-recuperar-'))
+      try {
+        const al = new Almacen(dir)
+        const n = ['1', '2', '3', '4', '5', '6'].map((x) => al.guardar(`Nota ${x}`))
+        const A = al.crearSintesis('A', 'plan A', [n[0].id, n[1].id], new Date(), true, false)
+        const B = al.crearSintesis('B', 'plan B', [n[2].id, n[3].id], new Date(), true, false)
+        const C = al.crearSintesis('C', 'plan C', [n[4].id, n[5].id], new Date(), true, false)
+        const M = al.crearCumbre('Todo', 'plan M', [A.id, B.id, C.id], false)
+        igual([M.uniones, M.espera?.length], [[], 3], 'sin desarrollar, las tres en espera')
+        const f0 = al.firmaCumbre(M.id)
+        al.borrarSintesis(M.id)
+        // Mientras está en la papelera, A madura: al volver entra absorbida.
+        al.marcarHecha(n[0].id, true)
+        al.marcarHecha(n[1].id, true)
+        igual(al.recuperar([M.id]).uniones, 1, 'antes decía que le quedaban menos de dos nodos')
+        const vuelta = al.galaxia().sintesis!.find((s) => s.id === M.id)!
+        igual([vuelta.uniones, [...(vuelta.espera ?? [])].sort(), [...vuelta.de].sort()], [[A.id], [B.id, C.id].sort(), [n[0].id, n[1].id].sort()])
+        cierto(!al.cumbreDescartada([A.id, B.id, C.id]), 'recuperado, ya no está rechazado')
+        // Su firma cuenta cómo va cada pieza: al madurar una, cambia y el supernexo se rehace.
+        cierto(al.firmaPiezas([A.id, B.id, C.id]) !== f0, 'la firma de las piezas no ha cambiado al madurar una')
+        // Una pieza, en un solo supernexo: la que pasa a otro sale del primero.
+        const D = al.crearSintesis('D', 'plan D', [al.guardar('Nota 7').id, al.guardar('Nota 8').id], new Date(), true, false)
+        const E = al.crearSintesis('E', 'plan E', [al.guardar('Nota 9').id, al.guardar('Nota 10').id], new Date(), true, false)
+        const N = al.crearCumbre('Otro', 'plan N', [C.id, D.id, E.id], false)
+        const primero = al.galaxia().sintesis!.find((s) => s.id === M.id)!
+        igual([primero.uniones, primero.espera, N.espera?.length], [[A.id], [B.id], 3])
+        // Plegar a mano uno sin nada dentro no hace nada; rehacerlo con una sola pieza, tampoco.
+        igual(al.plegarNexo(N.id, true).plegada, undefined)
+        let error = ''
+        try {
+          al.rehacerCumbre(N.id, 'Otro', 'plan', [C.id], false)
+        } catch (e) {
+          error = (e as Error).message
+        }
+        cierto(error.includes('dos nexos'), 'un supernexo no se rehace con una sola pieza')
+        // Recién clasificadas, por tejer: quedan apuntadas hasta que se tejen.
+        al.porTejer([n[2].id, 'no-existe'])
+        const otra = new Almacen(dir)
+        cierto(JSON.parse(readFileSync(join(dir, 'red-por-revisar.json'), 'utf8')).hilos.includes(n[2].id), 'por tejer, guardado')
+        otra.tejidas([n[2].id])
+        cierto(!JSON.parse(readFileSync(join(dir, 'red-por-revisar.json'), 'utf8')).hilos.includes(n[2].id), 'tejida, ya no')
       } finally {
         rmSync(dir, { recursive: true, force: true })
       }

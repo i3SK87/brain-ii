@@ -1,4 +1,14 @@
 import type { Idea, Sintesis } from './tipos'
+import { textoAlDia } from './recordatorios'
+
+/**
+ * El texto de un nodo como se lee el día del evento (19/12): «Dentista hoy a las 10». Llega dicho desde hoy
+ * («pasado mañana»), y así se quedaba en el móvil si el ordenador no se encendía hasta el día de la cita;
+ * además cambiaba cada medianoche y el evento se volvía a subir.
+ */
+function textoElDia(idea: Idea, cuando: Date): string {
+  return textoAlDia(idea.texto, cuando, cuando).trim()
+}
 
 /**
  * Los recordatorios (y las notas que dicen cuándo), como eventos de Google Calendar.
@@ -65,9 +75,9 @@ export function minutosDeAviso(idea: Pick<Idea, 'evento' | 'aviso' | 'avisoLuego
 }
 
 export function eventoDeRecordatorio(idea: Idea, zona: string): EventoDeCalendario {
-  const summary = idea.texto.trim() || 'Recordatorio'
-  const description = `${idea.evento ? 'Recordatorio' : 'Nodo'} de BRAIN II.\n\nLo pone BRAIN II: si lo borras o lo marcas como hecho, el evento se va solo.`
   const inicio = new Date(idea.evento ?? idea.aviso!)
+  const summary = textoElDia(idea, inicio) || 'Recordatorio'
+  const description = `${idea.evento ? 'Recordatorio' : 'Nodo'} de BRAIN II.\n\nLo pone BRAIN II: si lo borras o lo marcas como hecho, el evento se va solo.`
   const fin = new Date(inicio.getTime() + DURACION_MIN * 60_000)
   const minutos = minutosDeAviso(idea)
   return {
@@ -94,9 +104,9 @@ export type NexoDeCalendario = Pick<Sintesis, 'id' | 'titulo' | 'de'>
  */
 export function eventoDeNexo(nexo: NexoDeCalendario, nodos: readonly Idea[], zona: string): EventoDeCalendario {
   const summary = nexo.titulo.trim() || 'Nexo'
-  const lista = nodos.map((n) => `• ${n.texto.trim() || 'Recordatorio'}`).join('\n')
-  const description = `Nexo de BRAIN II.\n\n${lista}\n\nLo pone BRAIN II: si los borras o los marcas como hechos, el evento se va solo.`
   const inicio = new Date(nodos[0].evento ?? nodos[0].aviso!)
+  const lista = nodos.map((n) => `• ${textoElDia(n, inicio) || 'Recordatorio'}`).join('\n')
+  const description = `Nexo de BRAIN II.\n\n${lista}\n\nLo pone BRAIN II: si los borras o los marcas como hechos, el evento se va solo.`
   const fin = new Date(inicio.getTime() + DURACION_MIN * 60_000)
   const minutos = [...new Set(nodos.flatMap((n) => minutosDeAviso(n)))].sort((a, b) => b - a)
   return {

@@ -100,7 +100,7 @@ export function textoAlDia(texto: string, evento: Date, ahora = new Date()): str
     new RegExp(`${L}pasado\\s+ma[ñn]ana${R}`, 'iu'),
     new RegExp(`${L}(?<!(?:la|esta)\\s+)ma[ñn]ana${R}`, 'iu'),
     new RegExp(`${L}hoy${R}`, 'iu'),
-    new RegExp(`${L}(?:(?:el|este|para\\s+el)\\s+(?:pr[oó]ximo\\s+)?|pr[oó]ximo\\s+)(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)(?:\\s+que\\s+viene)?${R}`, 'iu'),
+    new RegExp(`${L}(?:(?:el|este|para\\s+el)\\s+(?:pr[oó]ximo\\s+)?|pr[oó]ximo\\s+)(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)(?:\\s+que\\s+viene)?${R}(?!,?\\s+(?:d[ií]a\\s+)?\\d{1,2}(?![:.,]?\\d|\\s*h${R}))`, 'iu'),
     new RegExp(`${L}(?:dentro\\s+de|en)\\s+(?:${NUMEROS})\\s+(?:d[ií]as?|semanas?)${R}`, 'iu')
   ]
   for (const p of patrones) if (p.test(texto)) return texto.replace(p, (m) => comoEstaba(m, dia))

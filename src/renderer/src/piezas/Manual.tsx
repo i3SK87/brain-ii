@@ -291,8 +291,9 @@ const COMO: Array<{ titulo: string; cosas: string[] }> = [
     titulo: 'Ordenar',
     cosas: [
       'La etiqueta de abajo de un nodo cambia su categoría.',
-      'La chincheta fija un nodo: lleva un anillo dorado, brilla más y sale el primero.',
+      'La chincheta fija un nodo: lleva un anillo dorado, brilla más y sale el primero en la lista y al pasar de un nodo a otro.',
       'El candado bloquea un nodo: no se borra de ninguna manera hasta que lo desbloqueas.',
+      'Las marcas de un nodo: una campana si tiene un aviso por saltar, un candado si está bloqueado y un ✓ si está hecho.',
       'Clic derecho en una categoría, un nodo o un nexo para acercarte o borrarlo.',
       'Lo borrado pasa 24 h en la papelera, arriba a la derecha.',
       'Los recordatorios se marcan como hechos al día siguiente.'
@@ -305,7 +306,7 @@ const COMO: Array<{ titulo: string; cosas: string[] }> = [
       'En un nexo, el «Orden» se edita punto a punto; lo demás lo reescribe Claude.',
       'Si hay algo que tengas que decidir tú, sale en «Por decidir»: dices «Sí» o «No», o pulsas «Cambiar» y lo escribes a tu manera.',
       'Un nexo puede absorber sus nodos para despejar el lienzo: el botón de las flechas, en su menú.',
-      'Un supernexo absorbe en cadena: cada nexo recoge sus nodos y luego él recoge a sus nexos. Sus flechas de arriba pasan por los que tiene dentro.',
+      'Un supernexo absorbe en cadena: cada nexo recoge sus nodos y luego él recoge a sus nexos. Sus flechas de arriba pasan por los que tiene dentro (los que esperan fuera, no).',
       'Un nexo sin concluir no entra en su supernexo: espera fuera, sigue recibiendo nodos y entra solo cuando lo concluyes.',
       'Si un nexo no te convence, bórralo y pulsa «Pensar otro nexo», abajo.',
       'Un nexo con «</>» es una app: DESARROLLAR la programa con Claude Code.'

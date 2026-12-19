@@ -22,7 +22,7 @@ import { ACEPTADA, conLoSuyo, lineaDecidida, mismaPregunta, puntosDe } from '../
 import { leerHechas } from '../src/shared/hitos'
 import { avanceDelOrden, conOrden, cuentaHitos, hitosAMarkdown, hitosAlDia, hitosDelPlan, hitosEnOrden, leerHitos, puntosDelOrden } from '../src/shared/hitos'
 import { corregir, interpretarCorregir, promptCorregir } from '../src/main/red'
-import { cambiosPendientes, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
+import { cambiosPendientes, eventoDeRecordatorio, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
 import { carpeta, cierto, igual, lanza, prueba } from './ayudas'
 
 export async function pruebasRed(): Promise<void> {
@@ -943,7 +943,9 @@ export async function pruebasRed(): Promise<void> {
     const junto = d[2]
     igual(junto.start.dateTime, sabado, 'a su hora')
     igual(junto.reminders.overrides.map((o) => o.minutes), [0], 'un solo aviso, sin repetir')
-    cierto(junto.description.includes('• Victoria’s Secret el sábado') && junto.description.includes('• Todas las compras, el sábado'), 'los nodos, en la descripción')
+    // Dichos desde el día del evento (19/12): es cuando suena en el móvil.
+    cierto(junto.description.includes('• Victoria’s Secret hoy') && junto.description.includes('• Todas las compras, hoy'), `los nodos, en la descripción: ${junto.description}`)
+    igual(eventoDeRecordatorio({ ...base, id: '20261216-200319-ffff', texto: 'Dentista pasado mañana a las 10', aviso: sabado }, 'Europe/Madrid').summary, 'Dentista hoy a las 10', 'el título, como se lee ese día')
     cierto(!junto.description.includes('pero hecho'), 'sin el hecho')
     cierto(/^[0-9a-v]{5,1024}$/.test(junto.id), 'id que acepta Google')
     igual(eventosDeseados(ideas, ahora, 'Europe/Madrid', [nexo])[2].extendedProperties.private.firma, junto.extendedProperties.private.firma, 'firma estable')
@@ -962,6 +964,12 @@ export async function pruebasRed(): Promise<void> {
     igual(textoAlDia('Dentista mañana a las 19:30.', ev, ayer), 'Dentista mañana a las 19:30.', 'el mismo día que se apuntó')
     igual(textoAlDia('Dentista mañana a las 19:30.', ev, hoy), 'Dentista hoy a las 19:30.')
     igual(textoAlDia('Mañana dentista', ev, hoy), 'Hoy dentista', 'con su mayúscula')
+    // El día de la semana con su número o su fecha detrás se queda como está (19/12: salía «mañana 4 a las 10»).
+    const ene4 = new Date(2027, 0, 4, 10)
+    igual(textoAlDia('Reunión el lunes 4 a las 10', ene4, new Date(2027, 0, 3, 9)), 'Reunión el lunes 4 a las 10')
+    igual(textoAlDia('Reunión el lunes 4/1', ene4, new Date(2027, 0, 3, 9)), 'Reunión el lunes 4/1')
+    igual(textoAlDia('Reunión el lunes a las 10', ene4, new Date(2027, 0, 3, 9)), 'Reunión mañana a las 10')
+    igual(textoAlDia('Reunión el lunes 10 h', ene4, new Date(2027, 0, 3, 9)), 'Reunión mañana 10 h')
     igual(textoAlDia('Dentista mañana a las 19:30', ev, new Date(2026, 11, 16, 9)), 'Dentista ayer a las 19:30', 'ya pasado')
     igual(textoAlDia('Llamar el viernes por la mañana', new Date(2026, 11, 18, 9), new Date(2026, 11, 17, 8)), 'Llamar mañana por la mañana', '«la mañana» no se toca')
     igual(textoAlDia('Llamar el viernes', new Date(2026, 11, 18, 9), new Date(2026, 11, 14, 8)), 'Llamar el viernes', 'a 4 días, sigue siendo el viernes')

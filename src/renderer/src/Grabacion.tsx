@@ -146,15 +146,22 @@ export function Grabacion(): React.JSX.Element | null {
     const parar = async (): Promise<void> => {
       const g = grabacion.current
       if (!g) {
-        pararAlEmpezar.current = true
+        // Abriéndose el micro, se para en cuanto abra. Si no hay nada grabando (el micro se fue, o el aviso de
+        // grabar se perdió), se dice (19/12): si no, la voz se quedaba en «grabando» hasta descartar.
+        if (abriendo.current) pararAlEmpezar.current = true
+        else if (tirar.current) tirar.current = false
+        else void window.brain.voz.fallo('No se estaba grabando.')
         return
       }
       grabacion.current = null
       clearInterval(g.oido.reloj)
       analizadorEnCurso = null
       void g.oido.ctx.close()
-      g.grabadora.stop()
-      await g.acabado
+      // Si el micro se ha desenchufado, la grabadora ya está parada: `stop()` lanzaría y se perdería lo grabado.
+      if (g.grabadora.state !== 'inactive') {
+        g.grabadora.stop()
+        await g.acabado
+      }
       for (const p of g.pista.getTracks()) p.stop()
       if (tirar.current) {
         tirar.current = false
@@ -173,7 +180,13 @@ export function Grabacion(): React.JSX.Element | null {
     pararYa.current = parar
     const empezar = async (): Promise<void> => {
       // Mientras se abre el micro (el permiso tarda), otro «grabar» no abre otro: se quedaba encendido sin dueño (18/12).
-      if (grabacion.current || abriendo.current) return
+      if (grabacion.current) return
+      if (abriendo.current) {
+        // Descartado mientras se abría el micro y vuelto a pedir (19/12): la apertura en marcha vale para este.
+        pararAlEmpezar.current = false
+        tirar.current = false
+        return
+      }
       abriendo.current = true
       pararAlEmpezar.current = false
       tirar.current = false

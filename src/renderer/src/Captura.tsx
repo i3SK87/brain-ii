@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { MAX_TEXTO, type Tema } from '@shared/tipos'
 import { leerEtiqueta } from '@shared/temas'
 import { SEGUIR_POR_DEFECTO, aTexto, esAtajo } from '@shared/atajos'
@@ -152,7 +153,8 @@ export function Captura(): React.JSX.Element {
     try {
       await window.brain.ideas.guardar(enviado, seguir)
       // Lo escrito mientras se guardaba se queda (19/12: se borraba con lo guardado).
-      setTexto((t) => (t.startsWith(enviado) ? t.slice(enviado.length).replace(/^\s+/, '') : t === enviado ? '' : t))
+      // Aplicado ya: con la tecla mantenida, otro «guardar» no debe ver el texto de antes y guardarlo otra vez.
+      flushSync(() => setTexto((t) => (t.startsWith(enviado) ? t.slice(enviado.length).replace(/^\s+/, '') : t)))
       setCursor(0)
       setError(null)
       setSinLista(false)

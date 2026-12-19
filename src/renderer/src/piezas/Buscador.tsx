@@ -1,6 +1,7 @@
 import { useMemo, useState, type Ref } from 'react'
 import type { Galaxia } from '@shared/tipos'
 import { normalizar } from '@shared/galaxia'
+import { piezasDe } from '@shared/red'
 import { Hexagono } from './Hexagono'
 
 const MAX_IDEAS = 8
@@ -64,7 +65,7 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
     // Las uniones (15/12): por su título o por su plan; se abre su panel.
     for (const s of galaxia.sintesis ?? [])
       if (normalizar(s.titulo).includes(q) || normalizar(s.texto).includes(q))
-        fuera.push({ clave: `u:${s.id}`, tipo: 'union', tema: null, idea: null, union: s.id, texto: s.titulo, detalle: s.uniones ? `${s.uniones.length} nexos` : `${s.de.length}`, color: '' })
+        fuera.push({ clave: `u:${s.id}`, tipo: 'union', tema: null, idea: null, union: s.id, texto: s.titulo, detalle: s.uniones ? `${piezasDe(s).length} nexos` : `${s.de.length}`, color: '' })
     const colores = new Map(galaxia.temas.map((t) => [t.id, t.color]))
     // Las notas de voz salen también por su categoría (las de solo audio no tienen texto en el que buscar).
     const porCategoria = (i: Galaxia['ideas'][number]): boolean =>
@@ -116,6 +117,8 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
         onMouseDown={(e) => {
           e.preventDefault()
           elegir(r)
+          // Elegido con el ratón, el foco sale del cuadro (19/12): si no, ←/→, +/− y el primer Esc no respondían.
+          ;(document.activeElement as HTMLElement | null)?.blur()
         }}
       >
         {r.tipo === 'union' ? <Hexagono /> : <i style={{ background: r.color }} />}

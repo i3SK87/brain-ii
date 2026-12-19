@@ -39,6 +39,40 @@ export async function pruebasAvisos(): Promise<void> {
       for (const t of ['hoy he pensado en la galaxia', 'el lunes pasado vi una peli', 'Comprar 2 kg de café', 'ayer a las 10 hablé con él', 'he gastado 20€ el 3 de este mes', 'Que la galaxia gire más despacio', 'Esta mañana he ido al médico'])
         igual(cuando(t), '—', t)
     })
+    await prueba('cantidades, días sueltos y «esta mañana» no tapan la fecha de verdad (19/12, repaso)', () => {
+      // Sábado 19 de diciembre de 2026, a las 11.
+      const sab = new Date(2026, 11, 19, 11, 0)
+      const c = (t: string): string => {
+        const d = buscarAviso(t, sab)
+        return d ? textoAviso(d, sab) : '—'
+      }
+      // El número tras el día solo es el día del mes si cae en ese día de la semana.
+      igual(c('Comprar el lunes 2 barras de pan'), 'el lun 21 dic a las 9:00')
+      igual(c('El viernes 10 personas a cenar'), 'el vie 25 dic a las 9:00')
+      igual(c('Dentista el viernes 17 h'), 'el vie 25 dic a las 9:00')
+      igual(c('Película: Viernes 13'), '—')
+      igual(c('Reunión el lunes 4 a las 10'), 'el lun 4 ene 2027 a las 10:00')
+      // «el <día>» gana a un día suelto dicho antes.
+      igual(c('Viernes negro, quedar el sábado a las 10'), 'el sáb 26 dic a las 10:00')
+      igual(c('En vez del jueves, quedamos el viernes a las 8 de la tarde'), 'el vie 25 dic a las 20:00')
+      igual(c('Viernes por la tarde dentista'), 'el vie 25 dic a las 17:00')
+      // «Esta mañana» y «hoy» no se comen la fecha que viene después.
+      igual(c('Esta mañana me han dado cita para el 12 de enero a las 10'), 'el mar 12 ene 2027 a las 10:00')
+      igual(c('Hoy me han dicho que la reunión es el lunes a las 10'), 'el lun 21 dic a las 10:00')
+      igual(c('Hoy he quedado con Ana para el viernes a las 12'), 'el vie 25 dic a las 12:00')
+      // La parte del día dicha fuera de la hora.
+      igual(c('Esta noche a las 10 partido'), 'hoy a las 22:00')
+      igual(c('Esta tarde a las 8 dentista'), 'hoy a las 20:00')
+      igual(c('Mañana por la tarde a las 8'), 'mañana a las 20:00')
+      igual(c('Mañana por la mañana a las 7'), 'mañana a las 7:00')
+      // «Que viene» y «próximo» nunca son hoy.
+      igual(c('Dentista el sábado que viene a las 12'), 'el sáb 26 dic a las 12:00')
+      igual(c('Dentista el próximo sábado a las 12'), 'el sáb 26 dic a las 12:00')
+      igual(c('Dentista el sábado a las 12'), 'hoy a las 12:00')
+      // El pasado y los audios sin texto no avisan.
+      for (const t of ['Anoche a las 3 me desperté', 'El pasado sábado a las 10 cenamos fuera', 'El lunes pasado a las 10 fui al médico', 'Nota de voz sin pasar a texto (19/12, 10:30)', 'Nota de voz sin pasar a texto (5/1, 09:05)'])
+        igual(c(t), '—', t)
+    })
     const otra = join(carpeta, 'avisos')
     const al = new Almacen(otra)
     const a = al.guardar('Llamar al fontanero mañana', ahora)

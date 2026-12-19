@@ -10,7 +10,7 @@ import { AlmacenAjustes } from './ajustes'
 import { iniciarAvisos } from './avisos'
 import { iniciarCalendario, pedirSincronizacion } from './calendario'
 import { cerrarTelegram, iniciarTelegram } from './telegram'
-import { iniciarRepaso } from './repaso'
+import { cerrarRepaso, iniciarRepaso } from './repaso'
 import { menuDeTexto, prepararCorrector } from './ortografia'
 import { aTexto } from '@shared/atajos'
 import { arrancarConElSistema } from './arranque'
@@ -291,6 +291,7 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.on('will-quit', () => {
+    cerrarRepaso()
     cerrarVoz()
     cerrarTelegram()
     cerrarCaptura()

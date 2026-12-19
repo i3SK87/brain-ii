@@ -23,6 +23,21 @@ export function Desarrollar({ sintesis, alCerrar }: Props): React.JSX.Element {
   const [carpeta, setCarpeta] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [empezando, setEmpezando] = useState(false)
+  // Esc cierra este cuadro y nada más, esté donde esté el foco (19/12: tras un clic en el texto, cerraba el
+  // panel del nexo de detrás); las demás teclas no llegan a la red.
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent): void => {
+      const a = e.target as HTMLElement | null
+      const escribiendo = !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT')
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        if (!empezando) alCerrar()
+      } else if (!escribiendo && !e.ctrlKey && !e.metaKey && !e.altKey && e.key !== 'Tab' && e.key !== 'Enter' && e.key !== ' ') e.stopPropagation()
+    }
+    window.addEventListener('keydown', tecla, true)
+    return () => window.removeEventListener('keydown', tecla, true)
+  }, [empezando, alCerrar])
   const campo = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -53,11 +68,6 @@ export function Desarrollar({ sintesis, alCerrar }: Props): React.JSX.Element {
       className="fondo-desarrollar"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !empezando) alCerrar()
-      }}
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape') return
-        e.stopPropagation()
-        if (!empezando) alCerrar()
       }}
     >
       <div className="desarrollar" role="dialog" aria-modal="true" aria-labelledby="titulo-desarrollar">

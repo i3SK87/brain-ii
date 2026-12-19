@@ -504,6 +504,7 @@ export class Almacen {
     // La red: los hilos cuyas dos notas siguen ahí, y las síntesis.
     this.hilos = []
     this.hilosApartados = []
+    let hilosRotos = false
     if (existsSync(this.rutaHilos)) {
       try {
         const leidos = JSON.parse(readFileSync(this.rutaHilos, 'utf8')) as Hilo[]
@@ -516,6 +517,7 @@ export class Almacen {
       } catch (e) {
         // Apartado, la red se vuelve a tejer entera (`redTejida` mira si existe).
         apartarRoto(this.rutaHilos, e)
+        hilosRotos = true
       }
     }
     this.propuestas.clear()
@@ -574,14 +576,24 @@ export class Almacen {
         try {
           const s = sintesisDeArchivo(nombre.slice(0, -3), readFileSync(join(this.carpetaUniones, nombre), 'utf8'))
           if (s) this.sintesis.set(s.id, s)
-          // Retocado a mano antes de poder fijar el «Orden» (17/12): el suyo de ahora se conserva.
-          if (s?.editada && s.proyecto && !s.orden && puntosDelOrden(s.texto).length > 0) this.escribirSintesis({ ...s, orden: puntosDelOrden(s.texto) })
         } catch (e) {
           console.error('[almacén] no se ha podido leer', nombre, e)
         }
       }
     // Los supernexos de antes del 19/12 («Ciclo de vida del nexo») absorbían todas sus piezas: las que aún no
     // están desarrolladas pasan a colgar de ellos como hijos en espera.
+    // Sin los hilos (el archivo estaba roto), los nodos de cada nexo siguen unidos (19/12): si no, la red daba
+    // sus nexos por deshechos y los mandaba a la papelera.
+    if (hilosRotos)
+      for (const s of this.sintesis.values()) {
+        if (s.uniones || s.rama) continue
+        const suyas = s.de.filter((id) => this.ideas.has(id))
+        for (let k = 1; k < suyas.length; k++)
+          if (!this.hilos.some((x) => mismoHilo(x, suyas[k - 1], suyas[k]))) this.hilos.push({ a: suyas[k - 1], b: suyas[k], motivo: `Del nexo «${s.titulo}»`.slice(0, MAX_MOTIVO) })
+      }
+    // Antes, retocado a mano antes de poder fijar el «Orden» (17/12): el suyo de ahora se conserva. Con todos ya
+    // leídos (19/12): escrito a media lectura, su supernexo daba por borradas las piezas que faltaban por leer.
+    for (const s of [...this.sintesis.values()]) if (s.editada && s.proyecto && !s.orden && puntosDelOrden(s.texto).length > 0) this.escribirSintesis({ ...s, orden: puntosDelOrden(s.texto) })
     this.alDiaPiezas()
     // (Hasta el 19/12 aquí se sacaban en cada arranque las pendientes de los concluidos: una nota desmarcada a
     // mano salía de su nexo sola al reiniciar. Ya se hace solo al concluir.)
@@ -894,6 +906,23 @@ export class Almacen {
     return [...this.porRevisar.propuestas].filter((id) => this.ideas.has(id))
   }
 
+  /**
+   * Recién clasificadas, por tejer (19/12): si tejer falla o la app se cierra antes, sus hilos se buscan en la
+   * vuelta siguiente. Antes se quedaban sin hilos para siempre.
+   */
+  porTejer(ids: string[]): void {
+    const antes = this.porRevisar.hilos.size
+    for (const id of ids) if (this.ideas.has(id)) this.porRevisar.hilos.add(id)
+    if (this.porRevisar.hilos.size !== antes) this.guardarPorRevisar()
+  }
+
+  /** Ya tejidas. */
+  tejidas(ids: string[]): void {
+    let n = 0
+    for (const id of ids) if (this.porRevisar.hilos.delete(id)) n++
+    if (n > 0) this.guardarPorRevisar()
+  }
+
   /** Ya está: sus hilos revisados, o sus propuestas pensadas otra vez. */
   revisada(id: string, que: 'hilos' | 'propuestas'): void {
     if (this.porRevisar[que].delete(id)) this.guardarPorRevisar()
@@ -976,7 +1005,7 @@ export class Almacen {
     if (s.proyecto) throw new Error('Tiene un desarrollo: se concluye desde su proyecto.')
     // Al reabrirlo, solo se desmarcan las que marcó él (19/12): las que ya estaban hechas, se quedan.
     // Sin lista (dadas por hechas antes del 19/12), todas, como antes.
-    const marcadas = hecho ? s.de.filter((nota) => this.ideas.has(nota) && !this.ideas.get(nota)!.hecha) : (s.marcadas ?? s.de)
+    const marcadas = hecho ? s.de.filter((nota) => this.ideas.has(nota) && !this.ideas.get(nota)!.hecha) : (s.marcadas ?? s.de).filter((nota) => s.de.includes(nota))
     for (const nota of marcadas) if (this.ideas.has(nota)) this.marcarHecha(nota, hecho)
     const nueva: Sintesis = hecho ? { ...s, plegada: true, texto: sinPorDecidir(s.texto), marcadas } : { ...s }
     if (!hecho) {
@@ -994,8 +1023,9 @@ export class Almacen {
   plegarNexo(id: string, plegada: boolean): Sintesis {
     const s = this.sintesis.get(id)
     if (!s) throw new Error('Ese nexo ya no existe.')
-    const nueva: Sintesis = { ...s, plegada }
-    if (!plegada) delete nueva.plegada
+    // Un supernexo con todas sus piezas en espera no tiene nada que absorber (19/12).
+    const nueva: Sintesis = { ...s, plegada: plegada && !(s.uniones && s.uniones.length === 0) }
+    if (!nueva.plegada) delete nueva.plegada
     // Absorbido, ya no hay nada que sugerir.
     else delete nueva.absorber
     this.escribirSintesis(nueva)
@@ -1191,7 +1221,19 @@ export class Almacen {
     return h.digest('hex').slice(0, 16)
   }
 
-  /** Las uniones de abajo (las que no juntan otras uniones). */
+  /**
+   * La de las piezas de un supernexo: lo que dicen y cómo va cada una (19/12). Su «Cómo va» lo cuenta, así que
+   * al madurar una pieza se rehace; antes seguía diciendo «en idea».
+   */
+  firmaPiezas(ids: string[]): string {
+    const ideas = [...this.ideas.values()]
+    const como = (id: string): string => {
+      const s = this.sintesis.get(id)
+      return !s ? '-' : s.proyecto?.terminado ? 'c' : nexoCerrado(s, ideas) ? 'h' : s.proyecto ? 'd' : 'i'
+    }
+    return `${this.firmaUniones(ids)}:${[...ids].sort().map(como).join('')}`
+  }
+
   /**
    * Las uniones de notas que pueden tener líneas doradas: todas, también las concluidas (19/12, él:
    * «quiero ver los enlaces, concluidos o no»; desde el 17/12 se dejaban fuera).
@@ -1248,16 +1290,30 @@ export class Almacen {
     return nueva
   }
 
+  /**
+   * Una pieza, en un solo supernexo (19/12): las que pasan a este salen de los demás, y el que se quede con
+   * menos de dos va a la papelera. Pasaba si rehacer el de antes fallaba y crear el nuevo salía bien.
+   */
+  private soltarDeOtros(piezas: string[], menos?: string, ahora = new Date()): void {
+    for (const o of [...this.sintesis.values()]) {
+      if (!o.uniones || o.id === menos || !piezasDe(o).some((u) => piezas.includes(u))) continue
+      const quedan = piezasDe(o).filter((u) => !piezas.includes(u) && this.sintesis.has(u))
+      if (quedan.length < 2) this.unionAPapelera(o, o.de, ahora)
+      else this.escribirSintesis(this.conPiezas(o, quedan))
+    }
+  }
+
   crearCumbre(titulo: string, texto: string, uniones: string[], app: boolean, ahora = new Date()): Sintesis {
     const suyas = uniones.filter((u) => this.sintesis.has(u) && !this.sintesis.get(u)!.uniones)
     if (suyas.length < 2) throw new Error('Hacen falta al menos dos nexos.')
     const limpio = limpiarSintesis(titulo, texto)
+    this.soltarDeOtros(suyas)
     const base: Sintesis = { id: this.idLibre(ahora), ...limpio, texto: sinPorDecidir(limpio.texto), fecha: ahora.toISOString(), de: [], auto: true, app }
     const s = this.conPiezas(base, suyas)
     // Un todo (19/12): sin «Por decidir» y, con todas sus piezas acabadas (ninguna en espera), nace con ellas absorbidas.
     if (!s.espera) s.plegada = true
     this.escribirSintesis(s)
-    this.enlaces.cumbres[s.id] = this.firmaUniones(suyas)
+    this.enlaces.cumbres[s.id] = this.firmaPiezas(suyas)
     this.guardarEnlaces()
     return structuredClone(s)
   }
@@ -1266,6 +1322,9 @@ export class Almacen {
     const s = this.sintesis.get(id)
     if (!s?.uniones) throw new Error('Ese nexo ya no existe.')
     const suyas = uniones.filter((u) => this.sintesis.has(u) && !this.sintesis.get(u)!.uniones)
+    // Como al crearlo (19/12): con una sola pieza dejaba de leerse como supernexo al reiniciar.
+    if (suyas.length < 2) throw new Error('Hacen falta al menos dos nexos.')
+    this.soltarDeOtros(suyas, id)
     const limpio = limpiarSintesis(titulo, texto)
     // Ampliado o rehecho, cada pieza se vuelve a mirar: absorbida si está desarrollada, en espera si no.
     const nueva: Sintesis = this.conPiezas({ ...s, ...limpio, texto: sinPorDecidir(limpio.texto), app: app || !!s.proyecto }, suyas)
@@ -1274,7 +1333,7 @@ export class Almacen {
     delete nueva.desfasada
     nueva.texto = conLoSuyo(nueva.texto, s)
     this.escribirSintesis(nueva)
-    this.enlaces.cumbres[id] = this.firmaUniones(suyas)
+    this.enlaces.cumbres[id] = this.firmaPiezas(suyas)
     this.guardarEnlaces()
     return structuredClone(nueva)
   }
@@ -1329,7 +1388,8 @@ export class Almacen {
     this.papelera = this.papelera.filter((e) => e.id !== s.id)
     this.papelera.push({ id: s.id, texto: s.titulo, borrada: ahora.toISOString(), ...(categoria ? { categoria } : {}), temas: [], hilos: [], union: { de } })
     this.guardarPapelera()
-    if (!s.uniones) this.alDiaCumbres(s.id, ahora)
+    // Su supernexo, si se queda sin piezas, va con la misma etiqueta (19/12): «Recuperar todo» lo trae también.
+    if (!s.uniones) this.alDiaCumbres(s.id, ahora, categoria)
   }
 
   private guardarPropuestas(): void {
@@ -1403,14 +1463,14 @@ export class Almacen {
    * está, sale de sus `uniones`; con una sola pieza deja de ser un supernexo y va a la papelera (la pieza se
    * queda, a la vista; antes se quedaba escondida como absorbida por uno que no se pintaba).
    */
-  private alDiaCumbres(pieza: string, ahora = new Date()): void {
+  private alDiaCumbres(pieza: string, ahora = new Date(), categoria?: string): void {
     for (const c of [...this.sintesis.values()]) {
       if (!c.uniones || !(c.uniones.includes(pieza) || c.espera?.includes(pieza))) continue
       const uniones = c.uniones.filter((u) => this.sintesis.has(u))
       // Los hijos en espera (19/12) cuentan como piezas, pero sus notas no entran en las suyas.
       const espera = (c.espera ?? []).filter((u) => this.sintesis.has(u))
       if (uniones.length + espera.length < 2) {
-        this.unionAPapelera(c, c.de, ahora)
+        this.unionAPapelera(c, c.de, ahora, categoria)
         continue
       }
       const de = [...new Set(uniones.flatMap((u) => this.sintesis.get(u)!.de))]
@@ -1418,6 +1478,8 @@ export class Almacen {
       const nueva: Sintesis = { ...c, uniones, de }
       if (espera.length) nueva.espera = espera
       else delete nueva.espera
+      // Sin ninguna pieza absorbida no hay nada que plegar.
+      if (uniones.length === 0) delete nueva.plegada
       this.escribirSintesis(nueva)
     }
   }
@@ -1557,6 +1619,8 @@ export class Almacen {
         else delete nueva.evento
         const aviso = evento ? avisoDeCita(evento, diceHora(nueva.texto), ahora) : null
         ponerAvisos(nueva, aviso ? [aviso] : [])
+        // Aplazado (19/12): al pasar su fecha nueva se vuelve a cerrar solo, aunque ya se cerrase una vez.
+        if (nueva.evento !== idea.evento && this.hechasAplicadas.delete(id)) escribir(this.rutaHechasAplicadas, JSON.stringify([...this.hechasAplicadas], null, 2) + '\n')
       } else ponerAviso(nueva, ahora)
       // Sus uniones ya no dicen lo mismo que sus notas: se rehacen.
       for (const s of [...this.sintesis.values()]) if (s.de.includes(id)) this.escribirSintesis({ ...s, desfasada: ahora.toISOString() })
@@ -1853,7 +1917,7 @@ export class Almacen {
       this.escribirIdea(nueva)
     }
     for (const s of [...this.sintesis.values()]) {
-      if (!this.sintesis.has(s.id) || !s.de.some((id) => seVan.has(id)) || s.de.filter((id) => this.ideas.has(id)).length >= 2) continue
+      if (!this.sintesis.has(s.id) || !(deAntes.get(s.id) ?? s.de).some((id) => seVan.has(id)) || s.de.filter((id) => this.ideas.has(id)).length >= 2) continue
       this.unionAPapelera(s, deAntes.get(s.id) ?? s.de, ahora, etiqueta)
     }
     // Las subcategorías que se quedan sin nodos, fuera (la de la rama y la de alguno que iba en ella).
@@ -1927,7 +1991,8 @@ export class Almacen {
         const s = this.sintesis.get(n)
         if (s) {
           // A uno concluido solo vuelven las hechas (como al concluir), y sin rehacerlo.
-          if (s.de.includes(id) || (s.proyecto?.terminado && !nueva.hecha)) continue
+          // A un supernexo no vuelve suelta (19/12): sus nodos son los de sus piezas.
+          if (s.uniones || s.de.includes(id) || (s.proyecto?.terminado && !nueva.hecha)) continue
           this.escribirSintesis({ ...s, de: [...s.de, id], ...(s.proyecto?.terminado ? {} : { desfasada: new Date().toISOString() }) })
         } else {
           const u = this.papelera.find((x) => x.id === n && x.union)
@@ -1947,11 +2012,17 @@ export class Almacen {
     let uniones = 0
     let sinNotas = 0
     let descartadas = false
+    const leidas = new Map<string, Sintesis | null>()
     for (const id of ids) {
+      const ruta = join(this.carpetaPapelera, `${id}.md`)
+      if (this.papelera.find((x) => x.id === id)?.union) leidas.set(id, existsSync(ruta) ? sintesisDeArchivo(id, readFileSync(ruta, 'utf8')) : null)
+    }
+    // Los supernexos, al final (19/12): así cuentan con las piezas que se recuperan a la vez.
+    for (const id of [...leidas.keys()].sort((a, b) => Number(!!leidas.get(a)?.uniones) - Number(!!leidas.get(b)?.uniones))) {
       const e = this.papelera.find((x) => x.id === id)
       if (!e?.union) continue
       const ruta = join(this.carpetaPapelera, `${id}.md`)
-      const s = existsSync(ruta) ? sintesisDeArchivo(id, readFileSync(ruta, 'utf8')) : null
+      const s = leidas.get(id) ?? null
       if (!s || this.sintesis.has(id)) {
         this.papelera = this.papelera.filter((x) => x.id !== id)
         continue
@@ -1959,8 +2030,9 @@ export class Almacen {
       // Sin los nodos que ya están en otro nexo (19/12: un nodo, en un solo nexo); un supernexo, sin las
       // piezas que ya son de otro.
       const enOtro = new Set([...this.sintesis.values()].filter((o) => !o.uniones).flatMap((o) => o.de))
-      const piezasEnOtro = new Set([...this.sintesis.values()].flatMap((o) => o.uniones ?? []))
-      const piezas = s.uniones?.filter((u) => this.sintesis.has(u) && !piezasEnOtro.has(u))
+      // Sus piezas, absorbidas o en espera (19/12, «Ciclo de vida del nexo»: con todas en espera no se podía recuperar).
+      const piezasEnOtro = new Set([...this.sintesis.values()].flatMap((o) => piezasDe(o)))
+      const piezas = s.uniones ? piezasDe(s).filter((u) => this.sintesis.has(u) && !this.sintesis.get(u)!.uniones && !piezasEnOtro.has(u)) : undefined
       const de = piezas
         ? [...new Set([...this.sintesis.values()].filter((o) => piezas.includes(o.id)).flatMap((o) => o.de))]
         : e.union.de.filter((x) => this.ideas.has(x) && !enOtro.has(x))
@@ -1968,7 +2040,8 @@ export class Almacen {
         sinNotas++
         continue
       }
-      this.escribirSintesis({ ...s, de, ...(piezas ? { uniones: piezas } : {}) })
+      // El supernexo, con cada pieza donde le toca ahora: absorbida si está desarrollada, en espera si no.
+      this.escribirSintesis(piezas ? this.conPiezas(s, piezas) : { ...s, de })
       rmSync(ruta, { force: true })
       this.papelera = this.papelera.filter((x) => x.id !== id)
       // Recuperada: ya no está rechazada.
@@ -2030,7 +2103,7 @@ export class Almacen {
       const sub = tema.subtemas.find((x) => x.id === idea.subtemas[t])?.nombre
       temas.push({ nombre: tema.nombre, color: tema.color, ...(sub ? { subtema: sub } : {}) })
     }
-    const nexos = [...this.sintesis.values()].filter((s) => s.de.includes(id)).map((s) => s.id)
+    const nexos = [...this.sintesis.values()].filter((s) => !s.uniones && s.de.includes(id)).map((s) => s.id)
     this.papelera = this.papelera.filter((e) => e.id !== id)
     const titulo = this.titulos.get(id)
     this.papelera.push({
@@ -2054,7 +2127,8 @@ export class Almacen {
     const hilos = this.hilos.length
     this.hilos = this.hilos.filter((h) => h.a !== id && h.b !== id)
     if (this.hilos.length !== hilos) this.guardarHilos()
-    for (const s of [...this.sintesis.values()]) if (s.de.includes(id)) this.escribirSintesis({ ...s, de: s.de.filter((x) => x !== id), desfasada: ahora.toISOString() })
+    // Solo los nexos: el supernexo lo pone al día su pieza (19/12: escrito aquí con la copia de antes, pisaba lo recién hecho).
+    for (const s of [...this.sintesis.values()]) if (!s.uniones && s.de.includes(id)) this.escribirSintesis({ ...s, de: s.de.filter((x) => x !== id), desfasada: ahora.toISOString() })
     if (this.propuestas.delete(id)) this.guardarPropuestas()
     if (this.porRevisar.hilos.delete(id) || this.porRevisar.propuestas.delete(id)) this.guardarPorRevisar()
   }

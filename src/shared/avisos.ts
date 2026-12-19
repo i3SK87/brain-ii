@@ -36,7 +36,7 @@ function numero(n: string): number {
 }
 
 /** La hora que dice el texto, si dice alguna: [horas, minutos]. */
-function leerHora(t: string): [number, number] | null {
+function leerHora(t: string, porDefecto?: 'manana' | 'tarde' | 'noche'): [number, number] | null {
   if (/ (?:a )?mediodia /.test(t)) return [13, 0]
   const m =
     / a (?:las|la) (\d{1,2}|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)(?::(\d{2})| y (media|cuarto)| menos (cuarto))?(?: ?h)?(?: (?:de la|por la) (manana|tarde|noche)| (am|pm))? /.exec(t) ??
@@ -48,7 +48,7 @@ function leerHora(t: string): [number, number] | null {
     h -= 1
     min = 45
   }
-  const parte = m[5] ?? (m[6] === 'pm' ? 'tarde' : m[6] === 'am' ? 'manana' : undefined)
+  const parte = m[5] ?? (m[6] === 'pm' ? 'tarde' : m[6] === 'am' ? 'manana' : undefined) ?? porDefecto
   if ((parte === 'tarde' || parte === 'noche') && h < 12) h += 12
   // «A las 5», sin más: casi siempre de la tarde.
   else if (!parte && !m[2] && h >= 1 && h <= 7) h += 12
@@ -81,8 +81,11 @@ function deEsteMes(d: number, ahora: Date): Date | null {
 /** Cuándo avisa una nota, según su texto; null si no dice cuándo (o si ya ha pasado). */
 export function buscarAviso(texto: string, ahora = new Date()): Date | null {
   const t = plano(texto)
-  // Lo que habla del pasado no es un aviso.
-  if (/ ayer | (?:la semana|el mes|el ano) pasad[oa] /.test(t)) return null
+  // El nodo de un audio que no se pudo pasar a texto lleva su fecha y su hora en el nombre (19/12: nacía con un
+  // aviso para dentro de un año).
+  if (/ nota de voz sin pasar a texto /.test(t)) return null
+  // Lo que habla del pasado no es un aviso: «ayer», «anoche», «el lunes pasado», «el pasado sábado».
+  if (/ ayer | anoche | (?:la semana|el mes|el ano) pasad[oa] /.test(t) || new RegExp(` (?:${DIAS.join('|')}) pasado | pasado (?:${DIAS.join('|')}) `).test(t)) return null
 
   // «Dentro de 2 horas», «en media hora», «en 3 días».
   const r = / (?:dentro de|en) (\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|media) (minutos?|horas?|dias?|semanas?) /.exec(t)
@@ -102,15 +105,12 @@ export function buscarAviso(texto: string, ahora = new Date()): Date | null {
   let soloHoy = false
   if (/ pasado manana /.test(t)) dia = diaDe(ahora, 2)
   else if (/ manana /.test(t.replace(/ (?:la|esta) manana /g, ' '))) dia = diaDe(ahora, 1)
-  // «Esta mañana» es de hoy (19/12): pasada, no es un aviso para mañana a las 9.
-  else if (/ (?:esta manana|esta tarde|esta noche) /.test(t)) dia = diaDe(ahora)
-  else if (/ hoy /.test(t)) {
-    dia = diaDe(ahora)
-    soloHoy = true
-  }
-  if (/ (?:por la|esta) tarde /.test(t)) parte = 17
-  else if (/ (?:por la|esta) noche /.test(t)) parte = 21
-  else if (/ (?:por la|esta) manana /.test(t)) parte = 9
+  // «Esta mañana», «esta tarde» y «hoy» son de hoy, pero solo si no se dice otra fecha (19/12: «esta mañana me
+  // han dado cita para el 12 de enero» se quedaba sin aviso). Se miran después de las fechas.
+  const estaParte = / esta (manana|tarde|noche) /.exec(t)?.[1]
+  const dePor = / por la (manana|tarde|noche) /.exec(t)?.[1]
+  const HORA_DE = { manana: 9, tarde: 17, noche: 21 } as const
+  if (dePor) parte = HORA_DE[dePor as keyof typeof HORA_DE]
 
   // Una fecha entera («el 8 de enero», «22/12») manda sobre el día de la semana (19/12): «el viernes 8 de enero»
   // es el 8 de enero, no el viernes que viene.
@@ -120,15 +120,18 @@ export function buscarAviso(texto: string, ahora = new Date()): Date | null {
     // El día de la semana, con su número detrás («el lunes 4») y también sin «el» si dice la hora o el número
     // (19/12, «Recordatorios por voz»: «dentista viernes a las 10» se iba a hoy). Sin «el» ni hora, como «el pan
     // del domingo», no es un aviso. «Los viernes» es costumbre, no un día.
-    const s = f || b ? null : new RegExp(`(?<! los) (?:(el|este|esta|para el|el proximo|proximo) )?(?:del )?(${DIAS.join('|')})(?! pasado)(?: (\\d{1,2})(?= (?!de |euros?|eur |kg|km|minutos?|horas?|dias?)))?( que viene)? `).exec(t)
-    if (s && !s[1] && !s[3] && !s[4] && !leerHora(t)) s.length = 0
+    const cola = `(?! pasado)(?: (\\d{1,2})(?= (?!de |euros?|eur |kg|km|minutos?|horas?|dias?)))?( que viene)? `
+    const s = f || b ? null : (new RegExp(`(?<! los) (el|este|esta|para el|el proximo|proximo) (${DIAS.join('|')})${cola}`).exec(t) ?? new RegExp(`(?<! los| pasado) ()(?:del )?(${DIAS.join('|')})${cola}`).exec(t))
+    // El número solo es el día del mes si cae en ese día de la semana (19/12: «el lunes 2 barras de pan» se iba
+    // al día 2; «viernes 13», al 13).
+    const delMes = s?.[3] ? deEsteMes(Number(s[3]), ahora) : null
+    const conNumero = !!delMes && delMes.getDay() === DIAS.indexOf(s![2])
+    if (s && !s[1] && !conNumero && !s[4] && !leerHora(t) && parte === null) s.length = 0
     const n = / el(?: dia)? (\d{1,2}) (?=a la|por la|$| )/.exec(t)
-    if (s?.[3]) {
-      const d = deEsteMes(Number(s[3]), ahora)
-      if (!d) return null
-      dia = d
+    if (s?.[2] && conNumero) {
+      dia = delMes
     } else if (s?.[2]) {
-      const hasta = (DIAS.indexOf(s[2]) - ahora.getDay() + 7) % 7
+      const hasta = (DIAS.indexOf(s[2]) - ahora.getDay() + 7) % 7 || (s[4] || s[1]?.includes('proximo') ? 7 : 0)
       dia = diaDe(ahora, hasta)
       siPasa = 'semana'
     } else if (f) {
@@ -150,7 +153,16 @@ export function buscarAviso(texto: string, ahora = new Date()): Date | null {
     }
   }
 
-  const hora = leerHora(t) ?? (parte !== null ? ([parte, 0] as [number, number]) : null)
+  // «Hoy» y «esta tarde» solo cuentan si no hay una fecha dicha.
+  if (!dia && estaParte) {
+    dia = diaDe(ahora)
+    parte = HORA_DE[estaParte as keyof typeof HORA_DE]
+  } else if (!dia && / hoy /.test(t)) {
+    dia = diaDe(ahora)
+    soloHoy = true
+  }
+  // La parte del día dicha fuera de la hora cuenta: «esta noche a las 10» son las 22:00; «mañana por la mañana a las 7», las 7:00.
+  const hora = leerHora(t, parte === 9 ? 'manana' : parte === 17 ? 'tarde' : parte === 21 ? 'noche' : undefined) ?? (parte !== null ? ([parte, 0] as [number, number]) : null)
   if (!dia && !hora) return null
   // «Hoy», sin hora, no es un aviso: es contar algo.
   if (soloHoy && !hora) return null

@@ -175,6 +175,8 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
   const [enSub, setEnSub] = useState(false)
   /** El punto del «Orden» que se está editando, y su texto; el que pide confirmar para borrarse. */
   const [puntoEditado, setPuntoEditado] = useState<number | null>(null)
+  /** Esc o Intro ya han cerrado el punto que se editaba: el `blur` de después no lo guarda otra vez (19/12). */
+  const puntoSoltado = useRef(false)
   const [textoPunto, setTextoPunto] = useState('')
   const [puntoABorrar, setPuntoABorrar] = useState<number | null>(null)
   /** La pregunta de «Por decidir» que se está respondiendo, su respuesta, y la que pide confirmar para borrarse. */
@@ -410,6 +412,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
   // Todas sus piezas: las absorbidas y sus hijos en espera (19/12, «Ciclo de vida del nexo»).
   const hijas = (sintesis.uniones ? piezasDe(sintesis) : []).map((id) => galaxia.sintesis?.find((s) => s.id === id)).filter((s) => !!s)
   const enEspera = new Set(sintesis.espera ?? [])
+  const sinAbsorber = !!sintesis.uniones && !sintesis.plegada && sintesis.uniones.length === 0
   /**
    * Absorber o soltar. Un nexo mayor absorbe en cadena (19/12, él: «quiero que sea una cadena»): primero
    * cada uno de sus nexos con los nodos fuera absorbe los suyos y, cuando han entrado, él absorbe a sus nexos.
@@ -448,7 +451,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
   const filaRed = nexosEnFila(galaxia, foco)
   // Dentro de un nexo mayor con sus nexos absorbidos (19/12, él: «¿por qué pone 6 de 6? Si solo hay dentro
   // 5»): las flechas van del nexo mayor a sus nexos, en el orden de su lista, y vuelven a él.
-  const mayor = sintesis.uniones && sintesis.plegada ? sintesis : galaxia.sintesis?.find((c) => c.uniones && c.plegada && c.uniones.includes(sintesis.id))
+  const mayor = sintesis.uniones?.length && sintesis.plegada ? sintesis : galaxia.sintesis?.find((c) => c.uniones && c.plegada && c.uniones.includes(sintesis.id))
   const fila = mayor ? [mayor.id, ...mayor.uniones!].map((id) => filaRed.find((x) => x.id === id)).filter((x) => !!x) : filaRed
   const enNexos = fila.findIndex((x) => x.id === sintesis.id)
   const temaNexo = enNexos >= 0 ? fila[enNexos].tema : null
@@ -488,7 +491,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
             </button>
             <span>
               {mayor?.id === sintesis.id
-                ? `${deSuTema.length} ${deSuTema.length === 1 ? 'nexo' : 'nexos'}`
+                ? `${deSuTema.length} dentro`
                 : `${deSuTema.findIndex((x) => x.id === sintesis.id) + 1} / ${deSuTema.length}`}
             </span>
             <button type="button" className="flecha" disabled={fila.length < 2} aria-label="Nexo siguiente" title={fila.length > 1 ? `Siguiente: ${tituloNexo(vecino(1))}` : 'Siguiente'} onClick={() => otroNexo(1)}>
@@ -716,14 +719,18 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
                             rows={4}
                             value={textoPunto}
                             onChange={(e) => setTextoPunto(e.target.value)}
-                            onBlur={() => guardarPunto(j)}
+                            onBlur={() => {
+                              if (!puntoSoltado.current) guardarPunto(j)
+                            }}
                             onKeyDown={(e) => {
                               if (e.key === 'Escape') {
                                 e.preventDefault()
                                 e.stopPropagation()
+                                puntoSoltado.current = true
                                 setPuntoEditado(null)
                               } else if (e.key === 'Enter' && !e.shiftKey) {
                                 e.preventDefault()
+                                puntoSoltado.current = true
                                 guardarPunto(j)
                               }
                             }}
@@ -743,6 +750,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
                               onClick={() => {
                                 setPuntoABorrar(null)
                                 setTextoPunto(puntos[j])
+                                puntoSoltado.current = false
                                 setPuntoEditado(j)
                               }}
                             >
@@ -893,7 +901,9 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
               <button
                 type="button"
                 className="accion icono"
-                title={sintesis.uniones ? (sintesis.plegada ? 'Soltar sus nexos en el lienzo' : 'Absorber sus nexos en el hexágono') : sintesis.plegada ? 'Soltar sus nodos en el lienzo' : 'Absorber sus nodos en el hexágono'}
+                // Con todas sus piezas en espera no hay nada que absorber (19/12): entran solas al concluirlas.
+                disabled={sinAbsorber}
+                title={sinAbsorber ? 'Nada que absorber todavía: sus piezas están en espera' : sintesis.uniones ? (sintesis.plegada ? 'Soltar sus nexos en el lienzo' : 'Absorber sus nexos en el hexágono') : sintesis.plegada ? 'Soltar sus nodos en el lienzo' : 'Absorber sus nodos en el hexágono'}
                 aria-label={sintesis.uniones ? (sintesis.plegada ? 'Soltar sus nexos' : 'Absorber sus nexos') : sintesis.plegada ? 'Soltar sus nodos' : 'Absorber sus nodos'}
                 onClick={() => void hacer(() => absorberOSoltar())}
               >

@@ -269,7 +269,9 @@ export function App(): React.JSX.Element {
   /** El nodo que se lee en la tarjeta: hecho, no se oculta hasta cerrarla (19/12). */
   const vistaId = useRef<string | null>(null)
   const pintarRef = useRef<() => void>(() => undefined)
-  const ultimoBorrado = useRef(0)
+  const enfocarRef = useRef<(id: string | null) => void>(() => undefined)
+  /** La subcategoría en la que se está, para seguirla si cambia de id. */
+  const ramaVista = useRef<{ id: string; sub: string | null; notas: string[] } | null>(null)
   const cerrarAjustes = useCallback(() => setAjustes(false), [])
   const [papelera, setPapelera] = useState(false)
   /** El manual ilustrado, bajo su botón de arriba (17/12). */
@@ -484,8 +486,14 @@ export function App(): React.JSX.Element {
     anterior.current = g
     setGalaxia(g)
     setSel((s) => (s && g.ideas.some((i) => i.id === s) ? s : null))
+    // La categoría en la que se estaba ya no existe (su último nodo borrado, movido u oculto): a toda la red, con
+    // su cámara (19/12: solo se quitaba el foco y la cámara se quedaba pegada a la calavera). Dentro de un nexo,
+    // la cámara sigue en él.
     const f = estado.current.foco
-    if (f && !g.temas.some((x) => x.id === f)) setFoco(null)
+    if (f && !g.temas.some((x) => x.id === f)) {
+      if (estado.current.subfoco?.tipo === 'hex') setFoco(null)
+      else enfocarRef.current(null)
+    }
   }, [])
 
   useEffect(() => {
@@ -545,7 +553,11 @@ export function App(): React.JSX.Element {
       if (id.startsWith('union:')) {
         setSel(null)
         setAbierta(id.slice(6))
-      } else setSel(id)
+      } else {
+        // Con el panel de un nexo abierto la tarjeta no se ve: se cierra (19/12).
+        setAbierta(null)
+        setSel(id)
+      }
     }
     const dejar5 = window.brain.ideas.alAbrir(abrirAviso)
     window.brain.ideas.porAbrir().then((id) => id && abrirAviso(id), () => undefined)
@@ -588,6 +600,8 @@ export function App(): React.JSX.Element {
   // Una síntesis borrada (o una nota que ya no está en la unión) no se queda colgando.
   // También al abrir uno que ya no está, desde un aviso o el historial (19/12).
   useEffect(() => {
+    // Antes de que llegue la red no se sabe qué hay: el aviso pulsado con la app en la bandeja no se pierde.
+    if (!cruda.current) return
     setAbierta((a) => (a && !galaxia.sintesis?.some((s) => s.id === a) ? null : a))
     setSel((x) => (x && !galaxia.ideas.some((i) => i.id === x) ? null : x))
   }, [galaxia, abierta, sel])
@@ -861,7 +875,7 @@ export function App(): React.JSX.Element {
     // un nexo de nexos) y los conectados con él por una línea dorada (16/12, él).
     const enHex =
       subfoco?.tipo === 'hex'
-        ? subfoco.id === s.id || !!galaxia.sintesis?.find((x) => x.id === subfoco.id)?.uniones?.includes(s.id) || conectadosAlHex.has(s.id)
+        ? subfoco.id === s.id || piezasDe(galaxia.sintesis?.find((x) => x.id === subfoco.id) ?? {}).includes(s.id) || conectadosAlHex.has(s.id)
         : null
     // Con un tema elegido, se apaga si no tiene ahí ninguna nota (vistas o plegadas).
     const o = enHex !== null ? (enHex ? 1 : 0.2) : foco ? (s.de.some((id) => (todasEnEscena.get(id)?.o ?? 0) > 0.5) ? 1 : 0.25) : 1
@@ -1017,9 +1031,6 @@ export function App(): React.JSX.Element {
    */
   const borrarIdea = async (id: string): Promise<void> => {
     if (galaxia.ideas.find((i) => i.id === id)?.bloqueada) throw new Error('Este nodo está bloqueado: desbloquéalo para borrarlo.')
-    // Un doble clic en «Borrar» no borra también el siguiente, que ya está en la tarjeta (19/12).
-    if (performance.now() - ultimoBorrado.current < 700) return
-    ultimoBorrado.current = performance.now()
     sonar('borrar')
     const n = ultimaEscena.current?.ideas.find((i) => i.id === id)
     // En la lista la red está parada (19/12): la fugaz saldría luego, al volver a la red.
@@ -1080,6 +1091,8 @@ export function App(): React.JSX.Element {
     },
     [repintar]
   )
+
+  enfocarRef.current = enfocar
 
   /** Llevar la cámara a un sitio del lienzo sin cámara con un zoom, de viaje. */
   const viajarA = (z: number, temaId: string | null, sub: Subfoco, ox = 0): void => {
@@ -1143,20 +1156,39 @@ export function App(): React.JSX.Element {
     if (abierta && absorbidosRef.current.get(abierta) === s.id) return
     const a = antesDelHex.current
     antesDelHex.current = null
-    if (!a) return enfocar(estado.current.foco)
-    // Justo donde se estaba antes de entrar: el mismo nivel, el mismo zoom y el mismo encuadre.
-    zoomEntrada.current = a.ze
-    viajarA(a.vista.z, a.foco, a.subfoco, a.vista.ox)
-    vista.current = { ...a.vista }
+    if (!a) enfocar(estado.current.foco)
+    else {
+      // Justo donde se estaba antes de entrar: el mismo nivel, el mismo zoom y el mismo encuadre.
+      zoomEntrada.current = a.ze
+      viajarA(a.vista.z, a.foco, a.subfoco, a.vista.ox)
+      vista.current = { ...a.vista }
+    }
+    // Otro nexo abierto sin entrar en él (desde la lista o un aviso): salir del de antes no cierra su panel (19/12).
+    if (abierta) setAbierta(abierta)
   }, [abierta, enfocar])
 
   // Si la categoría o la subcategoría en la que se está desaparece (juntada, vaciada, borrada), se sube un nivel
   // (19/12: antes la cámara se quedaba muy cerca de la calavera, o todo apagado y la tarjeta vacía).
   const ramasVivas = esc.ramas.map((r) => r.id).join('|')
   useEffect(() => {
-    if (foco && !galaxia.temas.some((t) => t.id === foco)) enfocar(null)
-    else if (subfoco?.tipo === 'rama' && !ramasVivas.split('|').includes(subfoco.id)) enfocar(foco)
-  }, [galaxia, foco, subfoco, ramasVivas, enfocar])
+    if (foco && !galaxia.temas.some((t) => t.id === foco)) return enfocar(null)
+    if (subfoco?.tipo !== 'rama') {
+      ramaVista.current = null
+      return
+    }
+    const r = esc.ramas.find((x) => x.id === subfoco.id)
+    if (r) {
+      ramaVista.current = { id: r.id, sub: r.sub, notas: r.notas }
+      return
+    }
+    // Su id es el de su nota más antigua: si esa nota se va (borrada, hecha y oculta, a un nexo), la misma
+    // subcategoría sigue con otro id (19/12: te sacaba de ella). Se sigue a la que hereda su nombre o sus notas.
+    const a = ramaVista.current
+    const heredera = a?.id === subfoco.id ? esc.ramas.find((x) => x.tema === foco && ((!!a.sub && x.sub === a.sub) || x.notas.some((n) => a.notas.includes(n)))) : undefined
+    if (!heredera) return enfocar(foco)
+    estado.current.subfoco = { tipo: 'rama', id: heredera.id }
+    setSubfoco({ tipo: 'rama', id: heredera.id })
+  }, [galaxia, foco, subfoco, ramasVivas, enfocar]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Pulsar una categoría o una rama: entrar en ella o, si ya se está dentro, subir un nivel. */
   // Un solo clic entra y enseña su información: el nodo que estuviera abierto se cierra,
@@ -1364,7 +1396,8 @@ export function App(): React.JSX.Element {
   const irPorHistorial = (paso: number): void => {
     const h = historial.current
     // Se salta lo que ya no está (19/12: un nodo o un nexo borrado dejaba todo apagado y sin panel).
-    const sigue = (x: (typeof h.lista)[number]): boolean => (!x.hex || !!galaxia.sintesis?.some((s) => s.id === x.hex)) && (!x.sel || galaxia.ideas.some((i) => i.id === x.sel))
+    const sigue = (x: (typeof h.lista)[number]): boolean =>
+      (!x.hex || !!galaxia.sintesis?.some((s) => s.id === x.hex)) && (!x.sel || galaxia.ideas.some((i) => i.id === x.sel)) && (!x.foco || galaxia.temas.some((t) => t.id === x.foco))
     let k = h.pos + paso
     while (h.lista[k] && !sigue(h.lista[k])) k += paso
     const l = h.lista[k]
@@ -1505,6 +1538,8 @@ export function App(): React.JSX.Element {
     const antes = vistaId.current
     vistaId.current = idVista
     if (!antes || antes === idVista || !ocultar.current || !cruda.current?.ideas.some((i) => i.id === antes && i.hecha)) return
+    // Las de un nexo no se ocultan (19/12: se apagaban y volvían de golpe).
+    if (cruda.current.sintesis?.some((s) => !s.uniones && s.de.includes(antes))) return
     apagando.current.set(antes, performance.now())
     pintarRef.current()
     setTimeout(() => pintarRef.current(), APAGAR_HECHA_MS + 50)
@@ -2261,7 +2296,8 @@ export function App(): React.JSX.Element {
             <g
               key={n.id}
               aria-hidden="true"
-              transform={`translate(${(n.x + (n.hecha ? -10 : 10) * lupa).toFixed(1)} ${(n.y - 10 * lupa).toFixed(1)}) scale(${lupa.toFixed(3)})`}
+              // Hecho y bloqueado: arriba a la izquierda está el candado, así que va abajo (19/12; ahí no hay campana, que un hecho no avisa).
+              transform={`translate(${(n.x + (n.hecha ? -10 : 10) * lupa).toFixed(1)} ${(n.y + (n.hecha && n.bloqueada ? 10 : -10) * lupa).toFixed(1)}) scale(${lupa.toFixed(3)})`}
               style={{ opacity: Math.min(1, n.o / (n.hecha ? APAGADA : 1)) }}
             >
               <circle r={7.5} fill="#0b0b0d" fillOpacity={0.85} />
@@ -2805,7 +2841,7 @@ export function App(): React.JSX.Element {
           total={ideaSel ? hermanas.length : listaLector.length}
           enCategoria={!ideaSel && !!ideaLector}
           alPasar={pasar}
-          ocultaHechas={ocultarHechas}
+          ocultaHechas={ocultarHechas && !!ideaVista && !(galaxia.sintesis ?? []).some((s) => !s.uniones && s.de.includes(ideaVista.id))}
           alBorrar={borrarIdea}
           parecida={parecida}
           // Desde «Unido a» (o «Ver» de una parecida), la cámara va también a ese nodo o a su nexo (18/12, él).

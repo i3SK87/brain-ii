@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { Galaxia, Idea, Sintesis } from '@shared/tipos'
-import { normalizar, ordenPorFecha } from '@shared/galaxia'
+import { alarmaPendiente, normalizar, ordenPorFecha } from '@shared/galaxia'
 import { nexoHecho } from '@shared/vista'
-import { todoAcabado } from '@shared/red'
+import { piezasDe, todoAcabado } from '@shared/red'
 import { Campana, Chincheta } from './Iconos'
 import { Hexagono } from './Hexagono'
 
@@ -120,7 +120,8 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
                         {c.ideas.map((i) => {
                           const suyos = i.temas.map((id) => temas.get(id)).filter((t) => !!t)
                           const otras = suyos.filter((t) => t.id !== c.id)
-                          const pendienteAviso = i.aviso && !i.avisada
+                          // Como en la red: un hecho ya no avisa.
+                          const pendienteAviso = alarmaPendiente(i)
                           return (
                             <li key={i.id}>
                               <button type="button" className={[sel === i.id ? 'elegida' : '', i.hecha ? 'hecha' : ''].join(' ').trim() || undefined} onClick={() => alElegir(i.id)}>
@@ -179,7 +180,7 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
                     <span className="cuerpo">
                       <span className="texto">{s.titulo}</span>
                       <span className="meta">
-                        {s.uniones ? `junta ${s.uniones.length} nexos` : `${s.de.length} nodos`}
+                        {s.uniones ? `junta ${piezasDe(s).length} nexos${s.espera?.length ? `, ${s.espera.length} en espera` : ''}` : `${s.de.length} nodos`}
                         {s.proyecto?.terminado || nexoHecho(s, galaxia.ideas) || todoAcabado(s, galaxia) ? ' · hecho' : s.proyecto ? ' · en desarrollo' : s.app ? ' · se puede desarrollar' : ''}
                       </span>
                     </span>

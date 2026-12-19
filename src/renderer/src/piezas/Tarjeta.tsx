@@ -231,6 +231,7 @@ function Adjuntos({ id, archivos, alError }: { id: string; archivos: string[]; a
 export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasar, ocultaHechas, alBorrar, parecida, alVer, alEncender, alEncenderHilo, alEncenderRama, grupo, alIrCategoria, alIrSubcategoria, red, enCategoria }: Props): React.JSX.Element | null {
   /** El lector de la tarjeta de una categoría (16/12, él): el nodo que se lee, o la lista. */
   const [leyendo, setLeyendo] = useState<string | null>(null)
+  const ultimoBorrado = useRef(0)
   // Se entra leyendo, en el carrusel (16/12: «quiero ver el carrusel de nodos»). Cada saco por su lado (16/12:
   // «no es lo mismo una categoría que una subcategoría»): solo los de la categoría misma; los de una
   // subcategoría se leen entrando en ella, con su chip o en el lienzo.
@@ -480,6 +481,10 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
 
   /** De un clic: va a la papelera, que la guarda 24 h. */
   const borrar = async (): Promise<void> => {
+    // El segundo clic de un doble clic cae ya sobre el nodo siguiente: no lo borra (19/12). Solo este botón:
+    // el menú del clic derecho borra siempre.
+    if (performance.now() - ultimoBorrado.current < 400) return
+    ultimoBorrado.current = performance.now()
     try {
       await alBorrar(idea.id)
     } catch (e) {

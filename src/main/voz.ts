@@ -211,6 +211,8 @@ async function bajarModelo(carpeta: string, ruta: string): Promise<string> {
     const hash = createHash('sha256')
     archivo = createWriteStream(parte)
     const escrito = archivo
+    // Sin sitio en el disco o sin permiso (19/12): se corta, en vez de esperar para siempre a que escriba.
+    escrito.once('error', (e) => corte.abort(e))
     const lector = r.body.getReader()
     let llevados = 0
     let ultimo = -1
@@ -220,7 +222,16 @@ async function bajarModelo(carpeta: string, ruta: string): Promise<string> {
       vigilar()
       hash.update(value)
       llevados += value.length
-      if (!escrito.write(value)) await new Promise<void>((ok) => escrito.once('drain', () => ok()))
+      if (!escrito.write(value))
+        await new Promise<void>((ok, mal) => {
+          const cortado = (): void => mal(corte.signal.reason instanceof Error ? corte.signal.reason : new Error('descarga cortada'))
+          if (corte.signal.aborted) return cortado()
+          corte.signal.addEventListener('abort', cortado, { once: true })
+          escrito.once('drain', () => {
+            corte.signal.removeEventListener('abort', cortado)
+            ok()
+          })
+        })
       const pct = Math.floor((llevados / total) * 100)
       if (pct !== ultimo) enviar('voz:descarga', (ultimo = pct))
     }
