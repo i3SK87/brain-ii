@@ -169,11 +169,39 @@ export function argumentosRepaso(codigoBrain: string | null, modelo = modeloPara
 let vivo: ChildProcess | null = null
 let parado = false
 
+/**
+ * Lo que pasa con el repaso, para enseñarlo abajo (19/12, él: «no me entero de que lo está haciendo… yo creía
+ * que el programa no estaba haciendo nada»): qué desarrollo se repasa ahora (`null`, ninguno) y, al acabar uno,
+ * lo que se ha marcado.
+ */
+export interface AvisoRepaso {
+  titulo: string | null
+  hecho?: { titulo: string; hitos: number; notas: number }
+}
+let ahoraRepasa: string | null = null
+let oyente: ((e: AvisoRepaso) => void) | null = null
+const decir = (titulo: string | null, hecho?: AvisoRepaso['hecho']): void => {
+  if (titulo === ahoraRepasa && !hecho) return
+  ahoraRepasa = titulo
+  try {
+    oyente?.({ titulo, ...(hecho ? { hecho } : {}) })
+  } catch (e) {
+    console.error('[repaso] aviso', e)
+  }
+}
+/** El desarrollo que se está repasando ahora, si hay alguno. */
+export const repasando = (): string | null => ahoraRepasa
+/** Quién se entera de lo que pasa con el repaso (uno solo). */
+export function alRepasar(fn: ((e: AvisoRepaso) => void) | null): void {
+  oyente = fn
+}
+
 /** Al salir de la app (o al apagar Claude): el repaso se corta y no sigue con los demás. */
 export function cerrarRepaso(): void {
   parado = true
   vivo?.kill()
   vivo = null
+  decir(null)
 }
 
 /** Como `lanzarClaude`, con más tiempo: repasar código lleva un rato. */
@@ -323,6 +351,7 @@ export async function repasarDesarrollos(desarrollos: Desarrollo[], o: OpcionesR
     if (lanzados >= MAX_REPASOS) break
     lanzados++
     carpetasVistas.set(clave, false)
+    decir(d.titulo)
     try {
       const salida = await lanzar(exe, argumentosRepaso(o.codigoBrain), promptRepaso(d, o.codigoBrain, o.ahora ?? new Date()), d.carpeta)
       const r = leerSalida(salida, 'repasar el desarrollo') as { hitos?: unknown; notas?: unknown } | undefined
@@ -339,7 +368,9 @@ export async function repasarDesarrollos(desarrollos: Desarrollo[], o: OpcionesR
       guardar()
       carpetasVistas.set(clave, true)
       hechos.push(d.id)
+      decir(null, { titulo: d.titulo, hitos: hitos.n, notas: hechas.n })
     } catch (e) {
+      decir(null)
       if (parado) break
       console.error(`[repaso] ${d.titulo}`, e)
       huellas[`fallo:${d.id}`] = `${fallos + 1}|${huella}`

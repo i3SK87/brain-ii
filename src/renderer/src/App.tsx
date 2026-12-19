@@ -253,6 +253,8 @@ export function App(): React.JSX.Element {
   const [clas, setClas] = useState<EstadoClasificar>({ fase: 'quieto' })
   /** Con Claude (clasifica, junta temas, resume la voz) o sin él (nada sale del equipo). */
   const [usarClaude, setUsarClaude] = useState(true)
+  /** El desarrollo que Claude repasa ahora, al arrancar (19/12, él: «creía que el programa no estaba haciendo nada»). */
+  const [repaso, setRepaso] = useState<string | null>(null)
   /** Si está Claude Code y con sesión; y la bienvenida con su tutorial, abierta. */
   const [claude, setClaude] = useState<EstadoClaude | null>(null)
   const [bienvenida, setBienvenida] = useState(false)
@@ -528,6 +530,8 @@ export function App(): React.JSX.Element {
       traer()
     }, traer)
     window.brain.clasificar.estado().then(setClas, () => undefined)
+    window.brain.repaso.estado().then(setRepaso, () => undefined)
+    const dejar6 = window.brain.repaso.alCambiar(setRepaso)
     window.brain.ajustes.usarClaude().then(setUsarClaude, () => undefined)
     window.brain.ajustes.sonido().then(activarSonido, () => undefined)
     // La primera vez, si falta Claude Code (o su sesión): la bienvenida con el tutorial.
@@ -567,6 +571,7 @@ export function App(): React.JSX.Element {
       dejar3()
       dejar4()
       dejar5()
+      dejar6()
     }
   }, [recibir])
 
@@ -2721,6 +2726,9 @@ export function App(): React.JSX.Element {
           </button>
         ) : usarClaude && textoEstado(clas) ? (
           <Actividad clas={clas} />
+        ) : usarClaude && repaso ? (
+          // Sin otra cosa que contar, el repaso de los desarrollos: mientras Claude lee el código.
+          <Actividad clas={{ fase: 'clasificando', cuantas: 0, que: `Repasando el desarrollo de «${acortar(repaso, 32)}»…` }} />
         ) : porAbsorber ? (
           // Claude cree que es momento de absorber un nexo (16/12): lo dice con su porqué y decide él.
           <span className="estado absorber" role="status">

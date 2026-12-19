@@ -104,6 +104,11 @@ const api = {
     empezar: () => llamar<boolean>('clasificar:empezar'),
     alCambiar: (fn: (e: EstadoClasificar) => void) => escuchar('clasificar:cambio', fn)
   },
+  /** El repaso de los desarrollos al arrancar: el título del que Claude está repasando, o `null`. */
+  repaso: {
+    estado: () => llamar<string | null>('repaso:estado'),
+    alCambiar: (fn: (titulo: string | null) => void) => escuchar('repaso:cambio', fn)
+  },
   captura: {
     cerrar: () => llamar<void>('captura:cerrar'),
     abrir: () => llamar<void>('captura:abrir'),

@@ -23,7 +23,7 @@ import { juntar } from './resumir'
 import { abrirClaude, archivosDelProyecto, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
 import { ordenPorFecha } from '@shared/galaxia'
 import { MIN_GRUPO, MIN_TODO, acortar, avisoNodosNuevos, hilosDe, piezasDe, planCumbres, planUniones, planVacio } from '@shared/red'
-import { cerrarRepaso } from './repaso'
+import { alRepasar, cerrarRepaso, repasando } from './repaso'
 
 /** Notas que expande Claude sola, como mucho, en cada tanda. */
 const MAX_EXPANDIR_SOLAS = 3
@@ -1198,6 +1198,20 @@ export function registrarIpc(
       console.error('[hitos]', e)
     }
   }
+  // El repaso de los desarrollos, a la vista (19/12, él: «no me entero de que lo está haciendo»): abajo dice cuál
+  // repasa mientras Claude lee y, al acabar, lo que ha marcado. Las marcas se leen en el momento.
+  manejar('repaso:estado', () => repasando())
+  alRepasar((e) => {
+    avisarTodas('repaso:cambio', e.titulo)
+    if (!e.hecho) return
+    mirarHitos()
+    const { titulo, hitos, notas } = e.hecho
+    const partes = [hitos > 0 && (hitos === 1 ? 'un hito' : `${hitos} hitos`), notas > 0 && (notas === 1 ? 'una nota' : `${notas} notas`)].filter(Boolean)
+    const marcado = hitos + notas === 1 ? (hitos ? 'marcado' : 'marcada') : notas > 0 && hitos === 0 ? 'marcadas' : 'marcados'
+    const aviso = `«${acortar(titulo, 40)}», repasado: ${partes.length > 0 ? `${partes.join(' y ')} ${marcado}` : 'nada nuevo que marcar'}.`
+    if (estado.fase === 'quieto') poner({ fase: 'quieto', aviso })
+    else avisosSueltos.push(aviso)
+  })
   manejar('red:carpetaProyecto', (id: string) => carpetaPropuesta(unionDe(id).titulo))
   manejar('red:desarrollar', async (id: string, carpeta: string) => {
     conClaude()

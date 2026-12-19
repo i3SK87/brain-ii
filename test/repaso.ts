@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { apuntarHechas, argumentosRepaso, carpetaBrainII, huellaDe, marcarHitos, MAX_REPASOS, promptRepaso, repasarDesarrollos, type Desarrollo } from '../src/main/repaso'
+import { alRepasar, apuntarHechas, argumentosRepaso, carpetaBrainII, huellaDe, marcarHitos, MAX_REPASOS, promptRepaso, repasando, repasarDesarrollos, type AvisoRepaso, type Desarrollo } from '../src/main/repaso'
 import type { Lanzador } from '../src/main/clasificar'
 import { carpeta, cierto, igual, prueba } from './ayudas'
 
@@ -79,8 +79,13 @@ export async function pruebasRepaso(): Promise<void> {
     const bien = proyecto('bien')
     const nada = proyecto('nada')
     const llamadas: string[] = []
+    // Lo que pasa se cuenta (19/12): cuál se repasa mientras Claude lee y, al acabar, lo marcado.
+    const dicho: AvisoRepaso[] = []
+    const mientras: (string | null)[] = []
+    alRepasar((e) => dicho.push(e))
     const lanzar: Lanzador = async (_exe, _args, _entrada, cwd) => {
       llamadas.push(cwd)
+      mientras.push(repasando())
       if (cwd !== bien.carpeta) return RESULTADO([], [])
       // Mientras Claude mira, otra sesión marca «Tres» y apunta una línea suya: se queda.
       const hitos = join(cwd, 'brain-ii', 'hitos.md')
@@ -89,6 +94,15 @@ export async function pruebasRepaso(): Promise<void> {
     }
     const o = { archivoHuellas: huellas, codigoBrain: null, exe: 'claude', lanzar, ahora: new Date(2026, 11, 20) }
     igual(await repasarDesarrollos([bien, nada], o), [bien.id, nada.id])
+    igual(mientras, [bien.titulo, nada.titulo])
+    igual(dicho, [
+      { titulo: bien.titulo },
+      { titulo: null, hecho: { titulo: bien.titulo, hitos: 1, notas: 1 } },
+      { titulo: nada.titulo },
+      { titulo: null, hecho: { titulo: nada.titulo, hitos: 0, notas: 0 } }
+    ])
+    igual(repasando(), null)
+    alRepasar(null)
     igual(readFileSync(join(bien.carpeta, 'brain-ii', 'hitos.md'), 'utf8'), '# Hitos\n\n- [x] Uno — 18-12-2026\n- [x] Dos — 20-12-2026\n- [x] Tres — 19-12-2026\n')
     igual(readFileSync(join(bien.carpeta, 'brain-ii', 'hechas.md'), 'utf8'), '# Hechas\n\n- 20261218-100000-aaaa — Uno\n- 20261219-090000-bbbb — La segunda, que pide dos cosas\n')
     igual(readFileSync(join(nada.carpeta, 'brain-ii', 'hitos.md'), 'utf8'), '# Hitos\n\n- [x] Uno — 18-12-2026\n- [ ] Dos\n- [ ] Tres\n', 'sin nada que marcar, ni se escribe')
