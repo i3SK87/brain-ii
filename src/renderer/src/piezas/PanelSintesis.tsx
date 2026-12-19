@@ -1,7 +1,7 @@
 import { sonar } from '../sonido'
 import { Icono } from './Iconos'
 import { nexoHecho, nexosEnFila } from '@shared/vista'
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Galaxia, Sintesis } from '@shared/tipos'
 import { bloques, type Trozo } from '@shared/red'
@@ -138,6 +138,17 @@ function ListaNexos({ fila, galaxia, actual, nombre, color, alElegir }: { fila: 
 /** La marca de un punto del «Orden» según sus hitos. */
 const MARCA: Record<EstadoPunto, string> = { hecho: '✓', descartado: '–', parcial: '◐', pendiente: '' }
 const NOMBRE_PUNTO: Record<EstadoPunto, string> = { hecho: 'Hecho', descartado: 'Descartado', parcial: 'Hecho en parte', pendiente: 'Por hacer' }
+
+/**
+ * Al abrir un cuadro para escribir (responder un «Por decidir» o editar un punto del «Orden»): el foco en él y
+ * el panel lo centra, para verlo entero (19/12, él: «a veces lo veo solamente por la mitad»). Fuera del
+ * componente, para que React no lo vuelva a llamar en cada tecla.
+ */
+function centrarAlAbrir(el: HTMLTextAreaElement | null): void {
+  if (!el) return
+  el.focus({ preventScroll: true })
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+}
 
 export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEncender, alEncenderSitio, alMirar, nodosDeCategoria, subcategoriasDe, empezarEn, foco = null, alCerrar }: Props): React.JSX.Element {
   const [editando, setEditando] = useState(false)
@@ -287,19 +298,25 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
   }
   const quitarPregunta = async (j: number): Promise<void> => {
     setPreguntaABorrar(null)
+    // La última, con respuestas de antes, hace que Claude reescriba el nexo (19/12): mientras, sin botones.
+    const ultima = preguntas.length === 1 && !!sintesis.porReescribir
+    if (ultima) setRehaciendo(true)
     await hacer(() => window.brain.red.quitarPregunta(sintesis.id, preguntas[j]))
+    if (ultima) setRehaciendo(false)
   }
   // «Por decidir», pregunta a pregunta (17/12): se responde sin crear nodos, o se quita.
   const preguntas = puntosDe(textoVisto, 'Por decidir')
   const responder = async (j: number, dada?: string): Promise<void> => {
     const r = (dada ?? respuesta).replace(/\s+/g, ' ').trim()
     if (!r) return setPregunta(null)
-    setRehaciendo(true)
+    // Solo la última hace que Claude reescriba el nexo (19/12); las demás se guardan al momento.
+    const ultima = preguntas.length === 1
+    if (ultima) setRehaciendo(true)
     await hacer(async () => {
       setPregunta(null)
       await window.brain.red.responder(sintesis.id, preguntas[j], r)
     })
-    setRehaciendo(false)
+    if (ultima) setRehaciendo(false)
   }
   const guardarPunto = (j: number): void => {
     const nuevo = textoPunto.replace(/\s+/g, ' ').trim()
@@ -569,7 +586,14 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
               if (/^Por decidir\.?$/i.test(etiqueta)) {
                 const editable = ordenEditable && preguntas.length === b.elementos.length
                 return (
-                  <ul key={i} className="por-decidir">
+                  <Fragment key={i}>
+                  {/* Una sola reescritura (19/12): se dice, para que una respuesta sin reescribir no parezca perdida. */}
+                  {editable && !rehaciendo && (b.elementos.length > 1 || !!sintesis.porReescribir) && (
+                    <p className="pista pista-decidir">
+                      {b.elementos.length > 1 ? 'Cuando respondas o quites la última, Claude reescribe el nexo con todo.' : 'Es la última: al responderla, Claude reescribe el nexo con todo.'}
+                    </p>
+                  )}
+                  <ul className="por-decidir">
                     {b.elementos.map((el, j) => (
                       <li key={j}>
                         <span className="texto-punto">
@@ -616,13 +640,13 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
                         )}
                         {pregunta === j && (
                           <textarea
+                            ref={centrarAlAbrir}
                             className="punto-editar"
                             aria-label="Tu respuesta"
                             placeholder="Lo que decides tú (Intro para guardar)"
                             spellCheck
                             lang="es"
                             rows={4}
-                            autoFocus
                             value={respuesta}
                             onChange={(e) => setRespuesta(e.target.value)}
                             onKeyDown={(e) => {
@@ -651,6 +675,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
                       </li>
                     ))}
                   </ul>
+                  </Fragment>
                 )
               }
               if (!esOrden)
@@ -676,12 +701,12 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
                         </span>
                         {puntoEditado === j ? (
                           <textarea
+                            ref={centrarAlAbrir}
                             className="punto-editar"
                             aria-label="Este punto del orden"
                             spellCheck
                             lang="es"
                             rows={4}
-                            autoFocus
                             value={textoPunto}
                             onChange={(e) => setTextoPunto(e.target.value)}
                             onBlur={() => guardarPunto(j)}

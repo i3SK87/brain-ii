@@ -94,7 +94,7 @@ export function aArchivo(idea: Idea): string {
 
 /** Las claves de cabecera que conoce esta versión; las demás se guardan aparte y se reescriben tal cual. */
 const CLAVES_NOTA = new Set(['fecha', 'temas', 'reclasificar', 'solo-subtema', 'hecha', 'audio', 'duracion', 'fijada', 'bloqueada', 'aviso', 'avisada', 'evento', 'aviso-luego', 'parecida', 'origen', 'adjunto'])
-const CLAVES_NEXO = new Set(['fecha', 'titulo', 'de', 'auto', 'editada', 'app', 'proyecto', 'proyecto-desde', 'proyecto-terminado', 'hito', 'desfasada', 'plegada', 'absorber', 'absorber-visto', 'rama', 'orden-fijo', 'orden', 'decidido', 'quitada', 'uniones'])
+const CLAVES_NEXO = new Set(['fecha', 'titulo', 'de', 'auto', 'editada', 'app', 'proyecto', 'proyecto-desde', 'proyecto-terminado', 'hito', 'desfasada', 'plegada', 'absorber', 'absorber-visto', 'rama', 'orden-fijo', 'orden', 'decidido', 'quitada', 'por-reescribir', 'uniones'])
 
 /**
  * Las líneas de una cabecera con claves que esta versión no conoce (18/12). Una versión vieja
@@ -210,6 +210,7 @@ export function sintesisAArchivo(s: Sintesis): string {
     (s.orden ? `orden-fijo: sí\n${s.orden.map((p) => `orden: ${p.replace(/\n/g, ' ')}\n`).join('')}` : '') +
     (s.decididas ?? []).map((d) => `decidido: ${JSON.stringify(d)}\n`).join('') +
     (s.quitadas ?? []).map((q) => `quitada: ${q.replace(/\n/g, ' ')}\n`).join('') +
+    (s.porReescribir ? 'por-reescribir: sí\n' : '') +
     (s.uniones?.length ? `uniones: ${s.uniones.join(', ')}\n` : '') +
     ajenasAArchivo(s.ajenas)
   return `---\nfecha: ${s.fecha}\ntitulo: ${s.titulo.replace(/\n/g, ' ')}\nde: ${s.de.join(', ')}\n${marcas}---\n${s.texto}\n`
@@ -244,6 +245,7 @@ export function sintesisDeArchivo(id: string, contenido: string): Sintesis | nul
     if (clave === 'orden-fijo' && valor === 'sí') s.orden = s.orden ?? []
     if (clave === 'orden' && valor) s.orden = [...(s.orden ?? []), valor]
     if (clave === 'quitada' && valor) s.quitadas = [...(s.quitadas ?? []), valor]
+    if (clave === 'por-reescribir' && valor === 'sí') s.porReescribir = true
     if (clave === 'decidido') {
       try {
         const d = JSON.parse(valor) as { pregunta?: unknown; respuesta?: unknown; fecha?: unknown }
@@ -782,6 +784,8 @@ export class Almacen {
     // Una que ya tiene proyecto sigue siéndolo aunque Claude ahora diga que no.
     const nueva: Sintesis = { ...s, ...limpiarSintesis(titulo, texto), de: suyas, ...(app !== undefined ? { app: app || !!s.proyecto } : {}) }
     delete nueva.editada
+    // Reescrito, ya lleva dentro sus respuestas.
+    delete nueva.porReescribir
     if (marca === undefined || nueva.desfasada === marca) delete nueva.desfasada
     // Lo que puso él se queda (17/12): su «Orden», sus respuestas y las preguntas que quitó.
     nueva.texto = conLoSuyo(nueva.texto, s)
@@ -801,7 +805,7 @@ export class Almacen {
     const r = respuesta.replace(/\s+/g, ' ').trim().slice(0, 600)
     if (!p || !r) throw new Error('Falta la respuesta.')
     const decididas = [...(s.decididas ?? []).filter((d) => !mismaPregunta(d.pregunta, p)), { pregunta: p, respuesta: r, fecha: ahora.toISOString() }]
-    const nueva: Sintesis = { ...s, decididas }
+    const nueva: Sintesis = { ...s, decididas, porReescribir: true }
     nueva.texto = conLoSuyo(s.texto, nueva)
     this.escribirSintesis(nueva)
     return structuredClone(nueva)
@@ -1193,6 +1197,7 @@ export class Almacen {
     const limpio = limpiarSintesis(titulo, texto)
     const nueva: Sintesis = { ...s, ...limpio, texto: sinPorDecidir(limpio.texto), de: this.notasDeUniones(suyas), uniones: suyas, app: app || !!s.proyecto }
     delete nueva.editada
+    delete nueva.porReescribir
     delete nueva.desfasada
     nueva.texto = conLoSuyo(nueva.texto, s)
     this.escribirSintesis(nueva)

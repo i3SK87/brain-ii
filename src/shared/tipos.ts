@@ -120,6 +120,11 @@ export interface Sintesis {
   /** Las preguntas de «Por decidir» que quitó: no vuelven. */
   quitadas?: string[]
   /**
+   * Tiene respuestas que Claude aún no ha metido en lo demás (19/12, él: «que no lo haga uno a uno, porque
+   * tarda bastante»): se reescribe una vez, cuando ya no queda ninguna pregunta por responder o quitar.
+   */
+  porReescribir?: boolean
+  /**
    * Una unión de uniones (15/12): sale de juntar estas uniones, que se
    * relacionan entre sí. Sus notas (`de`) son las de todas ellas.
    */

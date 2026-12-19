@@ -545,11 +545,17 @@ export async function pruebasRed(): Promise<void> {
     cierto(r.texto.indexOf('**Decidido.**') < r.texto.indexOf('**Por decidir.**'), '«Decidido» va antes de «Por decidir»')
     const q = a.quitarPregunta(n.id, '¿Sonidos?')
     igual(puntosDe(q.texto, 'Por decidir'), ['¿Cuánto dura la papelera?'])
-    igual(sintesisDeArchivo(q.id, sintesisAArchivo(q)), q, 'respuestas y quitadas: el archivo va y vuelve igual')
+    // Sin contar el orden de las claves: el archivo las lee en su orden, no en el que se fueron añadiendo.
+    const enOrden = (o: object): object => Object.fromEntries(Object.entries(o).sort(([k1], [k2]) => (k1 < k2 ? -1 : 1)))
+    igual(enOrden(sintesisDeArchivo(q.id, sintesisAArchivo(q))!), enOrden(q), 'respuestas y quitadas: el archivo va y vuelve igual')
+    // Una sola reescritura (19/12): lo respondido queda «por reescribir» hasta que Claude lo rehace.
+    cierto(r.porReescribir === true && q.porReescribir === true, 'respondida, queda por reescribir')
+    cierto(sintesisAArchivo(q).includes('por-reescribir: sí'), 'y se guarda en su archivo')
     // Claude lo reescribe y vuelve a preguntar lo mismo con otras palabras: no se cuela.
     const rehecho = a.rehacerSintesis(n.id, 'Nexo', '**Qué es.** Otro.\n\n**Orden.**\n- Uno\n\n**Por decidir.**\n- ¿Una categoría puede tener varios nexos?\n- ¿Habrá sonidos?\n- ¿Algo nuevo de verdad?\n\n**Siguiente paso.** Otro.', undefined, true)
     igual(puntosDe(rehecho.texto, 'Por decidir'), ['¿Algo nuevo de verdad?'], 'ni la respondida ni la quitada vuelven')
     igual(puntosDe(rehecho.texto, 'Decidido').length, 1, 'y lo decidido sigue ahí')
+    cierto(!rehecho.porReescribir, 'reescrito, ya no queda nada por reescribir')
     igual(conLoSuyo('**Por decidir.** ¿Una en párrafo?', { quitadas: ['x'] }), '**Por decidir.** ¿Una en párrafo?', 'un «Por decidir» en párrafo no se toca')
     cierto(promptUnir([{ id: 'a', texto: 'a' }, { id: 'b', texto: 'b' }], { decididas: [{ pregunta: '¿P?', respuesta: 'R' }], quitadas: ['¿Q?'] }).includes('Ya ha decidido esto') , 'el encargo lleva lo decidido y lo quitado')
     const sinPreguntas = promptUnir([{ id: 'a', texto: 'a' }, { id: 'b', texto: 'b' }])

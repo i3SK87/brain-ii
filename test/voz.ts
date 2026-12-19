@@ -87,7 +87,7 @@ export async function pruebasVoz(): Promise<void> {
       mensajeNexo({ titulo: 'Huerto en la terraza', texto, nodos: 10 }),
       'Nexo nuevo: Huerto en la terraza\nJunta 10 nodos\n\nUn huerto pequeño en la terraza; lo que sobre, en conservas.\n\nSiguiente paso: Mirar qué se planta en marzo.'
     )
-    igual(mensajeNexo({ titulo: 'Ciclo del café', texto: '', nodos: 2, deNexos: true, app: true }), 'Nexo de nexos: Ciclo del café\nJunta 2 nexos · se puede desarrollar')
+    igual(mensajeNexo({ titulo: 'Ciclo del café', texto: '', nodos: 2, deNexos: true, app: true }), 'Supernexo: Ciclo del café\nJunta 2 nexos · se puede desarrollar')
   })
   await prueba('adjuntos: nombres seguros, imágenes y ejecutables', () => {
     igual(nombreAdjunto('C:\\fotos\\Café en Málaga?.JPG'), 'Cafe en Malaga-.jpg')

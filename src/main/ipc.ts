@@ -383,7 +383,7 @@ export function registrarIpc(
         const nueva = almacen.crearCumbre(hecho.titulo, hecho.texto, grupo, false)
         novedades.push({ tipo: 'union', id: nueva.id, titulo: nueva.titulo, app: false })
         mandarTelegram(mensajeNexo({ titulo: nueva.titulo, texto: nueva.texto, nodos: grupo.length, deNexos: true, app: false }))
-        avisos.push(`Nexo de nexos: «${hecho.titulo}».`)
+        avisos.push(`Supernexo: «${hecho.titulo}».`)
         cambio()
       } catch (e) {
         console.error('[unión de uniones]', e)
@@ -871,13 +871,15 @@ export function registrarIpc(
     return nueva
   }
   /**
-   * Responder una pregunta de «Por decidir» (17/12): se guarda en el nexo, sin nodos, y Claude reescribe
-   * lo demás de acuerdo con ella en el momento. Si eso falla, la respuesta ya está guardada.
+   * Responder una pregunta de «Por decidir» (17/12): se guarda en el nexo, sin nodos, al momento. Claude
+   * reescribe lo demás una sola vez, con todas las respuestas, cuando ya no queda ninguna pregunta (19/12,
+   * él: «que no lo haga uno a uno, porque tarda bastante»). Si eso falla, las respuestas ya están guardadas.
    */
+  const quedanPreguntas = (s: Sintesis): boolean => puntosDe(s.texto, 'Por decidir').length > 0
   manejar('red:responder', async (id: string, pregunta: string, respuesta: string) => {
     const s = almacen.responder(String(id), String(pregunta), String(respuesta))
     cambio()
-    return reescribir(s, 'La respuesta')
+    return quedanPreguntas(s) ? s : reescribir(s, 'Lo que has respondido')
   })
   /**
    * Tras tocar lo suyo (responder, editar o borrar un punto del «Orden», quitar una pregunta), Claude
@@ -942,11 +944,12 @@ export function registrarIpc(
     }
   }
   // Quitar una pregunta no llama a Claude (18/12, él: «¿por qué se tarda tanto?»): se va la línea y lo
-  // demás se queda; queda apuntada para que no vuelva en la próxima reescritura.
-  manejar('red:quitarPregunta', (id: string, pregunta: string) => {
+  // demás se queda; queda apuntada para que no vuelva en la próxima reescritura. Si era la última y antes
+  // respondió otras, ahora sí se reescribe, una vez, con esas respuestas (19/12).
+  manejar('red:quitarPregunta', async (id: string, pregunta: string) => {
     const s = almacen.quitarPregunta(String(id), String(pregunta))
     cambio()
-    return s
+    return s.porReescribir && !quedanPreguntas(s) ? reescribir(s, 'Lo que has respondido') : s
   })
   // El «Orden» de un nexo, punto a punto (17/12): lo único que se edita a mano.
   manejar('red:fijarOrden', async (id: string, puntos: string[]) => {

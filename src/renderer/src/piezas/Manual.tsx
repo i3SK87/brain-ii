@@ -165,25 +165,24 @@ function DibujoNexo(): React.JSX.Element {
 
 function DibujoCumbre(): React.JSX.Element {
   return (
-    <Lienzo alto={130} etiqueta="Dos nexos unidos por una línea dorada y, encima, un nexo mayor que los junta">
-      <line x1="80" y1="92" x2="240" y2="92" stroke={ORO} strokeWidth="1.5" />
-      <line x1="160" y1="38" x2="80" y2="92" stroke={ORO} strokeWidth="2" strokeDasharray="0 5" strokeLinecap="round" strokeOpacity=".7" />
-      <line x1="160" y1="38" x2="240" y2="92" stroke={ORO} strokeWidth="2" strokeDasharray="0 5" strokeLinecap="round" strokeOpacity=".7" />
-      <Hexagono x={80} y={92} r={8} />
-      <Hexagono x={240} y={92} r={8} />
-      <g transform="translate(160 38)">
+    <Lienzo alto={130} etiqueta="Tres nexos, piezas de un mismo todo, y el supernexo que los junta">
+      <line x1="60" y1="96" x2="160" y2="96" stroke={ORO} strokeWidth="1.5" />
+      {[60, 160, 260].map((x) => (
+        <line key={x} x1="160" y1="36" x2={x} y2="96" stroke={ORO} strokeWidth="2" strokeDasharray="0 5" strokeLinecap="round" strokeOpacity=".7" />
+      ))}
+      <Hexagono x={60} y={96} r={8} />
+      <Hexagono x={160} y={96} r={8} />
+      <Hexagono x={260} y={96} r={8} />
+      <g transform="translate(160 36)">
         <circle r="30" fill={ORO} fillOpacity=".1" />
         <circle r="21" fill="none" stroke={ORO} strokeOpacity=".6" strokeWidth="1.2" strokeDasharray="3 4" />
         <polygon points={hex(13)} fill={ORO} />
       </g>
-      <text x="80" y="118" textAnchor="middle" className="rotulo oro">
-        NEXO
+      <text x="160" y="122" textAnchor="middle" className="rotulo oro">
+        SUS NEXOS
       </text>
-      <text x="240" y="118" textAnchor="middle" className="rotulo oro">
-        NEXO
-      </text>
-      <text x="214" y="30" className="rotulo oro">
-        NEXO DE NEXOS
+      <text x="200" y="30" className="rotulo oro">
+        SUPERNEXO
       </text>
     </Lienzo>
   )
@@ -291,7 +290,8 @@ const COMO: Array<{ titulo: string; cosas: string[] }> = [
     titulo: 'Ordenar',
     cosas: [
       'La etiqueta de abajo de un nodo cambia su categoría.',
-      'La chincheta fija un nodo: brilla más y sale el primero.',
+      'La chincheta fija un nodo: lleva un anillo dorado, brilla más y sale el primero.',
+      'El candado bloquea un nodo: no se borra de ninguna manera hasta que lo desbloqueas.',
       'Clic derecho en una categoría, un nodo o un nexo para acercarte o borrarlo.',
       'Lo borrado pasa 24 h en la papelera, arriba a la derecha.',
       'Los recordatorios se marcan como hechos al día siguiente.'
@@ -302,8 +302,9 @@ const COMO: Array<{ titulo: string; cosas: string[] }> = [
     cosas: [
       'Mientras Claude trabaja, lo que hace sale abajo en el centro.',
       'En un nexo, el «Orden» se edita punto a punto; lo demás lo reescribe Claude.',
-      'En «Por decidir», Claude decide y tú dices «Sí» o «No», o pulsas «Cambiar» y lo escribes a tu manera.',
+      'Si hay algo que tengas que decidir tú, sale en «Por decidir»: dices «Sí» o «No», o pulsas «Cambiar» y lo escribes a tu manera.',
       'Un nexo puede absorber sus nodos para despejar el lienzo: el botón de las flechas, en su menú.',
+      'Un supernexo absorbe en cadena: cada nexo recoge sus nodos y luego él recoge a sus nexos. Sus flechas de arriba pasan por los que tiene dentro.',
       'Si un nexo no te convence, bórralo y pulsa «Pensar otro nexo», abajo.',
       'Un nexo con «</>» es una app: DESARROLLAR la programa con Claude Code.'
     ]
@@ -379,15 +380,17 @@ export function Manual({ alCerrar }: { alCerrar: () => void }): React.JSX.Elemen
             <p>
               Cuando varios nodos tienen que ver, Claude los junta en un <b>nexo</b>: un hexágono dorado con lo que sale de ellos (un plan, un proyecto, una
               idea más grande). Se forman solos mientras la red crece; un nodo está en un solo nexo. Ábrelo para leer su plan: el «Orden» lo editas tú,
-              punto a punto, y en «Por decidir» Claude decide y tú dices sí o no. Si lo absorbe, sus nodos entran en el hexágono y la cifra dice cuántos
+              punto a punto, y si hay algo que tengas que decidir tú, sale en «Por decidir». Si lo absorbe, sus nodos entran en el hexágono y la cifra dice cuántos
               guarda.
             </p>
           </section>
           <section>
-            <h3>Un nexo de nexos</h3>
+            <h3>Un supernexo</h3>
             <DibujoCumbre />
             <p>
-              Si dos nexos van de lo mismo, una línea dorada los une y sale encima uno mayor que los junta. Los de abajo no desaparecen.
+              Si dos nexos tienen que ver, una línea dorada los une. Y cuando tres o más son piezas de un mismo todo, sale un <b>supernexo</b> que lo
+              describe. Absorbe a sus nexos como un nexo a sus nodos: primero cada uno recoge los suyos y luego él los recoge a todos; al soltarlos, salen
+              de él. No se desarrolla: lo que se desarrolla son sus piezas.
             </p>
           </section>
           <section>

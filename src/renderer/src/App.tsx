@@ -2019,7 +2019,7 @@ export function App(): React.JSX.Element {
             data-nodo={s.id}
             role="button"
             tabIndex={0}
-            aria-label={s.guarda > 0 ? `Nexo mayor: ${s.titulo}, ${s.guarda} nexos dentro` : `Nexo mayor: ${s.titulo}`}
+            aria-label={s.guarda > 0 ? `Supernexo: ${s.titulo}, ${s.guarda} nexos dentro` : `Supernexo: ${s.titulo}`}
             onClick={() => pulsarHex(s.id, s, notasDeCumbre(s.id), s.marco)}
             onContextMenu={(e) => abrirMenuCosa(e, 'hex', s.id, () => pulsarHex(s.id, s, notasDeCumbre(s.id), s.marco))}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarHex(s.id, s, notasDeCumbre(s.id), s.marco)}
