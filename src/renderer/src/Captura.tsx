@@ -149,7 +149,7 @@ export function Captura(): React.JSX.Element {
     if (!texto.trim() || guardando.current) return
     guardando.current = true
     try {
-      await window.brain.ideas.guardar(texto)
+      await window.brain.ideas.guardar(texto, seguir)
       setTexto('')
       setCursor(0)
       setError(null)

@@ -271,6 +271,7 @@ const COMO: Array<{ titulo: string; cosas: string[] }> = [
     titulo: 'Apuntar',
     cosas: [
       '«Nuevo nodo», abajo a la izquierda, abre el cuadro para apuntar; su atajo funciona desde cualquier programa.',
+      '«Guardar y otro» deja el cuadro abierto: lo que apuntes así va a la red todo junto al cerrarlo.',
       'Los nodos de voz tienen su atajo en Ajustes y paran solos tras 3 segundos de silencio.',
       'Empieza con «#Tema#» o «#Tema/Subtema#» para elegir tú su categoría.',
       'Una cita con su día («dentista el 30 a las 7») va sola a Recordatorios y te avisa una hora antes (a las 9:00 si no dice la hora).',

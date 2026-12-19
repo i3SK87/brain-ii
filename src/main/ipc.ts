@@ -10,7 +10,7 @@ import { avisarNovedades } from './avisos'
 import type { Novedad } from '@shared/novedades'
 import { alLeerUso, esEsfuerzo, esModelo, ponerEsfuerzos, ponerModelos } from './modelos'
 import { descargarActualizacion, estadoActualizacion, instalarActualizacion } from './actualizaciones'
-import { atajoNota, esconderCaptura, mostrarCaptura } from './captura'
+import { alEsconderCaptura, atajoNota, esconderCaptura, mostrarCaptura } from './captura'
 import { alternarVoz, atajoVoz, cerrarAviso, descartarVoz, estadoVoz, falloVoz, recibirAudio } from './voz'
 import { cancelarConexion, conectarCalendario, desconectarCalendario, estadoCalendario, sincronizarCalendario } from './calendario'
 import { conectarTelegram, desconectarTelegram, estadoTelegram, mandarTelegram } from './telegram'
@@ -736,10 +736,31 @@ export function registrarIpc(
 
   manejar('galaxia:obtener', () => almacen.galaxia())
 
-  manejar('ideas:guardar', (texto: string) => {
+  /**
+   * Varias seguidas con «Guardar y otro» (19/12, él: «¿se espera que yo termine o va una a una?»): mientras
+   * el cuadro sigue abierto, no se ordena nada; al cerrarlo (o guardando la última con Ctrl+Enter) se
+   * ordenan todas juntas, en una sola pasada. Si se queda abierto 2 minutos sin guardar otra, empieza igual.
+   */
+  const ESPERA_SEGUIDAS = 2 * 60 * 1000
+  let seguidas: ReturnType<typeof setTimeout> | null = null
+  const soltarSeguidas = (): void => {
+    if (!seguidas) return
+    clearTimeout(seguidas)
+    seguidas = null
+    trasGuardar()
+  }
+  alEsconderCaptura(soltarSeguidas)
+  manejar('ideas:guardar', (texto: string, seguir?: boolean) => {
     const idea = almacen.guardar(String(texto), new Date())
     cambio()
-    trasGuardar()
+    if (seguir === true) {
+      if (seguidas) clearTimeout(seguidas)
+      seguidas = setTimeout(soltarSeguidas, ESPERA_SEGUIDAS)
+    } else {
+      if (seguidas) clearTimeout(seguidas)
+      seguidas = null
+      trasGuardar()
+    }
     return idea
   })
   manejar('red:darPorHecho', (id: string, hecho: boolean) => {

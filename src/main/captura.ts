@@ -30,6 +30,11 @@ const ZONA_CLASIFICAR = 60
 const HUECO = 12
 
 let ventana: BrowserWindow | null = null
+/** Lo que se hace cada vez que el cuadro se esconde (19/12: empezar a ordenar lo apuntado seguido). */
+let alEsconder: () => void = () => undefined
+export function alEsconderCaptura(fn: () => void): void {
+  alEsconder = fn
+}
 /** La ventana de la galaxia, si existe. */
 let principal: () => BrowserWindow | null = () => null
 
@@ -59,6 +64,7 @@ export function crearCaptura(cargar: (v: BrowserWindow, pagina: 'captura') => vo
     }
   })
   ventana.setAlwaysOnTop(true, 'pop-up-menu')
+  ventana.on('hide', () => alEsconder())
   ventana.on('blur', () => {
     if (!hayMenuAbierto()) ventana?.hide()
   })

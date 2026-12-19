@@ -74,7 +74,8 @@ const api = {
   },
   ideas: {
     /** Si es un recordatorio, `antes` dice cuándo avisa ('dia', 'hora', 'ambos' o 'ninguno'). */
-    guardar: (texto: string) => llamar<Idea>('ideas:guardar', texto),
+    /** Con `seguir`, el cuadro se queda abierto para otra: se ordena al cerrarlo (19/12). */
+    guardar: (texto: string, seguir = false) => llamar<Idea>('ideas:guardar', texto, seguir),
     editar: (id: string, texto: string) => llamar<Idea>('ideas:editar', id, texto),
     reclasificar: (id: string) => llamar<Idea>('ideas:reclasificar', id),
     marcarHecha: (id: string, hecha: boolean) => llamar<Idea>('ideas:hecha', id, hecha),
