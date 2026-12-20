@@ -41,8 +41,6 @@ export interface Idea {
   parecida?: string
   /** De dónde llegó, si no se escribió en la app (desde el 17/12): de Telegram o una idea de Claude aceptada. */
   origen?: 'telegram' | 'claude'
-  /** Una página web que lleva aparte de su texto (20/12): la de la propuesta de Claude de la que salió. No cuenta para los 140. */
-  enlace?: string
 }
 
 /** Un grupo de ideas parecidas dentro de un tema. */
@@ -157,8 +155,6 @@ export interface Propuesta {
   texto: string
   /** Qué es respecto a la nota: «siguiente paso», «solución», «variante»… */
   motivo: string
-  /** Una página que Claude encontró buscando en la web (20/12), solo si el nodo va de buscar, comprar o leer algo. */
-  enlace?: string
 }
 
 export interface Galaxia {

@@ -44,7 +44,6 @@ import { MIN_GRUPO, grupos, mismoHilo, nexoCerrado, notasCongeladas, objetivoDe,
 import { aId, colorLibre, leerEtiqueta, mismoNombre, nombreLimpio } from '@shared/temas'
 import { buscarAviso, diceHora } from '@shared/avisos'
 import { ARCHIVO_HECHAS, ARCHIVO_HITOS, conOrden, hitosAlDia, leerHechas, leerHitos, puntosDelOrden, type EstadoHito, type Hito } from '@shared/hitos'
-import { limpiarEnlace } from '@shared/vista'
 import { CARPETA_BRAIN } from './desarrollar'
 import { apartarRoto } from './rotos'
 import { conApartado, conLoSuyo, mismaPregunta, puntosDe, sinPorDecidir } from '@shared/apartados'
@@ -81,12 +80,6 @@ function escribir(ruta: string, contenido: string | Uint8Array): void {
 export const NODO_BLOQUEADO = 'Este nodo está bloqueado: desbloquéalo para borrarlo.'
 export const NEXO_BLOQUEADO = 'Este nexo está bloqueado: desbloquéalo para borrarlo.'
 
-/** Una propuesta con su enlace, si es válido. */
-function conEnlace(p: Propuesta, enlace: unknown): Propuesta {
-  const url = limpiarEnlace(enlace)
-  return url ? { ...p, enlace: url } : p
-}
-
 export function aArchivo(idea: Idea): string {
   const temas = idea.temas.map((t) => (idea.subtemas[t] ? `${t}/${idea.subtemas[t]}` : t))
   const marca =
@@ -101,14 +94,13 @@ export function aArchivo(idea: Idea): string {
     (idea.avisoLuego ? `aviso-luego: ${idea.avisoLuego}\n` : '') +
     (idea.parecida ? `parecida: ${idea.parecida}\n` : '') +
     (idea.origen ? `origen: ${idea.origen}\n` : '') +
-    (idea.enlace ? `enlace: ${idea.enlace}\n` : '') +
     (idea.adjuntos ?? []).map((a) => `adjunto: ${a}\n`).join('') +
     ajenasAArchivo(idea.ajenas)
   return `---\nfecha: ${idea.fecha}\ntemas: ${temas.join(', ')}\n${marca}---\n${idea.texto}\n`
 }
 
 /** Las claves de cabecera que conoce esta versión; las demás se guardan aparte y se reescriben tal cual. */
-const CLAVES_NOTA = new Set(['fecha', 'temas', 'reclasificar', 'solo-subtema', 'hecha', 'audio', 'duracion', 'fijada', 'bloqueada', 'aviso', 'avisada', 'evento', 'aviso-luego', 'parecida', 'origen', 'enlace', 'adjunto'])
+const CLAVES_NOTA = new Set(['fecha', 'temas', 'reclasificar', 'solo-subtema', 'hecha', 'audio', 'duracion', 'fijada', 'bloqueada', 'aviso', 'avisada', 'evento', 'aviso-luego', 'parecida', 'origen', 'adjunto'])
 const CLAVES_NEXO = new Set(['fecha', 'titulo', 'de', 'auto', 'editada', 'app', 'proyecto', 'proyecto-desde', 'proyecto-terminado', 'hito', 'desfasada', 'plegada', 'absorber', 'absorber-visto', 'rama', 'orden-fijo', 'orden', 'decidido', 'quitada', 'por-reescribir', 'marcadas', 'uniones', 'espera', 'fijada', 'bloqueada'])
 
 /**
@@ -146,7 +138,6 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
   let evento = ''
   let avisoLuego = ''
   let origen = ''
-  let enlace = ''
   const adjuntos: string[] = []
   const temas: string[] = []
   const subtemas: Record<string, string> = {}
@@ -169,7 +160,6 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
     if (clave === 'aviso-luego' && !Number.isNaN(Date.parse(valor))) avisoLuego = valor
     if (clave === 'parecida' && /^[\w-]+$/.test(valor)) parecida = valor
     if (clave === 'origen') origen = valor
-    if (clave === 'enlace') enlace = limpiarEnlace(valor)
     if (clave === 'adjunto' && esNombreAdjunto(valor) && !adjuntos.includes(valor)) adjuntos.push(valor)
     if (clave === 'temas')
       for (const trozo of valor.split(',')) {
@@ -200,7 +190,6 @@ export function deArchivo(id: string, contenido: string, fechaSiFalta: string): 
   if (avisoLuego && idea.aviso) idea.avisoLuego = avisoLuego
   if (adjuntos.length > 0) idea.adjuntos = adjuntos
   if (origen === 'telegram' || origen === 'claude') idea.origen = origen
-  if (enlace) idea.enlace = enlace
   return idea
 }
 
@@ -556,7 +545,7 @@ export class Almacen {
     const propuestas = leerJson<Record<string, Propuesta[]>>(this.rutaPropuestas, {})
     for (const [id, lista] of Object.entries(propuestas))
       if (this.ideas.has(id) && Array.isArray(lista)) {
-        const buenas = lista.filter((p) => p && typeof p.texto === 'string' && p.texto.trim()).map((p) => conEnlace({ texto: p.texto, motivo: String(p.motivo ?? '') }, p.enlace))
+        const buenas = lista.filter((p) => p && typeof p.texto === 'string' && p.texto.trim()).map((p) => ({ texto: p.texto, motivo: String(p.motivo ?? '') }))
         if (buenas.length) this.propuestas.set(id, buenas)
       }
     // Antes solo se guardaban sus notas (una lista de ids por unión borrada).
@@ -847,7 +836,7 @@ export class Almacen {
   ponerPropuestas(id: string, lista: Propuesta[]): void {
     // Hecho, no propone (19/12).
     if (!this.ideas.has(id) || (lista.length > 0 && this.ideas.get(id)!.hecha)) return
-    if (lista.length > 0) this.propuestas.set(id, lista.map((p) => conEnlace({ texto: p.texto, motivo: p.motivo }, p.enlace)))
+    if (lista.length > 0) this.propuestas.set(id, lista.map((p) => ({ texto: p.texto, motivo: p.motivo })))
     else this.propuestas.delete(id)
     this.guardarPropuestas()
   }
@@ -868,13 +857,7 @@ export class Almacen {
    */
   aceptarPropuesta(origen: string, texto: string, motivo: string, ahora = new Date()): Idea {
     if (!this.ideas.has(origen)) throw new Error('Ese nodo ya no existe.')
-    // El enlace, de la propuesta guardada: no del que mande la ventana.
-    const enlace = this.propuestas.get(origen)?.find((p) => p.texto === texto)?.enlace
     const idea = this.guardar(texto, ahora, 'claude')
-    if (enlace) {
-      idea.enlace = enlace
-      this.escribirIdea(idea)
-    }
     // Se lee desde las dos puntas (18/12: «siguiente paso» a secas confundía en «Unido a»).
     this.ponerHilos([{ a: origen, b: idea.id, motivo: `propuesta de Claude: ${motivo}`, rama: true }])
     this.quitarPropuesta(origen, texto)
@@ -1768,10 +1751,9 @@ export class Almacen {
     return ruta
   }
 
-  /** Pasa los adjuntos de un nodo a otro (al juntarlos), y su enlace si el otro no tiene. */
+  /** Pasa los adjuntos de un nodo a otro (al juntarlos). */
   pasarAdjuntos(de: string, a: string): void {
     const origen = this.ideas.get(de)
-    if (origen?.enlace && this.ideas.has(a) && !this.ideas.get(a)?.enlace) this.cambiarIdea(a, (n) => (n.enlace = origen.enlace))
     if (!origen?.adjuntos?.length || !this.ideas.has(a)) return
     for (const archivo of origen.adjuntos) {
       const ruta = join(this.carpetaAdjuntos(de), archivo)

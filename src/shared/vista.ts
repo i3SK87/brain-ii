@@ -57,25 +57,6 @@ export function trozosConEnlaces(texto: string): Trozo[] {
 }
 
 /** Solo se abren enlaces web: nada de archivos ni de otros programas. */
-/** Lo más largo que se guarda de un enlace: uno más largo se tira. */
-export const MAX_ENLACE = 600
-
-/** Un enlace web que se puede guardar en un nodo o una propuesta, o «» si no lo es (20/12). */
-export function limpiarEnlace(v: unknown): string {
-  const url = typeof v === 'string' ? v.trim() : ''
-  if (!url || url.length > MAX_ENLACE || /\s/.test(url) || !esEnlaceWeb(url)) return ''
-  return url
-}
-
-/** El dominio de un enlace, sin «www.», para la pastilla: «keychron.com». */
-export function dominioDe(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./i, '')
-  } catch {
-    return url
-  }
-}
-
 export function esEnlaceWeb(url: string): boolean {
   try {
     const u = new URL(url)

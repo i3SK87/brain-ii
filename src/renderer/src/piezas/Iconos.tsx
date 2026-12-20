@@ -64,7 +64,7 @@ export function Candado({ cerrado = false, tam = 13 }: { cerrado?: boolean; tam?
 }
 
 /** Los del pie del panel de un nexo (16/12, él: iconos en vez de palabras). Trazos de Lucide. */
-export type QueIcono = 'borrar' | 'rehacer' | 'copiar' | 'copiado' | 'editar' | 'plegar' | 'desplegar' | 'cerrar' | 'todas' | 'ideas' | 'chispa' | 'deshacer' | 'expandir' | 'enlace'
+export type QueIcono = 'borrar' | 'rehacer' | 'copiar' | 'copiado' | 'editar' | 'plegar' | 'desplegar' | 'cerrar' | 'todas' | 'ideas' | 'chispa' | 'deshacer' | 'expandir'
 const TRAZOS: Record<QueIcono, string[]> = {
   borrar: ['M3 6h18', 'M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6', 'M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2'],
   rehacer: ['M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8', 'M3 3v5h5'],
@@ -73,7 +73,6 @@ const TRAZOS: Record<QueIcono, string[]> = {
   // Abrir en grande (20/12): un cuadro con una flecha que sale (él: no las dos flechas de desplegar en la red).
   expandir: ['M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6', 'm21 3-9 9', 'M15 3h6v6'],
   cerrar: ['M18 6 6 18', 'm6 6 12 12'],
-  enlace: ['M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71', 'M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'],
   todas: ['M18 6 7 17l-5-5', 'm22 10-7.5 7.5L13 16'],
   ideas: ['M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z', 'M20 3v4', 'M22 5h-4'],
   // La chispa de pedir ideas a Claude (20/12, elegida por él): rayos de distinto largo desde el centro.

@@ -36,17 +36,15 @@ export function esEsfuerzo(e: unknown): e is Esfuerzo {
  * el aviso de cuánto lleva gastado la cuenta. `--strict-mcp-config` deja fuera
  * los conectores del usuario: no los necesita y cargaban unos 50.000 tokens.
  */
-export function argumentosClaude(modelo: string, esquema: object, esfuerzo?: Esfuerzo, herramientas: string[] = []): string[] {
+export function argumentosClaude(modelo: string, esquema: object, esfuerzo?: Esfuerzo): string[] {
   return [
     '-p',
     '--model',
     modelo,
     // Fijado aquí (15/12): si no, cada equipo usa el de su configuración de Claude Code.
     ...(esfuerzo ? ['--effort', esfuerzo] : []),
-    // Sin herramientas, salvo las que pida la tarea (20/12: la búsqueda web en las propuestas), ya permitidas.
     '--tools',
-    herramientas.join(','),
-    ...(herramientas.length ? ['--allowedTools', herramientas.join(',')] : []),
+    '',
     '--json-schema',
     JSON.stringify(esquema),
     '--output-format',
@@ -58,8 +56,8 @@ export function argumentosClaude(modelo: string, esquema: object, esfuerzo?: Esf
 }
 
 /** Las opciones de una llamada para esa tarea: su modelo y su esfuerzo. */
-export function argumentosPara(tarea: Tarea, esquema: object, herramientas: string[] = []): string[] {
-  return argumentosClaude(modeloPara(tarea), esquema, esfuerzoPara(tarea), herramientas)
+export function argumentosPara(tarea: Tarea, esquema: object): string[] {
+  return argumentosClaude(modeloPara(tarea), esquema, esfuerzoPara(tarea))
 }
 
 function ventana(v: unknown): Ventana | undefined {

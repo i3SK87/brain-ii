@@ -9,7 +9,7 @@ import { MAX_TEXTO, type Idea, type Propuesta, type Tema } from '@shared/tipos'
 import { Contador } from './Contador'
 import { ElegirCategoria } from './ElegirCategoria'
 import { Reproductor } from './Reproductor'
-import { dominioDe, trozosConEnlaces } from '@shared/vista'
+import { trozosConEnlaces } from '@shared/vista'
 import { textoAvisoCorto } from '@shared/avisos'
 import { Reloj, Candado, Chincheta, Clip, Icono } from './Iconos'
 import { tipoImagen } from '@shared/adjuntos'
@@ -32,25 +32,6 @@ export interface NodoDeGrupo {
   hecha: boolean
   completo: string
   fecha: string
-}
-
-/** La pastilla de un enlace aparte del texto (20/12): el dominio, y la dirección entera al pasar el ratón. */
-export function PastillaEnlace({ url }: { url: string }): React.JSX.Element {
-  return (
-    <a
-      className="pastilla-enlace"
-      href={url}
-      title={url}
-      onClick={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        void window.brain.abrirEnlace(url).catch(() => undefined)
-      }}
-    >
-      <Icono que="enlace" tam={12} />
-      {dominioDe(url)}
-    </a>
-  )
 }
 
 /** El texto de un nodo con sus enlaces pulsables. */
@@ -642,7 +623,7 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
 
   const copiar = async (): Promise<void> => {
     try {
-      await navigator.clipboard.writeText(idea.enlace ? `${idea.texto}\n${idea.enlace}` : idea.texto)
+      await navigator.clipboard.writeText(idea.texto)
       setCopiada(true)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -941,7 +922,6 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
             </h3>
           )}
           <TextoConEnlaces texto={idea.texto} />
-          {idea.enlace && <PastillaEnlace url={idea.enlace} />}
         </>
       ) : (
         <span className="texto vacio">Nodo de voz</span>
@@ -1109,26 +1089,23 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
           {!red.ramas.cargando &&
             red.ramas.propuestas.map((p) => {
               const elegida = elegidas.has(p.texto)
-              const elegir = (): void =>
-                setElegidas((e) => {
-                  const n = new Set(e)
-                  if (n.has(p.texto)) n.delete(p.texto)
-                  else n.add(p.texto)
-                  return n
-                })
-              // Con enlace (20/12), el bloque es una caja: el texto elige y la pastilla abre la página.
-              if (p.enlace)
-                return (
-                  <div className={`propuesta con-enlace${elegida ? ' elegida' : ''}${aceptando ? ' apagada' : ''}`} key={p.texto}>
-                    <button type="button" className="propuesta-texto" aria-pressed={elegida} disabled={aceptando} onClick={elegir}>
-                      {p.texto}
-                    </button>
-                    <PastillaEnlace url={p.enlace} />
-                  </div>
-                )
               return (
                 // Un bloque por idea, sin botones (20/12, él): un clic la elige (borde verde) y otro la suelta.
-                <button type="button" className={elegida ? 'propuesta elegida' : 'propuesta'} key={p.texto} aria-pressed={elegida} disabled={aceptando} onClick={elegir}>
+                <button
+                  type="button"
+                  className={elegida ? 'propuesta elegida' : 'propuesta'}
+                  key={p.texto}
+                  aria-pressed={elegida}
+                  disabled={aceptando}
+                  onClick={() =>
+                    setElegidas((e) => {
+                      const n = new Set(e)
+                      if (n.has(p.texto)) n.delete(p.texto)
+                      else n.add(p.texto)
+                      return n
+                    })
+                  }
+                >
                   {p.texto}
                 </button>
               )
