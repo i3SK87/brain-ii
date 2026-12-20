@@ -33,7 +33,6 @@ function escuchar<T>(canal: string, fn: (dato: T) => void): () => void {
 const api = {
   /** La red de pensamientos: hilos entre notas, ideas propuestas y uniones. */
   red: {
-    quitarHilo: (a: string, b: string) => llamar<void>('red:quitarHilo', a, b),
     expandir: (id: string, ya: string[]) => llamar<Propuesta[]>('red:expandir', id, ya),
     aceptar: (origen: string, texto: string, motivo: string) => llamar<Idea>('red:aceptar', origen, texto, motivo),
     descartar: (id: string, texto: string | null) => llamar<void>('red:descartar', id, texto),

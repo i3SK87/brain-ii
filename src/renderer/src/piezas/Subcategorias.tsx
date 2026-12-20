@@ -44,7 +44,7 @@ export function Subcategorias({
         title={activa ? (que === 'Subcategoría' ? 'Volver a los nodos de la categoría' : 'Volver') : `Ir a ${sub.nombre}`}
         onClick={() => alPulsar(k)}
       >
-        <i style={{ background: tono }} />
+        <i style={{ background: tono, color: tono }} />
         <span className="corta">{sub.nombre}</span>
         <span className="cuenta">{sub.n}</span>
       </button>

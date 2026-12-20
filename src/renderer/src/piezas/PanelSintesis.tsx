@@ -94,7 +94,7 @@ function ListaNexos({ fila, galaxia, actual, nombre, color, alElegir }: { fila: 
   return (
     <>
       <button ref={boton} type="button" className="cat-nexos" aria-expanded={abierta} title="Todos los nexos, por categorías" onClick={() => setAbierta((a) => !a)}>
-        <i style={{ background: color ?? 'var(--apagado)' }} />
+        <i style={{ background: color ?? 'var(--apagado)', color: color ?? 'var(--apagado)' }} />
         <span className="corta">{nombre}</span>
       </button>
       {abierta &&
@@ -106,7 +106,7 @@ function ListaNexos({ fila, galaxia, actual, nombre, color, alElegir }: { fila: 
               return (
                 <div key={g.tema ?? ''} role="group" aria-label={t ? enFrase(t.nombre) : 'Sin categoría'}>
                   <div className="nombre-grupo">
-                    <i style={{ background: t?.color ?? 'var(--apagado)' }} />
+                    <i style={{ background: t?.color ?? 'var(--apagado)', color: t?.color ?? 'var(--apagado)' }} />
                     {t ? enFrase(t.nombre) : 'Sin categoría'}
                     <span className="cuenta">{g.ids.length}</span>
                   </div>
@@ -858,7 +858,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
                   </button>
                   {catVisible && (
                     <button type="button" className={enCategoria && !sitioLeido?.rama ? 'activo' : ''} aria-pressed={!!enCategoria && !sitioLeido?.rama} title={enFrase(catVisible.nombre)} onClick={() => ir(catVisible.id)}>
-                      <i style={{ background: catVisible.color }} />
+                      <i style={{ background: catVisible.color, color: catVisible.color }} />
                       <span className="corta">{enFrase(catVisible.nombre)}</span>
                     </button>
                   )}

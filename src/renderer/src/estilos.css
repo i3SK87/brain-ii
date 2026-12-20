@@ -382,7 +382,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta .hilo .ir:focus-visible { outline: 1px solid var(--claro); }
 .tarjeta .hilo .t { font: 400 12px/1.45 var(--mono); color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tarjeta .hilo .m { font: 400 11px/1.4 var(--mono); color: var(--apagado); }
-.tarjeta .hilo .quitar { height: 20px; padding: 0 4px; font-size: 13px; }
 .tarjeta .hilos .mas { align-self: flex-start; height: 20px; padding: 0; font-size: 11px; }
 .tarjeta .pensando { display: flex; align-items: center; gap: 8px; font: 400 12px var(--mono); color: var(--claro); }
 .enlace:disabled { opacity: .4; cursor: default; }
@@ -818,7 +817,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta.propuestas .propone-cabeza { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tarjeta.propuestas .propone-acciones { flex-wrap: nowrap; }
 /* La tarjeta de un nodo leído desde su categoría (18/12): arriba, la categoría y sus subcategorías. */
-.tarjeta.en-categoria .desde-categoria { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; margin-bottom: 2px; border-bottom: 1px solid var(--borde); }
 /* El cuadro de apuntar, sin bandeja (18/12): mide siempre lo mismo y el texto cede sitio a lo que salga. */
 .cuadro { height: 183px; }
 .cuadro textarea { flex: 1; min-height: 0; height: auto; }
@@ -1014,3 +1012,71 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 @keyframes aviso-parpadea { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
 .aviso-fila > svg .late { animation: aviso-late 1.2s ease-in-out infinite; }
 @keyframes aviso-late { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+/* «Unido a» como las tarjetas nuevas (20/12): cada unido, un bloque como las propuestas, que se pulsa entero para
+   ir a él (sin la × de quitar el hilo: 20/12, él, «no quiero esa opción»). Su nexo, con el dorado del nexo. */
+.tarjeta.unidos .lista-unidos { gap: 6px; }
+.tarjeta.unidos .hilo { position: relative; flex: none; gap: 10px; padding: 10px 12px; background: #18181c; border: 1px solid transparent; border-radius: 8px; transition: background .15s ease, border-color .15s ease; }
+.tarjeta.unidos .hilo:hover, .tarjeta.unidos .hilo:focus-within { background: #1c1c21; }
+.tarjeta.unidos .hilo i { margin-top: 6px; }
+.tarjeta.unidos .hilo .ir { padding: 0; margin: 0; gap: 3px; border-radius: 0; }
+.tarjeta.unidos .hilo .ir:hover { background: none; }
+.tarjeta.unidos .hilo .ir:focus-visible { outline: none; }
+.tarjeta.unidos .hilo:has(.ir:focus-visible) { border-color: var(--claro); }
+.tarjeta.unidos .hilo .ir::after { content: ''; position: absolute; inset: 0; border-radius: 8px; }
+.tarjeta.unidos .hilo .t { font-size: 12.5px; }
+.tarjeta.unidos .hilo.su-nexo { background: rgba(240, 198, 116, .06); border-color: rgba(240, 198, 116, .22); }
+.tarjeta.unidos .hilo.su-nexo:hover { background: rgba(240, 198, 116, .1); }
+.tarjeta.unidos .hilo.su-nexo .hex { margin-top: 5px; }
+.tarjeta.unidos .hilo.su-nexo .m { color: rgba(240, 198, 116, .6); }
+/* La cabecera de «Unido a», como la de las propuestas (20/12, él): el título y plegar a la derecha. */
+.tarjeta.unidos .unidos-cabeza { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; margin-right: -4px; }
+/* «Unido a» plegada (20/12, él: «como en la de las propuestas»): una franja de 52 px hacia el nodo, con plegar
+   arriba en el mismo punto y el título en vertical. Lo de dentro con su ancho final, para que se tape como un cajón. */
+.tarjeta.unidos { overflow-x: hidden; transition: right .2s ease, width .2s ease, padding .2s ease; }
+.tarjeta.unidos > * { flex-shrink: 0; width: 308px; align-self: flex-end; }
+.tarjeta.unidos > .lista-unidos { animation: dentro-aparece .14s ease-out both; }
+.tarjeta.unidos.plegada { width: 52px; padding: 16px 18px 16px 0; align-items: flex-end; overflow: hidden; }
+.tarjeta.unidos.plegada > :not(.unidos-cabeza) { display: none; }
+.tarjeta.unidos.plegada .unidos-cabeza { width: auto; flex-direction: column-reverse; justify-content: flex-end; align-items: center; gap: 12px; margin: 0 -4px 0 0; }
+.tarjeta.unidos.plegada h4 { writing-mode: vertical-rl; margin: 0; }
+.tarjeta.unidos h4 { animation: cabeza-aparece .14s ease-out .06s both; }
+.tarjeta.unidos.plegada h4 { animation: cabeza-aparece-plegada .14s ease-out .16s both; }
+@media (prefers-reduced-motion: reduce) { .tarjeta.unidos { transition: none; } }
+/* Plegada, los puntos de lo que tiene dentro bajo el título (20/12, él): centrados bajo el icono de plegar. */
+.tarjeta.unidos > .puntos-plegada { display: none; }
+.tarjeta.unidos.plegada > .puntos-plegada { display: flex; width: 22px; margin: 2px -4px 0 0; flex-direction: column; align-items: center; gap: 8px; min-height: 0; overflow: hidden; animation: cabeza-aparece-plegada .14s ease-out .16s both; }
+.tarjeta.unidos .puntos-plegada i { flex: none; width: 6px; height: 6px; border-radius: 50%; }
+.tarjeta.unidos .puntos-plegada .hexagono { flex: none; }
+/* «Unido a» plegada: los puntos, algo más separados del título en vertical (20/12, él). */
+.tarjeta.unidos.plegada > .puntos-plegada { margin-top: 8px; }
+/* Los puntos de color de todas las tarjetas y del panel del nexo, con brillo de su color (20/12, él: nació en
+   «Unido a»). Cada punto lleva su color también en «color» para que el brillo lo coja; el hexágono, dorado. */
+.tarjeta i, .sintesis i { box-shadow: 0 0 6px 1px color-mix(in srgb, currentColor 65%, transparent); }
+.tarjeta .hexagono, .sintesis .hexagono { filter: drop-shadow(0 0 3px rgba(240, 198, 116, .75)); }
+/* La cabecera de la categoría en una línea (20/12, él: «demasiado saturada»): la de arriba, apagada y pulsable,
+   › y la subcategoría. Sustituye al chip de volver. */
+.tarjeta .cabeza-grupo .ruta-padre { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 4px; margin: -1px -2px -1px -4px; background: none; border: 0; border-radius: 5px; font: 400 12px var(--mono); color: var(--apagado); cursor: pointer; }
+.tarjeta .cabeza-grupo .ruta-padre:hover { background: #1c1c21; color: var(--texto); }
+.tarjeta .cabeza-grupo .ruta-padre:focus-visible { outline: 1px solid var(--claro); }
+.tarjeta .cabeza-grupo .ruta-sep { flex: none; color: var(--apagado); font-weight: 400; }
+/* La ✓ de hecho, sola junto a la fecha (20/12, él): verde, sin la palabra. */
+.tarjeta .fecha .hecha { margin-left: 8px; vertical-align: -2px; }
+/* La ✓ de hecho, a la derecha de la cabecera de la tarjeta (20/12, él), en el verde de «Hecho». */
+.tarjeta .cabeza-grupo .hecha { flex: none; display: inline-flex; align-items: center; margin-left: auto; color: #6fd08c; animation: pop .45s ease-out; }
+/* Las cabeceras de las tarjetas, a la misma altura (20/12, él): la de la categoría, del alto de las de al lado
+   (22 px, como sus iconos); los títulos de «Unido a» y Propuestas, centrados en la suya, sin el margen de arriba. */
+.tarjeta.unidos .unidos-cabeza h4, .tarjeta.propuestas .propone-cabeza h4 { margin: 0; }
+/* El hexágono de su nexo, sin encogerse en su hueco de 6 px (20/12, él: «más pequeño que el del nodo»): se pintaba
+   a 4,9 × 5,6 px. A tamaño 8 queda como el punto de 6 px, centrado en la misma columna. */
+.tarjeta .hilo.su-nexo .hex .hexagono { flex: none; }
+/* La cabecera común de la tarjeta del nodo (20/12, él: «más coherente»): la misma desde el nodo, la subcategoría
+   y la categoría. La categoría, apagada; lo último de la ruta, en claro y en negrita, como antes el nombre. */
+.tarjeta .ruta-nodo { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; margin-bottom: 2px; border-bottom: 1px solid var(--borde); }
+.tarjeta .ruta-nodo .cabeza-grupo { min-height: 22px; }
+.tarjeta .cabeza-grupo .ruta-padre.ultima { flex: 0 1 auto; max-width: none; min-width: 0; font-weight: 600; color: var(--texto); }
+.tarjeta .cabeza-grupo .ruta-padre:disabled { cursor: default; }
+.tarjeta .cabeza-grupo .hecha { margin-left: auto; }
+/* «Deshacer» (20/12, él: «tiene color de confirmación cuando va a hacer una regresión»): sin el verde, como los
+   demás botones; apagado, igual que ellos. Lo hecho ya lo dice la ✓ de la cabecera. «Hecho» sigue en verde. */
+.accion.hecho.activo { color: var(--claro); border-color: var(--borde-fuerte); background: #18181c; }
+.accion.hecho.activo:hover:not(:disabled) { color: var(--texto); border-color: #4a4a52; background: #202026; }

@@ -305,6 +305,11 @@ function limpiarSintesis(titulo: string, texto: string): { titulo: string; texto
 }
 
 /** Un JSON de datos. Si está roto, se aparta entero (ver `rotos.ts`) y se sigue con `siFalla`: nunca se escribe encima. */
+/** Un hilo con su porqué, para saber si ese porqué ya lo repasó Claude (20/12). */
+function claveHilo(h: Hilo): string {
+  return `${h.a}|${h.b}|${h.motivo}`
+}
+
 function leerJson<T>(ruta: string, siFalla: T): T {
   if (!existsSync(ruta)) return siFalla
   let leido: unknown
@@ -395,6 +400,9 @@ export class Almacen {
   /** Títulos cortos de las notas largas, con el texto del que salieron: si la nota cambia, se rehacen. */
   private titulos = new Map<string, { titulo: string; de: string }>()
   private readonly rutaTitulos: string
+  /** De qué va cada nodo (id) y cada nexo («s:» + id), con el texto del que salió (20/12). */
+  private resumenes = new Map<string, { resumen: string; de: string }>()
+  private readonly rutaResumenes: string
   /** El texto ya repasado de cada nota (16/12): si cambia, se repasa otra vez. */
   private corregidas = new Map<string, string>()
   private readonly rutaCorregidas: string
@@ -405,6 +413,9 @@ export class Almacen {
   /** Las notas que ya se marcaron como hechas desde un `hechas.md` (17/12): una vez, aunque luego se desmarquen. */
   private hechasAplicadas = new Set<string>()
   private readonly rutaHechasAplicadas: string
+  /** Los porqués de hilos que Claude ya puso al día con su nexo cerrado (20/12): «a|b|motivo». */
+  private porquesVistos = new Set<string>()
+  private readonly rutaPorquesVistos: string
   private readonly rutaRamasVistas: string
   private readonly rutaPropuestas: string
   private readonly rutaDescartadas: string
@@ -446,9 +457,11 @@ export class Almacen {
     this.rutaEnlaces = join(raiz, 'enlaces.json')
     this.rutaFundidas = join(raiz, 'ramas-fundidas.json')
     this.rutaTitulos = join(raiz, 'titulos.json')
+    this.rutaResumenes = join(raiz, 'resumenes.json')
     this.rutaCorregidas = join(raiz, 'corregidas.json')
     this.rutaRamasVistas = join(raiz, 'nexos-por-subcategoria.json')
     this.rutaHechasAplicadas = join(raiz, 'hechas-desde-proyectos.json')
+    this.rutaPorquesVistos = join(raiz, 'porques-repasados.json')
     this.carpetaPapelera = join(raiz, 'papelera')
     this.rutaPapelera = join(raiz, 'papelera.json')
     mkdirSync(this.carpeta, { recursive: true })
@@ -557,6 +570,9 @@ export class Almacen {
     )
     this.titulos.clear()
     const titulosLeidos = leerJson<Record<string, { titulo?: unknown; de?: unknown }>>(this.rutaTitulos, {})
+    this.resumenes.clear()
+    for (const [id, r] of Object.entries(leerJson<Record<string, { resumen?: unknown; de?: unknown }>>(this.rutaResumenes, {})))
+      if (typeof r?.resumen === 'string' && r.resumen && typeof r.de === 'string') this.resumenes.set(id, { resumen: r.resumen, de: r.de })
     for (const [id, t] of Object.entries(titulosLeidos))
       if (this.ideas.has(id) && typeof t?.titulo === 'string' && t.titulo && typeof t.de === 'string') this.titulos.set(id, { titulo: t.titulo, de: t.de })
     // Lo que ya estaba en la papelera sin su título (antes del 19/12): se le pone si sigue en titulos.json.
@@ -565,6 +581,7 @@ export class Almacen {
       if (!e.titulo && !e.union && typeof t?.titulo === 'string' && t.titulo && t.de === e.texto) e.titulo = t.titulo
     }
     this.hechasAplicadas = new Set(leerJson<unknown[]>(this.rutaHechasAplicadas, []).filter((x): x is string => typeof x === 'string'))
+    this.porquesVistos = new Set(leerJson<unknown[]>(this.rutaPorquesVistos, []).filter((x): x is string => typeof x === 'string'))
     this.ramasVistas = Object.fromEntries(Object.entries(leerJson<Record<string, unknown>>(this.rutaRamasVistas, {})).filter((e): e is [string, string] => typeof e[1] === 'string'))
     this.corregidas.clear()
     // Con reglas nuevas en el corrector, todas se repasan otra vez (una vez).
@@ -626,7 +643,9 @@ export class Almacen {
       fundidas: [...this.fundidas],
       // Un nodo hecho no propone ideas (19/12, él): las que tuviera no se ven.
       propuestas: Object.fromEntries([...this.propuestas].filter(([id]) => !this.ideas.get(id)?.hecha)),
-      titulos: Object.fromEntries([...this.titulos].filter(([id, t]) => this.ideas.get(id)?.texto === t.de).map(([id, t]) => [id, t.titulo]))
+      titulos: Object.fromEntries([...this.titulos].filter(([id, t]) => this.ideas.get(id)?.texto === t.de).map(([id, t]) => [id, t.titulo])),
+      // Solo los que siguen valiendo: si el nodo o el nexo cambió, se esperan los nuevos.
+      resumenes: Object.fromEntries([...this.resumenes].filter(([id, r]) => this.textoParaResumen(id) === r.de).map(([id, r]) => [id, r.resumen]))
     })
     g.descartadas = this.sinUnion(g).length
     return g
@@ -642,6 +661,42 @@ export class Almacen {
       .filter((grupo) => grupo.length >= MIN_GRUPO && !(g.sintesis ?? []).some((s) => s.de.some((id) => grupo.includes(id))))
       .map((grupo) => objetivoDe(g, grupo))
       .filter((de) => this.grupoDescartado(de))
+  }
+
+  /** Lo que se resume de un nodo (su texto) o de un nexo («s:» + id: su título y su texto). */
+  private textoParaResumen(id: string): string | undefined {
+    if (id.startsWith('s:')) {
+      const s = this.sintesis.get(id.slice(2))
+      return s ? `${s.titulo}\n\n${s.texto}` : undefined
+    }
+    return this.ideas.get(id)?.texto.trim() || undefined
+  }
+
+  /** Los nodos con texto y los nexos sin miniresumen, o con uno de un texto que ya cambió (20/12). */
+  porResumir(): Array<{ id: string; titulo: string; texto: string }> {
+    const g = { titulos: new Map([...this.titulos].map(([id, t]) => [id, t.titulo])) }
+    const salida: Array<{ id: string; titulo: string; texto: string }> = []
+    for (const s of this.sintesis.values()) {
+      const texto = this.textoParaResumen(`s:${s.id}`)!
+      if (this.resumenes.get(`s:${s.id}`)?.de !== texto) salida.push({ id: `s:${s.id}`, titulo: s.titulo, texto })
+    }
+    for (const i of this.ideas.values()) {
+      const texto = this.textoParaResumen(i.id)
+      if (texto && this.resumenes.get(i.id)?.de !== texto) salida.push({ id: i.id, titulo: g.titulos.get(i.id) ?? '', texto })
+    }
+    return salida
+  }
+
+  /** Los miniresúmenes de Claude, si el texto no cambió mientras los escribía. Devuelve cuántos ha puesto. */
+  ponerResumenes(lista: Array<{ id: string; resumen: string; de: string }>): number {
+    let n = 0
+    for (const x of lista) {
+      if (!x.resumen || this.textoParaResumen(x.id) !== x.de) continue
+      this.resumenes.set(x.id, { resumen: x.resumen, de: x.de })
+      n++
+    }
+    if (n > 0) escribir(this.rutaResumenes, JSON.stringify(Object.fromEntries(this.resumenes), null, 2) + '\n')
+    return n
   }
 
   /** Las notas con texto sin título corto (o con uno de un texto que ya cambió). */
@@ -773,12 +828,6 @@ export class Almacen {
     if (quedan.length > 0) this.propuestas.set(id, quedan)
     else this.propuestas.delete(id)
     this.guardarPropuestas()
-  }
-
-  quitarHilo(a: string, b: string): void {
-    const antes = this.hilos.length
-    this.hilos = this.hilos.filter((h) => !mismoHilo(h, a, b))
-    if (this.hilos.length !== antes) this.guardarHilos()
   }
 
   /**
@@ -1544,6 +1593,44 @@ export class Almacen {
       if (uniones.length === 0) delete nueva.plegada
       this.escribirSintesis(nueva)
     }
+  }
+
+  /**
+   * Los hilos cuyo porqué puede haberse quedado viejo (20/12, él: «los textos que se han quedado viejos, ¿no
+   * debería Claude pegar una pasada?»): con algún nodo en un nexo cerrado (concluido, todo hecho o dado por
+   * hecho), cuando ya se ha decidido lo suyo, y que Claude aún no ha repasado. Las propuestas aceptadas, no:
+   * su porqué es qué son («siguiente paso»), y eso no caduca.
+   */
+  porquesPorRepasar(): Array<{ a: Idea; b: Idea; motivo: string; nexos: Sintesis[] }> {
+    const ideas = [...this.ideas.values()]
+    const cerrados = [...this.sintesis.values()].filter((s) => !s.uniones && nexoCerrado(s, ideas))
+    const salida: Array<{ a: Idea; b: Idea; motivo: string; nexos: Sintesis[] }> = []
+    for (const h of this.hilos) {
+      if (h.rama || this.porquesVistos.has(claveHilo(h))) continue
+      const a = this.ideas.get(h.a)
+      const b = this.ideas.get(h.b)
+      const nexos = cerrados.filter((s) => s.de.includes(h.a) || s.de.includes(h.b))
+      if (a && b && nexos.length > 0) salida.push({ a, b, motivo: h.motivo, nexos })
+    }
+    return salida
+  }
+
+  /** Lo que ha dicho Claude de esos porqués: los nuevos se ponen y todos se apuntan como vistos. */
+  ponerPorques(repasados: Array<{ a: string; b: string; antes: string; motivo: string }>): number {
+    let cambiados = 0
+    for (const r of repasados) {
+      const h = this.hilos.find((x) => mismoHilo(x, r.a, r.b) && x.motivo === r.antes)
+      if (!h) continue
+      this.porquesVistos.add(claveHilo(h))
+      if (r.motivo && r.motivo !== h.motivo) {
+        h.motivo = r.motivo
+        cambiados++
+      }
+      this.porquesVistos.add(claveHilo(h))
+    }
+    if (cambiados > 0) this.guardarHilos()
+    escribir(this.rutaPorquesVistos, JSON.stringify([...this.porquesVistos], null, 2) + '\n')
+    return cambiados
   }
 
   private guardarHilos(): void {

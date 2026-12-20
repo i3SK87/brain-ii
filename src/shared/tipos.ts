@@ -170,6 +170,8 @@ export interface Galaxia {
   fundidas?: string[]
   /** El título corto de cada nota larga (por id), resumido por Claude: cabe entero, sin «…». */
   titulos?: Record<string, string>
+  /** De qué va cada nodo (por id) y cada nexo («s:» + id), en una frase corta de Claude (20/12): para «Unido a». */
+  resumenes?: Record<string, string>
   /** Lo que Claude propone para cada nota (por id), esperando a que se acepte o descarte. */
   propuestas?: Record<string, Propuesta[]>
   /** Cuántos grupos de notas tienen su unión borrada y siguen formando grupo: «Pensar otra unión» les busca otra distinta. */

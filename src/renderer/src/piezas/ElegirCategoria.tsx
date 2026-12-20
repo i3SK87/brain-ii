@@ -100,7 +100,7 @@ export function ElegirCategoria({ temas, alElegir, alCerrar }: Props): React.JSX
                   elegir(o)
                 }}
               >
-                <i style={{ background: o.color }} />
+                <i style={{ background: o.color, color: o.color }} />
                 {o.nueva && <span className="sub">Nueva:</span>}
                 {o.tema}
                 {o.subtema && <span className="sub">/ {o.subtema}</span>}

@@ -1615,6 +1615,13 @@ export function App(): React.JSX.Element {
     if (posicion < 0 || hermanas.length < 2) return
     setSel(hermanas[(posicion + paso + hermanas.length) % hermanas.length].id)
   }, [])
+  // El nodo elegido brilla en la galaxia, como al leer una categoría (20/12, él): al pasar con las flechas
+  // («usar las flechas debe iluminar los elementos») y al pincharlo. Va después del efecto que apaga al cambiar
+  // de selección; con el panel de un nexo abierto, brilla el de su carrusel.
+  useEffect(() => {
+    if (!sel || abierta) return
+    setEncendida(sel)
+  }, [sel, abierta])
 
   const elegirIdea = useCallback(
     (id: string) => {
@@ -2606,7 +2613,12 @@ export function App(): React.JSX.Element {
                     {idea.bloqueada ? 'Desbloquear' : 'Bloquear'}
                   </button>
                 )}
-                {idea?.bloqueada ? (
+                {/* Hecho y de un nexo con el desarrollo concluido (20/12, él): no se borra. */}
+                {idea?.hecha && (galaxia.sintesis ?? []).some((s) => !s.uniones && !!s.proyecto?.terminado && s.de.includes(idea.id)) ? (
+                  <button type="button" role="menuitem" disabled title="Su nexo está concluido">
+                    Nexo concluido: no se borra
+                  </button>
+                ) : idea?.bloqueada ? (
                   <button type="button" role="menuitem" disabled title="Desbloquéalo para poder borrarlo">
                     Bloqueado: no se borra
                   </button>
@@ -2903,8 +2915,19 @@ export function App(): React.JSX.Element {
             setDespejada(false)
             enfocarRama(foco, r)
           }}
+          // Desde la cabecera de la tarjeta, a la subcategoría del nodo, se lea desde donde se lea (20/12): su rama se
+          // busca en la escena de su categoría, como al entrar en ella.
+          alIrSubDelNodo={(t, nodo) => {
+            const g = estado.current.galaxia
+            const e = escena({ galaxia: g, reloj: { ...reloj.current, abiertos: {} }, foco: t, camara: { x: CX, y: CY, z: 1 }, llegadas: {}, zoomRelativo: ZOOM_ENTRAR })
+            const r = e.ideas.find((n) => n.id === nodo)?.rama
+            setSel(null)
+            setDespejada(false)
+            if (r) enfocarRama(t, r)
+            else enfocar(t)
+          }}
           red={{
-            ...(nexoDeVista ? { nexo: { id: nexoDeVista.id, titulo: nexoDeVista.titulo }, alNexo: irANexo } : {}),
+            ...(nexoDeVista ? { nexo: { id: nexoDeVista.id, titulo: nexoDeVista.titulo, concluido: !!nexoDeVista.proyecto?.terminado, resumen: galaxia.resumenes?.[`s:${nexoDeVista.id}`] }, alNexo: irANexo } : {}),
             hilos: ideaVista
               ? hilosDe(galaxia, ideaVista.id).map((h) => {
                   const otra = galaxia.ideas.find((i) => i.id === h.otra)!
@@ -2913,7 +2936,7 @@ export function App(): React.JSX.Element {
                   // Si es el mismo nexo que el de este nodo, no hace falta: ya sale arriba.
                   const suNexo = nexoDeNota.get(otra.id)
                   const enNexo = suNexo && suNexo !== nexoDeVista?.id ? galaxia.sintesis?.find((s) => s.id === suNexo)?.titulo : undefined
-                  return { otra: { ...otra, texto: galaxia.titulos?.[otra.id] ?? otra.texto }, motivo: h.motivo, color: galaxia.temas.find((t) => t.id === otra.temas[0])?.color ?? '#5d5d66', ...(enNexo ? { enNexo } : {}) }
+                  return { otra: { ...otra, texto: galaxia.titulos?.[otra.id] ?? otra.texto }, motivo: h.motivo, rama: h.rama, deAqui: h.deAqui, resumen: galaxia.resumenes?.[otra.id], color: galaxia.temas.find((t) => t.id === otra.temas[0])?.color ?? '#5d5d66', ...(enNexo ? { enNexo } : {}) }
                 })
               : [],
             usarClaude,

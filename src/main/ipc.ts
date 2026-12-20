@@ -18,7 +18,7 @@ import { mensajeNexo } from '@shared/telegram'
 import type { AlmacenAjustes } from './ajustes'
 import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar, Galaxia, Idea, Sintesis } from '@shared/tipos'
-import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, corregir, expandir, mirarAbsorber, mirarApps, mirarRamas, relacionarUniones, revisarHilos, titular, unir, unirUniones, buscarTodos, type Pieza, type NexoParaTodos } from './red'
+import { LOTE_PORQUES, LOTE_RESUMENES, MAX_CONTEXTO_HILOS, buscarHilos, nexoParaPorques, repasarPorques, resumir, comoNota, corregir, expandir, mirarAbsorber, mirarApps, mirarRamas, relacionarUniones, revisarHilos, titular, unir, unirUniones, buscarTodos, type Pieza, type NexoParaTodos } from './red'
 import { juntar } from './resumir'
 import { abrirClaude, archivosDelProyecto, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
 import { ordenPorFecha } from '@shared/galaxia'
@@ -501,11 +501,28 @@ export function registrarIpc(
    */
   const hayQueTitular = (): boolean =>
     almacen.porTitular().length > 0 ||
+    (!resumirFallido && almacen.porResumir().length > 0) ||
     almacen.sintesisPorTitular().length > 0 ||
     (!corregirFallido && almacen.porCorregir().length > 0) ||
     (!appsFallido && almacen.porMarcarApp().length > 0) ||
     (!absorberFallido && almacen.porMirarAbsorber().length > 0) ||
     (!ramasFallido && almacen.ramasPorMirar().length > 0)
+  /**
+   * Los miniresúmenes de nodos y nexos para «Unido a» (20/12, él: «preferiría un miniresumen de lo que va el
+   * nodo o nexo»): los que faltan o cuyo texto cambió, por tandas, todos en esta vuelta. Si falla, hasta el
+   * próximo arranque.
+   */
+  let resumirFallido = false
+  const resumirSolos = async (): Promise<void> => {
+    for (let vuelta = 0; vuelta < 10 && encendido(); vuelta++) {
+      const lote = almacen.porResumir().slice(0, LOTE_RESUMENES)
+      if (lote.length === 0) return
+      const enviado = new Map(lote.map((t) => [t.id, t.texto]))
+      const lista = await resumir(lote.map((t) => ({ id: t.id, titulo: t.titulo, texto: t.texto.slice(0, 1500) })), carpetaClaude)
+      if (almacen.ponerResumenes(lista.map((x) => ({ ...x, de: enviado.get(x.id) ?? '' }))) === 0) return
+      cambio()
+    }
+  }
   /** Las uniones de antes de la 0.28.0: si se pueden desarrollar. Si falla, no se reintenta hasta el próximo arranque. */
   let appsFallido = false
   const mirarAppsSolas = async (): Promise<void> => {
@@ -566,6 +583,10 @@ export function registrarIpc(
       console.error('[corregir]', e)
     })
     await titularYa()
+    await resumirSolos().catch((e: unknown) => {
+      resumirFallido = true
+      console.error('[miniresúmenes]', e)
+    })
     await mirarAppsSolas().catch((e: unknown) => {
       appsFallido = true
       console.error('[apps]', e)
@@ -720,6 +741,26 @@ export function registrarIpc(
   let redInicialFallida = false
   /** Si resumir los títulos falla sin nada que clasificar, no se reintenta hasta el próximo arranque. */
   let titularFallido = false
+  /** Si repasar los porqués falla, no se reintenta hasta el próximo arranque (como los títulos). */
+  let porquesFallido = false
+  /**
+   * Los porqués de los hilos con nodos en nexos cerrados, al día (20/12, él): una tanda; lo que diga Claude se
+   * pone y todos quedan vistos. Devuelve cuántos ha cambiado.
+   */
+  const porquesAlDia = async (): Promise<number> => {
+    const lote = almacen.porquesPorRepasar().slice(0, LOTE_PORQUES)
+    if (lote.length === 0) return 0
+    const g = almacen.galaxia()
+    const nexos = new Map(lote.flatMap((h) => h.nexos).map((s) => [s.id, s]))
+    const nuevos = await repasarPorques(
+      lote.map((h, n) => ({ n, a: comoNota(h.a, g), b: comoNota(h.b, g), motivo: h.motivo, nexos: h.nexos.map((s) => s.titulo) })),
+      [...nexos.values()].map((s) => nexoParaPorques(s, g.sintesis ?? [])),
+      carpetaClaude
+    )
+    const cambiados = almacen.ponerPorques(lote.map((h, n) => ({ a: h.a.id, b: h.b.id, antes: h.motivo, motivo: nuevos.get(n) ?? h.motivo })))
+    if (cambiados > 0) cambio()
+    return cambiados
+  }
   // Lo que falló, se vuelve a intentar al cabo de una hora (19/12): la app pasa días abierta en la bandeja y
   // un fallo suelto (sin red, límite de uso) dejaba esas partes apagadas hasta reiniciarla.
   setInterval(() => {
@@ -792,6 +833,28 @@ export function registrarIpc(
             otraVez = false
             empezar()
           }
+        })
+      return true
+    }
+    if (pendientes.length === 0 && !porquesFallido && almacen.porquesPorRepasar().length > 0) {
+      // Nada que clasificar ni reajustar: los porqués que se han quedado viejos al cerrarse un nexo (20/12).
+      poner({ fase: 'clasificando', cuantas: 0, que: 'Repasando los porqués' })
+      let siguiente = false
+      void porquesAlDia()
+        .then((n) => {
+          siguiente = true
+          poner(n > 0 ? { fase: 'quieto', aviso: aviso('red', 'Al día', 'Los porqués de los hilos', { extra: cuenta(n, 'cambiado') }) } : { fase: 'quieto' })
+        })
+        .catch((e: unknown) => {
+          porquesFallido = true
+          console.error('[porqués]', e)
+          poner({ fase: 'quieto' })
+        })
+        // Otra tanda si quedan, o lo que viene detrás (títulos).
+        .finally(() => {
+          const otra = otraVez
+          otraVez = false
+          if (siguiente || otra) empezar()
         })
       return true
     }
@@ -893,7 +956,13 @@ export function registrarIpc(
     trasGuardar()
     return s
   })
+  /** Un nodo hecho de un nexo con el desarrollo concluido (20/12, él): ni se deshace, ni se edita, ni se borra. */
+  const nodoCerrado = (id: string): boolean => {
+    const g = almacen.galaxia()
+    return !!g.ideas.find((i) => i.id === id)?.hecha && (g.sintesis ?? []).some((s) => !s.uniones && !!s.proyecto?.terminado && s.de.includes(id))
+  }
   manejar('ideas:hecha', (id: string, hecha: boolean) => {
+    if (!hecha && nodoCerrado(String(id))) throw new Error('Su nexo está concluido: ya no se puede deshacer.')
     const idea = almacen.marcarHecha(String(id), !!hecha)
     cambio()
     recogerHechas()
@@ -907,6 +976,7 @@ export function registrarIpc(
     return idea
   })
   manejar('ideas:editar', (id: string, texto: string) => {
+    if (nodoCerrado(String(id))) throw new Error('Su nexo está concluido: ya no se puede editar.')
     const idea = almacen.editar(String(id), String(texto))
     cambio()
     // Si estaba en alguna unión, se rehace.
@@ -919,6 +989,7 @@ export function registrarIpc(
     return idea
   })
   manejar('ideas:borrar', (id: string) => {
+    if (nodoCerrado(String(id))) throw new Error('Su nexo está concluido: ya no se puede borrar.')
     almacen.borrar(String(id))
     cambio()
     // Si estaba en alguna unión, se rehace o, si se queda corta, a la papelera.
@@ -963,10 +1034,6 @@ export function registrarIpc(
   manejar('ideas:porAbrir', () => porAbrir())
 
   // La red de pensamientos.
-  manejar('red:quitarHilo', (a: string, b: string) => {
-    almacen.quitarHilo(String(a), String(b))
-    cambio()
-  })
   /** Ideas nuevas que salen de una nota, cuando él las pide: esperan en ella (sustituyen a las de antes) hasta aceptarlas o descartarlas. */
   manejar('red:expandir', async (id: string, ya: string[]) => {
     conClaude()

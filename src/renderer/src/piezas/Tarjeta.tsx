@@ -58,6 +58,17 @@ export function TextoConEnlaces({ texto }: { texto: string }): React.JSX.Element
 }
 
 /** El tema con la primera letra en mayúscula y el resto como se escribió («BRAIN II» sigue siendo «BRAIN II»). */
+/**
+ * El porqué de un hilo en «Unido a» (20/12, él: «los subtextos no me cuadran»): con mayúscula; y en una propuesta
+ * aceptada, de qué lado salió y qué es, en vez de «propuesta de Claude: siguiente paso».
+ */
+function textoDelHilo(h: { motivo: string; rama?: boolean; deAqui?: boolean }): string {
+  const mayuscula = (t: string): string => t.charAt(0).toLocaleUpperCase('es-ES') + t.slice(1)
+  if (!h.rama) return mayuscula(h.motivo.trim())
+  const que = h.motivo.replace(/^propuesta de Claude:?\s*/i, '').trim() || 'propuesta'
+  return h.deAqui ? `${mayuscula(que)} de este nodo` : `Este nodo es su ${que}`
+}
+
 function enFrase(nombre: string): string {
   // Con sus mayúsculas tal como se escribieron (16/12: «respeta las mayúsculas de los nombres»): solo la primera, en mayúscula.
   const t = nombre
@@ -106,11 +117,14 @@ interface Props {
   alIrCategoria?: (id: string) => void
   /** Entrar en una subcategoría desde su chip, como al pincharla en el lienzo. */
   alIrSubcategoria?: (id: string) => void
+  /** Ir a la subcategoría donde está el nodo, desde la cabecera (20/12). */
+  alIrSubDelNodo?: (tema: string, nodo: string) => void
   /** La red: sus hilos y lo que propone Claude al expandirla. */
   red: {
-    hilos: Array<{ otra: Idea; motivo: string; color: string; enNexo?: string }>
+    /** `rama`: una propuesta de Claude aceptada; `deAqui`: salió de este nodo (el otro es la propuesta). */
+    hilos: Array<{ otra: Idea; motivo: string; color: string; enNexo?: string; rama?: boolean; deAqui?: boolean; resumen?: string }>
     /** El nexo del que es este nodo, si es de alguno (19/12, él: «en su menú de unido a no aparece el nexo»). */
-    nexo?: { id: string; titulo: string }
+    nexo?: { id: string; titulo: string; concluido?: boolean; resumen?: string }
     alNexo?: (id: string) => void
     usarClaude: boolean
     /** Lo propuesto al expandir esta nota, si se ha pedido. */
@@ -133,6 +147,17 @@ interface Props {
  */
 /** Mientras Claude piensa las propuestas (20/12, él): huecos con rayas grises, quietos, donde van a salir.
  *  Tres, como las que propone Claude cada vez (`PROPUESTAS` en main/red.ts). */
+/** El icono de plegar una tarjeta de al lado hacia la derecha, hacia el nodo (20/12, él): las propuestas y «Unido a». */
+function IconoPlegar({ plegada }: { plegada: boolean }): React.JSX.Element {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="2" y="2" width="12" height="12" rx="2.2" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M10 2h1.8A2.2 2.2 0 0 1 14 4.2v7.6A2.2 2.2 0 0 1 11.8 14H10z" fill="currentColor" />
+      <path d={plegada ? 'M7.2 5.8 5 8l2.2 2.2' : 'M5 5.8 7.2 8 5 10.2'} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 function PensandoHuecos(): React.JSX.Element {
   return (
     <div className="pensando-huecos" role="status" aria-label="Claude está pensando propuestas">
@@ -274,7 +299,7 @@ function useSaliente<T>(valor: T | null | undefined): [T | null, boolean] {
   return saliendo && ultimo.current ? [ultimo.current, true] : [null, false]
 }
 
-export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, total, alPasar, ocultaHechas, alBorrar, parecida, alVer, alEncender, alEncenderHilo, alEncenderRama, grupo, alIrCategoria, alIrSubcategoria, red: redActual, enCategoria }: Props): React.JSX.Element | null {
+export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, total, alPasar, ocultaHechas, alBorrar, parecida, alVer, alEncender, alEncenderHilo, alEncenderRama, grupo, alIrCategoria, alIrSubcategoria, alIrSubDelNodo, red: redActual, enCategoria }: Props): React.JSX.Element | null {
   // Al cerrarse el nodo, su tarjeta (y las de al lado) se quedan un momento con lo último que enseñaban, saliendo.
   const [idea, saleNodo] = useSaliente(ideaActual)
   const redGuardado = useRef(redActual)
@@ -352,6 +377,13 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
       else n.delete(id)
       return n
     })
+  }
+  /** «Unido a» plegada (20/12, él: «plegar la tarjeta como en la de las propuestas»). Para todos los nodos y guardada
+   *  entre arranques: es cómo quiere ver la tarjeta, no algo de un nodo. */
+  const [unidosPlegada, setUnidosPlegada] = useState(() => localStorage.getItem('tarjeta:unidosPlegada') === '1')
+  const plegarUnidos = (plegar: boolean): void => {
+    setUnidosPlegada(plegar)
+    localStorage.setItem('tarjeta:unidosPlegada', plegar ? '1' : '0')
   }
   /** Las propuestas elegidas con un clic (20/12, él): se bordean en verde y «Aceptar» apunta solo esas. */
   const [elegidas, setElegidas] = useState<Set<string>>(() => new Set())
@@ -441,7 +473,7 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
           <div className="tarjeta grupo lector anima" role="region" aria-label={n ? `Leyendo ${n.texto}, de ${grupo.nombre}` : `${grupo.nombre}, sin nodos sueltos`}>
             <div className="cabeza-grupo">
               {/* Fuera de un nexo, la categoría va por su cuenta (16/12: «el nexo es una zona de control»): su nombre y ya. */}
-              <i style={{ background: grupo.color }} />
+              <i style={{ background: grupo.color, color: grupo.color }} />
               <span className="nombre">{enFrase(grupo.nombre)}</span>
               {/* Siempre, aunque haya uno solo: «1 / 1» con las flechas apagadas (16/12). */}
               <div className="pasar">
@@ -461,7 +493,7 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
             {grupo.padre && (
               <div className="subcategorias">
                 <button type="button" className="chip-sub" style={{ '--tema': grupo.color } as React.CSSProperties} title={`Volver a ${enFrase(grupo.padre.nombre)}`} onClick={() => alIrCategoria?.(grupo.padre!.id)}>
-                  <i style={{ background: grupo.color }} />
+                  <i style={{ background: grupo.color, color: grupo.color }} />
                   <span className="corta">{enFrase(grupo.padre.nombre)}</span>
                 </button>
               </div>
@@ -569,34 +601,53 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
   }
 
   const suyos = idea.temas.map((id) => temas.find((t) => t.id === id)).filter((t): t is Tema => !!t)
+  /** La categoría de la cabecera (20/12): leyendo desde una, esa; si no, la primera del nodo. */
+  const deGrupo = enCategoria && grupo ? enFrase(grupo.padre?.nombre ?? grupo.nombre) : null
+  const principal = suyos.find((t) => deGrupo !== null && enFrase(t.nombre) === deGrupo) ?? suyos[0]
+  const subPrincipal = principal?.subtemas.find((x) => x.id === idea.subtemas[principal.id])
+  /** Hecho y de un nexo con el desarrollo concluido (20/12, él): ya no se deshace, ni se edita, ni se borra. */
+  const sinDeshacer = !!idea.hecha && !!red.nexo?.concluido
 
   return (
     <>
     <div className={`tarjeta anima${enCategoria ? ' en-categoria' : ''}${saleNodo ? ' saliendo' : ''}`}>
-      {enCategoria && grupo && (
-        <div className="desde-categoria">
-          <div className="cabeza-grupo">
-            <i style={{ background: grupo.color }} />
-            <span className="nombre">{enFrase(grupo.nombre)}</span>
-          </div>
-          {grupo.padre && (
-            <div className="subcategorias">
-              <button type="button" className="chip-sub" style={{ '--tema': grupo.color } as React.CSSProperties} title={`Volver a ${enFrase(grupo.padre.nombre)}`} onClick={() => alIrCategoria?.(grupo.padre!.id)}>
-                <i style={{ background: grupo.color }} />
-                <span className="corta">{enFrase(grupo.padre.nombre)}</span>
+      {/* La misma cabecera desde el nodo, la subcategoría o la categoría (20/12, él: «más coherente»): dónde vive el
+          nodo, «● Categoría › Subcategoría», que lleva a ellas; y a la derecha, la ✓ si está hecho. */}
+      <div className="ruta-nodo">
+        <div className="cabeza-grupo">
+          {principal ? (
+            <>
+              <i style={{ background: principal.color, color: principal.color }} />
+              <button type="button" className={subPrincipal ? 'ruta-padre' : 'ruta-padre ultima'} title={`Ir a ${enFrase(principal.nombre)}`} onClick={() => alIrCategoria?.(principal.id)}>
+                {enFrase(principal.nombre)}
               </button>
-            </div>
+              {subPrincipal && (
+                <>
+                  <span className="ruta-sep" aria-hidden="true">›</span>
+                  <button type="button" className="ruta-padre ultima" title={`Ir a ${enFrase(subPrincipal.nombre)}`} onClick={() => alIrSubDelNodo?.(principal.id, idea.id)}>
+                    {enFrase(subPrincipal.nombre)}
+                  </button>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <i style={{ background: '#5d5d66', color: '#5d5d66' }} />
+              {/* Sin categoría, como hacía su chip: pulsarlo abre la lista para elegirla. */}
+              <button type="button" className="ruta-padre ultima" title="Elegir categoría" disabled={editando} onClick={() => setCambiando('')}>
+                sin clasificar
+              </button>
+            </>
           )}
-          <Subcategorias
-            subs={grupo.secciones.map((x) => ({ id: x.id, nombre: x.nombre, n: x.nodos.length }))}
-            i={subVista}
-            activa={false}
-            color={grupo.color}
-            alPulsar={(k) => alIrSubcategoria?.(grupo.secciones[k].id)}
-            alCambiar={setSubVista}
-          />
+          {idea.hecha && (
+            <span className="hecha" title="Hecho" aria-label="Hecho">
+              <svg width="13" height="13" viewBox="0 0 11 11" aria-hidden="true">
+                <path d="M2 5.7 4.3 8 9 3.2" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
+          )}
         </div>
-      )}
+      </div>
       <div className="cabeza">
         <span className="fecha">
           {fechaCorta(idea.fecha)}
@@ -608,25 +659,18 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
               Voz
             </span>
           )}
-          {idea.hecha && (
-            <span className="hecha">
-              <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true">
-                <path d="M2 5.7 4.3 8 9 3.2" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Hecho
-            </span>
-          )}
           {idea.hecha && ocultaHechas && <span className="se-oculta">· se oculta al cerrarla</span>}
         </span>
-        {total > 1 && !editando && (
+        {/* Siempre, aunque haya uno solo: «1 / 1» con las flechas apagadas (20/12, él), como en la tarjeta de la categoría. */}
+        {!editando && (
           <div className="pasar">
-            <button type="button" className="flecha" aria-label="Nodo anterior de la categoría (←)" title="Anterior (←)" onClick={() => alPasar(-1)}>
+            <button type="button" className="flecha" disabled={total < 2} aria-label="Nodo anterior de la categoría (←)" title="Anterior (←)" onClick={() => alPasar(-1)}>
               ‹
             </button>
             <span>
-              {posicion + 1} / {total}
+              {Math.min(posicion + 1, Math.max(total, 1))} / {Math.max(total, 1)}
             </span>
-            <button type="button" className="flecha" aria-label="Nodo siguiente de la categoría (→)" title="Siguiente (→)" onClick={() => alPasar(1)}>
+            <button type="button" className="flecha" disabled={total < 2} aria-label="Nodo siguiente de la categoría (→)" title="Siguiente (→)" onClick={() => alPasar(1)}>
               ›
             </button>
           </div>
@@ -635,14 +679,15 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
           <div className="pasar copiar">
             {/* Las ideas de Claude, solo si las pide (20/12), la primera y en naranja Claude: enciende «Claude propone» y, encendido, lo apaga y las descarta. */}
             {/* Con Claude apagado sigue a la vista, pero deshabilitada (20/12, él). */}
-            {!!idea.texto.trim() && !idea.hecha && (
+            {/* Con el nodo hecho, también a la vista pero deshabilitada (20/12, él). */}
+            {!!idea.texto.trim() && (
               <button
                 type="button"
-                className={!red.usarClaude ? 'flecha ideas sin-claude' : red.ramas?.cargando ? 'flecha ideas on girando' : red.ramas ? 'flecha ideas on' : 'flecha ideas'}
+                className={!red.usarClaude || (idea.hecha && !red.ramas) ? 'flecha ideas sin-claude' : red.ramas?.cargando ? 'flecha ideas on girando' : red.ramas ? 'flecha ideas on' : 'flecha ideas'}
                 aria-pressed={!!red.ramas}
-                disabled={!red.usarClaude || !!red.ramas?.cargando}
-                aria-label={!red.usarClaude ? 'Pedir ideas a Claude (Claude está apagado en los ajustes)' : red.ramas ? 'Quitar las ideas de Claude' : 'Pedirle ideas a Claude para este nodo'}
-                title={!red.usarClaude ? 'Claude está apagado en los ajustes' : red.ramas?.cargando ? 'Pensando ideas…' : red.ramas ? 'Quitar las ideas' : 'Pedir ideas a Claude'}
+                disabled={!red.usarClaude || !!red.ramas?.cargando || (!!idea.hecha && !red.ramas)}
+                aria-label={!red.usarClaude ? 'Pedir ideas a Claude (Claude está apagado en los ajustes)' : red.ramas ? 'Quitar las ideas de Claude' : idea.hecha ? 'Pedir ideas a Claude (el nodo ya está hecho)' : 'Pedirle ideas a Claude para este nodo'}
+                title={!red.usarClaude ? 'Claude está apagado en los ajustes' : red.ramas?.cargando ? 'Pensando ideas…' : red.ramas ? 'Quitar las ideas' : idea.hecha ? 'El nodo ya está hecho' : 'Pedir ideas a Claude'}
                 onClick={red.ramas ? red.alCerrarRamas : red.alPedirIdeas}
               >
                 <Icono que="chispa" tam={13} />
@@ -756,7 +801,7 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
                     elegirEd(x)
                   }}
                 >
-                  <i style={{ background: x.color }} />
+                  <i style={{ background: x.color, color: x.color }} />
                   {x.tema}
                   {x.subtema && <span className="sub">/ {x.subtema}</span>}
                 </li>
@@ -806,21 +851,18 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
           </button>
         </div>
       )}
+      {/* Abajo, los chips solo si tiene más de una categoría (20/12): con una, ya la dice la cabecera. La categoría
+          se cambia al editar, con «#»; sin categoría, desde la cabecera. */}
       {cambiando !== null ? (
         <ElegirCategoria temas={temas} alElegir={(t, s) => void cambiarCategoria(t, s)} alCerrar={() => setCambiando(null)} />
-      ) : (
+      ) : suyos.length < 2 ? null : (
         <div className="chips">
-          {suyos.length === 0 ? (
-            <button type="button" className="chip" title="Elegir categoría" disabled={editando} onClick={() => setCambiando('')}>
-              <i style={{ background: '#5d5d66' }} />
-              sin clasificar
-            </button>
-          ) : (
+          {(
             suyos.map((t) => {
               const sub = t.subtemas.find((s) => s.id === idea.subtemas[t.id])
               return (
                 <button type="button" className="chip" key={t.id} title="Cambiar categoría" disabled={editando} onClick={() => setCambiando(t.id)} style={{ ['--tema' as string]: t.color }}>
-                  <i style={{ background: t.color }} />
+                  <i style={{ background: t.color, color: t.color }} />
                   {enFrase(t.nombre)}
                   {sub && <span className="sub">· {enFrase(sub.nombre)}</span>}
                 </button>
@@ -866,8 +908,8 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
             <button
               type="button"
               className="accion peligro aparte"
-              disabled={!!idea.bloqueada}
-              title={idea.bloqueada ? 'Bloqueado: desbloquéalo para poder borrarlo' : 'A la papelera (24 h)'}
+              disabled={!!idea.bloqueada || sinDeshacer}
+              title={sinDeshacer ? 'Su nexo está concluido: ya no se puede borrar' : idea.bloqueada ? 'Bloqueado: desbloquéalo para poder borrarlo' : 'A la papelera (24 h)'}
               onClick={() => void borrar()}
             >
               <Icono que="borrar" tam={13} />
@@ -877,6 +919,8 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
               <button
                 type="button"
                 className="accion"
+                disabled={sinDeshacer}
+                title={sinDeshacer ? 'Su nexo está concluido: ya no se puede editar' : undefined}
                 onClick={() => {
                   setBorrador(idea.texto)
                   setEditando(true)
@@ -886,9 +930,17 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
                 Editar
               </button>
             )}
-            <button type="button" className={idea.hecha ? 'accion hecho activo' : 'accion hecho'} aria-pressed={!!idea.hecha} onClick={() => void marcarHecha()}>
+            {/* «Deshacer» (20/12, él, antes «Sin hacer»); con su nexo concluido, a la vista pero deshabilitado. */}
+            <button
+              type="button"
+              className={idea.hecha ? 'accion hecho activo' : 'accion hecho'}
+              aria-pressed={!!idea.hecha}
+              disabled={sinDeshacer}
+              title={sinDeshacer ? 'Su nexo está concluido: ya no se puede deshacer' : undefined}
+              onClick={() => void marcarHecha()}
+            >
               <Icono que={idea.hecha ? 'deshacer' : 'copiado'} tam={13} />
-              {idea.hecha ? 'Sin hacer' : 'Hecho'}
+              {idea.hecha ? 'Deshacer' : 'Hecho'}
             </button>
           </>
         )}
@@ -922,11 +974,7 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
               title={propuestasPlegadas ? 'Desplegar las propuestas' : 'Plegar las propuestas (se guardan para luego)'}
               onClick={() => plegarPropuestas(!propuestasPlegadas)}
             >
-              <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
-                <rect x="2" y="2" width="12" height="12" rx="2.2" fill="none" stroke="currentColor" strokeWidth="1.3" />
-                <path d="M10 2h1.8A2.2 2.2 0 0 1 14 4.2v7.6A2.2 2.2 0 0 1 11.8 14H10z" fill="currentColor" />
-                <path d={propuestasPlegadas ? 'M7.2 5.8 5 8l2.2 2.2' : 'M5 5.8 7.2 8 5 10.2'} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <IconoPlegar plegada={propuestasPlegadas} />
             </button>
             </span>
           </div>
@@ -994,37 +1042,51 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
         </div>
       )}
       {(red.hilos.length > 0 || red.nexo) && !editando && (
-        <div className={`tarjeta unidos anima lateral${red.ramas ? (propuestasPlegadas ? ' con-propone-plegada' : ' con-propone') : ''}${saleNodo ? ' saliendo' : ''}`} role="region" aria-label="Unido a">
-          <h4>Unido a</h4>
+        <div className={`tarjeta unidos anima lateral${unidosPlegada ? ' plegada' : ''}${red.ramas ? (propuestasPlegadas ? ' con-propone-plegada' : ' con-propone') : ''}${saleNodo ? ' saliendo' : ''}`} role="region" aria-label="Unido a">
+          {/* Como la cabecera de las propuestas (20/12, él): el título y, a la derecha, plegar hacia el nodo. */}
+          <div className="unidos-cabeza">
+            <h4>Unido a</h4>
+            <button
+              type="button"
+              className="flecha plegar"
+              aria-label={unidosPlegada ? 'Desplegar «Unido a»' : 'Plegar «Unido a»'}
+              aria-expanded={!unidosPlegada}
+              title={unidosPlegada ? 'Desplegar «Unido a»' : 'Plegar «Unido a»'}
+              onClick={() => plegarUnidos(!unidosPlegada)}
+            >
+              <IconoPlegar plegada={unidosPlegada} />
+            </button>
+          </div>
+          {/* Plegada, lo que tiene dentro de un vistazo (20/12, él): su nexo con el hexágono y un punto por unido, con su color. */}
+          <div className="puntos-plegada" aria-hidden="true">
+            {red.nexo && <Hexagono tam={8} />}
+            {red.hilos.map((h) => (
+              <i key={h.otra.id} style={{ background: h.color, color: h.color }} />
+            ))}
+          </div>
           {/* En su menú, a la izquierda, como «Claude propone» (18/12, él): todos, con su barra si no caben. */}
           <div className="lista-unidos">
           {/* Lo primero, su nexo: es de él, no solo tiene que ver. */}
           {red.nexo && (
             <div className="hilo su-nexo">
-              <span className="hex"><Hexagono tam={9} /></span>
+              <span className="hex"><Hexagono tam={8} /></span>
               <button type="button" className="ir" title="Ir a su nexo" onClick={() => red.alNexo?.(red.nexo!.id)}>
                 <span className="t">{red.nexo.titulo}</span>
-                <span className="m">Su nexo: este nodo es parte de él</span>
+                {/* De qué va (20/12, él): su miniresumen, cuando Claude lo tenga. */}
+                {red.nexo.resumen && <span className="m">{red.nexo.resumen}</span>}
               </button>
             </div>
           )}
           {red.hilos.map((h) => (
             <div className="hilo" key={h.otra.id}>
-              <i style={{ background: h.color }} />
+              <i style={{ background: h.color, color: h.color }} />
               <button type="button" className="ir" title="Abrir ese nodo" onClick={() => alVer(h.otra.id)} onMouseEnter={() => alEncenderHilo?.(h.otra.id)} onMouseLeave={() => alEncenderHilo?.(null)} onFocus={() => alEncenderHilo?.(h.otra.id)} onBlur={() => alEncenderHilo?.(null)}>
                 <span className="t">{h.otra.texto || 'Nodo de voz'}</span>
-                {h.motivo && <span className="m">{h.motivo}</span>}
+                {/* Una propuesta aceptada, con su miniresumen (20/12, él: «este nodo es su siguiente paso» era vago);
+                    los demás, con el porqué de Claude. */}
+                {h.rama && h.resumen ? <span className="m">{h.resumen}</span> : h.motivo && <span className="m">{textoDelHilo(h)}</span>}
                 {/* De quién se habla: del otro nodo, no de este (19/12: se leía como si este fuera del nexo). */}
                 {h.enNexo && <span className="en-nexo">⬢ ese nodo es del nexo «{h.enNexo}»</span>}
-              </button>
-              <button
-                type="button"
-                className="enlace quitar"
-                title="No tienen que ver: quitar el hilo"
-                aria-label="Quitar el hilo"
-                onClick={() => void hacer(() => window.brain.red.quitarHilo(idea.id, h.otra.id))}
-              >
-                ×
               </button>
             </div>
           ))}
