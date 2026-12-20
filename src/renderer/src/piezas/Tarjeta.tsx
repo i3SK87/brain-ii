@@ -120,7 +120,6 @@ interface Props {
     alOtras: () => void
     alAceptar: (p: Propuesta) => Promise<void>
     alDescartar: (p: Propuesta) => void
-    alAceptarTodas: () => Promise<void>
     alCerrarRamas: () => void
   }
 }
@@ -977,17 +976,16 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
               <Icono que="rehacer" tam={13} />
               Nuevas
             </button>
-            {/* En verde, como el borde de las elegidas (20/12, él). Sin ninguna elegida, las acepta todas. */}
+            {/* En verde, como el borde de las elegidas (20/12, él). Sin ninguna elegida no hace nada (20/12, él). */}
             <button
               type="button"
               className="accion aceptar"
-              disabled={red.ramas.cargando || aceptando || red.ramas.propuestas.length === 0}
-              title={elegidas.size ? 'Apuntar como nodos las elegidas' : 'Apuntarlas todas como nodos'}
+              disabled={red.ramas.cargando || aceptando || elegidas.size === 0}
+              title={elegidas.size ? 'Apuntar como nodos las elegidas' : 'Elige al menos una propuesta'}
               onClick={async () => {
+                if (!elegidas.size) return
                 setAceptando(true)
-                if (elegidas.size) {
-                  for (const p of red.ramas?.propuestas ?? []) if (elegidas.has(p.texto)) await red.alAceptar(p)
-                } else await red.alAceptarTodas()
+                for (const p of red.ramas?.propuestas ?? []) if (elegidas.has(p.texto)) await red.alAceptar(p)
                 setElegidas(new Set())
                 setAceptando(false)
               }}

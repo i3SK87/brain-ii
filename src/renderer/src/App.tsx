@@ -2900,9 +2900,6 @@ export function App(): React.JSX.Element {
               if (ideaVista) await aceptar(ideaVista.id, p)
             },
             alDescartar: (p) => ideaVista && void window.brain.red.descartar(ideaVista.id, p.texto),
-            alAceptarTodas: async () => {
-              if (ideaVista) for (const p of [...propuestasVista]) await aceptar(ideaVista.id, p)
-            },
             alCerrarRamas: () => {
               if (ideaVista) void window.brain.red.descartar(ideaVista.id, null)
               setRamas(null)

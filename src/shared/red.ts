@@ -123,10 +123,15 @@ export function ramas(origen: Punto, n: number, sol: Punto, largo = LARGO_RAMA):
   if (n <= 0) return []
   const base = Math.atan2(origen.y - sol.y, origen.x - sol.x)
   const abanico = Math.min(Math.PI * 0.9, (n - 1) * 0.5)
-  return Array.from({ length: n }, (_, i) => {
+  const puntos = Array.from({ length: n }, (_, i) => {
     const a = base + (n === 1 ? 0 : -abanico / 2 + (abanico * i) / (n - 1))
     return { x: origen.x + Math.cos(a) * largo, y: origen.y + Math.sin(a) * largo }
   })
+  // En el orden de la tarjeta (20/12, él: «¿por qué el orden es distinto?»): de arriba abajo si el abanico se abre
+  // en vertical, de izquierda a derecha si se abre en horizontal. Antes iba en sentido horario y, según hacia
+  // dónde caía el nodo, la primera propuesta quedaba abajo.
+  const enVertical = Math.abs(Math.cos(base)) >= Math.abs(Math.sin(base))
+  return puntos.sort((p, q) => (enVertical ? p.y - q.y : p.x - q.x))
 }
 
 /** Algo que ocupa sitio en pantalla: su centro y medio ancho y medio alto (10 si no se dice). */
