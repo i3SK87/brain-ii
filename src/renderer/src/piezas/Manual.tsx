@@ -291,9 +291,11 @@ const COMO: Array<{ titulo: string; cosas: string[] }> = [
     titulo: 'Ordenar',
     cosas: [
       'La etiqueta de abajo de un nodo cambia su categoría.',
-      'La chincheta fija un nodo: lleva un anillo dorado, brilla más y sale el primero en la lista y al pasar de un nodo a otro.',
-      'El candado bloquea un nodo: no se borra de ninguna manera hasta que lo desbloqueas.',
+      'La chincheta fija un nodo, un nexo o un supernexo: lleva un anillo dorado, brilla más y sale el primero en la lista y al pasar de uno a otro.',
+      'El candado bloquea un nodo, un nexo o un supernexo: no se borra de ninguna manera hasta que lo desbloqueas.',
       'Las marcas de un nodo: un reloj si tiene un aviso por saltar, un candado si está bloqueado y un ✓ si está hecho.',
+      'Las de un nexo o un supernexo: el anillo dorado si está fijado, el candado si está bloqueado y una ✓ dorada si está concluido.',
+      'El botón de plegar de arriba del panel grande lo recoge hasta su título y cierra también la tarjeta de su lado.',
       'Clic derecho en una categoría, un nodo o un nexo para acercarte o borrarlo.',
       'Lo borrado pasa 24 h en la papelera, arriba a la derecha.',
       'Los recordatorios se marcan como hechos al día siguiente.'
@@ -302,15 +304,15 @@ const COMO: Array<{ titulo: string; cosas: string[] }> = [
   {
     titulo: 'Con Claude',
     cosas: [
-      'Mientras Claude trabaja, lo que hace sale abajo en el centro.',
+      'Mientras Claude trabaja, lo que hace sale arriba a la izquierda, bajo el logo.',
       'La chispa naranja de arriba de un nodo le pide ideas a Claude para él, y gira mientras piensa. Solo cuando lo pulsas: si editas el nodo, las que tuviera se quitan y las vuelves a pedir tú.',
       'El texto de un nexo lo escribe Claude: si sus nodos cambian, pulsa la flecha naranja de arriba para que lo reescriba. Concluido, ya no se reescribe.',
       'Si hay algo que tengas que decidir tú, sale en «Por decidir»: dices «Sí» o «No», o pulsas «Cambiar» y lo escribes a tu manera.',
       'Un nexo guarda siempre sus nodos dentro de su hexágono, y te avisa cuando absorbe alguno. Los lees uno a uno en la tarjeta de su lado.',
       'Un supernexo absorbe sus nexos en cuanto están concluidos. Sus nexos se leen uno a uno en la tarjeta de su lado, «Dentro», y el icono de abrir lleva cada uno al panel grande.',
-      'Un nexo sin concluir no entra en su supernexo: espera fuera, sigue recibiendo nodos y entra solo cuando lo concluyes.',
-      'Si un nexo no te convence, bórralo y pulsa «Pensar otro nexo», abajo.',
-      'Un nexo con «</>» es una app: DESARROLLAR la programa con Claude Code.'
+      'Un nexo sin concluir no entra en su supernexo: espera fuera, sigue recibiendo nodos y entra solo cuando lo concluyes. En su tarjeta lo marca un hexágono hueco delante del nombre del supernexo.',
+      'Si un nexo no te convence, bórralo y pulsa «Pensar otro nexo», arriba a la izquierda.',
+      'Un nexo con «</>» es una app: DESARROLLAR la programa con Claude Code. Si ya la tienes hecha, «Concluir», a su lado, la da por terminada sin pasar por Claude Code.'
     ]
   }
 ]
@@ -384,9 +386,8 @@ export function Manual({ alCerrar }: { alCerrar: () => void }): React.JSX.Elemen
             <DibujoNexo />
             <p>
               Cuando varios nodos tienen que ver, Claude los junta en un <b>nexo</b>: un hexágono dorado con lo que sale de ellos (un plan, un proyecto, una
-              idea más grande). Se forman solos mientras la red crece; un nodo está en un solo nexo. Ábrelo para leer su plan: el «Orden» lo editas tú,
-              punto a punto, y si hay algo que tengas que decidir tú, sale en «Por decidir». Si lo absorbe, sus nodos entran en el hexágono y la cifra dice cuántos
-              guarda.
+              idea más grande). Se forman solos mientras la red crece; un nodo está en un solo nexo. Ábrelo para leer su plan, escrito de seguido, y si
+              hay algo que tengas que decidir tú, sale en «Por decidir». Sus nodos entran siempre en el hexágono, y la cifra dice cuántos guarda.
             </p>
           </section>
           <section>
@@ -396,7 +397,7 @@ export function Manual({ alCerrar }: { alCerrar: () => void }): React.JSX.Elemen
               Si dos nexos tienen que ver, una línea dorada los une. Y cuando tres o más son piezas de un mismo todo, sale un <b>supernexo</b> que lo
               describe. Absorbe a sus nexos como un nexo a sus nodos: primero cada uno recoge los suyos y luego él los recoge a todos; al soltarlos, salen
               de él. No se desarrolla: lo que se desarrolla son sus piezas. Solo entran en él las que ya están concluidas; las demás cuelgan de él{' '}
-              <b>en espera</b>, a la vista y recibiendo nodos, y se fusionan solas (con un aviso abajo) cuando las concluyes. Si reanudas una, vuelve a
+              <b>en espera</b>, a la vista y recibiendo nodos, y se fusionan solas (con un aviso arriba) cuando las concluyes. Si reanudas una, vuelve a
               esperar.
             </p>
           </section>
@@ -406,7 +407,8 @@ export function Manual({ alCerrar }: { alCerrar: () => void }): React.JSX.Elemen
             <p>
               Un nexo con <b>{'</>'}</b> es algo que se puede programar. <b>DESARROLLAR</b> le crea una carpeta con su plan y abre Claude Code en ella.
               Mientras dura, el hexágono lleva un anillo discontinuo y un arco que se llena con las partes hechas del «Orden». Lo que Claude Code programa se
-              marca como hecho en el mapa. Cuando está todo, te propone darlo por concluido.
+              marca como hecho en el mapa. Cuando está todo, te propone darlo por concluido. Si ya está hecho, «Concluir» lo da por terminado sin
+              desarrollarlo.
             </p>
           </section>
         </>
