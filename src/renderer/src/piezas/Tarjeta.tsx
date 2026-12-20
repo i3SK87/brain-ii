@@ -34,25 +34,21 @@ export interface NodoDeGrupo {
   fecha: string
 }
 
-/**
- * El enlace aparte del texto (20/12): en el nodo, una pastilla con el dominio; en las propuestas, solo
- * el icono (20/12, él: la pastilla alargaba los bloques y obligaba a desplazarse). La dirección, al pasar el ratón.
- */
-export function PastillaEnlace({ url, soloIcono = false }: { url: string; soloIcono?: boolean }): React.JSX.Element {
+/** La pastilla de un enlace aparte del texto (20/12): el dominio, y la dirección entera al pasar el ratón. */
+export function PastillaEnlace({ url }: { url: string }): React.JSX.Element {
   return (
     <a
-      className={soloIcono ? 'icono-enlace' : 'pastilla-enlace'}
+      className="pastilla-enlace"
       href={url}
       title={url}
-      aria-label={soloIcono ? `Abrir ${dominioDe(url)}` : undefined}
       onClick={(e) => {
         e.preventDefault()
         e.stopPropagation()
         void window.brain.abrirEnlace(url).catch(() => undefined)
       }}
     >
-      <Icono que="enlace" tam={soloIcono ? 13 : 12} />
-      {!soloIcono && dominioDe(url)}
+      <Icono que="enlace" tam={12} />
+      {dominioDe(url)}
     </a>
   )
 }
@@ -1120,14 +1116,14 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
                   else n.add(p.texto)
                   return n
                 })
-              // Con enlace (20/12), el bloque es una caja: el texto elige y el icono de arriba a la derecha abre la página.
+              // Con enlace (20/12), el bloque es una caja: el texto elige y la pastilla abre la página.
               if (p.enlace)
                 return (
                   <div className={`propuesta con-enlace${elegida ? ' elegida' : ''}${aceptando ? ' apagada' : ''}`} key={p.texto}>
                     <button type="button" className="propuesta-texto" aria-pressed={elegida} disabled={aceptando} onClick={elegir}>
                       {p.texto}
                     </button>
-                    <PastillaEnlace url={p.enlace} soloIcono />
+                    <PastillaEnlace url={p.enlace} />
                   </div>
                 )
               return (

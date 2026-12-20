@@ -1249,13 +1249,9 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .pastilla-enlace svg { flex: none; }
 .pastilla-enlace:hover { color: #c3d4ff; background: rgba(154, 184, 255, .14); border-color: rgba(154, 184, 255, .45); }
 .pastilla-enlace:focus-visible { outline: 1px solid var(--claro); outline-offset: 1px; }
-.tarjeta .propuesta.con-enlace { position: relative; padding: 0; cursor: default; }
+.tarjeta .propuesta.con-enlace { display: flex; flex-direction: column; gap: 0; padding: 0 0 10px; cursor: default; }
+.tarjeta .propuesta.con-enlace .pastilla-enlace { margin: 0 12px; }
 .tarjeta .propuesta.con-enlace.apagada { opacity: .5; }
-.tarjeta .propuesta.con-enlace .icono-enlace { position: absolute; top: 7px; right: 7px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: #9ab8ff; cursor: pointer; transition: background .15s ease, color .15s ease; }
-.tarjeta .propuesta.con-enlace .icono-enlace:hover { color: #c3d4ff; background: rgba(154, 184, 255, .14); }
-.tarjeta .propuesta.con-enlace .icono-enlace:focus-visible { outline: 1px solid var(--claro); outline-offset: 0; }
-.tarjeta .propuesta-texto { display: block; width: 100%; box-sizing: border-box; padding: 10px 12px; margin: 0; text-align: left; background: none; border: 0; border-radius: 8px; color: inherit; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; }
-/* Hueco para el icono solo en la primera línea: el resto del texto ocupa todo el ancho. */
-.tarjeta .propuesta-texto::before { content: ''; float: right; width: 22px; height: 18px; margin-left: 6px; }
+.tarjeta .propuesta-texto { display: block; width: 100%; box-sizing: border-box; padding: 10px 12px 7px; margin: 0; text-align: left; background: none; border: 0; border-radius: 8px; color: inherit; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; }
 .tarjeta .propuesta-texto:focus-visible { outline: 1px solid var(--claro); outline-offset: -1px; }
 .tarjeta .propuesta.con-enlace:hover:not(.apagada) { background: #1c1c21; }
