@@ -319,6 +319,9 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
   // Las propuestas también se van solas (Descartar, la chispa): con lo último que había.
   const [ramasVista, salenRamas] = useSaliente(redBase.ramas)
   const red = ramasVista === redBase.ramas ? redBase : { ...redBase, ramas: ramasVista }
+  /** De qué nodo son las propuestas que se ven: al pasar a otro, las que se van siguen siendo del anterior (20/12). */
+  const ramasDe = useRef<string | null>(null)
+  if (redBase.ramas && idea) ramasDe.current = idea.id
   /** El lector de la tarjeta de una categoría (16/12, él): el nodo que se lee, o la lista. */
   const [leyendo, setLeyendo] = useState<string | null>(null)
   const ultimoBorrado = useRef(0)
@@ -430,7 +433,8 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
   /** Los nodos con sus propuestas plegadas (20/12, él: «por si me gustan pero quiero volver luego a verlas»):
    *  la tarjeta se queda en su cabecera; las propuestas siguen guardadas. Dura lo que la app esté abierta. */
   const [plegadas, setPlegadas] = useState<Set<string>>(() => new Set())
-  const propuestasPlegadas = !!idea && plegadas.has(idea.id)
+  // Saliendo al pasar a otro nodo, plegadas o no según el suyo (20/12, él: se desplegaban un momento al cambiar).
+  const propuestasPlegadas = !!idea && plegadas.has(salenRamas && ramasDe.current ? ramasDe.current : idea.id)
   const plegarPropuestas = (plegar: boolean): void => {
     if (!idea) return
     const id = idea.id
