@@ -257,7 +257,7 @@ const LINEAS: Array<{ dibujo: React.JSX.Element; texto: React.ReactNode }> = [
         <circle cx="46" cy="6" r="4.5" fill="#0b0b0d" stroke={VIOLETA} strokeDasharray="2 2" />
       </>
     ),
-    texto: <>Círculos discontinuos junto a un nodo: ideas que te propone Claude.</>
+    texto: <>Círculos discontinuos junto a un nodo: las ideas que le has pedido a Claude y aún esperan.</>
   },
   {
     dibujo: <ellipse cx="28" cy="10" rx="24" ry="7" fill="none" stroke="#d8d8e0" strokeOpacity=".4" strokeDasharray="2 6" />,
@@ -303,6 +303,7 @@ const COMO: Array<{ titulo: string; cosas: string[] }> = [
     titulo: 'Con Claude',
     cosas: [
       'Mientras Claude trabaja, lo que hace sale abajo en el centro.',
+      'La chispa naranja de arriba de un nodo le pide ideas a Claude para él, y gira mientras piensa. Solo cuando lo pulsas: si editas el nodo, las que tuviera se quitan y las vuelves a pedir tú.',
       'En un nexo, el «Orden» se edita punto a punto; lo demás lo reescribe Claude.',
       'Si hay algo que tengas que decidir tú, sale en «Por decidir»: dices «Sí» o «No», o pulsas «Cambiar» y lo escribes a tu manera.',
       'Un nexo puede absorber sus nodos para despejar el lienzo: el botón de las flechas, en su menú.',

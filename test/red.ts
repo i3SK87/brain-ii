@@ -9,7 +9,7 @@ import { DICE_HORA } from '../src/shared/recordatorios'
 import type { Galaxia, Idea } from '../src/shared/tipos'
 import { textoAlDia } from '../src/shared/recordatorios'
 import { bloques, curva, curvaFija, grupos, hilosDe, ramas, sitioJuntoATema, sitioSintesis, trozos, vecinas } from '../src/shared/red'
-import { buscarHilos, expandir, expandirSiDa, interpretarAbsorber, mirarAbsorber, promptAbsorber, interpretarApps, interpretarExpandir, interpretarHilos, interpretarTitulos, interpretarUnir, mirarApps, promptApps, promptExpandir, promptHilos, promptTitulos, promptUnir, titular, unir } from '../src/main/red'
+import { buscarHilos, expandir, interpretarAbsorber, mirarAbsorber, promptAbsorber, interpretarApps, interpretarExpandir, interpretarHilos, interpretarTitulos, interpretarUnir, mirarApps, promptApps, promptExpandir, promptHilos, promptTitulos, promptUnir, titular, unir } from '../src/main/red'
 import { AlmacenAjustes } from '../src/main/ajustes'
 import { argumentosClaude, leerUso, modeloPara, ponerModelos } from '../src/main/modelos'
 import { errorLegible, leerSalida } from '../src/main/clasificar'
@@ -882,21 +882,9 @@ export async function pruebasRed(): Promise<void> {
     igual(grupos(g), [['a', 'b', 'c'], ['d', 'e']])
     igual(grupos({ ideas, temas: [] }), [])
   })
-  await prueba('expandir sola: puede no proponer nada, y el prompt explica cuándo', async () => {
-    const vacio = JSON.stringify({ structured_output: { ideas: [] } })
-    let args: string[] = []
-    let entrada = ''
-    const lista = await expandirSiDa({ id: 'n', texto: 'Comprar pan' }, [], join(carpeta, 'claude-red'), async (_e, a, prompt) => {
-      args = a
-      entrada = prompt
-      return vacio
-    }, 'claude.exe')
-    igual(lista, [])
-    cierto(args.includes('sonnet'), 'expandir sola usa Sonnet')
-    cierto(JSON.parse(args[args.indexOf('--json-schema') + 1]).properties.ideas.minItems === 0, 'el esquema deja la lista vacía')
-    cierto(/recado simple/.test(entrada) && /lista vacía/.test(entrada), 'el prompt explica cuándo no expandir')
-    lanza(() => interpretarExpandir(vacio), /nada nuevo/)
-    cierto(!/recado simple/.test(promptExpandir({ id: 'n', texto: 'x' }, [], [])), 'a mano, siempre propone')
+  await prueba('expandir: solo a mano, y siempre propone', () => {
+    lanza(() => interpretarExpandir(JSON.stringify({ structured_output: { ideas: [] } })), /nada nuevo/)
+    cierto(!/recado simple|lista vacía/.test(promptExpandir({ id: 'n', texto: 'Comprar pan' }, [], [])), 'sin el filtro de «da para más»')
   })
 
   await prueba('calendario: los recordatorios como eventos de Google', () => {

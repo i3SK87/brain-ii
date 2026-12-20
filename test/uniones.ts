@@ -40,7 +40,7 @@ export async function pruebasUniones(): Promise<void> {
     cierto(!al.grupoDescartado(ns.slice(1).map((n) => n.id)), 'no cuenta como rechazada')
   })
 
-  await prueba('la red sigue a una nota que cambia: revisar hilos y repensar propuestas', () => {
+  await prueba('la red sigue a una nota que cambia: revisar hilos; sus propuestas no se repiensan solas', () => {
     const al = new Almacen(join(carpeta, 'revisar'))
     const t0 = new Date('2026-12-15T10:00:00Z')
     const [a, b, c, d] = ['Arreglar la bici', 'Comprar cámara de 28', 'Ruta del domingo', 'Hacer pan'].map((t) => al.guardar(t, t0))
@@ -50,16 +50,14 @@ export async function pruebasUniones(): Promise<void> {
     igual(al.hilosPorRevisar(), [], 'nada por revisar')
     al.editar(a.id, 'Arreglar la bici y llevarla a la ruta del domingo')
     igual(al.hilosPorRevisar(), [a.id], 'sus hilos, por revisar')
-    igual(al.propuestasPorRevisar(), [a.id], 'sus propuestas, por repensar')
-    igual(al.galaxia().propuestas?.[a.id], undefined, 'las viejas, fuera')
+    igual(al.galaxia().propuestas?.[a.id], undefined, 'las viejas, fuera: las pide él otra vez')
     // Lo que diga Claude: sigue el de la ruta, se va el de la cámara, uno nuevo con el pan (las ramas no se tocan).
     al.ponerHilos([{ a: a.id, b: d.id, motivo: 'rama', rama: true }])
     const r = al.revisarHilos(a.id, [c.id], [{ a: a.id, b: d.id, motivo: 'repetido' }])
     igual(r, { quitados: 1, puestos: 0 }, 'ya estaba unida al pan por la rama')
     const suyos = (al.galaxia().hilos ?? []).filter((h) => h.a === a.id || h.b === a.id).map((h) => (h.a === a.id ? h.b : h.a)).sort()
     igual(suyos, [c.id, d.id].sort())
-    al.revisada(a.id, 'hilos')
-    al.revisada(a.id, 'propuestas')
+    al.revisada(a.id)
     igual(new Almacen(join(carpeta, 'revisar')).hilosPorRevisar(), [], 'guardado')
     // Reclasificar también la manda revisar (cuando tenga su tema nuevo).
     al.reclasificar(b.id)

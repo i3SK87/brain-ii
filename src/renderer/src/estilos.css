@@ -273,6 +273,11 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta .flecha.fijada { color: #f0c674; }
 /* Bloqueadas (19/12): el candado, en blanco. */
 .tarjeta .flecha.bloqueada { color: #e6e6ea; }
+/* Ideas de Claude (20/12): la chispa, en el naranja de Claude; pedidas, con su fondo; pensando, gira (lo único que se anima en la app). */
+.tarjeta .flecha.ideas, .tarjeta .flecha.ideas:hover { color: #d97757; }
+.tarjeta .flecha.ideas.on { background: rgba(217, 119, 87, .16); }
+.tarjeta .pasar .flecha.ideas:disabled { color: #d97757; opacity: 1; cursor: default; background: rgba(217, 119, 87, .16); }
+.tarjeta .flecha.ideas.girando svg { animation: girar 1.8s linear infinite; }
 
 /* Avisos y notas parecidas: una línea en la tarjeta y en el cuadro de apuntar. */
 .cuadro .pie .aviso-nota { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; color: #f0c674; white-space: nowrap; }

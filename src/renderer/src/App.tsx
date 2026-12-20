@@ -2894,6 +2894,7 @@ export function App(): React.JSX.Element {
               ideaVista && (propuestasVista.length > 0 || (ramas && ramas.origen === ideaVista.id))
                 ? { propuestas: pensandoVista ? [] : propuestasVista, cargando: pensandoVista, error: ramas && ramas.origen === ideaVista.id ? ramas.error : null }
                 : null,
+            alPedirIdeas: () => ideaVista && void expandir(ideaVista.id, []),
             alOtras: () => ideaVista && void expandir(ideaVista.id, [...(ramas && ramas.origen === ideaVista.id ? ramas.vistas : []), ...propuestasVista.map((p) => p.texto)]),
             alAceptar: async (p) => {
               if (ideaVista) await aceptar(ideaVista.id, p)

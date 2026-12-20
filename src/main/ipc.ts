@@ -18,7 +18,7 @@ import { mensajeNexo } from '@shared/telegram'
 import type { AlmacenAjustes } from './ajustes'
 import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar, Galaxia, Idea, Sintesis } from '@shared/tipos'
-import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, corregir, expandir, expandirSiDa, mirarAbsorber, mirarApps, mirarRamas, relacionarUniones, revisarHilos, titular, unir, unirUniones, buscarTodos, type Pieza, type NexoParaTodos } from './red'
+import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, corregir, expandir, mirarAbsorber, mirarApps, mirarRamas, relacionarUniones, revisarHilos, titular, unir, unirUniones, buscarTodos, type Pieza, type NexoParaTodos } from './red'
 import { juntar } from './resumir'
 import { abrirClaude, archivosDelProyecto, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
 import { ordenPorFecha } from '@shared/galaxia'
@@ -26,7 +26,6 @@ import { MIN_GRUPO, MIN_TODO, acortar, avisoNodosNuevos, hilosDe, piezasDe, plan
 import { alRepasar, cerrarRepaso } from './repaso'
 
 /** Notas que expande Claude sola, como mucho, en cada tanda. */
-const MAX_EXPANDIR_SOLAS = 3
 /** Textos por llamada al resumir títulos (las notas de antes se ponen al día en varias vueltas). */
 const MAX_TITULAR = 60
 
@@ -249,37 +248,6 @@ export function registrarIpc(
   }
 
   /**
-   * Las recién guardadas que dan para más se expanden solas: lo que propone
-   * Claude espera en la nota a que se acepte o se descarte. No se expanden las
-   * que ya son ideas de Claude aceptadas, ni las hechas. Devuelve cuántas.
-   */
-  const expandirSolas = async (ids: string[], pendientes?: Set<string>): Promise<number> => {
-    const g = almacen.galaxia()
-    const todas = g.ideas.filter((i) => ids.includes(i.id) && i.texto.trim() && !i.hecha && !almacen.esRama(i.id) && !g.propuestas?.[i.id]?.length)
-    const candidatas = todas.slice(0, MAX_EXPANDIR_SOLAS)
-    // Las que no caben en esta vuelta siguen pendientes (19/12): antes se daban por pensadas.
-    for (const i of todas.slice(MAX_EXPANDIR_SOLAS)) pendientes?.add(i.id)
-    let n = 0
-    for (const idea of candidatas) {
-      if (!encendido()) {
-        pendientes?.add(idea.id)
-        continue
-      }
-      const lista = await expandirSiDa(comoNota(idea, g), cercaDe(g, idea).map((i) => comoNota(i, g)), carpetaClaude).catch((e: unknown) => {
-        console.error('[expandir sola]', e)
-        // Si falla, igual: se vuelve a intentar.
-        pendientes?.add(idea.id)
-        return []
-      })
-      if (lista.length === 0) continue
-      almacen.ponerPropuestas(idea.id, lista)
-      n++
-      cambio()
-    }
-    return n
-  }
-
-  /**
    * Las uniones siguen a la red (planUniones): se rehacen las que han
    * cambiado, salen las que se han quedado sin grupo y los grupos sin unión
    * tienen una nueva. Con `otras` («Pensar otra unión»), también los grupos
@@ -483,8 +451,8 @@ export function registrarIpc(
 
   /**
    * Las notas que han cambiado (editadas o reclasificadas): Claude revisa sus
-   * hilos con lo que dicen ahora (quita los que ya no valen y busca nuevos) y,
-   * si tenían propuestas esperando, se las vuelve a pensar. Devuelve los avisos.
+   * hilos con lo que dicen ahora (quita los que ya no valen y busca nuevos).
+   * Sus ideas propuestas no se repiensan: las pide él otra vez (20/12). Devuelve los avisos.
    */
   /** El texto de una nota tal como está ahora (para saber si cambió mientras Claude trabajaba). */
   const textoAhora = (id: string): string | undefined => almacen.galaxia().ideas.find((i) => i.id === id)?.texto
@@ -516,7 +484,7 @@ export function registrarIpc(
         quitados += hecho.quitados
         puestos += hecho.puestos
         // Editado otra vez mientras Claude miraba (19/12): se queda por revisar, con el texto nuevo.
-        if (textoAhora(id) === idea.texto) almacen.revisada(id, 'hilos')
+        if (textoAhora(id) === idea.texto) almacen.revisada(id)
         if (hecho.quitados + hecho.puestos > 0) cambio()
         if (hecho.puestos > 0) recogerHechas()
         fallos = 0
@@ -528,14 +496,6 @@ export function registrarIpc(
     const avisos: string[] = []
     const partes = [puestos > 0 && (puestos === 1 ? 'un hilo nuevo' : `${puestos} hilos nuevos`), quitados > 0 && (quitados === 1 ? 'un hilo quitado' : `${quitados} hilos quitados`)].filter(Boolean)
     if (partes.length > 0) avisos.push(`La red se ha reajustado: ${partes.join(' y ')}.`)
-    const otraVezPropuestas = almacen.propuestasPorRevisar()
-    if (otraVezPropuestas.length > 0) {
-      const textos = new Map(otraVezPropuestas.map((id) => [id, textoAhora(id)]))
-      const pendientes = new Set<string>()
-      const n = await expandirSolas(otraVezPropuestas, pendientes)
-      for (const id of otraVezPropuestas) if (!pendientes.has(id) && textoAhora(id) === textos.get(id)) almacen.revisada(id, 'propuestas')
-      if (n > 0) avisos.push(n === 1 ? 'Ideas repensadas para un nodo editado.' : `Ideas repensadas para ${n} nodos editados.`)
-    }
     return avisos
   }
 
@@ -711,7 +671,6 @@ export function registrarIpc(
   /** Si la red tiene algo que seguir: notas cambiadas por revisar o uniones que no van con sus grupos. */
   const hayQueReajustar = (): boolean =>
     almacen.hilosPorRevisar().length > 0 ||
-    almacen.propuestasPorRevisar().length > 0 ||
     !planVacio(planUniones(almacen.galaxia(), (ids) => almacen.grupoDescartado(ids))) ||
     !enlacesAlDia() ||
     cumbresPorHacer()
@@ -721,7 +680,10 @@ export function registrarIpc(
     return p.crear.length + p.rehacer.length + p.retirar.length > 0 || p.iguales.some((x) => almacen.firmaCumbre(x.id) !== almacen.firmaPiezas(x.uniones))
   }
 
-  /** La red, tras clasificar unas notas: hilos, expandir y unir, todo solo. Devuelve los avisos. */
+  /**
+   * La red, tras clasificar unas notas: hilos y unir, todo solo. Las ideas que salen de un nodo
+   * ya no: las pide él con el icono de la tarjeta (20/12). Devuelve los avisos.
+   */
   const crecer = async (ids: string[]): Promise<string[]> => {
     const avisos: string[] = []
     poner({ fase: 'clasificando', cuantas: ids.length, que: 'Tejiendo la red…' })
@@ -744,10 +706,6 @@ export function registrarIpc(
     if (hilos > 0) avisos.push(hilos === 1 ? 'Un hilo nuevo en la red.' : `${hilos} hilos nuevos en la red.`)
     // Las que acaban de fallar no se reintentan una a una en esta misma vuelta.
     avisos.push(...(await revisarCambiadas(new Set(nuevas))))
-    if (!encendido()) return avisos
-    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Pensando ideas…' })
-    const expandidas = await expandirSolas(ids)
-    if (expandidas > 0) avisos.push(expandidas === 1 ? 'Claude propone ideas para un nodo.' : `Claude propone ideas para ${expandidas} nodos.`)
     if (!encendido()) return avisos
     poner({ fase: 'clasificando', cuantas: ids.length, que: 'Buscando nexos…' })
     avisos.push(...(await ordenarUniones()))
@@ -824,7 +782,7 @@ export function registrarIpc(
     const todas = almacen.porClasificar()
     const pendientes = todas.slice(0, LOTE_CLASIFICAR)
     if (pendientes.length === 0 && hayQueReajustar()) {
-      // Nada que clasificar, pero la red tiene que seguir a lo que ha cambiado: hilos, propuestas y uniones.
+      // Nada que clasificar, pero la red tiene que seguir a lo que ha cambiado: hilos y uniones.
       poner({ fase: 'clasificando', cuantas: 0, que: 'Reajustando la red…' })
       void (async () => [...(await revisarCambiadas()), ...(await ordenarUniones())])()
         .then(async (avisos) => {
@@ -1009,7 +967,7 @@ export function registrarIpc(
     almacen.quitarHilo(String(a), String(b))
     cambio()
   })
-  /** Ideas nuevas que salen de una nota: esperan en ella (sustituyen a las de antes) hasta aceptarlas o descartarlas. */
+  /** Ideas nuevas que salen de una nota, cuando él las pide: esperan en ella (sustituyen a las de antes) hasta aceptarlas o descartarlas. */
   manejar('red:expandir', async (id: string, ya: string[]) => {
     conClaude()
     const g = almacen.galaxia()

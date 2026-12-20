@@ -115,6 +115,8 @@ interface Props {
     usarClaude: boolean
     /** Lo propuesto al expandir esta nota, si se ha pedido. */
     ramas: { propuestas: Propuesta[]; cargando: boolean; error: string | null } | null
+    /** Pedirle ideas a Claude para este nodo: solo cuando él quiere (20/12, el icono junto al candado). */
+    alPedirIdeas: () => void
     alOtras: () => void
     alAceptar: (p: Propuesta) => Promise<void>
     alDescartar: (p: Propuesta) => void
@@ -561,6 +563,20 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
         )}
         {!editando && (
           <div className="pasar copiar">
+            {/* Las ideas de Claude, solo si las pide (20/12), la primera y en naranja Claude: enciende «Claude propone» y, encendido, lo apaga y las descarta. */}
+            {red.usarClaude && !!idea.texto.trim() && !idea.hecha && (
+              <button
+                type="button"
+                className={red.ramas?.cargando ? 'flecha ideas on girando' : red.ramas ? 'flecha ideas on' : 'flecha ideas'}
+                aria-pressed={!!red.ramas}
+                disabled={!!red.ramas?.cargando}
+                aria-label={red.ramas ? 'Quitar las ideas de Claude' : 'Pedirle ideas a Claude para este nodo'}
+                title={red.ramas?.cargando ? 'Pensando ideas…' : red.ramas ? 'Quitar las ideas' : 'Pedir ideas a Claude'}
+                onClick={red.ramas ? red.alCerrarRamas : red.alPedirIdeas}
+              >
+                <Icono que="chispa" tam={13} />
+              </button>
+            )}
             <button
               type="button"
               className={idea.fijada ? 'flecha fijada' : 'flecha'}

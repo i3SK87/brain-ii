@@ -4,8 +4,8 @@
  *
  * - Hilos: al clasificar notas nuevas, con qué otras tienen que ver (de
  *   cualquier tema) y por qué. Con Haiku, como clasificar: es rápido y barato.
- * - Expandir: ideas nuevas que salen de una nota. Con Sonnet: aquí importa
- *   pensar bien.
+ * - Expandir: ideas nuevas que salen de una nota, solo cuando él las pide.
+ *   Con Sonnet: aquí importa pensar bien.
  * - Unir: varias notas sueltas en algo mayor (un plan, un proyecto). Con Sonnet.
  *
  * El texto de las notas va por la entrada estándar y no se guarda en ningún
@@ -186,8 +186,6 @@ export async function revisarHilos(nota: Nota, actuales: Actual[], guardadas: No
 // ── Expandir ────────────────────────────────────────────────────────────────
 
 export const ESQUEMA_EXPANDIR = esquemaExpandir(1)
-/** Al expandir sola, puede no proponer nada. */
-export const ESQUEMA_EXPANDIR_SI_DA = esquemaExpandir(0)
 
 function esquemaExpandir(minimo: number): object {
   return {
@@ -210,22 +208,14 @@ function esquemaExpandir(minimo: number): object {
   }
 }
 
-/** `siDa`: la expande Claude por su cuenta, al guardarla, y solo si la idea da para más. */
-export function promptExpandir(nota: Nota, contexto: Nota[], yaPropuestas: string[], siDa = false): string {
+/** Solo cuando él las pide, con el icono de la tarjeta (20/12, él: «ahora decidimos nosotros cuando queremos escuchar esas ideas»). */
+export function promptExpandir(nota: Nota, contexto: Nota[], yaPropuestas: string[]): string {
   return [
     'Eres el compañero de pensar de BRAIN II, una app donde una persona apunta ideas sueltas que forman una red de pensamientos.',
-    siDa
-      ? 'Acaba de apuntar una idea. Decide si da para expandirse y, si da, propón ideas nuevas que salgan de ella y la lleven más lejos.'
-      : 'Quiere expandir una de sus ideas: propón ideas nuevas que salgan de ella y la lleven más lejos.',
+    'Quiere expandir una de sus ideas: propón ideas nuevas que salgan de ella y la lleven más lejos.',
     '',
     'Reglas:',
-    ...(siDa
-      ? [
-          '- Da para expandirse una idea, un proyecto, un plan, un deseo o un problema que pensar. No da un recado simple y cerrado (comprar algo concreto, llamar a alguien, una cita, un dato apuntado): con esos, devuelve la lista vacía.',
-          '- Ante la duda, lista vacía: es mejor no proponer nada que proponer obviedades.',
-          `- Si da: exactamente ${PROPUESTAS} ideas, distintas entre sí: siguientes pasos concretos, soluciones, variantes, riesgos con cómo evitarlos o ideas que la amplían. Mezcla tipos.`
-        ]
-      : [`- Exactamente ${PROPUESTAS} ideas, distintas entre sí: siguientes pasos concretos, soluciones, variantes, riesgos con cómo evitarlos o ideas que la amplían. Mezcla tipos.`]),
+    `- Exactamente ${PROPUESTAS} ideas, distintas entre sí: siguientes pasos concretos, soluciones, variantes, riesgos con cómo evitarlos o ideas que la amplían. Mezcla tipos.`,
     '- Concretas y útiles para esta persona, a partir de lo que ya tiene apuntado. Nada genérico que valga para cualquiera.',
     '- No repitas lo que ya tiene apuntado ni lo que ya se le ha propuesto.',
     `- «texto»: como la apuntaría la propia persona, en español de España, de 100 caracteres como mucho (nunca más de ${MAX_TEXTO}). Sin «Podrías…» ni comillas ni emojis.`,
@@ -241,8 +231,7 @@ export function promptExpandir(nota: Nota, contexto: Nota[], yaPropuestas: strin
   ].join('\n')
 }
 
-/** `vacioVale`: al expandir sola, no proponer nada es una respuesta buena. */
-export function interpretarExpandir(salida: string, yaPropuestas: string[] = [], vacioVale = false): Propuesta[] {
+export function interpretarExpandir(salida: string, yaPropuestas: string[] = []): Propuesta[] {
   const lista = leerSalida(salida, 'expandir la idea')?.ideas
   if (!Array.isArray(lista)) throw new Error('Claude Code no ha devuelto ideas.')
   const vistas = new Set(yaPropuestas.map((t) => t.toLocaleLowerCase('es-ES')))
@@ -255,19 +244,13 @@ export function interpretarExpandir(salida: string, yaPropuestas: string[] = [],
     vistas.add(clave)
     fuera.push({ texto, motivo })
   }
-  if (fuera.length === 0 && !vacioVale) throw new Error('Claude Code no ha propuesto nada nuevo.')
+  if (fuera.length === 0) throw new Error('Claude Code no ha propuesto nada nuevo.')
   return fuera.slice(0, PROPUESTAS)
 }
 
 export async function expandir(nota: Nota, contexto: Nota[], yaPropuestas: string[], cwd: string, lanzar: Lanzador = lanzarClaude, exe = buscarClaude()): Promise<Propuesta[]> {
   const ruta = preparar(cwd, exe)
   return interpretarExpandir(await lanzar(ruta, argumentosPara('pensar', ESQUEMA_EXPANDIR), promptExpandir(nota, contexto, yaPropuestas), cwd), yaPropuestas)
-}
-
-/** Al guardar una nota: ideas que salen de ella, solo si da para más (si no, ninguna). */
-export async function expandirSiDa(nota: Nota, contexto: Nota[], cwd: string, lanzar: Lanzador = lanzarClaude, exe = buscarClaude()): Promise<Propuesta[]> {
-  const ruta = preparar(cwd, exe)
-  return interpretarExpandir(await lanzar(ruta, argumentosPara('pensar', ESQUEMA_EXPANDIR_SI_DA), promptExpandir(nota, contexto, [], true), cwd), [], true)
 }
 
 // ── Títulos cortos ──────────────────────────────────────────────────────────

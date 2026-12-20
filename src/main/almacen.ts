@@ -414,10 +414,10 @@ export class Almacen {
   private readonly rutaFundidas: string
   /**
    * Lo que la red tiene pendiente de una nota que ha cambiado: revisar sus
-   * hilos (al editarla o reclasificarla) y volver a pensar sus propuestas (si
-   * las tenía al editarla). Se guarda por si se cierra la app a medias.
+   * hilos (al editarla o reclasificarla). Se guarda por si se cierra la app a
+   * medias. Sus propuestas ya no se repiensan solas (20/12): las pide él.
    */
-  private porRevisar = { hilos: new Set<string>(), propuestas: new Set<string>() }
+  private porRevisar = { hilos: new Set<string>() }
   private readonly rutaPorRevisar: string
   /** Mientras se aplica una clasificación: los nombres de antes de juntar o renombrar, y adónde llevan. */
   private alias: { nombre: string; id: string }[] = []
@@ -547,9 +547,10 @@ export class Almacen {
       todos: Array.isArray(en.todos) ? en.todos.filter((t) => Array.isArray(t)).map((t) => t.map(String)) : [],
       firmaTodos: typeof en.firmaTodos === 'string' ? en.firmaTodos : ''
     }
-    const pr = leerJson<{ hilos?: unknown; propuestas?: unknown }>(this.rutaPorRevisar, {})
+    // Lo de `propuestas` que quedara de antes del 20/12 se ignora: ya no se repiensan solas.
+    const pr = leerJson<{ hilos?: unknown }>(this.rutaPorRevisar, {})
     const ids = (x: unknown): string[] => (Array.isArray(x) ? x.map(String).filter((id) => this.ideas.has(id)) : [])
-    this.porRevisar = { hilos: new Set(ids(pr.hilos)), propuestas: new Set(ids(pr.propuestas)) }
+    this.porRevisar = { hilos: new Set(ids(pr.hilos)) }
     this.papelera = leerJson<EnPapelera[]>(this.rutaPapelera, []).filter(
       (e) => e && typeof e.id === 'string' && !this.ideas.has(e.id) && existsSync(join(this.carpetaPapelera, `${e.id}.md`))
     )
@@ -749,7 +750,7 @@ export class Almacen {
     if (!this.redTejida) this.guardarHilos()
   }
 
-  /** Nació de «Expandir» (es una idea de Claude aceptada): no se vuelve a expandir sola. */
+  /** Nació de «Expandir»: es una idea de Claude aceptada. */
   esRama(id: string): boolean {
     return this.hilos.some((h) => h.rama && h.b === id)
   }
@@ -890,7 +891,7 @@ export class Almacen {
   }
 
   private guardarPorRevisar(): void {
-    escribir(this.rutaPorRevisar, JSON.stringify({ hilos: [...this.porRevisar.hilos], propuestas: [...this.porRevisar.propuestas] }) + '\n')
+    escribir(this.rutaPorRevisar, JSON.stringify({ hilos: [...this.porRevisar.hilos] }) + '\n')
   }
 
   /** Las notas (con texto y ya clasificadas) cuyos hilos hay que revisar. */
@@ -899,11 +900,6 @@ export class Almacen {
       const i = this.ideas.get(id)
       return !!i && !!i.texto.trim() && i.temas.length > 0 && !i.reclasificar
     })
-  }
-
-  /** Las notas a las que hay que volver a pensarles propuestas (las tenían y se editaron). */
-  propuestasPorRevisar(): string[] {
-    return [...this.porRevisar.propuestas].filter((id) => this.ideas.has(id))
   }
 
   /**
@@ -923,9 +919,9 @@ export class Almacen {
     if (n > 0) this.guardarPorRevisar()
   }
 
-  /** Ya está: sus hilos revisados, o sus propuestas pensadas otra vez. */
-  revisada(id: string, que: 'hilos' | 'propuestas'): void {
-    if (this.porRevisar[que].delete(id)) this.guardarPorRevisar()
+  /** Ya está: sus hilos revisados. */
+  revisada(id: string): void {
+    if (this.porRevisar.hilos.delete(id)) this.guardarPorRevisar()
   }
 
   /**
@@ -1689,12 +1685,10 @@ export class Almacen {
       } else ponerAviso(nueva, ahora)
       // Sus uniones ya no dicen lo mismo que sus notas: se rehacen.
       for (const s of [...this.sintesis.values()]) if (s.de.includes(id)) this.escribirSintesis({ ...s, desfasada: ahora.toISOString() })
-      // Y la red la sigue: se revisan sus hilos y, si tenía propuestas esperando, se piensan otra vez.
+      // Y la red la sigue: se revisan sus hilos. Las ideas que tuviera esperando eran de lo que decía
+      // antes: se quitan, y si quiere otras las pide él (20/12, él: «que no las reformule él solo»).
       this.porRevisar.hilos.add(id)
-      if (this.propuestas.delete(id)) {
-        this.guardarPropuestas()
-        this.porRevisar.propuestas.add(id)
-      }
+      if (this.propuestas.delete(id)) this.guardarPropuestas()
       this.guardarPorRevisar()
     }
     this.escribirIdea(nueva)
@@ -2195,7 +2189,7 @@ export class Almacen {
     // Solo los nexos: el supernexo lo pone al día su pieza (19/12: escrito aquí con la copia de antes, pisaba lo recién hecho).
     for (const s of [...this.sintesis.values()]) if (!s.uniones && s.de.includes(id)) this.escribirSintesis({ ...s, de: s.de.filter((x) => x !== id), desfasada: ahora.toISOString() })
     if (this.propuestas.delete(id)) this.guardarPropuestas()
-    if (this.porRevisar.hilos.delete(id) || this.porRevisar.propuestas.delete(id)) this.guardarPorRevisar()
+    if (this.porRevisar.hilos.delete(id)) this.guardarPorRevisar()
   }
 
   /**
