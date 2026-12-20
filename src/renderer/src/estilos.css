@@ -44,9 +44,11 @@ input, textarea, [contenteditable="true"] { user-select: text; }
 .estado { font: 400 12px var(--mono); color: var(--apagado); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .estado.error { color: var(--aviso); white-space: normal; text-align: right; }
 
-/* Los avisos y lo que hace Claude, bajo la barra en el centro (20/12, él: «debajo de la barra»; antes abajo, saltando
-   para no tapar las tarjetas). Ahí no llegan las tarjetas, que salen de abajo, ni el panel del nexo, a la derecha. */
-.clasificar { position: absolute; left: 50%; top: 72px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+/* Los avisos y lo que hace Claude, bajo el logo de BRAIN II (20/12, él; antes abajo en el centro, saltando para no tapar
+   las tarjetas). Ahí no llegan las tarjetas, que salen de abajo, ni el panel del nexo, a la derecha; con el historial
+   abierto (que va ahí), a su derecha. */
+.clasificar { position: absolute; left: 24px; top: 72px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.galaxia:has(> .ajustes.historial) > .clasificar { left: calc(24px + 340px + 12px); top: 78px; }
 .clasificar .boton { display: inline-flex; align-items: center; gap: 8px; }
 .carga { animation: girar .8s linear infinite; }
 @keyframes girar { to { transform: rotate(360deg); } }
@@ -550,9 +552,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
   .lista-dentro { margin: 0 16px; }
 }
 
-/* Con el panel de un nexo abierto, el aviso se centra en lo que queda a su izquierda (no encima del panel). */
 @media (min-width: 761px) {
-  body:has(.sintesis:not(.plegada)) .clasificar { left: calc((100vw - 456px) / 2); }
   body:has(.sintesis:not(.plegada)) .clasificar .estado { max-width: min(420px, calc(100vw - 680px)); }
 }
 /* El uso de Claude: el medidor de arriba y sus barras, y los modelos en los ajustes. */
@@ -974,7 +974,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 /* Los avisos como mini tarjetas (20/12, él, sobre maqueta: «las minitarjetas, pero con los iconos de la opción A»):
    como la cabecera de una tarjeta, el rótulo en mayúsculas pequeñas encima del título en negrita, y el icono al lado.
    Compactas, no pequeñas: el título, como el de un nodo. Entran y salen como las tarjetas, desde la barra. */
-.aviso-mini { --color: var(--claro); width: max-content; min-width: 220px; max-width: min(340px, calc(100vw - 24px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 9px; padding: 10px 14px 11px 12px; background: var(--panel-tarjeta); border: 1px solid var(--borde); border-radius: 12px; box-shadow: 0 4px 10px rgba(0, 0, 0, .5); animation: aviso-entra .18s ease-out both; }
+.aviso-mini { --color: var(--claro); width: max-content; min-width: 220px; max-width: min(380px, calc(100vw - 48px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 9px; padding: 10px 14px 11px 12px; background: var(--panel-tarjeta); border: 1px solid var(--borde); border-radius: 12px; box-shadow: 0 4px 10px rgba(0, 0, 0, .5); animation: aviso-entra .18s ease-out both; }
 .aviso-mini.sale { animation: aviso-sale .15s ease-in both; pointer-events: none; }
 @keyframes aviso-entra { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes aviso-sale { to { opacity: 0; transform: translateY(-8px); } }
@@ -983,10 +983,11 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .aviso-mini.tipo-claude .aviso-fila > svg { color: var(--claro); }
 .aviso-cuerpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .aviso-cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.aviso-rotulo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--color); }
+/* Nada se corta (20/12, él): lo largo baja de línea y la tarjeta crece. */
+.aviso-rotulo { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; font: 600 10px/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--color); }
 .aviso-destino, .aviso-cuenta { color: var(--apagado); }
 .aviso-cuenta { flex: none; font: 600 10px var(--mono); letter-spacing: .08em; }
-.aviso-titulo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px/1.35 var(--mono); color: var(--texto); }
+.aviso-titulo { overflow-wrap: anywhere; font: 600 13px/1.4 var(--mono); color: var(--texto); }
 .aviso-extra { font-weight: 400; color: var(--apagado); }
 .aviso-mini.tipo-hecho { --color: #7fd1b9; }
 .aviso-mini.tipo-nexo { --color: #f0c674; }

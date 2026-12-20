@@ -196,14 +196,13 @@ function pintar(clas: EstadoClasificar, sale: boolean, cuenta?: string): React.J
   if (clas.fase === 'clasificando') {
     const Icono = ICONO[tareaDe(clas.que)]
     const texto = clas.que ?? (clas.cuantas > 1 ? `Clasificando ${clas.cuantas} nodos…` : 'Clasificando…')
-    return <MiniAviso key={texto} tipo={`claude tarea-${tareaDe(clas.que)}`} icono={<Icono />} rotulo="Claude" titulo={texto} pista={texto} sale={sale} />
+    return <MiniAviso key={texto} tipo={`claude tarea-${tareaDe(clas.que)}`} icono={<Icono />} rotulo="Claude" titulo={texto} sale={sale} />
   }
-  if (clas.fase === 'error') return <MiniAviso tipo="error" icono={<IconoAviso tipo="error" />} rotulo="Error" titulo={clas.mensaje} pista={clas.mensaje} sale={sale} alerta />
+  if (clas.fase === 'error') return <MiniAviso tipo="error" icono={<IconoAviso tipo="error" />} rotulo="Error" titulo={clas.mensaje} sale={sale} alerta />
   if (clas.aviso) {
     // De uno en uno: el primero de la cola (vienen uno por línea).
     const a = leerAviso(clas.aviso.split('\n')[0])
-    const pista = `${a.titulo}${a.destino ? ` → ${a.destino}` : ''}${a.extra ? ` · ${a.extra}` : ''}`
-    return <MiniAviso key={clas.aviso} tipo={a.tipo} icono={<IconoAviso tipo={a.tipo} />} rotulo={a.rotulo} destino={a.destino} cuenta={cuenta} titulo={a.titulo} extra={a.extra} pista={pista} sale={sale} />
+    return <MiniAviso key={clas.aviso} tipo={a.tipo} icono={<IconoAviso tipo={a.tipo} />} rotulo={a.rotulo} destino={a.destino} cuenta={cuenta} titulo={a.titulo} extra={a.extra} sale={sale} />
   }
   return null
 }

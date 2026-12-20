@@ -22,7 +22,7 @@ import { MAX_CONTEXTO_HILOS, buscarHilos, comoNota, corregir, expandir, mirarAbs
 import { juntar } from './resumir'
 import { abrirClaude, archivosDelProyecto, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
 import { ordenPorFecha } from '@shared/galaxia'
-import { MIN_GRUPO, MIN_TODO, acortar, avisoNodosNuevos, hilosDe, piezasDe, planCumbres, planUniones, planVacio } from '@shared/red'
+import { MIN_GRUPO, MIN_TODO, avisoNodosNuevos, hilosDe, piezasDe, planCumbres, planUniones, planVacio } from '@shared/red'
 import { alRepasar, cerrarRepaso } from './repaso'
 import { aviso, cuenta } from '@shared/avisoCorto'
 
@@ -826,9 +826,7 @@ export function registrarIpc(
         const sinHacer = new Set(almacen.porClasificar().map((p) => p.id))
         if (hechas === 0) return poner(pendientes.some((p) => sinHacer.has(p.id)) ? { fase: 'error', mensaje: 'Claude Code no ha clasificado ningún nodo.' } : { fase: 'quieto' })
         if (todas.length > pendientes.length) otraVez = true
-        const nuevos = avisoNodosNuevos(almacen.galaxia(), pendientes.map((p) => p.id))
         const avisos = [
-          ...(nuevos ? [nuevos] : []),
           ...juntados.map((j) => (j.antes.length === 1 ? aviso('red', 'Renombrada', j.antes[0], { destino: j.final }) : aviso('red', 'Juntadas', j.antes.join(' + '), { destino: j.final })))
         ]
         await repasarParecidas(pendientes.map((p) => p.id)).catch((e: unknown) => {
@@ -836,6 +834,9 @@ export function registrarIpc(
           return 0
         })
         avisos.push(...(await crecer(pendientes.map((p) => p.id))))
+        // El de los nodos nuevos, ya con su título corto (20/12: sin él salía el texto entero), el primero.
+        const nuevos = avisoNodosNuevos(almacen.galaxia(), pendientes.map((p) => p.id))
+        if (nuevos) avisos.unshift(nuevos)
         poner(avisos.length > 0 ? { fase: 'quieto', aviso: avisos.join('\n') } : { fase: 'quieto' })
       })
       .catch((e: unknown) => poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))
@@ -1048,7 +1049,7 @@ export function registrarIpc(
       if (typeof ahora === 'string' && ahora !== titulo) avisosSueltos.push(aviso('nexo', 'Reescrito', titulo, { destino: ahora }))
       return r
     }
-    poner({ fase: 'clasificando', cuantas: 0, que: `Reescribiendo «${acortar(titulo, 28)}»…` })
+    poner({ fase: 'clasificando', cuantas: 0, que: `Reescribiendo «${titulo}»…` })
     try {
       const r = await fn()
       // Si al reescribirlo ha cambiado de nombre (19/12), se dice.
@@ -1189,7 +1190,7 @@ export function registrarIpc(
   let fraseRepaso: string | null = null
   manejar('repaso:estado', () => fraseRepaso)
   alRepasar((e) => {
-    fraseRepaso = e.titulo === null ? null : e.categoria ? `Comparando «${acortar(e.titulo, 24)}» con el código…` : `Repasando «${acortar(e.titulo, 28)}»…`
+    fraseRepaso = e.titulo === null ? null : e.categoria ? `Comparando «${e.titulo}» con el código…` : `Repasando «${e.titulo}»…`
     avisarTodas('repaso:cambio', fraseRepaso)
     if (e.programados) {
       const marcados = almacen.marcarProgramados(e.programados.ids)

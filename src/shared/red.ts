@@ -691,7 +691,7 @@ export function avisoNodosNuevos(g: Galaxia, ids: string[]): string | null {
     return aviso('red', 'Nodo nuevo', g.titulos?.[i.id] ?? (i.texto || 'Nodo de voz'), { destino: donde(i) })
   }
   const sitios = [...new Set(nuevas.map((i) => g.temas.find((t) => t.id === i.temas[0])?.nombre).filter((n): n is string => !!n))]
-  const lista = sitios.length > 2 ? `${sitios.slice(0, 2).join(', ')}…` : sitios.join(' y ')
+  const lista = sitios.join(', ').replace(/, ([^,]*)$/, ' y $1')
   return aviso('red', 'Nodos nuevos', `${nuevas.length} nodos`, { destino: lista })
 }
 

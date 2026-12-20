@@ -2,12 +2,11 @@
  * Los avisos de lo que ha pasado, cortos (20/12, él: «más compactos, que no pequeños, y sin frases tan largas»;
  * forma elegida sobre maqueta, https://claude.ai/artifact/BawSHTarAUpFX8xB4MUsBT: la mini tarjeta con su icono).
  * En vez de una frase, un rótulo (qué ha pasado), el título corto del nodo o nexo, y a dónde va o un dato:
- * HECHO · Compra del sábado → Sábado en Barcelona.
+ * HECHO · Compra del sábado → Sábado en Barcelona. Sin cortar nada (20/12, él: «no cortes mensajes, resúmelos o
+ * expande la tarjeta para que quepan»): lo resumido es el título corto del nodo; si aun así no cabe, la tarjeta crece.
  *
  * Viajan como hasta ahora, uno por línea en `EstadoClasificar.aviso`: cada línea es uno de estos en JSON.
  */
-import { acortar } from './red'
-
 /** Qué es, para el color y el icono: lo hecho (verde), lo de los nexos (oro), lo de la red (gris) y lo que se va (salmón). */
 export type TipoAviso = 'hecho' | 'nexo' | 'red' | 'fuera'
 
@@ -23,13 +22,11 @@ export interface AvisoCorto {
   extra?: string
 }
 
-/** Lo más largo que se enseña de un título o un destino (antes, 40). */
-export const LARGO_AVISO = 28
-
 /** Un aviso listo para la cola de abajo (una línea). */
 export function aviso(tipo: TipoAviso, rotulo: string, titulo: string, mas: { destino?: string; extra?: string } = {}): string {
-  const a: AvisoCorto = { tipo, rotulo, titulo: acortar(titulo, LARGO_AVISO) }
-  if (mas.destino) a.destino = acortar(mas.destino, LARGO_AVISO)
+  const limpio = (t: string): string => t.replace(/\s+/g, ' ').trim()
+  const a: AvisoCorto = { tipo, rotulo, titulo: limpio(titulo) }
+  if (mas.destino) a.destino = limpio(mas.destino)
   if (mas.extra) a.extra = mas.extra
   return JSON.stringify(a)
 }

@@ -2763,7 +2763,7 @@ export function App(): React.JSX.Element {
             pista={porAbsorber.absorber ? `${porAbsorber.absorber}.` : undefined}
             titulo={
               <button type="button" className="aviso-ir" title="Ir al nexo" onClick={() => irANexo(porAbsorber.id)}>
-                {acortar(porAbsorber.titulo, 28)}
+                {porAbsorber.titulo}
               </button>
             }
           >

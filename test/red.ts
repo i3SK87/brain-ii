@@ -589,7 +589,7 @@ export async function pruebasRed(): Promise<void> {
           { id: 'z', texto: 'Sin clasificar', fecha: '', temas: [], subtemas: {}, hilos: [] }
         ]
       } as unknown as Galaxia
-      igual(leerAviso(avisoNodosNuevos(g, ['a'])!), { tipo: 'red', rotulo: 'Nodo nuevo', titulo: 'Llamar a Marta por el presu…', destino: 'Trabajo / Clientes' })
+      igual(leerAviso(avisoNodosNuevos(g, ['a'])!), { tipo: 'red', rotulo: 'Nodo nuevo', titulo: 'Llamar a Marta por el presupuesto de la web nueva del bar', destino: 'Trabajo / Clientes' })
       igual(leerAviso(avisoNodosNuevos(g, ['a', 'b', 'z'])!), { tipo: 'red', rotulo: 'Nodos nuevos', titulo: '2 nodos', destino: 'Trabajo y Casa' })
       igual(leerAviso('Una frase de antes.'), { tipo: 'red', rotulo: 'Aviso', titulo: 'Una frase de antes.' }, 'una frase suelta sale tal cual')
       igual(avisoNodosNuevos(g, ['z']), null, 'sin clasificar, nada')
