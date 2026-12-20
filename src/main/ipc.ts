@@ -305,7 +305,7 @@ export function registrarIpc(
    */
   const cerrarVuelta = async (cuantas: number): Promise<string[]> => {
     if (!encendido()) return []
-    poner({ fase: 'clasificando', cuantas, que: 'Uniendo nexos…' })
+    poner({ fase: 'clasificando', cuantas, que: 'Uniendo nexos' })
     const avisos = await ordenarCumbres()
     // El título de un supernexo nuevo, si no cabe.
     if (encendido() && almacen.sintesisPorTitular().length > 0) await titularYa().catch((e: unknown) => console.error('[títulos]', e))
@@ -682,7 +682,7 @@ export function registrarIpc(
    */
   const crecer = async (ids: string[]): Promise<string[]> => {
     const avisos: string[] = []
-    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Tejiendo la red…' })
+    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Tejiendo la red' })
     // Las que ya estaban en la red (reclasificadas) no se tejen de cero: se revisan sus hilos.
     const revisar = new Set(almacen.hilosPorRevisar())
     // Apuntadas antes de tejer (19/12): si falla, o la app se cierra a media vuelta, se tejen en la siguiente.
@@ -703,9 +703,9 @@ export function registrarIpc(
     // Las que acaban de fallar no se reintentan una a una en esta misma vuelta.
     avisos.push(...(await revisarCambiadas(new Set(nuevas))))
     if (!encendido()) return avisos
-    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Buscando nexos…' })
+    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Buscando nexos' })
     avisos.push(...(await ordenarUniones()))
-    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Resumiendo títulos…' })
+    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Resumiendo títulos' })
     await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
     // Con otra tanda esperando, lo de arriba se piensa al acabar la última.
     if (!otraVez) avisos.push(...(await cerrarVuelta(ids.length)))
@@ -733,12 +733,12 @@ export function registrarIpc(
       .sort((a, b) => ordenPorFecha(b, a))
       .slice(0, MAX_CONTEXTO_HILOS)
       .map((i) => i.id)
-    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Tejiendo la red…' })
+    poner({ fase: 'clasificando', cuantas: ids.length, que: 'Tejiendo la red' })
     try {
       const hilos = ids.length >= 2 ? await tejer(ids) : 0
-      poner({ fase: 'clasificando', cuantas: ids.length, que: 'Buscando nexos…' })
+      poner({ fase: 'clasificando', cuantas: ids.length, que: 'Buscando nexos' })
       const avisos = await ordenarUniones()
-      poner({ fase: 'clasificando', cuantas: ids.length, que: 'Resumiendo títulos…' })
+      poner({ fase: 'clasificando', cuantas: ids.length, que: 'Resumiendo títulos' })
       await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
       avisos.push(...(await cerrarVuelta(ids.length)))
       almacen.marcarRedTejida()
@@ -779,7 +779,7 @@ export function registrarIpc(
     const pendientes = todas.slice(0, LOTE_CLASIFICAR)
     if (pendientes.length === 0 && hayQueReajustar()) {
       // Nada que clasificar, pero la red tiene que seguir a lo que ha cambiado: hilos y uniones.
-      poner({ fase: 'clasificando', cuantas: 0, que: 'Reajustando la red…' })
+      poner({ fase: 'clasificando', cuantas: 0, que: 'Reajustando la red' })
       void (async () => [...(await revisarCambiadas()), ...(await ordenarUniones())])()
         .then(async (avisos) => {
           await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
@@ -798,7 +798,7 @@ export function registrarIpc(
     if (pendientes.length === 0) {
       // Nada que clasificar, pero quizá títulos por resumir (las notas de antes de la 0.22.0).
       if (titularFallido || !hayQueTitular()) return false
-      poner({ fase: 'clasificando', cuantas: 0, que: 'Resumiendo títulos…' })
+      poner({ fase: 'clasificando', cuantas: 0, que: 'Resumiendo títulos' })
       void titularSolas()
         .catch((e: unknown) => {
           titularFallido = true
@@ -1049,7 +1049,7 @@ export function registrarIpc(
       if (typeof ahora === 'string' && ahora !== titulo) avisosSueltos.push(aviso('nexo', 'Reescrito', titulo, { destino: ahora }))
       return r
     }
-    poner({ fase: 'clasificando', cuantas: 0, que: `Reescribiendo «${titulo}»…` })
+    poner({ fase: 'clasificando', cuantas: 0, que: `Reescribiendo «${titulo}»` })
     try {
       const r = await fn()
       // Si al reescribirlo ha cambiado de nombre (19/12), se dice.
@@ -1126,11 +1126,11 @@ export function registrarIpc(
   manejar('red:pensarOtras', () => {
     conClaude()
     if (estado.fase === 'clasificando') throw new Error('Espera a que Claude acabe.')
-    poner({ fase: 'clasificando', cuantas: 0, que: 'Pensando otro nexo…' })
+    poner({ fase: 'clasificando', cuantas: 0, que: 'Pensando otro nexo' })
     void (async () => {
       const avisos = await ordenarUniones(true)
       // Las uniones nuevas, con su título corto (si no, salen cortadas con «…»).
-      poner({ fase: 'clasificando', cuantas: 0, que: 'Resumiendo títulos…' })
+      poner({ fase: 'clasificando', cuantas: 0, que: 'Resumiendo títulos' })
       await titularSolas().catch((e: unknown) => console.error('[títulos]', e))
       avisos.push(...(await cerrarVuelta(0)))
       return avisos
@@ -1190,7 +1190,7 @@ export function registrarIpc(
   let fraseRepaso: string | null = null
   manejar('repaso:estado', () => fraseRepaso)
   alRepasar((e) => {
-    fraseRepaso = e.titulo === null ? null : e.categoria ? `Comparando «${e.titulo}» con el código…` : `Repasando «${e.titulo}»…`
+    fraseRepaso = e.titulo === null ? null : e.categoria ? `Comparando «${e.titulo}» con el código` : `Repasando «${e.titulo}»`
     avisarTodas('repaso:cambio', fraseRepaso)
     if (e.programados) {
       const marcados = almacen.marcarProgramados(e.programados.ids)

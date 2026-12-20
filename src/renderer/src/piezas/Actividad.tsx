@@ -95,40 +95,54 @@ function IconoClasificar(): React.JSX.Element {
 
 const ICONO: Record<Tarea, () => React.JSX.Element> = { red: IconoRed, nexo: IconoNexo, ideas: IconoIdeas, titulos: IconoTitulos, clasificar: IconoClasificar }
 
-/** Los iconos de lo que ha pasado, uno por tipo, en su color (los de la opción A de la maqueta). */
+/** Sin puntos suspensivos en ningún aviso (20/12, él): ni en lo que hace Claude ni en un título que los traiga. */
+function sinPuntos(t: string): string {
+  return t.replace(/\s*(…|\.\.\.)\s*$/u, '').replace(/…/gu, '')
+}
+
+/**
+ * Los iconos de lo que ha pasado, uno por tipo, en su color (los de la opción A de la maqueta), animados como los de
+ * lo que hace Claude (20/12, él: «anima todos los iconos»): el check se dibuja, el hexágono gira, los puntos de la red
+ * laten, la tapa de la papelera se levanta y la exclamación parpadea. Ver `aviso-*` en estilos.css.
+ */
 function IconoAviso({ tipo }: { tipo: TipoAviso | 'error' }): React.JSX.Element {
   const comun = { className: 'icono-aviso', width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
   if (tipo === 'hecho')
     return (
       <svg {...comun} strokeWidth="2.2">
-        <path d="m5 12.5 4.5 4.5L19 7.5" />
+        <path className="traza" pathLength={1} d="m5 12.5 4.5 4.5L19 7.5" />
       </svg>
     )
   if (tipo === 'nexo')
     return (
       <svg {...comun} strokeWidth="2">
-        <path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9Z" />
+        <path className="gira-hex" d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9Z" />
       </svg>
     )
   if (tipo === 'fuera')
     return (
       <svg {...comun} strokeWidth="2">
-        <path d="M4 7h16M10 7V4.5h4V7M6.5 7l1 13h9l1-13" />
+        <path className="tapa" d="M4 7h16M10 7V4.5h4V7" />
+        <path d="M6.5 7l1 13h9l1-13" />
       </svg>
     )
   if (tipo === 'error')
     return (
       <svg {...comun} strokeWidth="2">
         <path d="M12 3 2.5 20h19Z" />
-        <path d="M12 10v4.5M12 17.4v.1" />
+        <path className="parpadea" d="M12 10v4.5M12 17.4v.1" />
       </svg>
     )
   return (
     <svg {...comun} strokeWidth="2">
       <path d="M6 17 12 6l6 9Z" strokeOpacity=".5" />
-      <circle cx="6" cy="17" r="2" fill="currentColor" />
-      <circle cx="12" cy="6" r="2" fill="currentColor" />
-      <circle cx="18" cy="15" r="2" fill="currentColor" />
+      {[
+        [6, 17],
+        [12, 6],
+        [18, 15]
+      ].map(([x, y], i) => (
+        <circle key={i} className="late" style={{ animationDelay: `${i * 0.3}s` }} cx={x} cy={y} r="2" fill="currentColor" />
+      ))}
     </svg>
   )
 }
@@ -195,16 +209,16 @@ export function MiniAviso(p: { icono: React.ReactNode; tipo: string; rotulo: str
 function pintar(clas: EstadoClasificar, sale: boolean, cuenta?: string): React.JSX.Element | null {
   if (clas.fase === 'clasificando') {
     const Icono = ICONO[tareaDe(clas.que)]
-    const texto = clas.que ?? (clas.cuantas > 1 ? `Clasificando ${clas.cuantas} nodos…` : 'Clasificando…')
+    const texto = sinPuntos(clas.que ?? (clas.cuantas > 1 ? `Clasificando ${clas.cuantas} nodos` : 'Clasificando'))
     return <MiniAviso key={texto} tipo={`claude tarea-${tareaDe(clas.que)}`} icono={<Icono />} rotulo="Claude" titulo={texto} sale={sale} />
   }
-  if (clas.fase === 'error') return <MiniAviso tipo="error" icono={<IconoAviso tipo="error" />} rotulo="Error" titulo={clas.mensaje} sale={sale} alerta />
+  if (clas.fase === 'error') return <MiniAviso tipo="error" icono={<IconoAviso tipo="error" />} rotulo="Error" titulo={sinPuntos(clas.mensaje)} sale={sale} alerta />
   if (clas.aviso) {
     // De uno en uno: el primero de la cola (vienen uno por línea).
     const a = leerAviso(clas.aviso.split('\n')[0])
-    return <MiniAviso key={clas.aviso} tipo={a.tipo} icono={<IconoAviso tipo={a.tipo} />} rotulo={a.rotulo} destino={a.destino} cuenta={cuenta} titulo={a.titulo} extra={a.extra} sale={sale} />
+    return <MiniAviso key={clas.aviso} tipo={a.tipo} icono={<IconoAviso tipo={a.tipo} />} rotulo={a.rotulo} destino={a.destino && sinPuntos(a.destino)} cuenta={cuenta} titulo={sinPuntos(a.titulo)} extra={a.extra} sale={sale} />
   }
   return null
 }
 
-export { IconoAviso }
+export { IconoAviso, sinPuntos }

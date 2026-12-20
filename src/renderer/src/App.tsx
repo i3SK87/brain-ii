@@ -41,7 +41,7 @@ import { Actualizacion } from './piezas/Actualizacion'
 import { Ajustes } from './piezas/Ajustes'
 import { Papelera } from './piezas/Papelera'
 import { Historial } from './piezas/Historial'
-import { Actividad, IconoAviso, MiniAviso } from './piezas/Actividad'
+import { Actividad, IconoAviso, MiniAviso, sinPuntos } from './piezas/Actividad'
 import { Manual } from './piezas/Manual'
 import { Bienvenida, type EstadoClaude, type PasoTutorial } from './piezas/Bienvenida'
 import { MedidorUso } from './piezas/Uso'
@@ -201,7 +201,7 @@ function cuentaAvisos(clas: EstadoClasificar, vistos: number): string | undefine
 }
 
 function textoEstado(clas: EstadoClasificar): string {
-  if (clas.fase === 'clasificando') return clas.que ?? 'Clasificando…'
+  if (clas.fase === 'clasificando') return clas.que ?? 'Clasificando'
   if (clas.fase === 'error') return clas.mensaje
   return clas.aviso ?? ''
 }
@@ -2763,7 +2763,7 @@ export function App(): React.JSX.Element {
             pista={porAbsorber.absorber ? `${porAbsorber.absorber}.` : undefined}
             titulo={
               <button type="button" className="aviso-ir" title="Ir al nexo" onClick={() => irANexo(porAbsorber.id)}>
-                {porAbsorber.titulo}
+                {sinPuntos(porAbsorber.titulo)}
               </button>
             }
           >

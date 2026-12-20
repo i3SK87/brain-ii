@@ -1004,3 +1004,13 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .aviso-botones .accion:first-child { border-radius: 8px 0 0 8px; }
 .aviso-botones .accion:last-child { border-radius: 0 8px 8px 0; }
 .aviso-botones .accion:hover, .aviso-botones .accion.principal { position: relative; z-index: 1; }
+/* Los iconos de los avisos, animados (20/12, él: «anima todos los iconos»), con el ritmo de los de lo que hace Claude. */
+.aviso-fila > svg .traza { stroke-dasharray: 1; animation: aviso-traza 2.4s ease-out infinite; }
+@keyframes aviso-traza { 0% { stroke-dashoffset: 1; } 30%, 100% { stroke-dashoffset: 0; } }
+.aviso-fila > svg .gira-hex { transform-box: fill-box; transform-origin: center; animation: actividad-gira 6s linear infinite; }
+.aviso-fila > svg .tapa { transform-box: view-box; transform-origin: 18px 7px; animation: aviso-tapa 1.8s ease-in-out infinite; }
+@keyframes aviso-tapa { 0%, 55%, 100% { transform: rotate(0); } 70% { transform: rotate(-16deg); } 85% { transform: rotate(6deg); } }
+.aviso-fila > svg .parpadea { animation: aviso-parpadea 1.2s ease-in-out infinite; }
+@keyframes aviso-parpadea { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
+.aviso-fila > svg .late { animation: aviso-late 1.2s ease-in-out infinite; }
+@keyframes aviso-late { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
