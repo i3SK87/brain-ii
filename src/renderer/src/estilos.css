@@ -1245,3 +1245,32 @@ body.grabacion { background: transparent; display: flex; justify-content: center
   .sintesis.pasa-der > *, .sintesis.pasa-izq > *, .sintesis.plegando, .sintesis.plegando > *, .sintesis.desplegando, .sintesis.desplegando > *, .lado-sale > *, .lado-entra > * { animation: none !important; }
 }
 
+
+/* La tarjeta del nodo plegada en su título (20/12, él: «replegar y desplegar nodos, como las tarjetas de los nexos»):
+   abajo, donde está (él: «que lo pliegue abajo»). Al plegar, se recoge y la cabecera baja hasta su sitio. */
+.tarjeta.nodo-plegado { height: auto; }
+.tarjeta.nodo-plegado > :not(.ruta-nodo):not(.cabeza):not(.titulo-nodo) { display: none; }
+.tarjeta.nodo-plegado > .titulo-nodo { margin: 0; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: estado-entra .2s ease-out both; }
+.tarjeta .cabeza-grupo .flecha.plegar.panel { flex: none; margin: -4px -6px -4px auto; }
+.tarjeta .cabeza-grupo .hecha + .flecha.plegar.panel { margin-left: 4px; }
+/* Al revés que en el nexo: esta se pliega hacia abajo (20/12, él). */
+.tarjeta .flecha.plegar.panel svg { transform: rotate(90deg); }
+.tarjeta.plegando { animation: nodo-recoge .26s cubic-bezier(.4, 0, .2, 1) both !important; }
+@keyframes nodo-recoge { to { clip-path: inset(0 0 calc(100% - var(--alto-plegado)) 0 round 12px); transform: translateY(calc(var(--alto-total) - var(--alto-plegado))); } }
+@keyframes nodo-abre { from { clip-path: inset(0 0 calc(100% - var(--alto-plegado)) 0 round 12px); transform: translateY(calc(var(--alto-total) - var(--alto-plegado))); } to { clip-path: inset(0 0 0 0 round 12px); transform: none; } }
+.tarjeta.plegando > :not(.ruta-nodo):not(.cabeza):not(.titulo-nodo) { animation: apaga .14s ease-in both; }
+.tarjeta.desplegando { animation: nodo-abre .32s cubic-bezier(.2, .7, .2, 1) both !important; }
+.tarjeta.desplegando > :not(.ruta-nodo):not(.cabeza) { animation: baja .28s cubic-bezier(.2, .7, .2, 1) both; }
+.tarjeta.desplegando > .pie { animation-delay: .12s; }
+/* Las de al lado entran cuando ella ya se ha abierto: sin esperar más. */
+.lado-entra.ya > .tarjeta { animation-delay: 0s !important; }
+@media (prefers-reduced-motion: reduce) {
+  .tarjeta.plegando, .tarjeta.plegando > *, .tarjeta.desplegando, .tarjeta.desplegando > *, .tarjeta.nodo-plegado > .titulo-nodo { animation: none !important; }
+}
+
+/* Los tooltips, con el diseño de la app (20/12, él): como una tarjeta pequeña, en vez de los de Windows. */
+.pista { position: fixed; left: 0; top: 0; z-index: 1000; max-width: 280px; padding: 6px 10px; background: #18181c; border: 1px solid var(--borde-fuerte, #2e2e36); border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .45); color: var(--texto); font: 400 11.5px/1.45 var(--mono); white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; opacity: 0; transform: translateY(-3px); transition: opacity .12s ease, transform .12s ease; }
+.pista.arriba { transform: translateY(3px); }
+.pista.visible { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .pista { transition: none; transform: none; } }
+

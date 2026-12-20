@@ -41,7 +41,7 @@ import { Actualizacion } from './piezas/Actualizacion'
 import { Ajustes } from './piezas/Ajustes'
 import { Papelera } from './piezas/Papelera'
 import { Historial } from './piezas/Historial'
-import { Actividad } from './piezas/Actividad'
+import { Actividad, IconoAviso, MiniAviso } from './piezas/Actividad'
 import { Manual } from './piezas/Manual'
 import { Bienvenida, type EstadoClaude, type PasoTutorial } from './piezas/Bienvenida'
 import { MedidorUso } from './piezas/Uso'
@@ -2926,14 +2926,24 @@ export function App(): React.JSX.Element {
 
       <div className="clasificar" onMouseEnter={() => setAvisoQuieto(true)} onMouseLeave={() => setAvisoQuieto(false)}>
         {usarClaude && !faltaClaude && clas.fase === 'quieto' && !clas.aviso && (galaxia.descartadas ?? 0) > 0 && (
-          <button
-            type="button"
-            className="enlace revisar"
-            title="Otro nexo con los nodos que quedan, sin repetir los borrados"
-            onClick={() => window.brain.red.pensarOtras().catch((e: unknown) => setClas({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))}
+          // Como los demás avisos, y con su sí o no (20/12, él): «No» no lo vuelve a ofrecer por esos nexos borrados.
+          <MiniAviso
+            tipo="nexo"
+            icono={<IconoAviso tipo="nexo" />}
+            rotulo={galaxia.descartadas === 1 ? 'Nexo borrado' : 'Nexos borrados'}
+            titulo={galaxia.descartadas === 1 ? '¿Crear otro nexo?' : '¿Crear otros nexos?'}
+            extra={galaxia.descartadas === 1 ? undefined : String(galaxia.descartadas)}
+            pista="Otro nexo con los nodos que quedan, sin repetir los borrados"
           >
-            {galaxia.descartadas === 1 ? 'Pensar otro nexo' : `Pensar otros nexos · ${galaxia.descartadas}`}
-          </button>
+            <div className="aviso-botones">
+              <button type="button" className="accion" onClick={() => window.brain.red.noPensarOtras().catch((e: unknown) => setClas({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))}>
+                No
+              </button>
+              <button type="button" className="accion principal" onClick={() => window.brain.red.pensarOtras().catch((e: unknown) => setClas({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))}>
+                Crear
+              </button>
+            </div>
+          </MiniAviso>
         )}
         {faltaClaude && clas.fase !== 'clasificando' ? (
           // Sin Claude Code: en vez del error de cada vez, un recordatorio que abre el tutorial.

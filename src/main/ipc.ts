@@ -264,6 +264,8 @@ export function registrarIpc(
   const ordenarUniones = async (otras = false): Promise<string[]> => {
     const avisos: string[] = []
     const plan = planUniones(almacen.galaxia(), (ids) => almacen.grupoDescartado(ids), otras)
+    // A los que dijo que no a pensar otro (20/12), tampoco al pensar los demás.
+    if (otras) plan.crear = plan.crear.filter((c) => !c.descartado || almacen.pideOtro(c.de))
     for (const id of plan.retirar) {
       const s = almacen.galaxia().sintesis?.find((x) => x.id === id)
       if (!s) continue
@@ -1203,6 +1205,10 @@ export function registrarIpc(
    * otra distinta con las notas que quedan (lo de la papelera no cuenta),
    * sabiendo cuáles no convencieron.
    */
+  manejar('red:noPensarOtras', () => {
+    almacen.noPensarOtros()
+    cambio()
+  })
   manejar('red:pensarOtras', () => {
     conClaude()
     if (estado.fase === 'clasificando') throw new Error('Espera a que Claude acabe.')

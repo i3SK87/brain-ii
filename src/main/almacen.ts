@@ -374,6 +374,8 @@ interface Descartada {
   uniones?: string[]
   /** Si era el nexo mayor de un todo (19/12). Las de antes (inventaban un proyecto) no frenan a los todos. */
   todo?: boolean
+  /** Dijo que no a pensar otro nexo para este grupo (20/12): ya no se le ofrece. */
+  sinOtro?: boolean
 }
 
 /** Las líneas entre uniones, la firma de las uniones con las que se pensaron y la de cada unión de uniones. */
@@ -551,7 +553,7 @@ export class Almacen {
       if (Array.isArray(d)) return [{ de: d.map(String) }]
       const x = d as Partial<Descartada> | null
       return x && Array.isArray(x.de)
-        ? [{ ...(typeof x.id === 'string' ? { id: x.id } : {}), de: x.de.map(String), titulo: String(x.titulo ?? ''), texto: String(x.texto ?? ''), ...(Array.isArray(x.uniones) ? { uniones: x.uniones.map(String) } : {}), ...(x.todo === true ? { todo: true } : {}) }]
+        ? [{ ...(typeof x.id === 'string' ? { id: x.id } : {}), de: x.de.map(String), titulo: String(x.titulo ?? ''), texto: String(x.texto ?? ''), ...(Array.isArray(x.uniones) ? { uniones: x.uniones.map(String) } : {}), ...(x.todo === true ? { todo: true } : {}), ...(x.sinOtro === true ? { sinOtro: true } : {}) }]
         : []
     })
     const fu = leerJson<unknown>(this.rutaFundidas, [])
@@ -665,7 +667,20 @@ export class Almacen {
     return grupos(g)
       .filter((grupo) => grupo.length >= MIN_GRUPO && !(g.sintesis ?? []).some((s) => s.de.some((id) => grupo.includes(id))))
       .map((grupo) => objetivoDe(g, grupo))
-      .filter((de) => this.grupoDescartado(de))
+      .filter((de) => this.pideOtro(de))
+  }
+
+  /** Un grupo con un nexo borrado al que aún se le puede pensar otro: no ha dicho que no a todos sus borrados (20/12). */
+  pideOtro(ids: string[]): boolean {
+    return this.descartadas.some((d) => !d.uniones && !d.sinOtro && ids.every((id) => d.de.includes(id)))
+  }
+
+  /** «No» a pensar otro nexo (20/12, él): a los grupos de ahora ya no se les ofrece; uno borrado después, sí. */
+  noPensarOtros(): void {
+    const grupos = this.sinUnion()
+    if (!grupos.length) return
+    this.descartadas = this.descartadas.map((d) => (!d.uniones && grupos.some((ids) => ids.every((id) => d.de.includes(id))) ? { ...d, sinOtro: true } : d))
+    escribir(this.rutaDescartadas, JSON.stringify(this.descartadas) + '\n')
   }
 
   /** Lo que se resume de un nodo (su texto) o de un nexo («s:» + id, y «l:» su resumen de 140: su título y su texto). */

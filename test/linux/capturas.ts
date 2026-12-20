@@ -67,7 +67,7 @@ app.whenReady().then(async () => {
     await espera(800)
     await foto('5-ajustes')
     console.log(await clic('[aria-label="Ajustes"]'))
-    console.log(await clic('[aria-label^="Síntesis:"]'))
+    console.log(await clic('[aria-label^="Nexo:"]'))
     await espera(1500)
     await foto('6-union')
   } catch (e) {

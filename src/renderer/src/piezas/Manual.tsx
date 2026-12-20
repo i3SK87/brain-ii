@@ -296,6 +296,8 @@ const COMO: Array<{ titulo: string; cosas: string[] }> = [
       'Las marcas de un nodo: un reloj si tiene un aviso por saltar, un candado si está bloqueado y un ✓ si está hecho.',
       'Las de un nexo o un supernexo: el anillo dorado si está fijado, el candado si está bloqueado y una ✓ dorada si está concluido.',
       'El botón de plegar de arriba del panel grande lo recoge hasta su título y cierra también la tarjeta de su lado.',
+      'La tarjeta de un nodo también se pliega con el botón de arriba: baja hasta quedarse en su título, y la de su lado se cierra. Plegada o no, sigue así al pasar a otros nodos.',
+      'Borrar un nodo desde su tarjeta pide «¿Seguro?»: hay que pulsarlo dos veces.',
       'Clic derecho en una categoría, un nodo o un nexo para acercarte o borrarlo.',
       'Lo borrado pasa 24 h en la papelera, arriba a la derecha.',
       'Los recordatorios se marcan como hechos al día siguiente.'
@@ -311,7 +313,7 @@ const COMO: Array<{ titulo: string; cosas: string[] }> = [
       'Un nexo guarda dentro de su hexágono los nodos completos, los que marcas como hechos o los que completa su desarrollo. Los demás siguen en la red, unidos a él por su línea. Te avisa cuando absorbe alguno, y los lees uno a uno en la tarjeta de su lado.',
       'Un supernexo absorbe sus nexos en cuanto están concluidos. Sus nexos se leen uno a uno en la tarjeta de su lado, «Dentro», y el icono de abrir lleva cada uno al panel grande.',
       'Un nexo sin concluir no entra en su supernexo: espera fuera, sigue recibiendo nodos y entra solo cuando lo concluyes. En su tarjeta lo marca un hexágono hueco delante del nombre del supernexo.',
-      'Si un nexo no te convence, bórralo y pulsa «Pensar otro nexo», arriba a la izquierda.',
+      'Si un nexo no te convence, bórralo: arriba a la izquierda te pregunta si quieres crear otro con esos nodos. «No» no te lo vuelve a preguntar por ese nexo.',
       'Un nexo con «</>» es una app: DESARROLLAR la programa con Claude Code. Si ya la tienes hecha, «Concluir», a su lado, la da por terminada sin pasar por Claude Code.'
     ]
   }
