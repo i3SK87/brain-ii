@@ -828,6 +828,40 @@ export async function pruebasRed(): Promise<void> {
     writeFileSync(join(r2, 'propuestas.json'), '{roto')
     igual(new Almacen(r2).galaxia().propuestas, {})
   })
+  await prueba('propuestas con enlace (20/12): con búsqueda web, el enlace aparte y pasa al nodo al aceptarla', async () => {
+    let args: string[] = []
+    const falso: Lanzador = async (_e, a) => {
+      args = a
+      return JSON.stringify({
+        is_error: false,
+        structured_output: {
+          ideas: [
+            { texto: 'Mirar el Keychron K3 Max', motivo: 'siguiente paso', enlace: 'https://www.keychron.com/products/k3-max' },
+            { texto: 'Probarlo en tienda', motivo: 'riesgo' },
+            { texto: 'Ojo con esta', motivo: 'variante', enlace: 'javascript:alert(1)' }
+          ]
+        }
+      })
+    }
+    const ideas = await expandir({ id: 'a', texto: 'Necesito un teclado low-profile inalámbrico' }, [], [], join(carpeta, 'claude'), falso, 'claude.exe')
+    igual([args[args.indexOf('--tools') + 1], args[args.indexOf('--allowedTools') + 1]], ['WebSearch', 'WebSearch'])
+    igual(ideas.map((i) => i.enlace), ['https://www.keychron.com/products/k3-max', undefined, undefined], 'solo enlaces web válidos; tres como mucho')
+    cierto(promptExpandir({ id: 'a', texto: 'x' }, [], []).includes('«enlace»'), 'el encargo pide el enlace')
+    cierto(!argumentosClaude('haiku', {}).includes('--allowedTools'), 'las demás llamadas, sin herramientas')
+    const r = join(carpeta, 'red-enlaces')
+    const a = new Almacen(r)
+    const n = a.guardar('Necesito un teclado low-profile inalámbrico')
+    a.ponerPropuestas(n.id, [...ideas, { texto: 'Colada', motivo: 'x', enlace: 'https://ejemplo.com/a b' }])
+    const guardadas = new Almacen(r).galaxia().propuestas![n.id]
+    igual(guardadas.map((p) => p.enlace), ['https://www.keychron.com/products/k3-max', undefined, undefined, undefined], 'sobreviven al reinicio, sin los malos')
+    const hija = a.aceptarPropuesta(n.id, 'Mirar el Keychron K3 Max', 'siguiente paso')
+    const otra = a.aceptarPropuesta(n.id, 'Probarlo en tienda', 'riesgo')
+    const g = new Almacen(r).galaxia()
+    igual([g.ideas.find((i) => i.id === hija.id)?.enlace, g.ideas.find((i) => i.id === otra.id)?.enlace], ['https://www.keychron.com/products/k3-max', undefined])
+    igual(g.ideas.find((i) => i.id === hija.id)?.texto, 'Mirar el Keychron K3 Max', 'el texto, sin la dirección')
+    const editada = a.editar(hija.id, 'Mirar el Keychron K3 Max o el K5')
+    igual(editada.enlace, 'https://www.keychron.com/products/k3-max', 'editar no lo quita')
+  })
   await prueba('una nota aceptada de Claude es rama: no se vuelve a expandir sola', () => {
     const r3 = join(carpeta, 'red-rama')
     const a = new Almacen(r3)
