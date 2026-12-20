@@ -375,7 +375,8 @@ export async function pruebasRamificaciones(): Promise<void> {
         const C = tras.crearSintesis('Despensa', 'plan C', [n[0].id, n[2].id], new Date(), true, false)
         const plan = '**Qué es.** La cocina.\n\n**Por decidir.**\n- Los sonidos, apagados: así no molestan.'
         const T = tras.crearCumbre('Cocina', plan, [A.id, B.id, C.id], false)
-        igual([T.plegada, T.texto.includes('Por decidir')], [undefined, false], 'con piezas sin acabar, suelto y sin «Por decidir»')
+        // Lo concluido, dentro aunque haya piezas sin acabar (20/12, él: absorbe siempre lo concluido).
+        igual([T.plegada, T.texto.includes('Por decidir')], [true, false], 'con piezas sin acabar, lo concluido dentro y sin «Por decidir»')
         tras.borrarSintesis(T.id)
         tras.darPorHecho(C.id, true)
         tras.ponerProyecto(B.id, dir)
@@ -495,7 +496,7 @@ export async function pruebasRamificaciones(): Promise<void> {
         // Al crearlo, cada nexo se mira: el desarrollado (cerrado) se absorbe; los demás cuelgan en espera.
         al.darPorHecho(X.id, true)
         const M = al.crearCumbre('Cocina', 'plan M', [X.id, Y.id, Z.id], false)
-        igual([M.uniones, M.espera, M.de.length, M.plegada], [[X.id], [Y.id, Z.id], 2, undefined], 'las notas de los hijos en espera no son suyas')
+        igual([M.uniones, M.espera, M.de.length, M.plegada], [[X.id], [Y.id, Z.id], 2, true], 'las notas de los hijos en espera no son suyas')
         // Al ampliarlo o rehacerlo, igual: el que ya está desarrollado entra.
         al.darPorHecho(Y.id, true)
         const M2 = al.rehacerCumbre(M.id, 'Cocina', 'plan M2', [X.id, Y.id, Z.id], false)
@@ -571,7 +572,7 @@ export async function pruebasRamificaciones(): Promise<void> {
         igual(al.sacarFusiones(), [], 'se avisa una vez')
         // Darlo por hecho.
         al.darPorHecho(B.id, true)
-        igual([ahora().uniones, ahora().espera, ahora().plegada], [[D.id, A.id, B.id], [C.id], undefined], 'dado por hecho; aún queda uno')
+        igual([ahora().uniones, ahora().espera, ahora().plegada], [[D.id, A.id, B.id], [C.id], true], 'dado por hecho; aún queda uno')
         // Marcar hecho su último nodo pendiente: el último en espera; el supernexo se pliega con todas dentro.
         al.marcarHecha(notas[4].id, true)
         igual(ahora().espera, [C.id], 'con un nodo pendiente, sigue en espera')

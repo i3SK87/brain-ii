@@ -95,7 +95,19 @@ export function registrarIpc(
       if (ajustes.get().avisarRed) avisarNovedades(lista)
     }
   }
-  const cambio = (): void => avisarTodas('galaxia:cambio')
+  /** Lo que se ha quedado con sus nodos fuera, dentro de su nexo, con su aviso (20/12, él: absorben siempre). */
+  const absorberSolos = (): void => {
+    const lista = almacen.absorberSolos().map((x) => aviso('nexo', 'Absorbido', x.titulo, { extra: cuenta(x.cuantos, x.nexos ? 'nexo' : 'nodo') }))
+    if (lista.length === 0) return
+    if (estado.fase === 'quieto') poner({ fase: 'quieto', aviso: lista.join('\n') })
+    else avisosSueltos.push(...lista)
+  }
+  const cambio = (): void => {
+    absorberSolos()
+    avisarTodas('galaxia:cambio')
+  }
+  // Los de antes, al arrancar.
+  absorberSolos()
   /**
    * Un hijo en espera que madura se fusiona solo en su supernexo (19/12, «Ciclo de vida del nexo», él: «automática
    * con aviso»): se avisa abajo con su nombre. A media tanda, con lo demás, al acabar.
@@ -654,7 +666,8 @@ export function registrarIpc(
         if (nexo) {
           const nueva = almacen.rehacerSintesis(nexo.id, hecho.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, nexo.desfasada ?? '', nexo)
           almacen.sacarDeNexos(x.nodos, nexo.id)
-          if (nueva.titulo !== nexo.titulo) avisosSueltos.push(aviso('nexo', 'Ha crecido', nueva.titulo, { extra: `+${cuenta(x.nodos.length, 'nodo')}` }))
+          // Siempre (20/12): sus nodos nuevos entran en el hexágono y no se ven llegar.
+          avisosSueltos.push(aviso('nexo', 'Ha crecido', nueva.titulo, { extra: `+${cuenta(x.nodos.length, 'nodo')}` }))
         } else {
           const nueva = almacen.crearSintesis(hecho.titulo, hecho.texto, notas.map((i) => i.id), new Date(), true, hecho.app)
           almacen.sacarDeNexos(x.nodos, nueva.id)
@@ -1303,6 +1316,15 @@ export function registrarIpc(
   // «Ahora no» al aviso de absorber: no vuelve hasta que su grupo cambie (16/12).
   manejar('red:noAbsorber', (id: string) => {
     almacen.noAbsorber(unionDe(id).id)
+    cambio()
+  })
+  // Fijar o bloquear un nexo, como un nodo (20/12, él).
+  manejar('red:fijarNexo', (id: string, si: boolean) => {
+    almacen.marcarNexo(unionDe(id).id, 'fijada', !!si)
+    cambio()
+  })
+  manejar('red:bloquearNexo', (id: string, si: boolean) => {
+    almacen.marcarNexo(unionDe(id).id, 'bloqueada', !!si)
     cambio()
   })
   // Plegar o desplegar los nodos de un nexo (16/12).

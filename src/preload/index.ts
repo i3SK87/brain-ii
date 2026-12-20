@@ -50,6 +50,9 @@ const api = {
     noAbsorber: (id: string) => llamar<void>('red:noAbsorber', id),
     /** Plegar sus nodos en el hexágono (o desplegarlos, con false). */
     plegarNexo: (id: string, plegada: boolean) => llamar<void>('red:plegarNexo', id, plegada),
+    /** Fijar o soltar un nexo, y bloquearlo o desbloquearlo (20/12). */
+    fijarNexo: (id: string, si: boolean) => llamar<void>('red:fijarNexo', id, si),
+    bloquearNexo: (id: string, si: boolean) => llamar<void>('red:bloquearNexo', id, si),
     /** Dar por hecho un nexo sin desarrollo (sus nodos, hechos), o reabrirlo con false (18/12). */
     darPorHecho: (id: string, hecho: boolean) => llamar<void>('red:darPorHecho', id, hecho),
     /** Dar su desarrollo por terminado (o reabrirlo, con false). */

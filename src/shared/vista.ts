@@ -98,6 +98,7 @@ export function nexosEnFila(g: Galaxia, foco: string | null): Array<{ id: string
   const rango = (t: string | null): number => (t === null ? Infinity : orden.get(t)!)
   return todos
     .map((s) => ({ s, tema: temaDe(s.id) }))
-    .sort((a, b) => rango(a.tema) - rango(b.tema) || (a.s.fecha < b.s.fecha ? -1 : a.s.fecha > b.s.fecha ? 1 : a.s.id < b.s.id ? -1 : 1))
+    // Los fijados, los primeros de su categoría (20/12, él), como los nodos fijados.
+    .sort((a, b) => rango(a.tema) - rango(b.tema) || (b.s.fijada ? 1 : 0) - (a.s.fijada ? 1 : 0) || (a.s.fecha < b.s.fecha ? -1 : a.s.fecha > b.s.fecha ? 1 : a.s.id < b.s.id ? -1 : 1))
     .map(({ s, tema }) => ({ id: s.id, tema }))
 }

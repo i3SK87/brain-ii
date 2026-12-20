@@ -1,15 +1,14 @@
 import { sonar } from '../sonido'
-import { Icono } from './Iconos'
+import { Candado, Chincheta, Icono } from './Iconos'
 import { nexoHecho, nexosEnFila } from '@shared/vista'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Galaxia, Sintesis } from '@shared/tipos'
-import { bloques, piezasDe, type Trozo } from '@shared/red'
+import { bloques, piezasDe, type Bloque, type Trozo } from '@shared/red'
 import { Desarrollar, IconoCodigo } from './Desarrollar'
-import { TextoConEnlaces, fechaCorta } from './Tarjeta'
+import { IconoPlegar, Tarjeta, fechaCorta } from './Tarjeta'
 import { ordenPorFecha } from '@shared/galaxia'
 import { Hexagono } from './Hexagono'
-import { Subcategorias } from './Subcategorias'
 import { avanceDelOrden, hitosEnOrden, hitosSueltos, puntosDelOrden, type EstadoPunto, type Hito } from '@shared/hitos'
 import { ACEPTADA, puntosDe, sinPorDecidir } from '@shared/apartados'
 
@@ -34,6 +33,93 @@ interface Props {
   /** La categoría en la que se está en la red, si se está en una: sus nexos van primero en la cuenta (18/12). */
   foco?: string | null
   alCerrar: () => void
+  /** Las ideas de Claude para un nodo leído en «Sus nodos» (20/12, él): las mismas que en su tarjeta suelta. */
+  /**
+   * Leído dentro de su supernexo, en la tarjeta de al lado (20/12, él: «Dentro» como «Sus nodos»): uno cada vez,
+   * con ‹ › entre los de dentro y el botón de plegar arriba; sin laterales propias ni «Unido a».
+   */
+  enSupernexo?: { posicion: number; total: number; alPasar: (paso: number) => void; alPlegar: () => void; despliega: boolean; sentido: number }
+  ideasDe?: (id: string) => Pick<React.ComponentProps<typeof Tarjeta>['red'], 'ramas' | 'alPedirIdeas' | 'alOtras' | 'alAceptar' | 'alDescartar' | 'alCerrarRamas'>
+}
+
+/** Los primeros 140 caracteres del texto de un nexo, en llano: frases enteras, sin «…». */
+function principio(texto: string): string {
+  const llano = texto.replace(/\*\*[^*]+\*\*/g, ' ').replace(/^\s*[-*\d.]+\s+/gm, ' ').replace(/\s+/g, ' ').trim()
+  if (llano.length <= 140) return llano
+  // Sin «…» (20/12, él): hasta la última frase que quepa entera o, si ninguna cabe, por palabras con punto final.
+  const frase = llano.slice(0, 141).search(/[.!?](?=\s[^.!?]*$)/)
+  if (frase > 40) return llano.slice(0, frase + 1)
+  const corte = llano.slice(0, 140).lastIndexOf(' ')
+  return `${(corte > 0 ? llano.slice(0, corte) : llano.slice(0, 139)).replace(/[\s,;:·-]+$/, '')}.`
+}
+
+/** «Por decidir» se queda aparte, con sus botones; lo demás confluye en un solo apartado (20/12, él). */
+const POR_DECIDIR = /^Por decidir\.?$/i
+const ORDEN = /^Orden\.?$/i
+/** Lo que no se enseña: «Fuera del plan» (20/12, él: «no lo necesito»); los nexos de antes aún lo traen. */
+const FUERA = /^Fuera del plan\.?$/i
+
+/** Una lista, en prosa (20/12, él: «todo en prosa, Orden incluido»): sus puntos seguidos, cada uno con su punto final. */
+function enProsa(b: Bloque): Bloque {
+  if (b.tipo === 'parrafo') return b
+  const trozos = b.elementos.flatMap((el, k) => {
+    const ultimo = el[el.length - 1]
+    const cierra = ultimo && !/[.!?:…]\s*$/.test(ultimo.texto) ? [{ texto: '.', negrita: false }] : []
+    return [...(k > 0 ? [{ texto: ' ', negrita: false }] : []), ...el, ...cierra]
+  })
+  return { tipo: 'parrafo', trozos }
+}
+
+/** La etiqueta en negrita con la que empieza un párrafo («Cómo encajan.»), si la tiene. */
+function etiquetaDe(b: Bloque): string | null {
+  if (b.tipo !== 'parrafo') return null
+  const t = b.trozos[0]
+  return t?.negrita && /\.\s*$/.test(t.texto.trim()) ? t.texto.trim() : null
+}
+
+/**
+ * Todo el texto del nexo en un solo apartado, bien ordenado y en prosa (20/12, él): primero la entrada («Qué es»,
+ * «Qué sale»), luego el «Orden» y después lo demás («Cómo encajan», «Qué se gana», «Decidido»…), sin sus etiquetas.
+ * «Por decidir» va detrás, aparte. Solo al pintarlo: el texto guardado no cambia, y «Decidido» lo sigue llevando la app.
+ */
+function juntarApartados(todos: Bloque[]): Bloque[] {
+  const entrada: Bloque[] = []
+  const orden: Bloque[] = []
+  const resto: Bloque[] = []
+  const aparte: Bloque[] = []
+  let donde: 'entrada' | 'orden' | 'resto' | 'aparte' | 'fuera' = 'entrada'
+  for (const [k, b] of todos.entries()) {
+    const etiqueta = etiquetaDe(b)
+    if (etiqueta) {
+      donde = FUERA.test(etiqueta) ? 'fuera' : POR_DECIDIR.test(etiqueta) ? 'aparte' : ORDEN.test(etiqueta) ? 'orden' : k === 0 ? 'entrada' : 'resto'
+      if (donde === 'aparte') {
+        aparte.push(b)
+        continue
+      }
+      if (donde === 'fuera') continue
+      // Sin su etiqueta: si solo era la etiqueta (la de una lista), no queda nada.
+      const sin = b.tipo === 'parrafo' ? b.trozos.slice(1) : []
+      if (sin[0]) sin[0] = { ...sin[0], texto: sin[0].texto.replace(/^\s+/, '') }
+      if (sin.some((t) => t.texto.trim())) (donde === 'entrada' ? entrada : donde === 'orden' ? orden : resto).push({ tipo: 'parrafo', trozos: sin })
+      continue
+    }
+    if (donde === 'fuera') continue
+    if (donde === 'aparte') aparte.push(b)
+    else if (donde === 'orden') orden.push(b)
+    else (donde === 'entrada' ? entrada : resto).push(b)
+  }
+  // Todo en prosa, el «Orden» incluido: sin listas ni casillas de hitos (20/12, él).
+  const juntos = [...entrada, ...orden, ...resto].map(enProsa)
+  // Sin nombre (20/12, él: «me vale con el texto en prosa»).
+  return [...juntos, ...aparte]
+}
+
+/** Solo el día, «16 dic» (20/12): la hora sobra en la cabecera de un nexo. */
+function diaCorto(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime()) || d.getTime() === 0) return ''
+  const mes = d.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '')
+  return `${d.getDate()} ${mes}${d.getFullYear() === new Date().getFullYear() ? '' : ` ${d.getFullYear()}`}`
 }
 
 function enFrase(nombre: string): string {
@@ -52,7 +138,7 @@ function Linea({ trozos }: { trozos: Trozo[] }): React.JSX.Element {
 
 /** Varias notas unidas en algo mayor: se lee, se edita, se rehace con Claude o se borra. */
 /** El nombre de la categoría del nexo, junto a su cuenta: abre la lista de todos los nexos, agrupada (18/12). */
-function ListaNexos({ fila, galaxia, actual, nombre, color, alElegir }: { fila: Array<{ id: string; tema: string | null }>; galaxia: Galaxia; actual: string; nombre: string; color?: string; alElegir: (id: string) => void }): React.JSX.Element {
+function ListaNexos({ fila, galaxia, actual, nombre, ultima, alElegir }: { fila: Array<{ id: string; tema: string | null }>; galaxia: Galaxia; actual: string; nombre: string; ultima: boolean; alElegir: (id: string) => void }): React.JSX.Element {
   const [abierta, setAbierta] = useState(false)
   const [sitio, setSitio] = useState<{ top: number; right: number } | null>(null)
   const boton = useRef<HTMLButtonElement>(null)
@@ -93,9 +179,9 @@ function ListaNexos({ fila, galaxia, actual, nombre, color, alElegir }: { fila: 
   const titulos = new Map((galaxia.sintesis ?? []).map((s) => [s.id, s.titulo]))
   return (
     <>
-      <button ref={boton} type="button" className="cat-nexos" aria-expanded={abierta} title="Todos los nexos, por categorías" onClick={() => setAbierta((a) => !a)}>
-        <i style={{ background: color ?? 'var(--apagado)', color: color ?? 'var(--apagado)' }} />
-        <span className="corta">{nombre}</span>
+      {/* El nombre de su categoría en la cabecera, como en la tarjeta del nodo (20/12): abre la lista de todos los nexos. */}
+      <button ref={boton} type="button" className={ultima ? 'ruta-padre ultima' : 'ruta-padre'} aria-expanded={abierta} title="Todos los nexos, por categorías" onClick={() => setAbierta((a) => !a)}>
+        {nombre}
       </button>
       {abierta &&
         sitio &&
@@ -194,7 +280,13 @@ function centrarAlAbrir(el: HTMLTextAreaElement | null): void {
   el.scrollIntoView({ block: 'center', behavior: 'smooth' })
 }
 
-export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEncender, alEncenderSitio, alMirar, nodosDeCategoria, subcategoriasDe, empezarEn, foco = null, alCerrar }: Props): React.JSX.Element {
+/**
+ * De qué lado llega el próximo nexo al panel grande (20/12, él: «no escatimes con las animaciones»): +1 con ›, −1
+ * con ‹ o al abrirlo desde «Dentro», que está a su izquierda. Lo pone quien pide el cambio y lo gasta el panel.
+ */
+let proximoSentido = 0
+
+export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEncender, empezarEn, foco = null, alCerrar, ideasDe, enSupernexo }: Props): React.JSX.Element {
   const [editando, setEditando] = useState(false)
   const [titulo, setTitulo] = useState('')
   const [texto, setTexto] = useState('')
@@ -203,20 +295,70 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
   const [copiada, setCopiada] = useState(false)
   const [error, setError] = useState<string | null>(null)
   /** Replegado: solo la cabecera y el título (14/12, él: «poder replegar este menú, no solo cerrarlo»). */
-  const [plegada, setPlegada] = useState(false)
+  // Desde el 20/12 con su icono en la cabecera (él: «el propio panel grande»), y se recuerda para todos los nexos.
+  const [plegada, setPlegadaYa] = useState(() => !enSupernexo && localStorage.getItem('nexo:panelPlegado') === '1')
+  const setPlegadaYa2 = (si: boolean): void => {
+    setPlegadaYa(si)
+    localStorage.setItem('nexo:panelPlegado', si ? '1' : '0')
+  }
+  /**
+   * Plegar y desplegar con su movimiento (20/12, él: «no escatimes»): al plegar, el panel se recoge hasta su título
+   * y la de al lado se va hacia él; al desplegar, se abre hacia abajo, lo de dentro llega escalonado y la de al lado
+   * entra después. `altoPlegado`: hasta dónde se recoge, medido al empezar.
+   */
+  const [pliegue, setPliegue] = useState<'plegando' | 'desplegando' | null>(null)
+  const seccion = useRef<HTMLElement>(null)
+  const [altoPlegado, setAltoPlegado] = useState(0)
+  const medirPlegado = (): void => {
+    const sec = seccion.current
+    const tit = sec?.querySelector(':scope > .titulo')
+    if (sec && tit) setAltoPlegado(Math.round(tit.getBoundingClientRect().bottom - sec.getBoundingClientRect().top + 17))
+  }
+  const setPlegada = (si: boolean): void => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return setPlegadaYa2(si)
+    medirPlegado()
+    if (si) {
+      setPliegue('plegando')
+      setTimeout(() => {
+        setPlegadaYa2(true)
+        setPliegue(null)
+      }, 260)
+    } else {
+      setPlegadaYa2(false)
+      setPliegue('desplegando')
+      setTimeout(() => setPliegue(null), 520)
+    }
+  }
   /** El cuadro de «Desarrollar», abierto. */
   const [desarrollando, setDesarrollando] = useState(false)
   const [abriendo, setAbriendo] = useState(false)
   const campo = useRef<HTMLInputElement>(null)
-  /** El nodo que se lee en el carrusel de «Sale de» (16/12: «prefiero ver el carrusel de notas ahí»). */
-  const [leyendo, setLeyendo] = useState(0)
-  /** El id del nodo que se leía: si la lista cambia (se borra uno de antes), se sigue en él y no en su sitio (18/12). */
-  const leido = useRef<string | undefined>(undefined)
-  /** Por dónde navega el carrusel: el nexo (null) o una de sus categorías, sin salir del panel (16/12). */
-  const [donde, setDonde] = useState<string | null>(null)
-  /** La subcategoría que enseña el chip y si el carrusel lee sus nodos (16/12). */
-  const [sub, setSub] = useState(0)
-  const [enSub, setEnSub] = useState(false)
+  /**
+   * El nodo desplegado en «Sus nodos» (20/12, él: las laterales como las de la tarjeta del nodo): sustituye al
+   * carrusel; uno cada vez, y ninguno al abrir el nexo, salvo si se llega desde el buscador.
+   */
+  const [abierto, setAbierto] = useState<string | null>(null)
+  /** Las laterales plegadas en su franja, como «Unido a» en el nodo: se recuerda para todos los nexos. */
+  const [primeraPlegada, setPrimeraPlegada] = useState(() => localStorage.getItem('nexo:primeraPlegada') === '1')
+  /** Plegada o desplegada a mano en este nexo: solo entonces se anima de lado (al abrir el nexo, no). */
+  const [cambioPliegue, setCambioPliegue] = useState(false)
+  /**
+   * En un supernexo, el nexo de dentro que enseña su tarjeta de al lado (20/12), por su id: si cambia de sitio
+   * (reanudado, pasa a esperar al final), la tarjeta lo sigue. `sentido`: hacia dónde se pasó, para su desliz.
+   */
+  const [hijaId, setHijaId] = useState<string | null>(null)
+  const llegada = useRef({ id: sintesis.id, sentido: 0 })
+  if (llegada.current.id !== sintesis.id) llegada.current = { id: sintesis.id, sentido: proximoSentido }
+  useEffect(() => {
+    proximoSentido = 0
+  }, [sintesis.id])
+  const sentidoPanel = enSupernexo ? enSupernexo.sentido : llegada.current.sentido
+  const [sentido, setSentido] = useState(0)
+  const plegarPrimera = (si: boolean): void => {
+    setCambioPliegue(true)
+    setPrimeraPlegada(si)
+    localStorage.setItem('nexo:primeraPlegada', si ? '1' : '0')
+  }
   /** El punto del «Orden» que se está editando, y su texto; el que pide confirmar para borrarse. */
   const [puntoEditado, setPuntoEditado] = useState<number | null>(null)
   /** Esc o Intro ya han cerrado el punto que se editaba: el `blur` de después no lo guarda otra vez (19/12). */
@@ -232,13 +374,11 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
     setEditando(false)
     setConfirmar(false)
     setError(null)
-    setPlegada(false)
     setDesarrollando(false)
-    setLeyendo(0)
-    leido.current = undefined
-    setDonde(null)
-    setSub(0)
-    setEnSub(false)
+    setAbierto(empezarEn && sintesis.de.includes(empezarEn) ? empezarEn : null)
+    setCambioPliegue(false)
+    setHijaId(null)
+    setSentido(0)
     setPuntoEditado(null)
     setPuntoABorrar(null)
     setPregunta(null)
@@ -256,16 +396,10 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
     const reloj = setTimeout(() => setPuntoABorrar(null), 3000)
     return () => clearTimeout(reloj)
   }, [puntoABorrar])
-  // Desde el buscador: el carrusel, en el nodo buscado.
+  // Desde el buscador: abierto el nodo buscado.
   useEffect(() => {
-    if (!empezarEn || !sintesis.de.includes(empezarEn)) return
-    const orden = sintesis.de
-      .map((id) => galaxia.ideas.find((i) => i.id === id))
-      .filter((i) => !!i)
-      .sort(ordenPorFecha)
-    const k = orden.findIndex((i) => i!.id === empezarEn)
-    if (k >= 0) setLeyendo(k)
-  }, [sintesis.id, empezarEn]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (empezarEn && sintesis.de.includes(empezarEn)) setAbierto(empezarEn)
+  }, [empezarEn]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!confirmar) return
@@ -371,107 +505,40 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
   }
   const todosHechos = hitos.total > 0 && hitos.hechos === hitos.total && !sintesis.proyecto?.terminado
   const notas = sintesis.de.map((id) => galaxia.ideas.find((i) => i.id === id)).filter((i) => !!i)
-  // Las categorías de las que parten sus nodos.
-  const categorias = galaxia.temas.filter((t) => notas.some((n) => n!.temas.includes(t.id)))
-  const enCategoria = donde && categorias.some((t) => t.id === donde) ? donde : null
-  // Los de la categoría: los suyos sueltos. Los de un nexo se leen en el suyo, y los de una subcategoría
-  // son de ella, no de la categoría (16/12: «no metas los nodos de esta última en el saco de la otra»).
-  const deCategoria = (t: string): string[] => nodosDeCategoria?.(t) ?? []
-  // Un solo chip para moverse por sus sitios (16/12: menos flechas). Con varias categorías, cada una y
-  // detrás sus subcategorías («Compras», «Compras › Regalos»…); con una, solo sus subcategorías, porque la
-  // categoría ya está arriba, en el selector.
-  type Sitio = { tema: string; rama?: string; nombre: string; color: string; nodos: string[] }
-  const sitios: Sitio[] = categorias.flatMap((t) => [
-    ...(categorias.length > 1 ? [{ tema: t.id, nombre: enFrase(t.nombre), color: t.color, nodos: deCategoria(t.id) }] : []),
-    ...(subcategoriasDe?.(t.id) ?? []).map((r) => ({ tema: t.id, rama: r.id, nombre: categorias.length > 1 ? `${enFrase(t.nombre)} › ${r.nombre}` : r.nombre, color: t.color, nodos: r.nodos }))
-  ])
-  const kSitio = sitios.length ? ((sub % sitios.length) + sitios.length) % sitios.length : 0
-  const sitioLeido = enSub && enCategoria && sitios[kSitio]?.tema === enCategoria ? sitios[kSitio] : undefined
-  // La categoría del selector: la elegida o, desde el nexo, la del chip.
-  const catVisible = categorias.find((t) => t.id === (enCategoria ?? sitios[kSitio]?.tema)) ?? categorias[0]
-  const suyos = sitioLeido ? new Set(sitioLeido.nodos) : enCategoria ? new Set(deCategoria(enCategoria)) : null
-  // El carrusel: uno a uno, del más antiguo al más nuevo.
-  const enOrden = (suyos ? galaxia.ideas.filter((i) => suyos.has(i.id)) : notas.map((n) => n!)).sort(ordenPorFecha)
-  const ir = (t: string | null): void => {
-    if (t === enCategoria && !sitioLeido) return
-    setDonde(t)
-    setEnSub(false)
-    setLeyendo(0)
-    leido.current = undefined
-    alMirar?.(t, t ? deCategoria(t) : [])
+  // «Sus nodos», del más antiguo al más nuevo, como iba el carrusel.
+  const susNodos = notas.map((n) => n!).sort(ordenPorFecha)
+  const conNodos = !sintesis.uniones && susNodos.length > 0
+  // El que enseña su tarjeta (20/12, él: «Sus nodos» como la tarjeta del nodo): el elegido o, si no, el primero.
+  const kNodo = conNodos ? Math.max(0, susNodos.findIndex((n) => n.id === abierto)) : -1
+  const nodoVisto = kNodo >= 0 ? susNodos[kNodo] : null
+  const pasarNodo = (paso: number): void => {
+    if (!conNodos || susNodos.length < 2) return
+    setAbierto(susNodos[(kNodo + paso + susNodos.length) % susNodos.length].id)
   }
-  const irASitio = (k: number): void => {
-    const x = sitios[k]
-    if (!x) return
-    setDonde(x.tema)
-    setSub(k)
-    setEnSub(true)
-    setLeyendo(0)
-    leido.current = undefined
-    alMirar?.(x.tema, x.nodos, x.rama)
-  }
-  const sitioVisto = sitios.length ? (sitios[kSitio].rama ?? sitios[kSitio].tema) : undefined
+  // ← y → pasan de nodo (antes que los atajos de la red), salvo escribiendo.
+  const pasarRef = useRef(pasarNodo)
+  // Leído dentro de un supernexo, pasan entre los nexos de dentro.
+  pasarRef.current = enSupernexo ? enSupernexo.alPasar : pasarNodo
+  const conTeclas = enSupernexo ? enSupernexo.total > 1 : conNodos
   useEffect(() => {
-    if (!sitioVisto) return
-    alEncenderSitio?.(sitioVisto)
-    return () => alEncenderSitio?.(null)
-  }, [sitioVisto])
-  const nLeyendo = enOrden.length ? ((leyendo % enOrden.length) + enOrden.length) % enOrden.length : 0
-  const actual = enOrden[nLeyendo]
-  const pasar = (paso: number): void => setLeyendo((n) => n + paso)
-  const claveOrden = enOrden.map((i) => i.id).join('|')
-  useEffect(() => {
-    const k = leido.current ? enOrden.findIndex((i) => i.id === leido.current) : -1
-    if (k >= 0 && k !== nLeyendo) setLeyendo(k)
-  }, [claveOrden]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    leido.current = actual?.id
-  }, [actual?.id])
-  const carrusel = !sintesis.uniones && notas.length > 0
-  // El nodo que se lee brilla en la galaxia (16/12: «con cada nota que esté viendo en el carrusel, tiene que
-  // brillar su nodo correspondiente»). Los plegados en el nexo no se ven, y su hexágono no se ilumina por ellos (16/12).
-  const idActual = carrusel && !plegada ? actual?.id : undefined
-  useEffect(() => {
-    if (!idActual) return
-    alEncender?.(idActual)
-    return () => alEncender?.(null)
-  }, [idActual])
-  // Leyendo, ← y → pasan de nodo (antes que los atajos de la red), salvo escribiendo.
-  useEffect(() => {
-    if (!carrusel || editando || plegada || enOrden.length < 2) return
+    if (!conTeclas || editando) return
     const tecla = (e: KeyboardEvent): void => {
       const el = e.target as HTMLElement | null
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
       if (e.ctrlKey || e.altKey || e.metaKey) return
-      if (e.key === 'ArrowLeft') pasar(-1)
-      else if (e.key === 'ArrowRight') pasar(1)
-      else return
+      const paso = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
+      if (!paso) return
       e.preventDefault()
       e.stopPropagation()
+      pasarRef.current(paso)
     }
     window.addEventListener('keydown', tecla, true)
     return () => window.removeEventListener('keydown', tecla, true)
-  }, [carrusel, editando, plegada, enOrden.length])
+  }, [conTeclas, editando])
   // Una unión de uniones sale de uniones, no de notas sueltas.
   // Todas sus piezas: las absorbidas y sus hijos en espera (19/12, «Ciclo de vida del nexo»).
   const hijas = (sintesis.uniones ? piezasDe(sintesis) : []).map((id) => galaxia.sintesis?.find((s) => s.id === id)).filter((s) => !!s)
   const enEspera = new Set(sintesis.espera ?? [])
-  const sinAbsorber = !!sintesis.uniones && !sintesis.plegada && sintesis.uniones.length === 0
-  /**
-   * Absorber o soltar. Un nexo mayor absorbe en cadena (19/12, él: «quiero que sea una cadena»): primero
-   * cada uno de sus nexos con los nodos fuera absorbe los suyos y, cuando han entrado, él absorbe a sus nexos.
-   */
-  const absorberOSoltar = async (): Promise<unknown> => {
-    if (sintesis.uniones && !sintesis.plegada) {
-      // Solo entran las absorbidas: los hijos en espera siguen fuera hasta que maduren.
-      const sueltos = hijas.filter((h) => !h!.plegada && !enEspera.has(h!.id))
-      for (const h of sueltos) await window.brain.red.plegarNexo(h!.id, true)
-      // Lo que tardan en entrar sus nodos: uno tras otro, como en App (0,75 s y 0,06 s más por nodo).
-      const mas = Math.max(0, ...sueltos.map((h) => h!.de.length))
-      if (sueltos.length) await new Promise((r) => setTimeout(r, (0.75 + 0.06 * Math.max(0, mas - 1)) * 1000 + 250))
-    }
-    return window.brain.red.plegarNexo(sintesis.id, !sintesis.plegada)
-  }
   // Los otros hexágonos conectados: los de sus líneas doradas (con el porqué) y la unión de uniones de la que forma parte.
   const conectadas = (galaxia.enlaces ?? [])
     .filter((e) => e.a === sintesis.id || e.b === sintesis.id)
@@ -480,14 +547,6 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
   const encima = (galaxia.sintesis ?? []).filter((x) => x.uniones?.includes(sintesis.id))
   // Hijo en espera (19/12): cuelga de su supernexo sin estar fusionado en él.
   const esperaDe = (galaxia.sintesis ?? []).filter((x) => x.espera?.includes(sintesis.id))
-  const chipUnion = (u: { id: string; titulo: string }, motivo?: string): React.JSX.Element => (
-    <button type="button" key={u.id} className="chip union" title={motivo ? `${u.titulo}: ${motivo}` : u.titulo} onClick={() => alVerUnion?.(u.id)}>
-      <svg width="10" height="10" viewBox="-6 -6 12 12" aria-hidden="true">
-        <polygon points="0,-5.6 4.85,-2.8 4.85,2.8 0,5.6 -4.85,2.8 -4.85,-2.8" fill="#f0c674" />
-      </svg>
-      <span className="corta">{u.titulo}</span>
-    </button>
-  )
 
   // Pasar de un nexo a otro sin salir del menú (16/12: «estaría bien poder navegar entre nexos»): en fila por
   // categorías (18/12): la cuenta es la de su categoría y, al acabarla, las flechas siguen por la siguiente.
@@ -505,31 +564,350 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
   const vecino = (paso: number): string => fila[(enNexos + paso + fila.length) % fila.length].id
   const otroNexo = (paso: number): void => {
     if (fila.length < 2 || enNexos < 0) return
+    proximoSentido = paso
     alVerUnion?.(vecino(paso))
   }
 
-  return (
-    <section className={plegada ? 'sintesis plegada' : 'sintesis'} aria-label={`Nexo: ${sintesis.titulo}`}>
-      <div className="cabeza">
-        <span className="origen">
-          <svg width="11" height="12" viewBox="-6 -6.5 12 13" aria-hidden="true">
-            <polygon points="0,-6 5.2,-3 5.2,3 0,6 -5.2,3 -5.2,-3" fill="currentColor" />
-          </svg>
-          {sintesis.uniones ? (
-            <>
-              {hijas.length} nexos{enEspera.size > 0 && <>, {enEspera.size} en espera</>}
-            </>
+  // De dónde cuelga: el supernexo del que forma parte o, si es un hijo en espera, el que lo espera (20/12).
+  const padre = encima[0] ?? esperaDe[0]
+  const concluido = !!sintesis.proyecto?.terminado
+  // Cerrado: con el desarrollo concluido o con todos sus nodos hechos. La ✓ de la cabecera, como la del nodo.
+  const cerrado = concluido ? 'Desarrollo concluido' : yaHecho ? 'Todos sus nodos están hechos' : ''
+  /** Leído en «Dentro» y concluido: sus iconos, apagados, como los del nodo de un nexo concluido (20/12, él). */
+  const apagados = !!enSupernexo && !!cerrado
+  const icono = (que: 'codigo' | 'hecho' | 'nexo'): React.JSX.Element =>
+    que === 'codigo' ? (
+      <IconoCodigo ancho={13} />
+    ) : que === 'hecho' ? (
+      <svg width="13" height="13" viewBox="0 0 11 11" aria-hidden="true">
+        <path d="M2 5.7 4.3 8 9 3.2" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ) : (
+      <Hexagono tam={9} />
+    )
+  // El estado, para animar su línea y la ✓ cuando cambia con el nexo abierto (20/12, él: «sorpréndeme»), no al abrirlo.
+  const claveEstado = concluido ? 'concluido' : yaHecho ? 'hecho' : sintesis.proyecto ? 'desarrollo' : desarrollable ? 'desarrollable' : 'otro'
+  const estadoVisto = useRef({ id: sintesis.id, clave: claveEstado })
+  if (estadoVisto.current.id !== sintesis.id) estadoVisto.current = { id: sintesis.id, clave: claveEstado }
+  const cambia = estadoVisto.current.clave !== claveEstado ? ' cambia' : ''
+  const carpeta = sintesis.proyecto?.carpeta.split(/[\\/]/).filter(Boolean).pop() ?? ''
+  const concluidosDentro = hijas.filter((h) => !!h!.proyecto?.terminado || nexoHecho(h!, galaxia.ideas)).length
+  const lineaEstado: React.JSX.Element | null = editando ? null : !sintesis.auto && sintesis.desfasada ? (
+    <div className="linea-nota desfasada">
+      <Icono que="rehacer" tam={13} />
+      <span>Desfasado: sus nodos han cambiado</span>
+      {usarClaude && (
+        <button type="button" className="enlace" disabled={rehaciendo} onClick={() => void rehacer()}>
+          Rehacer
+        </button>
+      )}
+    </div>
+  ) : concluido ? (
+    <div className={`linea-nota${cambia}`} key={claveEstado}>
+      {icono('codigo')}
+      {/* Sin fecha: ya va arriba, con su hora (20/12, él). */}
+      <span>Desarrollo concluido</span>
+      {/* En «Dentro», sin la carpeta: no cabe (20/12, él). */}
+      {!enSupernexo && (
+        <span className="donde" title={sintesis.proyecto!.carpeta}>
+          {carpeta}
+        </span>
+      )}
+    </div>
+  ) : yaHecho ? (
+    <div className={`linea-nota${cambia}`} key={claveEstado}>
+      {icono('hecho')}
+      {/* Solo «Nexo concluido» (20/12, él: lo de sus nodos hechos «se da por hecho»). */}
+      <span>Nexo concluido</span>
+    </div>
+  ) : sintesis.proyecto && desarrollable ? (
+    <div className={`linea-nota${cambia}`} key={claveEstado}>
+      {icono('codigo')}
+      <span>En desarrollo · desde el {diaCorto(sintesis.proyecto.desde)}</span>
+    </div>
+  ) : desarrollable ? (
+    <div className={`linea-nota${cambia}`} key={claveEstado}>
+      {icono('codigo')}
+      <span>Se puede desarrollar</span>
+    </div>
+  ) : sintesis.uniones ? (
+    <div className={`linea-nota${cambia}`} key={claveEstado}>
+      {icono('nexo')}
+      <span>
+        Supernexo · {concluidosDentro} de {hijas.length} {hijas.length === 1 ? 'nexo concluido' : 'nexos concluidos'}
+      </span>
+    </div>
+  ) : null
+  // La acción de su estado, a la derecha del pie, como «Hecho» en el nodo (20/12). Un todo no tiene: se cierra con sus piezas.
+  const accionEstado: React.JSX.Element | null = editando ? null : concluido ? (
+    <button type="button" className="accion hecho activo" title={`Reanudar el desarrollo, en ${sintesis.proyecto!.carpeta}`} onClick={() => void hacer(() => window.brain.red.terminarProyecto(sintesis.id, false))}>
+      <Icono que="deshacer" tam={13} />
+      Reanudar
+    </button>
+  ) : yaHecho ? (
+    sintesis.uniones ? null : (
+      <button type="button" className="accion hecho activo" title="Sus nodos vuelven a estar pendientes" onClick={() => void hacer(() => window.brain.red.darPorHecho(sintesis.id, false))}>
+        <Icono que="deshacer" tam={13} />
+        Reanudar
+      </button>
+    )
+  ) : sintesis.proyecto && desarrollable ? (
+    <button
+      type="button"
+      className={todosHechos ? 'accion aceptar' : 'accion hecho'}
+      title={todosHechos ? 'Están todos los hitos hechos: ¿lo das por concluido?' : 'Dar el desarrollo por concluido'}
+      onClick={() => {
+        sonar('nexo')
+        void hacer(() => window.brain.red.terminarProyecto(sintesis.id, true))
+      }}
+    >
+      <Icono que="copiado" tam={13} />
+      Concluir
+    </button>
+  ) : desarrollable ? (
+    <button type="button" className="accion principal boton-desarrollar" title="Claude Code lo programa en una carpeta nueva" onClick={() => setDesarrollando(true)}>
+      <IconoCodigo ancho={13} />
+      Desarrollar
+    </button>
+  ) : sintesis.uniones ? null : (
+    // Un nexo que no se programa (un plan, un viaje…) se cierra igual (18/12, él: «un botón y ya»).
+    <button type="button" className="accion hecho" title="Sus nodos pasan a hechos y el nexo se pliega" onClick={() => {
+      sonar('nexo')
+      void hacer(() => window.brain.red.darPorHecho(sintesis.id, true))
+    }}>
+      <Icono que="copiado" tam={13} />
+      Concluir
+    </button>
+  )
+
+  // «Abrir el proyecto» y «Concluir sin desarrollar», del texto de la línea al pie, en medio, como «Editar» en el
+  // nodo (20/12: pasaban desapercibidos y cortaban la línea).
+  const accionMedio: React.JSX.Element | null = editando ? null : sintesis.proyecto && desarrollable && !concluido ? (
+    <button type="button" className="accion" disabled={abriendo} title={`Sigue donde lo dejaste, en ${sintesis.proyecto.carpeta}`} onClick={() => void abrirProyecto()}>
+      <IconoCodigo ancho={13} />
+      {abriendo ? 'Abriendo…' : 'Abrir'}
+    </button>
+  ) : desarrollable && !sintesis.proyecto ? (
+    // Concluir sin programarlo (18/12, él): sus nodos pasan a hechos y el nexo se pliega.
+    <button type="button" className="accion" title="Concluir sin desarrollar: sus nodos pasan a hechos" onClick={() => {
+      sonar('nexo')
+      void hacer(() => window.brain.red.darPorHecho(sintesis.id, true))
+    }}>
+      <Icono que="copiado" tam={13} />
+      Concluir
+    </button>
+  ) : null
+
+  const mayuscula = (t: string): string => t.charAt(0).toLocaleUpperCase('es-ES') + t.slice(1)
+  // «Unido a», como la del nodo: primero de quién es (su supernexo, o el que lo espera), con el dorado de fondo;
+  // luego los nexos de sus líneas doradas, con el porqué. Antes, «Forma parte de», «En espera de» y «Conectado con».
+  const unidos = [
+    ...encima.map((u) => ({ id: u.id, titulo: u.titulo, m: galaxia.resumenes?.[`s:${u.id}`] ?? `Su supernexo · ${u.uniones?.length ?? 0} nexos`, suyo: true })),
+    ...esperaDe.map((u) => ({ id: u.id, titulo: u.titulo, m: 'En espera: entra en él cuando esté desarrollado', suyo: true })),
+    ...conectadas.map((c) => ({ id: c.union!.id, titulo: c.union!.titulo, m: c.motivo ? mayuscula(c.motivo.trim()) : galaxia.resumenes?.[`s:${c.union!.id}`], suyo: false }))
+  ]
+  const hayPrimera = !editando && (conNodos || (!!sintesis.uniones && hijas.length > 0))
+  const hayUnidos = !editando && unidos.length > 0
+  const plegarBoton = (nombre: string, plegadaYa: boolean, alPlegar: (si: boolean) => void): React.JSX.Element => (
+    <button type="button" className="flecha plegar" aria-label={plegadaYa ? `Desplegar «${nombre}»` : `Plegar «${nombre}»`} aria-expanded={!plegadaYa} title={plegadaYa ? `Desplegar «${nombre}»` : `Plegar «${nombre}»`} onClick={() => alPlegar(!plegadaYa)}>
+      <IconoPlegar plegada={plegadaYa} />
+    </button>
+  )
+  const listaUnidos = !hayUnidos ? null : (
+    <div className="lista-unidos">
+      {unidos.map((u) => (
+        <div className={u.suyo ? 'hilo su-nexo' : 'hilo'} key={u.id}>
+          <span className="hex">
+            <Hexagono tam={8} />
+          </span>
+          <button type="button" className="ir" title="Ir a ese nexo" onClick={() => alVerUnion?.(u.id)}>
+            <span className="t">{u.titulo}</span>
+            {u.m && <span className="m">{u.m}</span>}
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+  // Sus nexos, uno cada vez en la tarjeta del nexo, con ‹ › (20/12, él: «Dentro» como «Sus nodos»); plegada, una
+  // franja con un hexágono por nexo, hueco si espera fuera.
+  const kVista = hijas.length ? Math.max(0, hijas.findIndex((h) => h!.id === hijaId)) : -1
+  const hijaVista = sintesis.uniones && kVista >= 0 ? hijas[kVista]! : null
+  // El que se enseña se queda apuntado, también el primero al abrir: si no, al reanudarlo (pasa a esperar, al final)
+  // la tarjeta saltaba al que quedaba primero.
+  useEffect(() => {
+    if (hijaVista && hijaId !== hijaVista.id) setHijaId(hijaVista.id)
+  }, [hijaVista?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pasarHija = (paso: number): void => {
+    if (hijas.length < 2) return
+    setCambioPliegue(false)
+    setSentido(paso)
+    setHijaId(hijas[(kVista + paso + hijas.length) % hijas.length]!.id)
+  }
+  // Con el panel grande plegado, la de al lado se cierra, y vuelve como estaba al desplegarlo (20/12, él).
+  const lateral = !hayPrimera || enSupernexo || plegada ? null : hijaVista && primeraPlegada ? (
+    <div className={`tarjeta unidos anima lateral lateral-nexo de-nodos de-nexos plegada${cambioPliegue ? ' pliega' : ''}`} role="region" aria-label="Dentro">
+      <div className="unidos-cabeza">
+        <h4>Dentro · {hijas.length}</h4>
+        {plegarBoton('Dentro', true, plegarPrimera)}
+      </div>
+      <div className="puntos-plegada" aria-hidden="true">
+        {hijas.map((h) =>
+          enEspera.has(h!.id) ? (
+            <svg key={h!.id} className="hexagono" width="8" height="8" viewBox="-6 -6 12 12">
+              <polygon points="0,-5.6 4.85,-2.8 4.85,2.8 0,5.6 -4.85,2.8 -4.85,-2.8" fill="none" stroke="#f0c674" strokeWidth="1.4" />
+            </svg>
           ) : (
+            <Hexagono key={h!.id} tam={8} />
+          )
+        )}
+      </div>
+    </div>
+  ) : hijaVista ? (
+    <PanelSintesis
+      key={hijaVista.id}
+      sintesis={hijaVista}
+      galaxia={galaxia}
+      usarClaude={usarClaude}
+      alVerUnion={alVerUnion}
+      foco={foco}
+      alCerrar={() => undefined}
+      ideasDe={ideasDe}
+      enSupernexo={{ posicion: kVista, total: hijas.length, alPasar: pasarHija, alPlegar: () => plegarPrimera(true), despliega: cambioPliegue, sentido }}
+    />
+  ) : nodoVisto && primeraPlegada ? (
+    // Plegada en su franja (20/12, él: «sigo necesitando el icono de desplegar»): un punto por nodo, con su color.
+    <div className={`tarjeta unidos anima lateral lateral-nexo de-nodos plegada${cambioPliegue ? ' pliega' : ''}`} role="region" aria-label="Sus nodos">
+      <div className="unidos-cabeza">
+        <h4>Sus nodos · {susNodos.length}</h4>
+        {plegarBoton('Sus nodos', true, plegarPrimera)}
+      </div>
+      <div className="puntos-plegada" aria-hidden="true">
+        {susNodos.map((n) => {
+          const color = galaxia.temas.find((t) => t.id === n.temas[0])?.color ?? '#5d5d66'
+          return <i key={n.id} style={{ background: color, color }} />
+        })}
+      </div>
+    </div>
+  ) : nodoVisto ? (
+    // Sus nodos, uno cada vez en la tarjeta del nodo, con ‹ › (20/12, él: «como los nodos, con sus opciones
+    // pertinentes»): sin chincheta ni chispa, que dentro del hexágono no pintan nada.
+    <Tarjeta
+      enNexo
+      alPlegar={() => plegarPrimera(true)}
+      despliega={cambioPliegue}
+      idea={nodoVisto}
+      titulo={galaxia.titulos?.[nodoVisto.id]}
+      temas={galaxia.temas}
+      hayIdeas
+      posicion={kNodo}
+      total={susNodos.length}
+      alPasar={pasarNodo}
+      alBorrar={async (id) => {
+        if (galaxia.ideas.find((i) => i.id === id)?.bloqueada) throw new Error('Este nodo está bloqueado: desbloquéalo para borrarlo.')
+        sonar('borrar')
+        if (susNodos.length > 1) pasarNodo(1)
+        await window.brain.ideas.borrar(id)
+      }}
+      parecida={null}
+      alVer={() => undefined}
+      red={{
+        hilos: [],
+        // Concluido como en su cabecera (20/12): desarrollo terminado o todos sus nodos hechos.
+        nexo: { id: sintesis.id, titulo: sintesis.titulo, concluido: !!cerrado },
+        usarClaude,
+        ...(ideasDe?.(nodoVisto.id) ?? {
+          ramas: null,
+          alPedirIdeas: () => undefined,
+          alOtras: () => undefined,
+          alAceptar: async () => undefined,
+          alDescartar: () => undefined,
+          alCerrarRamas: () => undefined
+        })
+      }}
+    />
+  ) : null
+
+  return (
+    <>
+    {lateral && (pliegue ? <div className={pliegue === 'plegando' ? 'lado-sale' : 'lado-entra'}>{lateral}</div> : lateral)}
+    <section
+      key={sintesis.id}
+      ref={seccion}
+      className={`sintesis${plegada ? ' plegada' : ''}${pliegue ? ` ${pliegue}` : ''}${enSupernexo ? ` en-supernexo${enSupernexo.despliega ? ' despliega' : ''}` : ''}${sentidoPanel > 0 ? ' pasa-der' : sentidoPanel < 0 ? ' pasa-izq' : ''}`}
+      style={{ '--alto-plegado': `${altoPlegado}px` } as React.CSSProperties}
+      aria-label={`Nexo: ${sintesis.titulo}`}
+    >
+      {/* Como la tarjeta del nodo (20/12, él: «basándonos en las nuevas»): arriba, de dónde es, con la ✓ si está
+          cerrado; debajo, cuántos tiene y desde cuándo, las flechas entre nexos y sus iconos. Sin × ni encoger el panel:
+          Esc lo cierra, como a la tarjeta. */}
+      <div className="ruta-nodo">
+        <div className="cabeza-grupo">
+          <i style={{ background: catNexo?.color ?? 'var(--apagado)', color: catNexo?.color ?? 'var(--apagado)' }} />
+          <ListaNexos fila={filaRed} galaxia={galaxia} actual={sintesis.id} nombre={catNexo ? enFrase(catNexo.nombre) : 'Sin categoría'} ultima={!padre} alElegir={(id) => alVerUnion?.(id)} />
+          {padre && (
             <>
-              {/* Sin «Junta» (18/12, él: «me sobra»). */}
-              {sintesis.de.length} {sintesis.de.length === 1 ? 'nodo' : 'nodos'}
-              {/* Sin «sigue a sus nodos» (16/12: «ahorremos un poquito en cosas innecesarias»). */}
-              {!sintesis.auto && sintesis.desfasada ? ' · desfasado: pulsa Rehacer' : ''}
+              <span className="ruta-sep" aria-hidden="true">
+                ›
+              </span>
+              <button type="button" className="ruta-padre ultima dorado" title={esperaDe.length && !encima.length ? `${padre.titulo}: espera fuera y entra en él cuando esté concluido` : `Ir a ${padre.titulo}`} onClick={() => alVerUnion?.(padre.id)}>
+                {/* Esperando fuera de su supernexo (20/12): el hexágono hueco, como en la red y en la franja de «Dentro». */}
+                {esperaDe.length > 0 && !encima.length && (
+                  <svg className="en-espera" width="9" height="9" viewBox="-6 -6 12 12" aria-label="En espera">
+                    <polygon points="0,-5.6 4.85,-2.8 4.85,2.8 0,5.6 -4.85,2.8 -4.85,-2.8" fill="none" stroke="currentColor" strokeWidth="1.4" />
+                  </svg>
+                )}
+                {padre.titulo}
+              </button>
             </>
           )}
+          {cerrado && (
+            <span className={`hecha dorada${cambia}`} title={cerrado} aria-label={cerrado}>
+              <svg width="13" height="13" viewBox="0 0 11 11" aria-hidden="true">
+                <path d="M2 5.7 4.3 8 9 3.2" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
+          )}
+          {/* Plegar el panel grande en su cabecera y su título (20/12, él); el de «Dentro» pliega su franja. */}
+          {!enSupernexo && (
+            <button type="button" className="flecha plegar panel" aria-label={plegada ? 'Desplegar el nexo' : 'Plegar el nexo'} aria-expanded={!plegada} title={plegada ? 'Desplegar' : 'Plegar'} onClick={() => setPlegada(!plegada)}>
+              <IconoPlegar plegada={plegada} />
+            </button>
+          )}
+          {enSupernexo && (
+            <button type="button" className="flecha plegar" aria-label="Plegar «Dentro»" aria-expanded={true} title="Plegar «Dentro»" onClick={enSupernexo.alPlegar}>
+              <IconoPlegar plegada={false} />
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="cabeza">
+        <span className="fecha">
+          {/* Sin cuántos nodos tiene (20/12, él: «o no cabrán todos los iconos»): ya se cuentan en ‹ › al leerlos. */}
+          {sintesis.uniones && (
+            <>
+              {hijas.length} {hijas.length === 1 ? 'nexo' : 'nexos'}
+              {enEspera.size > 0 && <>, {enEspera.size} en espera</>}
+              {fechaCorta(sintesis.fecha) && ' · '}
+            </>
+          )}
+          {/* Fecha y hora, como en la tarjeta del nodo (20/12, él). */}
+          {fechaCorta(sintesis.fecha)}
         </span>
-        {enNexos >= 0 && (
-          <div className="pasar entre-nexos" role="group" aria-label="Nexos">
+        {enSupernexo ? (
+          <div className="pasar" role="group" aria-label="Dentro">
+            <button type="button" className="flecha" disabled={enSupernexo.total < 2} aria-label="Anterior de dentro" title="Anterior" onClick={() => enSupernexo.alPasar(-1)}>
+              ‹
+            </button>
+            <span>
+              {enSupernexo.posicion + 1} / {enSupernexo.total}
+            </span>
+            <button type="button" className="flecha" disabled={enSupernexo.total < 2} aria-label="Siguiente de dentro" title="Siguiente" onClick={() => enSupernexo.alPasar(1)}>
+              ›
+            </button>
+          </div>
+        ) : enNexos >= 0 && mayor?.id !== sintesis.id && (
+          // En el supernexo mismo, sin «‹ 7 dentro ›» (20/12, él): sus nexos se pasan en su tarjeta de «Dentro».
+          <div className="pasar" role="group" aria-label="Nexos">
             <button type="button" className="flecha" disabled={fila.length < 2} aria-label="Nexo anterior" title={fila.length > 1 ? `Anterior: ${tituloNexo(vecino(-1))}` : 'Anterior'} onClick={() => otroNexo(-1)}>
               ‹
             </button>
@@ -541,31 +919,56 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
             <button type="button" className="flecha" disabled={fila.length < 2} aria-label="Nexo siguiente" title={fila.length > 1 ? `Siguiente: ${tituloNexo(vecino(1))}` : 'Siguiente'} onClick={() => otroNexo(1)}>
               ›
             </button>
-            <ListaNexos fila={filaRed} galaxia={galaxia} actual={sintesis.id} nombre={catNexo ? enFrase(catNexo.nombre) : 'Sin categoría'} color={catNexo?.color} alElegir={(id) => alVerUnion?.(id)} />
           </div>
         )}
         {!editando && (
-          <button
-            type="button"
-            className="enlace plegar-panel icono-cabeza"
-            aria-label={plegada ? 'Mostrar el panel entero' : 'Encoger el panel'}
-            aria-expanded={!plegada}
-            title={plegada ? 'Mostrar el panel entero' : 'Encoger el panel'}
-            onClick={() => setPlegada((p) => !p)}
-          >
-            {/* El de siempre para plegar un panel (18/12, él): la ventana con su franja arriba y la flecha hacia donde va. */}
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <rect x="2" y="2" width="12" height="12" rx="2.2" fill="none" stroke="currentColor" strokeWidth="1.3" />
-              <path d="M2 4.2A2.2 2.2 0 0 1 4.2 2h7.6A2.2 2.2 0 0 1 14 4.2V6H2z" fill="currentColor" />
-              <path d={plegada ? 'M5.8 9 8 11.2 10.2 9' : 'M5.8 11 8 8.8 10.2 11'} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
+          <div className="pasar copiar">
+            {/* En «Dentro», con el nexo concluido, como la tarjeta del nodo (20/12, él): chispa, chincheta y candado apagados. */}
+            {/* Reescribir es cosa de Claude: en su naranja; apagado con el nexo concluido, que ya no se rehace (20/12). */}
+            {usarClaude && (
+              <button type="button" className={rehaciendo ? 'flecha rehacer girando' : cerrado ? 'flecha rehacer apagada' : 'flecha rehacer'} disabled={rehaciendo || !!cerrado} aria-label={rehaciendo ? 'Reescribiendo…' : 'Reescribir con Claude'} title={rehaciendo ? 'Reescribiendo…' : cerrado ? 'El nexo está concluido' : 'Reescribir con Claude'} onClick={() => void rehacer()}>
+                {/* Su propio icono (20/12, él: «otro»): la chispa es pedir ideas en el nodo; esto reescribe el nexo. */}
+                <Icono que="rehacer" tam={13} />
+              </button>
+            )}
+            {/* Fijarlo y bloquearlo, como a un nodo (20/12, él). */}
+            <button
+              type="button"
+              className={sintesis.fijada ? 'flecha fijada' : 'flecha'}
+              aria-pressed={!!sintesis.fijada}
+              disabled={apagados}
+              aria-label={sintesis.fijada ? 'Soltar el nexo' : 'Fijar el nexo'}
+              title={apagados ? 'El nexo está concluido' : sintesis.fijada ? 'Soltar' : 'Fijar'}
+              onClick={() => void hacer(() => window.brain.red.fijarNexo(sintesis.id, !sintesis.fijada))}
+            >
+              <Chincheta llena={!!sintesis.fijada} />
+            </button>
+            <button
+              type="button"
+              className={sintesis.bloqueada ? 'flecha bloqueada' : 'flecha'}
+              aria-pressed={!!sintesis.bloqueada}
+              disabled={apagados}
+              aria-label={sintesis.bloqueada ? 'Desbloquear el nexo' : 'Bloquear el nexo: no se borra mientras lo esté'}
+              title={apagados ? 'El nexo está concluido' : sintesis.bloqueada ? 'Desbloquear' : 'Bloquear'}
+              onClick={() => void hacer(() => window.brain.red.bloquearNexo(sintesis.id, !sintesis.bloqueada))}
+            >
+              <Candado cerrado={!!sintesis.bloqueada} />
+            </button>
+            {/* Sin absorber ni soltar (20/12, él): los nexos absorben siempre, con su aviso. */}
+            <button type="button" className="flecha" title={copiada ? 'Copiado' : 'Copiar'} aria-label={copiada ? 'Copiado' : 'Copiar el nexo'} onClick={() => void copiar()}>
+              <Icono que={copiada ? 'copiado' : 'copiar'} tam={13} />
+            </button>
+            {/* Abrirlo en el panel grande, con la tarjeta de sus nodos al lado (20/12, él: con los iconos, no en la cabecera). */}
+            {enSupernexo && (
+              <button type="button" className="flecha" aria-label={`Abrir «${sintesis.titulo}» en grande`} title="Abrir en grande" onClick={() => {
+                proximoSentido = -1
+                alVerUnion?.(sintesis.id)
+              }}>
+                <Icono que="expandir" tam={13} />
+              </button>
+            )}
+          </div>
         )}
-        <button type="button" className="enlace cerrar-panel icono-cabeza" aria-label="Cerrar (Esc)" title="Cerrar (Esc)" onClick={alCerrar}>
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-          </svg>
-        </button>
       </div>
       {editando ? (
         <>
@@ -600,21 +1003,9 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
           <h2 className="titulo" onClick={plegada ? () => setPlegada(false) : undefined}>
             {sintesis.titulo}
           </h2>
-          {yaHecho && (
-            <div className="se-puede hecho-ya" title="Todos sus nodos están hechos">
-              ✓ HECHO · TODOS SUS NODOS
-            </div>
-          )}
-          {desarrollable && (
-            <div className="se-puede">
-              <IconoCodigo ancho={14} />
-              {sintesis.proyecto?.terminado
-                ? `DESARROLLO CONCLUIDO · EL ${new Date(sintesis.proyecto.terminado).toLocaleDateString('es-ES', { day: 'numeric', month: 'numeric' })}`
-                : sintesis.proyecto
-                ? `EN DESARROLLO · DESDE EL ${new Date(sintesis.proyecto.desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'numeric' })}`
-                : 'SE PUEDE DESARROLLAR'}
-            </div>
-          )}
+          {/* Su estado en una línea, como la del aviso en la tarjeta del nodo (20/12): lo que era la etiqueta de
+              arriba y las líneas pequeñas de debajo del botón grande. */}
+          {lineaEstado}
           {/* Mientras Claude reescribe, una señal clara de qué pasa (18/12, él: «no sé qué está cargando»). */}
           {rehaciendo && (
             <div className="reescribiendo" role="status">
@@ -625,8 +1016,15 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
               Claude está reescribiendo el nexo con tu cambio…
             </div>
           )}
+          {enSupernexo ? (
+            // En «Dentro», como un nodo (20/12, él: «en 140 caracteres»): el resumen de 140 de Claude o, mientras
+            // no lo hay, el principio del texto.
+            <div className="cuerpo">
+              <p className="corto">{galaxia.resumenes?.[`l:${sintesis.id}`] ?? principio(textoVisto)}</p>
+            </div>
+          ) : (
           <div className={rehaciendo ? 'cuerpo rehaciendo' : 'cuerpo'}>
-            {bloques(textoVisto).map((b, i, todos) => {
+            {juntarApartados(bloques(textoVisto)).map((b, i, todos) => {
               if (b.tipo === 'parrafo')
                 return (
                   <p key={i}>
@@ -821,111 +1219,17 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
                 </Fragment>
               )
             })}
-            {/* Sin «Orden» en lista, todos los hitos van aquí: antes no salían en ningún sitio. */}
-            {sintesis.proyecto && puntos.length === 0 && <HitosSueltos hitos={sintesis.proyecto.hitos ?? []} />}
+            {/* Sin «Ya hecho» (20/12, él: «quitarlo del todo»): los hitos no se enseñan en el panel. */}
           </div>
-          {sintesis.uniones && hijas.length > 0 && (
-            <>
-              <h4>{sintesis.plegada && enEspera.size === 0 ? 'Dentro' : 'Sus piezas'}</h4>
-              <div className="de">
-                {hijas.map((u) => (
-                  <button
-                    type="button"
-                    key={u!.id}
-                    className={enEspera.has(u!.id) ? 'chip espera' : 'chip'}
-                    title={enEspera.has(u!.id) ? `${u!.titulo}: en espera, sin desarrollar` : u!.titulo}
-                    onClick={() => alVerUnion?.(u!.id)}
-                  >
-                    <svg width="10" height="10" viewBox="-6 -6 12 12" aria-hidden="true">
-                      <polygon points="0,-5.6 4.85,-2.8 4.85,2.8 0,5.6 -4.85,2.8 -4.85,-2.8" fill={enEspera.has(u!.id) ? 'none' : '#f0c674'} stroke="#f0c674" strokeWidth="1.2" />
-                    </svg>
-                    <span className="corta">{u!.titulo}</span>
-                    {enEspera.has(u!.id) && <em>en espera</em>}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-          {carrusel && (
-            <div className="carrusel" role="group" aria-label={`${enCategoria ? 'Nodos de la categoría' : 'Sus nodos'}: ${enOrden.length ? nLeyendo + 1 : 0} de ${enOrden.length}`}>
-              {/* Dónde leer (16/12): el nexo o su categoría; la cámara va a ella sin cerrar el panel. */}
-              <div className="carrusel-cabeza">
-                {/* «Nexo», primero, y luego su categoría, por su nombre (16/12); con varias, se cambia con su chip, debajo. */}
-                <div className="conmutador" role="group" aria-label="Navegar por">
-                  <button type="button" className={enCategoria ? '' : 'activo'} aria-pressed={!enCategoria} title={sintesis.titulo} onClick={() => ir(null)}>
-                    <Hexagono tam={9} />
-                    Nexo
-                  </button>
-                  {catVisible && (
-                    <button type="button" className={enCategoria && !sitioLeido?.rama ? 'activo' : ''} aria-pressed={!!enCategoria && !sitioLeido?.rama} title={enFrase(catVisible.nombre)} onClick={() => ir(catVisible.id)}>
-                      <i style={{ background: catVisible.color, color: catVisible.color }} />
-                      <span className="corta">{enFrase(catVisible.nombre)}</span>
-                    </button>
-                  )}
-                </div>
-                {/* Siempre, aunque haya uno solo: «1 / 1» con las flechas apagadas (16/12). */}
-                <div className="pasar">
-                    <button type="button" className="flecha" disabled={enOrden.length < 2} aria-label="Nodo anterior (←)" title="Anterior (←)" onClick={() => pasar(-1)}>
-                      ‹
-                    </button>
-                    <span>
-                      {enOrden.length ? nLeyendo + 1 : 0} / {enOrden.length}
-                    </span>
-                    <button type="button" className="flecha" disabled={enOrden.length < 2} aria-label="Nodo siguiente (→)" title="Siguiente (→)" onClick={() => pasar(1)}>
-                      ›
-                    </button>
-                  </div>
-              </div>
-              {/* Sus sitios, en un solo chip con ‹ › (16/12): pulsarlo lleva a él; otra vez, de vuelta. */}
-              <Subcategorias
-                que="Sitio"
-                subs={sitios.map((x) => ({ id: x.rama ?? x.tema, nombre: x.nombre, n: x.nodos.length, color: x.color }))}
-                i={kSitio}
-                activa={!!sitioLeido}
-                color="#5d5d66"
-                alPulsar={(k) => (sitioLeido ? ir(sitioLeido.rama ? sitioLeido.tema : null) : irASitio(k))}
-                alCambiar={(k) => (sitioLeido ? irASitio(k) : setSub(k))}
-              />
-              <div className="carrusel-nodo">
-                <div className="carrusel-meta">
-                  {/* Su título corto, si lo tiene (17/12), en la línea de la fecha: el carrusel no cambia de alto. */}
-                  {actual && galaxia.titulos?.[actual.id] && galaxia.titulos[actual.id] !== actual.texto && <span className="titulo-nodo">{galaxia.titulos[actual.id]}</span>}
-                  {actual && (
-                    <span className="fecha">
-                      {fechaCorta(actual.fecha)}
-                      {actual.hecha && <span className="hecha"> · ✓ Hecho</span>}
-                    </span>
-                  )}
-                </div>
-                {!actual ? (
-                  <span className="texto vacio">No tiene nodos sueltos: todos están en un nexo o una subcategoría.</span>
-                ) : actual.texto ? (
-                  <TextoConEnlaces texto={actual.texto} />
-                ) : (
-                  <span className="texto vacio">Nodo de voz</span>
-                )}
-              </div>
-            </div>
-          )}
-          {conectadas.length > 0 && (
-            <>
-              <h4>Conectado con</h4>
-              <div className="de">{conectadas.map((c) => chipUnion(c.union!, c.motivo))}</div>
-            </>
-          )}
-          {encima.length > 0 && (
-            <>
-              <h4>Forma parte de</h4>
-              <div className="de">{encima.map((u) => chipUnion(u))}</div>
-            </>
-          )}
-          {esperaDe.length > 0 && (
-            <>
-              <h4>En espera de</h4>
-              <div className="de">{esperaDe.map((u) => chipUnion(u, 'entra en él cuando esté desarrollado'))}</div>
-            </>
           )}
         </>
+      )}
+      {/* «Unido a» dentro del panel del nexo, en el hueco de debajo del texto (20/12, él). */}
+      {hayUnidos && !enSupernexo && (
+        <div className="unidos-dentro" role="region" aria-label="Unido a">
+          <h4>Unido a</h4>
+          {listaUnidos}
+        </div>
       )}
       {error && <span className="error">{error}</span>}
       <div className="pie">
@@ -941,115 +1245,17 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
           </>
         ) : (
           <>
-            <button type="button" className={confirmar ? 'accion icono peligro aparte confirmar' : 'accion icono peligro aparte'} title={confirmar ? 'Pulsa otra vez para borrarlo' : 'Borrar'} aria-label={confirmar ? '¿Seguro? Pulsa otra vez para borrar' : 'Borrar'} onClick={() => void borrar()}>
-              {confirmar && <span>¿Seguro?</span>}
-              <Icono que="borrar" />
+            <button type="button" className={confirmar ? 'accion peligro confirmar' : 'accion peligro'} disabled={!!sintesis.bloqueada} title={sintesis.bloqueada ? 'Bloqueado: desbloquéalo para poder borrarlo' : confirmar ? 'Pulsa otra vez para borrarlo' : 'Borrar el nexo'} onClick={() => void borrar()}>
+              <Icono que="borrar" tam={13} />
+              {confirmar ? '¿Seguro?' : 'Borrar'}
             </button>
-            {/* Absorber sus nodos en el hexágono o soltarlos en el lienzo (16/12): lo elige él, nexo a nexo. */}
-            {/* Un todo, igual con sus nexos (19/12, él: «igual que se hace un nivel por debajo»). */}
-            {(
-              <button
-                type="button"
-                className="accion icono"
-                // Con todas sus piezas en espera no hay nada que absorber (19/12): entran solas al concluirlas.
-                disabled={sinAbsorber}
-                title={sinAbsorber ? 'Nada que absorber todavía: sus piezas están en espera' : sintesis.uniones ? (sintesis.plegada ? 'Soltar sus nexos en el lienzo' : 'Absorber sus nexos en el hexágono') : sintesis.plegada ? 'Soltar sus nodos en el lienzo' : 'Absorber sus nodos en el hexágono'}
-                aria-label={sintesis.uniones ? (sintesis.plegada ? 'Soltar sus nexos' : 'Absorber sus nexos') : sintesis.plegada ? 'Soltar sus nodos' : 'Absorber sus nodos'}
-                onClick={() => void hacer(() => absorberOSoltar())}
-              >
-                <Icono que={sintesis.plegada ? 'desplegar' : 'plegar'} />
-              </button>
-            )}
-            <button type="button" className="accion icono" title={copiada ? 'Copiado' : 'Copiar'} aria-label={copiada ? 'Copiado' : 'Copiar'} onClick={() => void copiar()}>
-              <Icono que={copiada ? 'copiado' : 'copiar'} />
-            </button>
-            {usarClaude && (
-              <button type="button" className="accion icono" disabled={rehaciendo} title={rehaciendo ? 'Rehaciendo…' : 'Rehacer'} aria-label={rehaciendo ? 'Rehaciendo…' : 'Rehacer'} onClick={() => void rehacer()}>
-                <Icono que="rehacer" />
-              </button>
-            )}
+            {accionMedio}
+            {accionEstado}
           </>
         )}
       </div>
-      {/* Concluido (16/12): «Desarrollo concluido» en vez de «Abrir el proyecto»; la carpeta sigue ahí y se puede reabrir. */}
-      {editando ? null : sintesis.proyecto?.terminado ? (
-        <div className="desarrollo">
-          <div className="proyecto-terminado" role="status">
-            ✓ DESARROLLO CONCLUIDO
-          </div>
-          <span className="pista">
-            El {fechaCorta(sintesis.proyecto.terminado)}, en {sintesis.proyecto.carpeta} ·{' '}
-            <button type="button" className="enlace reabrir" onClick={() => void hacer(() => window.brain.red.terminarProyecto(sintesis.id, false))}>
-              Reanudar
-            </button>
-          </span>
-        </div>
-      ) : yaHecho ? (
-        // Hecho sin desarrollo (18/12): cerrado, como un desarrollo concluido; «Reabrir» lo deja como estaba.
-        <div className="desarrollo">
-          <div className="proyecto-terminado" role="status">
-            ✓ NEXO CONCLUIDO
-          </div>
-          <span className="pista">
-            Todos sus nodos están hechos ·{' '}
-            <button type="button" className="enlace reabrir" title="Sus nodos vuelven a estar pendientes" onClick={() => void hacer(() => window.brain.red.darPorHecho(sintesis.id, false))}>
-              Reanudar
-            </button>
-          </span>
-        </div>
-      ) : sintesis.proyecto ? (
-        desarrollable && (
-          // Intercambiados (16/12): el botón grande da el desarrollo por concluido; abrirlo, en la línea de debajo.
-          <div className="desarrollo">
-            {todosHechos && <span className="hitos-listo">Están todos los hitos hechos: ¿lo das por concluido?</span>}
-            <button type="button" className={todosHechos ? 'abrir-proyecto listo' : 'abrir-proyecto'} onClick={() => {
-              sonar('nexo')
-              void hacer(() => window.brain.red.terminarProyecto(sintesis.id, true))
-            }}>
-              CONCLUIR DESARROLLO
-            </button>
-            <span className="pista">
-              En {sintesis.proyecto.carpeta} ·{' '}
-              <button type="button" className="enlace reabrir" disabled={abriendo} title="Sigue donde lo dejaste" onClick={() => void abrirProyecto()}>
-                {abriendo ? 'Abriendo…' : 'Abrir el proyecto'}
-              </button>
-            </span>
-          </div>
-        )
-      ) : desarrollable ? (
-        <div className="desarrollo">
-          {/* Encima del botón (18/12, él). */}
-          {!sintesis.uniones && (
-            <span className="pista">
-              <button type="button" className="enlace reabrir" title="Sus nodos pasan a hechos y el nexo se pliega" onClick={() => {
-              sonar('nexo')
-              void hacer(() => window.brain.red.darPorHecho(sintesis.id, true))
-            }}>
-                Concluir sin desarrollar
-              </button>
-            </span>
-          )}
-          <button type="button" className="boton-desarrollar" onClick={() => setDesarrollando(true)}>
-            <IconoCodigo />
-            DESARROLLAR
-          </button>
-          <span className="pista">Claude Code lo programa en una carpeta nueva</span>
-        </div>
-      ) : (
-        !sintesis.uniones && (
-          // Un nexo que no se programa (un plan, un viaje…) se cierra igual (18/12, él: «un botón y ya»).
-          <div className="desarrollo">
-            <button type="button" className="abrir-proyecto" onClick={() => {
-              sonar('nexo')
-              void hacer(() => window.brain.red.darPorHecho(sintesis.id, true))
-            }}>
-              CONCLUIR NEXO
-            </button>
-            <span className="pista">Sus nodos pasan a hechos y el nexo se pliega</span>
-          </div>
-        )
-      )}
       {desarrollando && createPortal(<Desarrollar sintesis={sintesis} alCerrar={() => setDesarrollando(false)} />, document.body)}
     </section>
+    </>
   )
 }

@@ -201,7 +201,8 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .pildora { display: flex; align-items: center; gap: 10px; max-width: 444px; min-height: 44px; padding: 0 8px 0 16px; background: var(--panel); border: 1px solid #2a2a30; border-radius: 22px; box-shadow: 0 4px 10px rgba(0, 0, 0, .5); font: 400 12px var(--mono); color: var(--claro); }
 /* La nota guardada y los errores, en hasta tres líneas. */
 .pildora.hecha, .pildora.error { padding-top: 9px; padding-bottom: 9px; border-radius: 16px; }
-.pildora.hecha .que, .pildora.error .que { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; line-height: 1.5; }
+/* En una línea (20/12, él: «el texto muy largo»): lo que no quepa, entero al pasar el ratón. */
+.pildora.hecha .que, .pildora.error .que { white-space: nowrap; }
 .pildora.grabando .que { flex: none; }
 .pildora .descarga { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--apagado); white-space: nowrap; }
 .pildora:not(:has(button)) { padding-right: 18px; }
@@ -412,7 +413,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .plegar-panel svg { transition: transform .25s ease; }
 /* Replegado: solo la cabecera y el título, y el panel encoge hasta ellos. */
 .sintesis.plegada { bottom: auto; }
-.sintesis.plegada > :not(.cabeza):not(.titulo) { display: none; }
 
 .sintesis.plegada .titulo { cursor: pointer; }
 .sintesis .titulo { margin: 0; font: 600 18px/1.35 var(--mono); color: var(--texto); }
@@ -1080,3 +1080,167 @@ body.grabacion { background: transparent; display: flex; justify-content: center
    demás botones; apagado, igual que ellos. Lo hecho ya lo dice la ✓ de la cabecera. «Hecho» sigue en verde. */
 .accion.hecho.activo { color: var(--claro); border-color: var(--borde-fuerte); background: #18181c; }
 .accion.hecho.activo:hover:not(:disabled) { color: var(--texto); border-color: #4a4a52; background: #202026; }
+/* La tarjeta de un nexo como las tarjetas nuevas (20/12, él: «basándonos en las nuevas»): el fondo algo transparente,
+   la cabecera «● Categoría › Supernexo» con la ✓ y su raya, la fila de cuenta, flechas e iconos, el título en el dorado
+   del nexo, su estado en una línea y el pie en una barra de borde a borde. */
+.sintesis { padding: 16px 18px; gap: 10px; background: var(--panel-tarjeta); border-color: var(--borde); }
+.sintesis .ruta-nodo { flex: none; display: flex; flex-direction: column; padding-bottom: 10px; margin-bottom: 2px; border-bottom: 1px solid var(--borde); }
+.sintesis .cabeza-grupo { display: flex; align-items: center; gap: 8px; min-height: 22px; font: 600 12px var(--mono); color: var(--texto); }
+.sintesis .cabeza-grupo i { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.sintesis .cabeza-grupo .ruta-padre { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 4px; margin: -1px -2px -1px -4px; background: none; border: 0; border-radius: 5px; font: 400 12px var(--mono); color: var(--apagado); cursor: pointer; }
+.sintesis .cabeza-grupo .ruta-padre:hover, .sintesis .cabeza-grupo .ruta-padre[aria-expanded='true'] { background: #1c1c21; color: var(--texto); }
+.sintesis .cabeza-grupo .ruta-padre:focus-visible { outline: 1px solid var(--claro); }
+.sintesis .cabeza-grupo .ruta-padre.ultima { flex: 0 1 auto; max-width: none; min-width: 0; font-weight: 600; color: var(--texto); }
+.sintesis .cabeza-grupo .ruta-padre.dorado { color: #f0c674; }
+.sintesis .cabeza-grupo .ruta-sep { flex: none; color: var(--apagado); font-weight: 400; }
+.sintesis .cabeza-grupo .hecha { flex: none; display: inline-flex; align-items: center; margin-left: auto; color: #6fd08c; animation: pop .45s ease-out; }
+.sintesis .cabeza { gap: 8px; min-height: 22px; }
+.sintesis .cabeza .fecha { margin-right: auto; font: 400 11px var(--mono); color: var(--apagado); white-space: nowrap; }
+.sintesis .cabeza .copiar { margin-right: -6px; }
+.sintesis .flecha.rehacer, .sintesis .flecha.rehacer:hover:not(:disabled) { color: #d97757; }
+.sintesis .flecha.rehacer.girando svg { animation: girar 1.8s linear infinite; }
+.sintesis .flecha.rehacer:disabled { opacity: 1; background: rgba(217, 119, 87, .16); }
+.sintesis .titulo { margin: 0 0 -4px; font: 600 15px/1.35 var(--mono); color: #f0c674; overflow-wrap: anywhere; }
+.sintesis .linea-nota { flex: none; display: flex; align-items: center; gap: 7px; min-width: 0; font: 400 11.5px var(--mono); color: #f0c674; }
+.sintesis .linea-nota > svg { flex: none; }
+.sintesis .linea-nota > span:first-of-type { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sintesis .linea-nota .donde { flex: 0 1 auto; margin-left: auto; color: var(--apagado); }
+.sintesis .linea-nota .enlace { flex: none; height: auto; margin-left: auto; padding: 2px 4px; font-size: 11px; }
+.sintesis .linea-nota.desfasada { color: var(--aviso); }
+.sintesis .pie { flex: none; display: flex; justify-content: stretch; gap: 0; margin: 0; }
+.sintesis .pie .accion { flex: 1 1 0; justify-content: center; margin: 0; border-radius: 0; }
+.sintesis .pie .accion + .accion { margin-left: -1px; }
+.sintesis .pie .accion:first-of-type { border-radius: 8px 0 0 8px; }
+.sintesis .pie .accion:last-of-type { border-radius: 0 8px 8px 0; }
+.sintesis .pie .accion:only-of-type { border-radius: 8px; }
+.sintesis .pie .accion:hover, .sintesis .pie .accion.principal, .sintesis .pie .accion.aceptar { position: relative; z-index: 1; }
+.sintesis .pie .accion.peligro.confirmar { color: var(--aviso); border-color: rgba(240, 164, 135, .55); }
+/* Las laterales del nexo (20/12, él), como «Unido a» en el nodo: a la izquierda del panel, de abajo arriba. La primera,
+   «Sus nodos» (o «Dentro» en un supernexo); la segunda, «Unido a», a su izquierda, que se arrima si la primera se pliega. */
+.tarjeta.lateral-nexo { right: calc(24px + 420px + 12px); bottom: 22px; }
+.tarjeta.lateral-nexo .hilo { flex-wrap: wrap; }
+.tarjeta.lateral-nexo .hilo .ir { flex: 1 1 0; }
+.tarjeta.lateral-nexo .hilo .ok { flex: none; margin-top: 4px; color: #6fd08c; }
+.tarjeta.lateral-nexo .hilo .cuando { font: 400 11px var(--mono); color: var(--apagado); }
+.tarjeta.lateral-nexo .hilo.espera .t { color: var(--claro); }
+/* El nodo que se lee, desplegado: su texto entero y su fecha, por encima del clic del bloque (para pulsar sus enlaces). */
+.tarjeta.lateral-nexo .hilo.leyendo { background: #1c1c21; border-color: #3a3a42; }
+.tarjeta.lateral-nexo .hilo .entero { position: relative; z-index: 1; flex: 0 0 100%; display: flex; flex-direction: column; gap: 6px; padding: 2px 0 0 16px; font: 400 12.5px/1.55 var(--mono); color: var(--texto); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; cursor: text; }
+.tarjeta.lateral-nexo .hilo .entero .vacio { color: var(--apagado); }
+.tarjeta.lateral-nexo .hilo .entero a { color: #9ab8ff; text-decoration: underline; text-decoration-color: rgba(154, 184, 255, .4); text-underline-offset: 2px; cursor: pointer; }
+/* «Unido a» dentro del panel del nexo (20/12, él), con los mismos bloques que en la tarjeta del nodo. Ocupa lo que
+   necesita, hasta un tercio del panel; si hay más, se desplaza por dentro. */
+.sintesis .unidos-dentro { flex: none; display: flex; flex-direction: column; gap: 8px; max-height: 34%; min-height: 0; padding-top: 10px; border-top: 1px solid var(--borde); }
+.sintesis .unidos-dentro h4 { flex: none; margin: 0; }
+.sintesis .unidos-dentro .lista-unidos { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 6px; }
+.sintesis .unidos-dentro .hilo { position: relative; flex: none; display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; background: #18181c; border: 1px solid transparent; border-radius: 8px; transition: background .15s ease, border-color .15s ease; }
+.sintesis .unidos-dentro .hilo:hover, .sintesis .unidos-dentro .hilo:focus-within { background: #1c1c21; }
+.sintesis .unidos-dentro .hilo:has(.ir:focus-visible) { border-color: var(--claro); }
+.sintesis .unidos-dentro .hilo .hex { flex: none; width: 6px; margin-top: 5px; display: flex; justify-content: center; }
+.sintesis .unidos-dentro .hilo .ir { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; text-align: left; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
+.sintesis .unidos-dentro .hilo .ir:focus-visible { outline: none; }
+.sintesis .unidos-dentro .hilo .ir::after { content: ''; position: absolute; inset: 0; border-radius: 8px; }
+.sintesis .unidos-dentro .hilo .t { font: 400 12.5px/1.45 var(--mono); color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sintesis .unidos-dentro .hilo .m { font: 400 11px/1.4 var(--mono); color: var(--apagado); }
+.sintesis .unidos-dentro .hilo.su-nexo { background: rgba(240, 198, 116, .06); border-color: rgba(240, 198, 116, .22); }
+.sintesis .unidos-dentro .hilo.su-nexo:hover { background: rgba(240, 198, 116, .1); }
+.sintesis .unidos-dentro .hilo.su-nexo .t { color: #f0c674; }
+.sintesis .unidos-dentro .hilo.su-nexo .m { color: rgba(240, 198, 116, .6); }
+/* «Sus nodos» (o «Dentro»), del mismo alto plegada o desplegada (20/12, él): lo da el número de bloques, que miden
+   todos lo mismo (el título en una línea, el resumen en dos como mucho). 34 px de relleno y borde, 22 de la cabecera
+   y 8 de hueco; si no cabe, hasta el alto de la ventana y se desplaza por dentro. */
+.tarjeta.unidos.lateral-nexo { --bloque: 74px; box-sizing: border-box; min-height: 0; max-height: calc(100vh - 110px); height: min(calc(34px + 22px + 8px + var(--n) * var(--bloque) + (var(--n) - 1) * 6px), calc(100vh - 110px)) !important; }
+.tarjeta.unidos.lateral-nexo.de-nexos { --bloque: 92px; }
+.tarjeta.unidos.lateral-nexo .hilo { box-sizing: border-box; height: var(--bloque); overflow: hidden; }
+.tarjeta.unidos.lateral-nexo .hilo .m { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* El que se lee enseña su fecha: crece, y la tarjeta no, que se desplaza por dentro. */
+.tarjeta.unidos.lateral-nexo .hilo.leyendo { height: auto; min-height: var(--bloque); }
+/* El ✓ de un nexo, dorado (20/12, él): en la cabecera de su panel y en los nexos de «Dentro»; el de los nodos, verde. */
+.sintesis .cabeza-grupo .hecha.dorada, .tarjeta.lateral-nexo .hilo .ok.dorado { color: #f0c674; }
+/* El pin y el candado del nexo, como en la tarjeta del nodo (20/12). */
+.sintesis .flecha.fijada { color: #f0c674; }
+.sintesis .flecha.bloqueada { color: #e6e6ea; }
+/* Sus nodos, en la tarjeta del nodo, a la izquierda del panel del nexo (20/12, él): la cabecera solo dice dónde vive. */
+.tarjeta.en-nexo { right: calc(24px + 420px + 12px); }
+.tarjeta.en-nexo .cabeza-grupo .ruta-padre:disabled { cursor: default; opacity: 1; }
+.tarjeta.en-nexo .cabeza-grupo .ruta-padre:disabled:hover { background: none; }
+.tarjeta.en-nexo .cabeza-grupo .ruta-padre:not(.ultima):disabled:hover { color: var(--apagado); }
+.tarjeta.en-nexo .cabeza-grupo .ruta-padre.ultima:disabled:hover { color: var(--texto); }
+/* «Sus nodos» plegada: del mismo alto que la tarjeta del nodo desplegada (20/12, él). */
+.tarjeta.unidos.lateral-nexo.de-nodos { height: min(400px, calc(100vh - 110px)) !important; }
+/* Su botón de plegar, a la derecha de la cabecera, tras la ✓ si la hay, sin hacerla más alta (20/12). */
+.tarjeta.en-nexo .cabeza-grupo .flecha.plegar { flex: none; margin: -4px -6px -4px auto; }
+.tarjeta.en-nexo .cabeza-grupo .hecha + .flecha.plegar { margin-left: 4px; }
+/* Plegar y desplegar «Sus nodos» de lado, como «Unido a» en el nodo (20/12, él: «parece que sale de abajo»): desplegada,
+   la tarjeta se descubre hacia la izquierda desde su franja; plegada, la franja se encoge hacia la derecha. */
+.tarjeta.en-nexo.despliega.anima { animation: en-nexo-despliega .2s ease both; }
+@keyframes en-nexo-despliega { from { clip-path: inset(0 0 0 calc(100% - 52px) round 12px); } to { clip-path: inset(0 round 12px); } }
+.tarjeta.lateral-nexo.de-nodos.plegada.pliega.anima { animation: de-nodos-pliega .2s ease both; }
+@keyframes de-nodos-pliega { from { width: 344px; } }
+@media (prefers-reduced-motion: reduce) { .tarjeta.en-nexo.despliega.anima, .tarjeta.lateral-nexo.de-nodos.plegada.pliega.anima { animation: none; } }
+/* Las propuestas de un nodo leído en «Sus nodos», a la izquierda de su tarjeta (20/12). */
+.tarjeta.propuestas.en-nexo { right: calc(24px + 420px + 12px + 344px + 12px); }
+/* «Dentro» de un supernexo como «Sus nodos» (20/12, él): la tarjeta del nexo de dentro, a la izquierda del panel,
+   del mismo alto; su botón de plegar a la derecha de la cabecera, y se descubre de lado como la del nodo. */
+.sintesis.en-supernexo { right: calc(24px + 420px + 12px); }
+.sintesis.en-supernexo .cabeza-grupo .flecha.plegar { flex: none; margin: -4px -6px -4px auto; }
+.sintesis.en-supernexo .cabeza-grupo .hecha + .flecha.plegar { margin-left: 4px; }
+.sintesis.en-supernexo.despliega { animation: en-nexo-despliega .2s ease both; }
+@media (prefers-reduced-motion: reduce) { .sintesis.en-supernexo.despliega { animation: none; } }
+/* …y del tamaño y sitio de la tarjeta del nodo (20/12, él: «igual que los nodos»): estrecha, abajo y de 400 px. */
+.sintesis.en-supernexo { top: auto; bottom: 22px; width: 344px; height: min(400px, calc(100vh - 110px)); padding: 16px 18px; }
+/* Su texto, de 140, con la letra del texto de un nodo (20/12). */
+.sintesis.en-supernexo .corto { margin: 0; font: 400 14px/1.55 var(--mono); color: var(--texto); overflow-wrap: anywhere; }
+/* La chispa apagada (nexo concluido, en «Dentro»): gris como los demás, sin el fondo naranja de «rehaciendo». */
+.sintesis .flecha.rehacer.apagada:disabled { color: var(--apagado); opacity: .35; background: none; }
+/* ── Tarjetas de nexo: plegar, esperar, pasar y cambiar de estado (20/12, él: «sorpréndeme») ── */
+/* Plegado, el panel grande se queda en su cabecera, su fila y su título; su icono es el de plegar, de pie. */
+.sintesis.plegada > :not(.ruta-nodo):not(.cabeza):not(.titulo) { display: none; }
+.sintesis .cabeza-grupo .flecha.plegar.panel { flex: none; margin: -4px -6px -4px auto; }
+.sintesis .cabeza-grupo .hecha + .flecha.plegar.panel { margin-left: 4px; }
+.sintesis .flecha.plegar.panel svg { transform: rotate(-90deg); }
+.sintesis.plegada:not(.en-supernexo) > .titulo { animation: estado-entra .2s ease-out both; }
+/* Esperando fuera de su supernexo: el hexágono hueco delante de su nombre. */
+.sintesis .ruta-padre .en-espera { margin-right: 6px; vertical-align: -1px; }
+/* Al pasar de nexo en «Dentro», lo de dentro llega deslizándose del lado hacia el que se pasa. */
+@keyframes pasa-der { from { opacity: 0; transform: translateX(12px); } }
+@keyframes pasa-izq { from { opacity: 0; transform: translateX(-12px); } }
+/* Cambia de estado con él abierto (concluir, reanudar, empezar a desarrollar): su línea entra con un barrido dorado, y la ✓ aparece. */
+.sintesis .linea-nota.cambia { animation: estado-entra .3s ease-out both; position: relative; }
+.sintesis .linea-nota.cambia::after { content: ''; position: absolute; inset: -2px -4px; border-radius: 4px; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(240, 198, 116, .22), transparent); background-size: 50% 100%; background-repeat: no-repeat; animation: estado-barre .9s ease-out .1s both; }
+.sintesis .hecha.dorada.cambia { animation: estado-entra .3s ease-out both; }
+@keyframes estado-entra { from { opacity: 0; transform: translateY(3px); } }
+@keyframes estado-barre { from { background-position: -100% 0; } to { background-position: 200% 0; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .sintesis.en-supernexo > *, .sintesis .linea-nota.cambia, .sintesis .linea-nota.cambia::after, .sintesis .hecha.dorada.cambia, .sintesis.plegada > .titulo { animation: none !important; }
+}
+/* ── Más movimiento en los nexos (20/12, él: «no escatimes con las animaciones») ── */
+/* Pasar de nexo en el panel grande (‹ ›, o abrirlo desde «Dentro»), como en «Dentro»: llega del lado del que viene,
+   y por partes: título, línea, texto y lo de abajo. */
+.sintesis.pasa-der > .titulo, .sintesis.pasa-der > .linea-nota, .sintesis.pasa-der > .cuerpo, .sintesis.pasa-der > .unidos-dentro { animation: pasa-der .24s cubic-bezier(.2, .7, .2, 1) both; }
+.sintesis.pasa-izq > .titulo, .sintesis.pasa-izq > .linea-nota, .sintesis.pasa-izq > .cuerpo, .sintesis.pasa-izq > .unidos-dentro { animation: pasa-izq .24s cubic-bezier(.2, .7, .2, 1) both; }
+.sintesis.pasa-der > .linea-nota, .sintesis.pasa-izq > .linea-nota { animation-delay: .04s; }
+.sintesis.pasa-der > .cuerpo, .sintesis.pasa-izq > .cuerpo { animation-delay: .08s; }
+.sintesis.pasa-der > .unidos-dentro, .sintesis.pasa-izq > .unidos-dentro { animation-delay: .12s; }
+/* Plegar: el panel se recoge hacia arriba hasta su título, y lo de dentro se apaga antes. */
+.sintesis.plegando { animation: panel-recoge .26s cubic-bezier(.4, 0, .2, 1) both; }
+.sintesis.plegando > :not(.ruta-nodo):not(.cabeza):not(.titulo) { animation: apaga .14s ease-in both; }
+@keyframes panel-recoge { to { clip-path: inset(0 0 calc(100% - var(--alto-plegado)) 0 round 12px); } }
+@keyframes apaga { to { opacity: 0; transform: translateY(-4px); } }
+/* Desplegar: se abre hacia abajo desde su título, y lo de dentro baja escalonado. */
+.sintesis.desplegando { animation: panel-abre .32s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes panel-abre { from { clip-path: inset(0 0 calc(100% - var(--alto-plegado)) 0 round 12px); } to { clip-path: inset(0 0 0 0 round 12px); } }
+.sintesis.desplegando > :not(.ruta-nodo):not(.cabeza):not(.titulo) { animation: baja .28s cubic-bezier(.2, .7, .2, 1) both; }
+.sintesis.desplegando > .linea-nota { animation-delay: .06s; }
+.sintesis.desplegando > .cuerpo { animation-delay: .1s; }
+.sintesis.desplegando > .unidos-dentro { animation-delay: .16s; }
+.sintesis.desplegando > .pie { animation-delay: .2s; }
+@keyframes baja { from { opacity: 0; transform: translateY(-8px); } }
+/* La de al lado: al plegar se va hacia el panel; al desplegar llega de él, un poco después. */
+.lado-sale > .tarjeta, .lado-sale > .sintesis { animation: lado-sale .2s ease-in both !important; pointer-events: none; }
+.lado-entra > .tarjeta, .lado-entra > .sintesis { animation: lado-entra .3s cubic-bezier(.2, .7, .2, 1) .12s both !important; }
+@keyframes lado-sale { to { opacity: 0; transform: translateX(24px); } }
+@keyframes lado-entra { from { opacity: 0; transform: translateX(24px); } }
+@media (prefers-reduced-motion: reduce) {
+  .sintesis.pasa-der > *, .sintesis.pasa-izq > *, .sintesis.plegando, .sintesis.plegando > *, .sintesis.desplegando, .sintesis.desplegando > *, .lado-sale > *, .lado-entra > * { animation: none !important; }
+}

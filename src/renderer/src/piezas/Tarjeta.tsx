@@ -9,7 +9,7 @@ import { ElegirCategoria } from './ElegirCategoria'
 import { Reproductor } from './Reproductor'
 import { trozosConEnlaces } from '@shared/vista'
 import { textoAvisoCorto } from '@shared/avisos'
-import { Campana, Candado, Chincheta, Clip, Icono } from './Iconos'
+import { Reloj, Candado, Chincheta, Clip, Icono } from './Iconos'
 import { tipoImagen } from '@shared/adjuntos'
 import { Subcategorias } from './Subcategorias'
 import { Hexagono } from './Hexagono'
@@ -113,6 +113,15 @@ interface Props {
   } | null
   /** Leyendo un nodo desde la tarjeta de su categoría (18/12): arriba, la categoría y sus subcategorías. */
   enCategoria?: boolean
+  /**
+   * Uno de los nodos de un nexo, junto a su panel (20/12, él: «Sus nodos» como la tarjeta del nodo): sin la chincheta
+   * (dentro del hexágono no brilla), sin la chispa ni sus tarjetas de al lado (no caben), y la cabecera solo dice dónde vive.
+   */
+  enNexo?: boolean
+  /** En un nexo, plegarla en su franja, como las tarjetas de al lado (20/12, él). */
+  alPlegar?: () => void
+  /** Desplegándose desde su franja: crece hacia la izquierda, como las de al lado, en vez de subir (20/12, él). */
+  despliega?: boolean
   /** Volver a la categoría desde una de sus subcategorías. */
   alIrCategoria?: (id: string) => void
   /** Entrar en una subcategoría desde su chip, como al pincharla en el lienzo. */
@@ -148,7 +157,7 @@ interface Props {
 /** Mientras Claude piensa las propuestas (20/12, él): huecos con rayas grises, quietos, donde van a salir.
  *  Tres, como las que propone Claude cada vez (`PROPUESTAS` en main/red.ts). */
 /** El icono de plegar una tarjeta de al lado hacia la derecha, hacia el nodo (20/12, él): las propuestas y «Unido a». */
-function IconoPlegar({ plegada }: { plegada: boolean }): React.JSX.Element {
+export function IconoPlegar({ plegada }: { plegada: boolean }): React.JSX.Element {
   return (
     <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
       <rect x="2" y="2" width="12" height="12" rx="2.2" fill="none" stroke="currentColor" strokeWidth="1.3" />
@@ -299,7 +308,7 @@ function useSaliente<T>(valor: T | null | undefined): [T | null, boolean] {
   return saliendo && ultimo.current ? [ultimo.current, true] : [null, false]
 }
 
-export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, total, alPasar, ocultaHechas, alBorrar, parecida, alVer, alEncender, alEncenderHilo, alEncenderRama, grupo, alIrCategoria, alIrSubcategoria, alIrSubDelNodo, red: redActual, enCategoria }: Props): React.JSX.Element | null {
+export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, total, alPasar, ocultaHechas, alBorrar, parecida, alVer, alEncender, alEncenderHilo, alEncenderRama, grupo, alIrCategoria, alIrSubcategoria, alIrSubDelNodo, red: redActual, enCategoria, enNexo = false, alPlegar, despliega = false }: Props): React.JSX.Element | null {
   // Al cerrarse el nodo, su tarjeta (y las de al lado) se quedan un momento con lo último que enseñaban, saliendo.
   const [idea, saleNodo] = useSaliente(ideaActual)
   const redGuardado = useRef(redActual)
@@ -607,10 +616,12 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
   const subPrincipal = principal?.subtemas.find((x) => x.id === idea.subtemas[principal.id])
   /** Hecho y de un nexo con el desarrollo concluido (20/12, él): ya no se deshace, ni se edita, ni se borra. */
   const sinDeshacer = !!idea.hecha && !!red.nexo?.concluido
+  /** Leído dentro de un nexo concluido (20/12, él): la chispa, la chincheta y el candado, a la vista pero deshabilitados. */
+  const nexoCerrado = enNexo && !!red.nexo?.concluido
 
   return (
     <>
-    <div className={`tarjeta anima${enCategoria ? ' en-categoria' : ''}${saleNodo ? ' saliendo' : ''}`}>
+    <div className={`tarjeta anima${enCategoria ? ' en-categoria' : ''}${enNexo ? ' en-nexo' : ''}${despliega ? ' despliega' : ''}${saleNodo ? ' saliendo' : ''}`}>
       {/* La misma cabecera desde el nodo, la subcategoría o la categoría (20/12, él: «más coherente»): dónde vive el
           nodo, «● Categoría › Subcategoría», que lleva a ellas; y a la derecha, la ✓ si está hecho. */}
       <div className="ruta-nodo">
@@ -618,13 +629,13 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
           {principal ? (
             <>
               <i style={{ background: principal.color, color: principal.color }} />
-              <button type="button" className={subPrincipal ? 'ruta-padre' : 'ruta-padre ultima'} title={`Ir a ${enFrase(principal.nombre)}`} onClick={() => alIrCategoria?.(principal.id)}>
+              <button type="button" className={subPrincipal ? 'ruta-padre' : 'ruta-padre ultima'} disabled={enNexo} title={enNexo ? undefined : `Ir a ${enFrase(principal.nombre)}`} onClick={() => alIrCategoria?.(principal.id)}>
                 {enFrase(principal.nombre)}
               </button>
               {subPrincipal && (
                 <>
                   <span className="ruta-sep" aria-hidden="true">›</span>
-                  <button type="button" className="ruta-padre ultima" title={`Ir a ${enFrase(subPrincipal.nombre)}`} onClick={() => alIrSubDelNodo?.(principal.id, idea.id)}>
+                  <button type="button" className="ruta-padre ultima" disabled={enNexo} title={enNexo ? undefined : `Ir a ${enFrase(subPrincipal.nombre)}`} onClick={() => alIrSubDelNodo?.(principal.id, idea.id)}>
                     {enFrase(subPrincipal.nombre)}
                   </button>
                 </>
@@ -645,6 +656,12 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
                 <path d="M2 5.7 4.3 8 9 3.2" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </span>
+          )}
+          {/* En un nexo, plegarla en su franja, arriba a la derecha (20/12, él: «arriba en la cabecera»). */}
+          {alPlegar && (
+            <button type="button" className="flecha plegar" aria-label="Plegar «Sus nodos»" aria-expanded={true} title="Plegar «Sus nodos»" onClick={alPlegar}>
+              <IconoPlegar plegada={false} />
+            </button>
           )}
         </div>
       </div>
@@ -683,11 +700,11 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
             {!!idea.texto.trim() && (
               <button
                 type="button"
-                className={!red.usarClaude || (idea.hecha && !red.ramas) ? 'flecha ideas sin-claude' : red.ramas?.cargando ? 'flecha ideas on girando' : red.ramas ? 'flecha ideas on' : 'flecha ideas'}
+                className={!red.usarClaude || nexoCerrado || (idea.hecha && !red.ramas) ? 'flecha ideas sin-claude' : red.ramas?.cargando ? 'flecha ideas on girando' : red.ramas ? 'flecha ideas on' : 'flecha ideas'}
                 aria-pressed={!!red.ramas}
-                disabled={!red.usarClaude || !!red.ramas?.cargando || (!!idea.hecha && !red.ramas)}
+                disabled={!red.usarClaude || nexoCerrado || !!red.ramas?.cargando || (!!idea.hecha && !red.ramas)}
                 aria-label={!red.usarClaude ? 'Pedir ideas a Claude (Claude está apagado en los ajustes)' : red.ramas ? 'Quitar las ideas de Claude' : idea.hecha ? 'Pedir ideas a Claude (el nodo ya está hecho)' : 'Pedirle ideas a Claude para este nodo'}
-                title={!red.usarClaude ? 'Claude está apagado en los ajustes' : red.ramas?.cargando ? 'Pensando ideas…' : red.ramas ? 'Quitar las ideas' : idea.hecha ? 'El nodo ya está hecho' : 'Pedir ideas a Claude'}
+                title={!red.usarClaude ? 'Claude está apagado en los ajustes' : nexoCerrado ? 'El nexo está concluido' : red.ramas?.cargando ? 'Pensando ideas…' : red.ramas ? 'Quitar las ideas' : idea.hecha ? 'El nodo ya está hecho' : 'Pedir ideas a Claude'}
                 onClick={red.ramas ? red.alCerrarRamas : red.alPedirIdeas}
               >
                 <Icono que="chispa" tam={13} />
@@ -697,8 +714,9 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
               type="button"
               className={idea.fijada ? 'flecha fijada' : 'flecha'}
               aria-pressed={!!idea.fijada}
+              disabled={nexoCerrado}
               aria-label={idea.fijada ? 'Soltar el nodo' : 'Fijar el nodo'}
-              title={idea.fijada ? 'Soltar' : 'Fijar'}
+              title={nexoCerrado ? 'El nexo está concluido' : idea.fijada ? 'Soltar' : 'Fijar'}
               onClick={() => void hacer(() => window.brain.ideas.fijar(idea.id, !idea.fijada))}
             >
               <Chincheta llena={!!idea.fijada} />
@@ -707,8 +725,9 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
               type="button"
               className={idea.bloqueada ? 'flecha bloqueada' : 'flecha'}
               aria-pressed={!!idea.bloqueada}
+              disabled={nexoCerrado}
               aria-label={idea.bloqueada ? 'Desbloquear el nodo' : 'Bloquear el nodo: no se borra mientras lo esté'}
-              title={idea.bloqueada ? 'Desbloquear' : 'Bloquear'}
+              title={nexoCerrado ? 'El nexo está concluido' : idea.bloqueada ? 'Desbloquear' : 'Bloquear'}
               onClick={() => void hacer(() => window.brain.ideas.bloquear(idea.id, !idea.bloqueada))}
             >
               <Candado cerrado={!!idea.bloqueada} />
@@ -827,7 +846,7 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
       {idea.adjuntos?.length && !editando ? <Adjuntos key={idea.id} id={idea.id} archivos={idea.adjuntos} alError={setError} /> : null}
       {idea.aviso && !editando && (
         <div className={idea.avisada ? 'linea-nota pasada' : 'linea-nota'}>
-          <Campana />
+          <Reloj />
           <span>
             {idea.avisada ? `Avisó ${textoAvisoCorto(idea.aviso)}` : textoAvisoCorto(idea.aviso)}
             {idea.avisoLuego && !idea.avisada ? ` y ${textoAvisoCorto(idea.avisoLuego)}` : ''}
@@ -949,7 +968,7 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
       {/* Las ideas que propone Claude, en una tarjeta aparte a la izquierda de la del nodo (16/12): la del
           nodo se queda con lo suyo, sin crecer hasta tener que desplazarse. */}
       {red.ramas && !editando && (
-        <div className={`tarjeta propuestas propone anima lateral${propuestasPlegadas ? ' plegada' : ''}${saleNodo || salenRamas ? ' saliendo' : ''}`} role="region" aria-label="Propuestas" aria-live="polite">
+        <div className={`tarjeta propuestas propone anima lateral${enNexo ? ' en-nexo' : ''}${propuestasPlegadas ? ' plegada' : ''}${saleNodo || salenRamas ? ' saliendo' : ''}`} role="region" aria-label="Propuestas" aria-live="polite">
           {/* Arriba, el título, plegar y «Descartar», como los iconos de la cabecera del nodo (20/12, él). */}
           <div className="propone-cabeza">
             <h4>Propuestas</h4>
@@ -1041,7 +1060,7 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
 </div>
         </div>
       )}
-      {(red.hilos.length > 0 || red.nexo) && !editando && (
+      {(red.hilos.length > 0 || red.nexo) && !editando && !enNexo && (
         <div className={`tarjeta unidos anima lateral${unidosPlegada ? ' plegada' : ''}${red.ramas ? (propuestasPlegadas ? ' con-propone-plegada' : ' con-propone') : ''}${saleNodo ? ' saliendo' : ''}`} role="region" aria-label="Unido a">
           {/* Como la cabecera de las propuestas (20/12, él): el título y, a la derecha, plegar hacia el nodo. */}
           <div className="unidos-cabeza">

@@ -19,7 +19,7 @@ import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync,
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MUESTREO, aWav, limpiarTranscripcion, partirEnNotas, recortarNota, type EstadoVoz } from '@shared/voz'
-import { buscarAviso, diceHora, textoAviso } from '@shared/avisos'
+import { buscarAviso, diceHora, textoAvisoCorto } from '@shared/avisos'
 import { DICE_HORA, avisoDeCita, leerRecordatorio } from '@shared/recordatorios'
 import type { Idea } from '@shared/tipos'
 import { AtajoGlobal } from './atajo'
@@ -342,7 +342,8 @@ export async function recibirAudio(audio: Uint8Array, wav: Uint8Array, _duracion
       if (audio.length === 0) throw e
       console.error('[voz] sin pasar a texto; se guarda el audio', e)
       rescatar(audio)
-      return poner({ fase: 'hecha', nota: 'No se ha podido pasar a texto: el audio queda guardado en una nota.' })
+      // Cortos en la píldora (20/12, él: «salen en el centro con el texto muy largo»): lo dicho, en su nodo.
+      return poner({ fase: 'hecha', nota: 'Sin pasar a texto: el audio, en una nota' })
     }
     if (!texto) throw new Error('No se ha oído nada.')
     // «Recordatorio, …»: se guarda lo de detrás y avisa solo, una hora antes (a las 9:00 si no dice la hora). Sin decirlo (17/12): si es una
@@ -371,7 +372,7 @@ export async function recibirAudio(audio: Uint8Array, wav: Uint8Array, _duracion
           const evento = n.cita ? buscarAviso(n.nota, grabado) : null
           guardar(n.nota, grabado, evento ? { evento, conHora: diceHora(n.nota) } : undefined, ultimo)
         })
-        return poner({ fase: 'hecha', nota: `${nodos.length} nodos: ${nodos.map((n) => n.nota).join(' · ')}` })
+        return poner({ fase: 'hecha', nota: `Guardado · ${nodos.length} nodos` })
       }
       nota = nodos[0].nota
       cita = nodos[0].cita
@@ -389,13 +390,13 @@ export async function recibirAudio(audio: Uint8Array, wav: Uint8Array, _duracion
     const cuando = recordatorio !== null || cita ? (deDicho ?? buscarAviso(nota, grabado)) : null
     if (recordatorio === null && !cuando) {
       guardar(nota, grabado)
-      return poner({ fase: 'hecha', nota })
+      return poner({ fase: 'hecha', nota: 'Guardado como nodo' })
     }
     const evento = cuando
     const conHora = diceHora(deDicho ? dicho : nota)
     guardar(nota, grabado, { evento, conHora })
     const aviso = evento ? avisoDeCita(evento, conHora) : null
-    poner({ fase: 'hecha', nota: aviso ? `Te avisaré ${textoAviso(aviso)}. ${nota}` : evento ? `En Recordatorios, sin aviso: ya no da tiempo. ${nota}` : `En Recordatorios: ${nota}` })
+    poner({ fase: 'hecha', nota: aviso ? `Recordatorio · aviso ${textoAvisoCorto(aviso)}` : evento ? 'Recordatorio · sin aviso, ya no da tiempo' : 'En Recordatorios' })
   } catch (e) {
     poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) })
   }

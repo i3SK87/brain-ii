@@ -41,7 +41,7 @@ import { Actualizacion } from './piezas/Actualizacion'
 import { Ajustes } from './piezas/Ajustes'
 import { Papelera } from './piezas/Papelera'
 import { Historial } from './piezas/Historial'
-import { Actividad, IconoAviso, MiniAviso, sinPuntos } from './piezas/Actividad'
+import { Actividad } from './piezas/Actividad'
 import { Manual } from './piezas/Manual'
 import { Bienvenida, type EstadoClaude, type PasoTutorial } from './piezas/Bienvenida'
 import { MedidorUso } from './piezas/Uso'
@@ -51,7 +51,7 @@ import { avanceDelOrden } from '@shared/hitos'
 import { Atajo } from './piezas/Atajo'
 import { Buscador } from './piezas/Buscador'
 import { Logo } from './piezas/Logo'
-import { ARCO_CANDADO, BADAJO_CAMPANA, CUERPO_CAMPANA, CUERPO_CANDADO, DORADO_FIJADA } from './piezas/Iconos'
+import { AGUJAS_RELOJ, ARCO_CANDADO, CUERPO_CANDADO, DORADO_FIJADA, ESFERA_RELOJ } from './piezas/Iconos'
 import { Tarjeta, type NodoDeGrupo } from './piezas/Tarjeta'
 import calavera from './recursos/calavera.webp'
 import { activarSonido, sonar } from './sonido'
@@ -118,6 +118,12 @@ const AVISO_DURA = 4_000
 const ERROR_DURA = 8_000
 /** El verde del check de las ideas hechas. */
 const VERDE_HECHA = '#6fd08c'
+/**
+ * A qué distancia, en cada eje, van los iconos de un nodo (candado, reloj, check y voz), en diagonal (20/12, él: que
+ * no se solapen con sus estados). Por fuera del anillo más grande que puede llevar: el de elegido sobre el del pin si
+ * está fijado (r + 8,5), o el de encendido (10); y siempre igual, para que no salten al elegirlo.
+ */
+const iconoAparte = (n: { r: number; fijada?: boolean }): number => ((n.fijada ? n.r + 9.1 : 10.6) + 8.5) / Math.SQRT2
 /** El id del degradado del brillo de un color (16/12). */
 const brilloDe = (color: string): string => `brillo-${color.replace(/[^a-z0-9]/gi, '')}`
 
@@ -438,8 +444,8 @@ export function App(): React.JSX.Element {
   const transicion = useRef<Transicion | null>(null)
   const lienzo = useRef<SVGSVGElement>(null)
   const buscador = useRef<HTMLInputElement>(null)
-  const estado = useRef({ galaxia, foco, subfoco, abierta, modo })
-  estado.current = { galaxia, foco, subfoco, abierta, modo }
+  const estado = useRef({ galaxia, foco, subfoco, abierta, modo, sel })
+  estado.current = { galaxia, foco, subfoco, abierta, modo, sel }
 
   const recibir = useCallback((g: Galaxia) => {
     const antes = anterior.current
@@ -706,6 +712,10 @@ export function App(): React.JSX.Element {
       // Con el ratón encima de una nota o un hexágono se para su grupo entero (15/12,
       // él): así no se estira ninguna línea ni hay nada que vuelva a su sitio.
       const parados = gruposDe(estado.current.galaxia, bajoRaton.current)
+      // Lo mismo con el nodo elegido de un clic, mientras siga elegido (20/12, él: «que lo haga además cuando clico en él»).
+      // Con el panel de un nexo abierto, no: ahí la red sigue girando (16/12, él).
+      const elegido = estado.current.abierta ? null : estado.current.sel
+      for (const t of gruposDe(estado.current.galaxia, elegido)) parados.add(t)
       // Elegida en el menú de un nexo una categoría o una subcategoría, se para su giro propio; la red sigue
       // girando y la cámara la acompaña (16/12: «lo demás sí tiene que seguir rotando, igual que con los nexos»).
       const quieto = estado.current.abierta ? temaQuieto.current : null
@@ -716,7 +726,7 @@ export function App(): React.JSX.Element {
       if (dentro) parados.add(dentro)
       for (const t of estado.current.galaxia.temas) if (!parados.has(t.id)) r.fases[t.id] = (r.fases[t.id] ?? r.t) + dt
       // El giro lento de toda la red también lo movería: se espera mientras tanto.
-      if (!bajoRaton.current) r.giro += dt
+      if (!bajoRaton.current && !elegido) r.giro += dt
       r.t += dt
       const o = objetivo()
       const c = camara.current
@@ -926,7 +936,7 @@ export function App(): React.JSX.Element {
     // siempre el mismo, se esté cerca o lejos (16/12: «¿por qué no se hace zoom en los nexos al pinchar?»).
     const aire = 50 * camara.current.z
     const marco: Punto[] = plegado ? [{ x: sitio.x - aire, y: sitio.y - aire * 0.5 }, { x: sitio.x + aire, y: sitio.y + aire * 0.5 }] : []
-    return [{ id: s.id, titulo: s.titulo, notas: s.de, ...sitio, curvas, abierta: abierta === s.id, o, fuera, guarda, cuenta, tam, marco, app: usarClaude && !!s.app && !s.proyecto && !datosNexo.get(s.id)?.hecho, proyecto: (usarClaude || !!s.proyecto?.terminado) && !!s.proyecto, terminado: !!s.proyecto?.terminado || !!datosNexo.get(s.id)?.hecho, avance: datosNexo.get(s.id)?.avance ?? avanceDe(s) }]
+    return [{ id: s.id, titulo: s.titulo, notas: s.de, ...sitio, curvas, fijada: !!s.fijada, bloqueada: !!s.bloqueada, abierta: abierta === s.id, o, fuera, guarda, cuenta, tam, marco, app: usarClaude && !!s.app && !s.proyecto && !datosNexo.get(s.id)?.hecho, proyecto: (usarClaude || !!s.proyecto?.terminado) && !!s.proyecto, terminado: !!s.proyecto?.terminado || !!datosNexo.get(s.id)?.hecho, avance: datosNexo.get(s.id)?.avance ?? avanceDe(s) }]
   })
   // Las que se ven: las absorbidas por su todo, no (sí cuentan para colocar el todo).
   const sintesisVisibles = sintesisPintadas.filter((s) => !absorbidos.has(s.id))
@@ -982,7 +992,7 @@ export function App(): React.JSX.Element {
           // Absorbido, sus puntos dorados van a su categoría, como los de un nexo con sus nodos dentro.
           const casa = hueco ? temasEnEscena.get(hueco.tema) : undefined
           const alTema = s.plegada && hueco && casa ? curvaFija(sitio, casa, hueco.fijo, casa.fijo, esc.sol, radioSol, `${s.id}|${hueco.tema}`, 0.06).d : null
-          return [{ id: s.id, titulo: s.titulo, ...sitio, hijas: s.plegada ? enEspera : marco, marco, guarda, alTema, acabado, abierta: abierta === s.id, o, app: false, proyecto: usarClaude && !!s.proyecto }]
+          return [{ id: s.id, titulo: s.titulo, ...sitio, hijas: s.plegada ? enEspera : marco, marco, guarda, alTema, acabado, abierta: abierta === s.id, o, app: false, proyecto: usarClaude && !!s.proyecto, fijada: !!s.fijada, bloqueada: !!s.bloqueada }]
         })
       : []
   cumbresSitios.current = new Map(cumbresPintadas.map((c): [string, Punto] => [c.id, { x: c.x, y: c.y }]))
@@ -1479,7 +1489,6 @@ export function App(): React.JSX.Element {
 
   /** Ir a un nexo como al pulsar su hexágono: la cámara va a él, con zoom, y se abre su menú. */
   /** El nexo que Claude sugiere absorber, si hay alguno (uno cada vez). */
-  const porAbsorber = usarClaude ? (galaxia.sintesis ?? []).find((s) => !!s.absorber && !s.plegada && !s.uniones && !absorbidos.has(s.id)) : undefined
   // Ir a un nodo del mapa (desde el buscador o el historial), con zoom, como pincharlo en el lienzo.
   const irAIdea = (id: string): void => {
     setDespejada(false)
@@ -2034,17 +2043,17 @@ export function App(): React.JSX.Element {
             {/* Bloqueado (19/12): un candado pequeño arriba a la izquierda, por fuera del anillo del pin; a la derecha
                 van el ✓ de hecho y la marca de voz, que lo tapaban. */}
             {n.bloqueada && (
-              <g className="marca-bloqueada" aria-hidden="true" transform={`translate(${(-n.r - 6.5).toFixed(1)} ${(-n.r - 6.5).toFixed(1)}) scale(0.36) translate(-12 -14)`}>
+              <g className="marca-bloqueada" aria-hidden="true" transform={`translate(${(-iconoAparte(n)).toFixed(1)} ${(-iconoAparte(n)).toFixed(1)}) scale(0.36) translate(-12 -14)`}>
                 <path d={ARCO_CANDADO} fill="none" stroke="#d4d4da" strokeWidth={2.6} strokeLinecap="round" />
                 <path d={CUERPO_CANDADO} fill="#d4d4da" stroke="#0b0b0d" strokeWidth={1.4} />
               </g>
             )}
-            {/* Con un aviso por saltar (19/12, «Recordatorios por voz»): una campana abajo a la izquierda, como el
+            {/* Con un aviso por saltar (19/12, «Recordatorios por voz»): un reloj abajo a la izquierda, como el
                 candado arriba. Solo es una marca; la fecha se cambia en la tarjeta. */}
             {n.alarma && (
-              <g className="marca-alarma" aria-hidden="true" transform={`translate(${(-n.r - 6.5).toFixed(1)} ${(n.r + 6.5).toFixed(1)}) scale(0.8) translate(-5.5 -6.2)`}>
-                <path d={CUERPO_CAMPANA} fill="#d4d4da" stroke="#0b0b0d" strokeWidth={0.9} strokeLinejoin="round" />
-                <path d={BADAJO_CAMPANA} fill="none" stroke="#d4d4da" strokeWidth={1.3} strokeLinecap="round" />
+              <g className="marca-alarma" aria-hidden="true" transform={`translate(${(-iconoAparte(n)).toFixed(1)} ${iconoAparte(n).toFixed(1)}) scale(0.8) translate(-5.5 -6.2)`}>
+                <path d={ESFERA_RELOJ} fill="#d4d4da" stroke="#0b0b0d" strokeWidth={0.9} />
+                <path d={AGUJAS_RELOJ} fill="none" stroke="#0b0b0d" strokeWidth={1.2} strokeLinecap="round" strokeLinejoin="round" />
               </g>
             )}
             {sel === n.id && <circle r={n.fijada ? n.r + 8.5 : 9} fill="none" stroke="#e6e6ea" strokeWidth={1.2} />}
@@ -2095,9 +2104,8 @@ export function App(): React.JSX.Element {
         {esc.ideas
           .filter((n) => n.hecha && enEscena.has(n.id))
           .map((n) => (
-            <g key={n.id} aria-hidden="true" transform={`translate(${(n.x + 9 * lupa).toFixed(1)} ${(n.y - 10 * lupa).toFixed(1)}) scale(${lupa.toFixed(3)})`} style={{ opacity: Math.min(1, n.o / APAGADA) }}>
+            <g key={n.id} aria-hidden="true" transform={`translate(${(n.x + iconoAparte(n) * lupa).toFixed(1)} ${(n.y - iconoAparte(n) * lupa).toFixed(1)}) scale(${lupa.toFixed(3)})`} style={{ opacity: Math.min(1, n.o / APAGADA) }}>
               <g className="check-hecha">
-                <circle r={7.5} fill="#0b0b0d" fillOpacity={0.85} />
                 <path d="M-3.6 0.1 -1.1 2.6 3.7 -2.5" stroke={VERDE_HECHA} strokeWidth={1.9} fill="none" strokeLinecap="round" strokeLinejoin="round" />
               </g>
             </g>
@@ -2205,8 +2213,20 @@ export function App(): React.JSX.Element {
             transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
             style={{ opacity: s.o, transition: 'opacity .6s ease' }}
           >
-            <circle r={34} fill={ORO} fillOpacity={s.abierta ? 0.2 : 0.12} />
+            <circle r={34} fill={ORO} fillOpacity={s.abierta ? 0.2 : s.fijada ? 0.18 : 0.12} />
             <circle r={24} fill="none" stroke={ORO} strokeOpacity={0.6} strokeWidth={1.2} strokeDasharray="3 4" />
+            {/* Fijado y bloqueado (20/12, él: «no veo feedback en la red»), como un nexo: el anillo dorado por fuera y el
+                candado arriba a la izquierda, frente a su ✓. Antes el supernexo no los pintaba. */}
+            {s.fijada && <circle className="marca-fijada" r={36} fill="none" stroke={DORADO_FIJADA} strokeWidth={1.6} aria-hidden="true" />}
+            {s.bloqueada && (
+              <g className="marca-bloqueada" aria-hidden="true" transform="translate(-22 -22)">
+                <circle r={8} fill="#0b0b0d" stroke="#d4d4da" strokeOpacity={0.7} />
+                <g transform="scale(0.42) translate(-12 -13)">
+                  <path d={ARCO_CANDADO} fill="none" stroke="#d4d4da" strokeWidth={2.6} strokeLinecap="round" />
+                  <path d={CUERPO_CANDADO} fill="#d4d4da" />
+                </g>
+              </g>
+            )}
             <polygon points={HEXAGONO} fill={ORO} transform={s.abierta ? 'scale(1.75)' : 'scale(1.5)'} />
             {s.proyecto && <circle className="anillo-proyecto" r={30} fill="none" stroke={ORO} strokeOpacity={0.75} strokeWidth={1.3} strokeDasharray="4 4" />}
             {/* Cuántos nexos guarda dentro, absorbidos (19/12). */}
@@ -2284,8 +2304,21 @@ export function App(): React.JSX.Element {
                 transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
                 style={{ opacity: s.o, transition: 'opacity .6s ease' }}
               >
-                <circle r={22 * tam} fill={ORO} fillOpacity={s.abierta ? 0.18 : 0.1} />
+                <circle r={22 * tam} fill={ORO} fillOpacity={s.abierta ? 0.18 : s.fijada ? 0.16 : 0.1} />
                 <polygon points={HEXAGONO} fill={ORO} transform={`scale(${((s.abierta ? 1.2 : 1) * tam).toFixed(3)})`} />
+                {/* Fijado (20/12, él), como un nodo: brilla más y lleva el anillo dorado, por fuera del de su desarrollo. */}
+                {s.fijada && <circle className="marca-fijada" r={21 * tam} fill="none" stroke={DORADO_FIJADA} strokeWidth={1.6} aria-hidden="true" />}
+                {/* Bloqueado (20/12, él): el candado arriba a la izquierda, frente al ✓ de concluido. */}
+                {s.bloqueada && (
+                  // En su círculo, como la ✓ de enfrente (20/12, él: «no veo feedback»): suelto se perdía en el brillo.
+                  <g className="marca-bloqueada" aria-hidden="true" transform={`translate(${(-15 * tam).toFixed(1)} ${(-15 * tam).toFixed(1)})`}>
+                    <circle r={7} fill="#0b0b0d" stroke="#d4d4da" strokeOpacity={0.7} />
+                    <g transform="scale(0.36) translate(-12 -13)">
+                      <path d={ARCO_CANDADO} fill="none" stroke="#d4d4da" strokeWidth={2.6} strokeLinecap="round" />
+                      <path d={CUERPO_CANDADO} fill="#d4d4da" />
+                    </g>
+                  </g>
+                )}
                 {/* Cuántos nodos guarda dentro, para no olvidar lo que hay. */}
                 {s.cuenta > 0 && (
                   <text key={s.cuenta} y={3.6} textAnchor="middle" className="cuenta-nexo late" aria-hidden="true">
@@ -2332,8 +2365,8 @@ export function App(): React.JSX.Element {
             <g
               key={n.id}
               aria-hidden="true"
-              // Hecho y bloqueado: arriba a la izquierda está el candado, así que va abajo (19/12; ahí no hay campana, que un hecho no avisa).
-              transform={`translate(${(n.x + (n.hecha ? -10 : 10) * lupa).toFixed(1)} ${(n.y + (n.hecha && n.bloqueada ? 10 : -10) * lupa).toFixed(1)}) scale(${lupa.toFixed(3)})`}
+              // Hecho y bloqueado: arriba a la izquierda está el candado, así que va abajo (19/12; ahí no hay reloj, que un hecho no avisa).
+              transform={`translate(${(n.x + (n.hecha ? -1 : 1) * iconoAparte(n) * lupa).toFixed(1)} ${(n.y + (n.hecha && n.bloqueada ? 1 : -1) * iconoAparte(n) * lupa).toFixed(1)}) scale(${lupa.toFixed(3)})`}
               style={{ opacity: Math.min(1, n.o / (n.hecha ? APAGADA : 1)) }}
             >
               <circle r={7.5} fill="#0b0b0d" fillOpacity={0.85} />
@@ -2765,29 +2798,6 @@ export function App(): React.JSX.Element {
         ) : usarClaude && repaso ? (
           // Sin otra cosa que contar, el repaso al arrancar: mientras Claude lee el código.
           <Actividad clas={{ fase: 'clasificando', cuantas: 0, que: repaso }} />
-        ) : porAbsorber ? (
-          // Claude cree que es momento de absorber un nexo (16/12): lo dice con su porqué y decide él.
-          // Como los demás avisos desde el 20/12: el porqué, al pasar el ratón; se queda hasta que contesta.
-          <MiniAviso
-            tipo="nexo pregunta"
-            icono={<IconoAviso tipo="nexo" />}
-            rotulo="¿Absorber sus nodos?"
-            pista={porAbsorber.absorber ? `${porAbsorber.absorber}.` : undefined}
-            titulo={
-              <button type="button" className="aviso-ir" title="Ir al nexo" onClick={() => irANexo(porAbsorber.id)}>
-                {sinPuntos(porAbsorber.titulo)}
-              </button>
-            }
-          >
-            <div className="aviso-botones">
-              <button type="button" className="accion" onClick={() => void window.brain.red.noAbsorber(porAbsorber.id).catch(() => undefined)}>
-                Ahora no
-              </button>
-              <button type="button" className="accion principal" onClick={() => void window.brain.red.plegarNexo(porAbsorber.id, true).catch((e: unknown) => setClas({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))}>
-                Absorber
-              </button>
-            </div>
-          </MiniAviso>
         ) : (
           <Actividad clas={{ fase: 'quieto' }} />
         )}
@@ -2858,6 +2868,21 @@ export function App(): React.JSX.Element {
           galaxia={galaxia}
           usarClaude={usarClaude}
           alVerUnion={irANexo}
+          ideasDe={(id) => {
+            const propuestas = galaxia.propuestas?.[id] ?? []
+            const suyas = !!ramas && ramas.origen === id
+            return {
+              ramas: propuestas.length > 0 || suyas ? { propuestas: suyas && ramas.cargando ? [] : propuestas, cargando: suyas && ramas.cargando, error: suyas ? ramas.error : null } : null,
+              alPedirIdeas: () => void expandir(id, []),
+              alOtras: () => void expandir(id, [...(suyas ? ramas.vistas : []), ...propuestas.map((p) => p.texto)]),
+              alAceptar: (p) => aceptar(id, p),
+              alDescartar: (p) => void window.brain.red.descartar(id, p.texto),
+              alCerrarRamas: () => {
+                void window.brain.red.descartar(id, null)
+                setRamas(null)
+              }
+            }
+          }}
           foco={foco}
           empezarEn={empezarEn}
           alEncenderSitio={setSitioEncendido}

@@ -1,17 +1,20 @@
-/** Iconos pequeños que se repiten: la campana de los avisos, la chincheta de las fijadas y los del pie del panel de un nexo. */
+/** Iconos pequeños que se repiten: el reloj de los avisos, la chincheta de las fijadas y los del pie del panel de un nexo. */
 
 /** El dorado de lo fijado: la chincheta de la tarjeta y el anillo del nodo en la red (19/12). */
 export const DORADO_FIJADA = '#f0c674'
 
-/** Los trazos de la campana, en 11×12: el cuerpo y el badajo. También la alarma de los nodos en la red (19/12). */
-export const CUERPO_CAMPANA = 'M2.2 8.6V5.4a3.3 3.3 0 0 1 6.6 0v3.2l1 1.1H1.2Z'
-export const BADAJO_CAMPANA = 'M4.3 10.9a1.3 1.3 0 0 0 2.4 0'
+/**
+ * El reloj de los avisos, en 11×12: la esfera y las agujas. También la alarma de los nodos en la red (19/12; antes una
+ * campana, 20/12 él: «un reloj en lugar de la campanita»).
+ */
+export const ESFERA_RELOJ = 'M5.5 1.9a4.6 4.6 0 1 1 0 9.2a4.6 4.6 0 1 1 0-9.2Z'
+export const AGUJAS_RELOJ = 'M5.5 4.1v2.5l1.6 1'
 
-export function Campana(): React.JSX.Element {
+export function Reloj(): React.JSX.Element {
   return (
     <svg width="11" height="12" viewBox="0 0 11 12" aria-hidden="true">
-      <path d={CUERPO_CAMPANA} stroke="currentColor" strokeWidth="1.15" fill="none" strokeLinejoin="round" />
-      <path d={BADAJO_CAMPANA} stroke="currentColor" strokeWidth="1.15" fill="none" strokeLinecap="round" />
+      <path d={ESFERA_RELOJ} stroke="currentColor" strokeWidth="1.15" fill="none" />
+      <path d={AGUJAS_RELOJ} stroke="currentColor" strokeWidth="1.15" fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
@@ -61,12 +64,14 @@ export function Candado({ cerrado = false, tam = 13 }: { cerrado?: boolean; tam?
 }
 
 /** Los del pie del panel de un nexo (16/12, él: iconos en vez de palabras). Trazos de Lucide. */
-export type QueIcono = 'borrar' | 'rehacer' | 'copiar' | 'copiado' | 'editar' | 'plegar' | 'desplegar' | 'cerrar' | 'todas' | 'ideas' | 'chispa' | 'deshacer'
+export type QueIcono = 'borrar' | 'rehacer' | 'copiar' | 'copiado' | 'editar' | 'plegar' | 'desplegar' | 'cerrar' | 'todas' | 'ideas' | 'chispa' | 'deshacer' | 'expandir'
 const TRAZOS: Record<QueIcono, string[]> = {
   borrar: ['M3 6h18', 'M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6', 'M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2'],
   rehacer: ['M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8', 'M3 3v5h5'],
   copiar: ['M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Z', 'M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'],
   copiado: ['M20 6 9 17l-5-5'],
+  // Abrir en grande (20/12): un cuadro con una flecha que sale (él: no las dos flechas de desplegar en la red).
+  expandir: ['M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6', 'm21 3-9 9', 'M15 3h6v6'],
   cerrar: ['M18 6 6 18', 'm6 6 12 12'],
   todas: ['M18 6 7 17l-5-5', 'm22 10-7.5 7.5L13 16'],
   ideas: ['M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z', 'M20 3v4', 'M22 5h-4'],

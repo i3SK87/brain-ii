@@ -95,6 +95,10 @@ export interface Sintesis {
   proyecto?: { carpeta: string; desde: string; terminado?: string; hitos?: Hito[] }
   /** Plegado (16/12): sus nodos no se dibujan en el lienzo, solo en su menú. Es solo vista; lo elige él. */
   plegada?: boolean
+  /** Fijado (20/12, él): brilla más en la red, con su anillo dorado, y sale el primero entre los nexos. */
+  fijada?: boolean
+  /** Bloqueado (20/12, él): lleva un candado y no se borra mientras lo esté. */
+  bloqueada?: boolean
   /** Claude cree que ya es momento de absorber sus nodos (16/12): su porqué, para el aviso. */
   absorber?: string
   /** La huella del grupo que Claude ya miró para eso: no se vuelve a mirar hasta que cambie. */

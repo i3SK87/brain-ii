@@ -26,6 +26,9 @@ import { corregir, interpretarCorregir, promptCorregir } from '../src/main/red'
 import { cambiosPendientes, eventoDeRecordatorio, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
 import { carpeta, cierto, igual, lanza, prueba } from './ayudas'
 
+/** Un nexo sin mirar el orden de sus claves (20/12): nace absorbido, y al leerlo `plegada` sale detrás de lo demás. */
+const porClaves = (o: object): object => Object.fromEntries(Object.entries(o).sort(([k1], [k2]) => (k1 < k2 ? -1 : 1)))
+
 export async function pruebasRed(): Promise<void> {
   console.log('Red de pensamientos')
   const otra = join(carpeta, 'red')
@@ -333,21 +336,23 @@ export async function pruebasRed(): Promise<void> {
     const conProyecto = a.ponerProyecto(vieja.id, 'C:\\Users\\yo\\Projects\\diario-de-cafes', new Date('2026-12-15T10:00:00Z'))
     const leida = new Almacen(join(carpeta, 'appception')).galaxia().sintesis!.find((s) => s.id === vieja.id)!
     igual([leida.app, leida.proyecto], [true, { carpeta: 'C:\\Users\\yo\\Projects\\diario-de-cafes', desde: '2026-12-15T10:00:00.000Z' }])
-    igual(sintesisDeArchivo(conProyecto.id, sintesisAArchivo(conProyecto)), conProyecto, 'el archivo va y vuelve igual')
+    igual(porClaves(sintesisDeArchivo(conProyecto.id, sintesisAArchivo(conProyecto))!), porClaves(conProyecto), 'el archivo va y vuelve igual')
     igual(a.rehacerSintesis(vieja.id, 'Diario de cafés', 'Otro plan', undefined, false).app, true, 'con proyecto sigue siendo app')
     // Terminado (16/12): se guarda, va y vuelve en el archivo, sobrevive a rehacerlo y se puede reabrir.
     const terminada = a.terminarProyecto(vieja.id, true, new Date('2026-12-16T20:00:00Z'))
     igual(terminada.proyecto, { carpeta: 'C:\\Users\\yo\\Projects\\diario-de-cafes', desde: '2026-12-15T10:00:00.000Z', terminado: '2026-12-16T20:00:00.000Z' })
-    igual(sintesisDeArchivo(terminada.id, sintesisAArchivo(terminada)), terminada, 'terminado: el archivo va y vuelve igual')
+    igual(porClaves(sintesisDeArchivo(terminada.id, sintesisAArchivo(terminada))!), porClaves(terminada), 'terminado: el archivo va y vuelve igual')
     igual(new Almacen(join(carpeta, 'appception')).galaxia().sintesis!.find((s) => s.id === vieja.id)!.proyecto?.terminado, '2026-12-16T20:00:00.000Z')
     igual(a.rehacerSintesis(vieja.id, 'Diario de cafés', 'Plan otra vez', undefined, false).proyecto?.terminado, '2026-12-16T20:00:00.000Z', 'rehecho, sigue terminado')
     igual(terminada.plegada, true, 'concluido, se pliega solo')
     // ¿Absorber? (16/12): Claude mira los desplegados una vez por grupo; «Ahora no» lo calla hasta que el grupo cambie.
+    // Desde el 20/12 nacen absorbidos y lo suelto se absorbe solo: esto solo queda para uno que siga suelto.
+    a.plegarNexo(nueva.id, false)
     igual(a.porMirarAbsorber().map((s) => s.id), [nueva.id], 'el plegado no se mira')
     igual(a.marcarAbsorber([{ id: nueva.id, absorber: true, motivo: 'ya es una idea redonda' }, { id: vieja.id, absorber: true, motivo: 'x' }]), 1, 'el plegado no se marca')
     const sugerida = new Almacen(join(carpeta, 'appception')).galaxia().sintesis!.find((s) => s.id === nueva.id)!
     igual(sugerida.absorber, 'ya es una idea redonda', 'el porqué va y vuelve en el archivo')
-    igual(sintesisDeArchivo(sugerida.id, sintesisAArchivo(sugerida)), sugerida, 'absorber: el archivo va y vuelve igual')
+    igual(porClaves(sintesisDeArchivo(sugerida.id, sintesisAArchivo(sugerida))!), porClaves(sugerida), 'absorber: el archivo va y vuelve igual')
     igual(a.porMirarAbsorber(), [], 'mirado, no se vuelve a mirar')
     a.noAbsorber(nueva.id)
     igual(a.galaxia().sintesis!.find((s) => s.id === nueva.id)!.absorber, undefined, '«Ahora no» quita el aviso')
@@ -365,7 +370,8 @@ export async function pruebasRed(): Promise<void> {
     igual(sintesisDeArchivo(terminada.id, sintesisAArchivo(terminada))?.plegada, true, 'plegada: va y vuelve en el archivo')
     igual(a.plegarNexo(vieja.id, false).plegada, undefined, 'se despliega a mano')
     igual(a.plegarNexo(vieja.id, true).plegada, true, 'y se vuelve a plegar')
-    igual(a.terminarProyecto(vieja.id, false).plegada, undefined, 'reanudado, se despliega')
+    // Reanudado, sigue con sus nodos dentro (20/12, él: los nexos absorben siempre).
+    igual(a.terminarProyecto(vieja.id, false).plegada, true, 'reanudado, sigue absorbido')
     a.terminarProyecto(vieja.id, true)
     igual(a.terminarProyecto(vieja.id, false).proyecto, { carpeta: 'C:\\Users\\yo\\Projects\\diario-de-cafes', desde: '2026-12-15T10:00:00.000Z' }, 'reabierto')
     a.quitarProyecto(vieja.id)
@@ -374,7 +380,7 @@ export async function pruebasRed(): Promise<void> {
     const hecho = a.darPorHecho(viaje.id, true)
     igual([hecho.plegada, hecho.texto.includes('Por decidir'), a.galaxia().ideas.filter((i) => [x.id, y.id].includes(i.id)).every((i) => i.hecha)], [true, false, true])
     const reabierto = a.darPorHecho(viaje.id, false)
-    igual([reabierto.plegada, a.galaxia().ideas.some((i) => [x.id, y.id].includes(i.id) && i.hecha)], [undefined, false], 'reabierto, sus nodos pendientes')
+    igual([reabierto.plegada, a.galaxia().ideas.some((i) => [x.id, y.id].includes(i.id) && i.hecha)], [true, false], 'reabierto, sus nodos pendientes y siguen dentro')
     lanza(() => a.darPorHecho(conProyecto.id, true), /desarrollo/)
     igual(a.galaxia().sintesis!.find((s) => s.id === vieja.id)!.proyecto, undefined)
     // La carpeta: en Projects, sin tildes, y con número si ya existe.
@@ -489,7 +495,7 @@ export async function pruebasRed(): Promise<void> {
     igual(a.sincronizarHitos(ahora), false, 'sin cambios en el archivo, no se vuelve a leer')
     const conHitos = a.galaxia().sintesis!.find((z) => z.id === s.id)!
     igual(conHitos.proyecto?.hitos?.map((h) => h.estado), ['hecho', 'pendiente', 'descartado'])
-    igual(sintesisDeArchivo(conHitos.id, sintesisAArchivo(conHitos)), conHitos, 'con hitos: el archivo va y vuelve igual')
+    igual(porClaves(sintesisDeArchivo(conHitos.id, sintesisAArchivo(conHitos))!), porClaves(conHitos), 'con hitos: el archivo va y vuelve igual')
     igual(new Almacen(join(dir, 'datos')).galaxia().sintesis!.find((z) => z.id === s.id)!.proyecto?.hitos, conHitos.proyecto?.hitos)
     igual(a.terminarProyecto(s.id, true).proyecto?.hitos, conHitos.proyecto?.hitos, 'concluido, los conserva')
     igual(sucesos({ ideas: [], temas: [], sintesis: [a.galaxia().sintesis!.find((z) => z.id === s.id)!] }).filter((z) => z.tipo === 'hito').map((z) => [z.titulo, z.nexo]), [['Entrada y salida seguras', 'Diario de cafés']], 'en el historial, los hechos')
@@ -524,7 +530,7 @@ export async function pruebasRed(): Promise<void> {
     const n = b.crearSintesis('Nexo', texto, [p.id, q.id], new Date(), true)
     const fijado = b.fijarOrden(n.id, ['Entrada y salida seguras', '  ', 'Mover   nodos'])
     igual([fijado.orden, puntosDelOrden(fijado.texto)], [['Entrada y salida seguras', 'Mover nodos'], ['Entrada y salida seguras', 'Mover nodos']])
-    igual(sintesisDeArchivo(fijado.id, sintesisAArchivo(fijado)), fijado, 'con «Orden» fijado: el archivo va y vuelve igual')
+    igual(porClaves(sintesisDeArchivo(fijado.id, sintesisAArchivo(fijado))!), porClaves(fijado), 'con «Orden» fijado: el archivo va y vuelve igual')
     const rehecho = b.rehacerSintesis(n.id, 'Nexo', '**Qué es.** Otro.\n\n**Orden.**\n- Otra cosa\n\n**Siguiente paso.** Algo.', undefined, true)
     igual(puntosDelOrden(rehecho.texto), ['Entrada y salida seguras', 'Mover nodos'], 'Claude lo rehace y el «Orden» se queda')
     cierto(rehecho.texto.startsWith('**Qué es.** Otro.') && !rehecho.texto.includes('Siguiente paso'), 'lo demás sí cambia, y sin «Siguiente paso»')

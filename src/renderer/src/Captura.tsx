@@ -5,7 +5,7 @@ import { leerEtiqueta } from '@shared/temas'
 import { SEGUIR_POR_DEFECTO, aTexto, esAtajo } from '@shared/atajos'
 import { normalizar } from '@shared/galaxia'
 import { Contador } from './piezas/Contador'
-import { Campana } from './piezas/Iconos'
+import { Reloj } from './piezas/Iconos'
 import { buscarAviso, diceHora, textoAvisoCorto } from '@shared/avisos'
 import { avisoDeCita, leerRecordatorio } from '@shared/recordatorios'
 
@@ -279,7 +279,7 @@ export function Captura(): React.JSX.Element {
       )}
       {recordatorio !== null && (
         <div className="recordatorio" role="group" aria-label="Recordatorio">
-          <Campana />
+          <Reloj />
           <span className="que">
             {!evento
               ? 'Recordatorio, sin fecha: irá a Recordatorios sin aviso'
@@ -292,7 +292,7 @@ export function Captura(): React.JSX.Element {
       {/* El día que dice, en su línea, encima de los botones (18/12): en el pie no cabía entero. */}
       {aviso && recordatorio === null && (
         <div className="recordatorio aviso-nota" title="Te avisará ese día">
-          <Campana />
+          <Reloj />
           <span className="que">{textoAvisoCorto(aviso)}</span>
         </div>
       )}

@@ -3,7 +3,7 @@ import type { Galaxia, Idea, Sintesis } from '@shared/tipos'
 import { alarmaPendiente, normalizar, ordenPorFecha } from '@shared/galaxia'
 import { nexoHecho } from '@shared/vista'
 import { piezasDe, todoAcabado } from '@shared/red'
-import { Campana, Chincheta } from './Iconos'
+import { Reloj, Chincheta } from './Iconos'
 import { Hexagono } from './Hexagono'
 
 function enFrase(nombre: string): string {
@@ -141,7 +141,7 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
                                   )}
                                   {pendienteAviso && (
                                     <span aria-label="Con aviso" title="Con aviso">
-                                      <Campana />
+                                      <Reloj />
                                     </span>
                                   )}
                                   {i.fijada && (

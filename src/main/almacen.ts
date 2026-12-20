@@ -78,6 +78,7 @@ function escribir(ruta: string, contenido: string | Uint8Array): void {
 
 /** Lo que se dice al intentar borrar un nodo bloqueado (19/12, «Chincheta que protege»). */
 export const NODO_BLOQUEADO = 'Este nodo está bloqueado: desbloquéalo para borrarlo.'
+export const NEXO_BLOQUEADO = 'Este nexo está bloqueado: desbloquéalo para borrarlo.'
 
 export function aArchivo(idea: Idea): string {
   const temas = idea.temas.map((t) => (idea.subtemas[t] ? `${t}/${idea.subtemas[t]}` : t))
@@ -100,7 +101,7 @@ export function aArchivo(idea: Idea): string {
 
 /** Las claves de cabecera que conoce esta versión; las demás se guardan aparte y se reescriben tal cual. */
 const CLAVES_NOTA = new Set(['fecha', 'temas', 'reclasificar', 'solo-subtema', 'hecha', 'audio', 'duracion', 'fijada', 'bloqueada', 'aviso', 'avisada', 'evento', 'aviso-luego', 'parecida', 'origen', 'adjunto'])
-const CLAVES_NEXO = new Set(['fecha', 'titulo', 'de', 'auto', 'editada', 'app', 'proyecto', 'proyecto-desde', 'proyecto-terminado', 'hito', 'desfasada', 'plegada', 'absorber', 'absorber-visto', 'rama', 'orden-fijo', 'orden', 'decidido', 'quitada', 'por-reescribir', 'marcadas', 'uniones', 'espera'])
+const CLAVES_NEXO = new Set(['fecha', 'titulo', 'de', 'auto', 'editada', 'app', 'proyecto', 'proyecto-desde', 'proyecto-terminado', 'hito', 'desfasada', 'plegada', 'absorber', 'absorber-visto', 'rama', 'orden-fijo', 'orden', 'decidido', 'quitada', 'por-reescribir', 'marcadas', 'uniones', 'espera', 'fijada', 'bloqueada'])
 
 /**
  * Las líneas de una cabecera con claves que esta versión no conoce (18/12). Una versión vieja
@@ -211,6 +212,8 @@ export function sintesisAArchivo(s: Sintesis): string {
     (s.proyecto ? `proyecto: ${s.proyecto.carpeta}\nproyecto-desde: ${s.proyecto.desde}\n${s.proyecto.terminado ? `proyecto-terminado: ${s.proyecto.terminado}\n` : ''}${(s.proyecto.hitos ?? []).map((h) => `hito: ${h.estado}${h.fecha ? ` ${h.fecha}` : ''} ${h.texto.replace(/\n/g, ' ')}\n`).join('')}` : '') +
     (s.desfasada ? `desfasada: ${s.desfasada}\n` : '') +
     (s.plegada ? 'plegada: sí\n' : '') +
+    (s.fijada ? 'fijada: sí\n' : '') +
+    (s.bloqueada ? 'bloqueada: sí\n' : '') +
     (s.absorber ? `absorber: ${s.absorber.replace(/\n/g, ' ')}\n` : '') +
     (s.absorberVisto ? `absorber-visto: ${s.absorberVisto}\n` : '') +
     (s.rama ? `rama: ${s.rama}\n` : '') +
@@ -249,6 +252,8 @@ export function sintesisDeArchivo(id: string, contenido: string): Sintesis | nul
     if (clave === 'proyecto-terminado' && !Number.isNaN(Date.parse(valor))) s.proyecto = { carpeta: s.proyecto?.carpeta ?? '', desde: s.proyecto?.desde ?? new Date(0).toISOString(), terminado: valor }
     if (clave === 'desfasada' && !Number.isNaN(Date.parse(valor))) s.desfasada = valor
     if (clave === 'plegada' && valor === 'sí') s.plegada = true
+    if (clave === 'fijada' && valor === 'sí') s.fijada = true
+    if (clave === 'bloqueada' && valor === 'sí') s.bloqueada = true
     if (clave === 'absorber' && valor) s.absorber = valor
     if (clave === 'absorber-visto' && /^[\w-]+$/.test(valor)) s.absorberVisto = valor
     if (clave === 'rama' && /^[\w-]+\/[\w-]+$/.test(valor)) s.rama = valor
@@ -663,9 +668,9 @@ export class Almacen {
       .filter((de) => this.grupoDescartado(de))
   }
 
-  /** Lo que se resume de un nodo (su texto) o de un nexo («s:» + id: su título y su texto). */
+  /** Lo que se resume de un nodo (su texto) o de un nexo («s:» + id, y «l:» su resumen de 140: su título y su texto). */
   private textoParaResumen(id: string): string | undefined {
-    if (id.startsWith('s:')) {
+    if (id.startsWith('s:') || id.startsWith('l:')) {
       const s = this.sintesis.get(id.slice(2))
       return s ? `${s.titulo}\n\n${s.texto}` : undefined
     }
@@ -678,7 +683,7 @@ export class Almacen {
     const salida: Array<{ id: string; titulo: string; texto: string }> = []
     for (const s of this.sintesis.values()) {
       const texto = this.textoParaResumen(`s:${s.id}`)!
-      if (this.resumenes.get(`s:${s.id}`)?.de !== texto) salida.push({ id: `s:${s.id}`, titulo: s.titulo, texto })
+      if (this.resumenes.get(`s:${s.id}`)?.de !== texto || this.resumenes.get(`l:${s.id}`)?.de !== texto) salida.push({ id: `s:${s.id}`, titulo: s.titulo, texto })
     }
     for (const i of this.ideas.values()) {
       const texto = this.textoParaResumen(i.id)
@@ -688,11 +693,12 @@ export class Almacen {
   }
 
   /** Los miniresúmenes de Claude, si el texto no cambió mientras los escribía. Devuelve cuántos ha puesto. */
-  ponerResumenes(lista: Array<{ id: string; resumen: string; de: string }>): number {
+  ponerResumenes(lista: Array<{ id: string; resumen: string; largo?: string; de: string }>): number {
     let n = 0
     for (const x of lista) {
       if (!x.resumen || this.textoParaResumen(x.id) !== x.de) continue
       this.resumenes.set(x.id, { resumen: x.resumen, de: x.de })
+      if (x.largo && x.id.startsWith('s:')) this.resumenes.set(`l:${x.id.slice(2)}`, { resumen: x.largo, de: x.de })
       n++
     }
     if (n > 0) escribir(this.rutaResumenes, JSON.stringify(Object.fromEntries(this.resumenes), null, 2) + '\n')
@@ -851,6 +857,8 @@ export class Almacen {
       ...limpiarSintesis(titulo, texto),
       fecha: ahora.toISOString(),
       de: suyas,
+      // Nace con sus nodos dentro (20/12, él: los nexos absorben siempre; el aviso es el de «Nexo nuevo»).
+      plegada: true,
       ...(auto ? { auto: true } : {}),
       ...(app !== undefined ? { app } : {})
     }
@@ -1032,10 +1040,9 @@ export class Almacen {
     const s = this.sintesis.get(id)
     if (!s?.proyecto) throw new Error('Este nexo no tiene proyecto.')
     const proyecto = { carpeta: s.proyecto.carpeta, desde: s.proyecto.desde, ...(terminado ? { terminado: ahora.toISOString() } : {}), ...(s.proyecto.hitos ? { hitos: s.proyecto.hitos } : {}) }
-    // Concluido, se pliega solo; reanudado, se despliega: lo que está vivo se ve (16/12).
-    const nueva: Sintesis = { ...s, proyecto, plegada: terminado, ...(terminado ? { de: this.notasQueSeQuedan(s), texto: sinPorDecidir(s.texto) } : {}) }
-    if (!terminado) delete nueva.plegada
-    else delete nueva.absorber
+    // Concluido o reanudado, sus nodos siguen dentro (20/12, él: los nexos absorben siempre).
+    const nueva: Sintesis = { ...s, proyecto, plegada: true, ...(terminado ? { de: this.notasQueSeQuedan(s), texto: sinPorDecidir(s.texto) } : {}) }
+    delete nueva.absorber
     this.escribirSintesis(nueva)
     return structuredClone(nueva)
   }
@@ -1053,9 +1060,9 @@ export class Almacen {
     // Sin lista (dadas por hechas antes del 19/12), todas, como antes.
     const marcadas = hecho ? s.de.filter((nota) => this.ideas.has(nota) && !this.ideas.get(nota)!.hecha) : (s.marcadas ?? s.de).filter((nota) => s.de.includes(nota))
     for (const nota of marcadas) if (this.ideas.has(nota)) this.marcarHecha(nota, hecho)
-    const nueva: Sintesis = hecho ? { ...s, plegada: true, texto: sinPorDecidir(s.texto), marcadas } : { ...s }
+    // Reabierto, sus nodos siguen dentro (20/12, él: los nexos absorben siempre).
+    const nueva: Sintesis = hecho ? { ...s, plegada: true, texto: sinPorDecidir(s.texto), marcadas } : { ...s, plegada: true }
     if (!hecho) {
-      delete nueva.plegada
       delete nueva.marcadas
     }
     if (nueva.marcadas?.length === 0) delete nueva.marcadas
@@ -1063,6 +1070,36 @@ export class Almacen {
     delete nueva.desfasada
     this.escribirSintesis(nueva)
     return structuredClone(nueva)
+  }
+
+  /** Fijar un nexo o soltarlo, y bloquearlo o desbloquearlo (20/12, él: como a un nodo). */
+  marcarNexo(id: string, que: 'fijada' | 'bloqueada', si: boolean): Sintesis {
+    const s = this.sintesis.get(id)
+    if (!s) throw new Error('Ese nexo ya no existe.')
+    const nueva: Sintesis = { ...s }
+    if (si) nueva[que] = true
+    else delete nueva[que]
+    this.escribirSintesis(nueva)
+    return structuredClone(nueva)
+  }
+
+  /**
+   * Los nexos absorben siempre (20/12, él: «deshacerme de la opción de desplegar los nodos de un nexo»): los que
+   * quedan con sus nodos fuera (los de antes, o los que algo dejó así) los absorben, y los supernexos, sus nexos
+   * concluidos. Devuelve cuáles, para su aviso.
+   */
+  absorberSolos(): Array<{ titulo: string; cuantos: number; nexos: boolean }> {
+    const hechos: Array<{ titulo: string; cuantos: number; nexos: boolean }> = []
+    for (const s of [...this.sintesis.values()]) {
+      if (s.plegada) continue
+      const cuantos = s.uniones ? s.uniones.length : s.de.length
+      if (cuantos === 0) continue
+      const nueva: Sintesis = { ...s, plegada: true }
+      delete nueva.absorber
+      this.escribirSintesis(nueva)
+      hechos.push({ titulo: s.titulo, cuantos, nexos: !!s.uniones })
+    }
+    return hechos
   }
 
   /** Plegar sus nodos en el hexágono o desplegarlos en el lienzo (16/12): solo cambia la vista. */
@@ -1359,8 +1396,9 @@ export class Almacen {
     const nueva: Sintesis = { ...s, uniones, de }
     if (espera.length) nueva.espera = espera
     else delete nueva.espera
-    // Sin ninguna pieza absorbida no hay nada que plegar.
+    // Sin ninguna pieza absorbida no hay nada que plegar; con alguna, dentro (20/12, él: absorbe lo concluido, siempre).
     if (uniones.length === 0) delete nueva.plegada
+    else nueva.plegada = true
     return nueva
   }
 
@@ -1384,8 +1422,7 @@ export class Almacen {
     this.soltarDeOtros(suyas)
     const base: Sintesis = { id: this.idLibre(ahora), ...limpio, texto: sinPorDecidir(limpio.texto), fecha: ahora.toISOString(), de: [], auto: true, app }
     const s = this.conPiezas(base, suyas)
-    // Un todo (19/12): sin «Por decidir» y, con todas sus piezas acabadas (ninguna en espera), nace con ellas absorbidas.
-    if (!s.espera) s.plegada = true
+    // Un todo (19/12): sin «Por decidir», y con sus piezas acabadas ya dentro (`conPiezas`).
     this.escribirSintesis(s)
     this.enlaces.cumbres[s.id] = this.firmaPiezas(suyas)
     this.guardarEnlaces()
@@ -1442,6 +1479,8 @@ export class Almacen {
   borrarSintesis(id: string, ahora = new Date()): void {
     const s = this.sintesis.get(id)
     if (!s) return
+    // Bloqueado (20/12, él), como un nodo: antes hay que desbloquearlo.
+    if (s.bloqueada) throw new Error(NEXO_BLOQUEADO)
     this.unionAPapelera(s, s.de, ahora)
     // La de arriba se recuerda por sus uniones, no por sus notas: si no, frenaría las uniones de abajo.
     this.descartadas.push(s.uniones ? { id: s.id, de: [], titulo: s.titulo, texto: s.texto, uniones: piezasDe(s), todo: true } : { id: s.id, de: s.de, titulo: s.titulo, texto: s.texto })
@@ -1519,7 +1558,7 @@ export class Almacen {
       else delete nueva.espera
       // Sin ninguna pieza absorbida no hay nada que plegar; con la última que madura, todas dentro.
       if (uniones.length === 0) delete nueva.plegada
-      else if (maduras.length > 0 && espera.length === 0) nueva.plegada = true
+      else nueva.plegada = true
       this.escribirSintesis(nueva)
       for (const u of maduras) this.fusiones.push({ nexo: this.sintesis.get(u)!.titulo, supernexo: s.titulo })
       fusionadas ||= maduras.length > 0
@@ -1589,8 +1628,9 @@ export class Almacen {
       const nueva: Sintesis = { ...c, uniones, de }
       if (espera.length) nueva.espera = espera
       else delete nueva.espera
-      // Sin ninguna pieza absorbida no hay nada que plegar.
+      // Sin ninguna pieza absorbida no hay nada que plegar; con alguna, dentro (20/12).
       if (uniones.length === 0) delete nueva.plegada
+      else nueva.plegada = true
       this.escribirSintesis(nueva)
     }
   }
