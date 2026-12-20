@@ -490,11 +490,8 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
           </div>
         )
     }
-    return (
-      <div className="tarjeta vacia">
-        <span className="pista">Pulsa un nodo para leerlo</span>
-      </div>
-    )
+    // Sin nodo elegido no hay tarjeta (20/12, él: el «Pulsa un nodo para leerlo» sobraba).
+    return null
   }
 
   const guardar = async (): Promise<void> => {
