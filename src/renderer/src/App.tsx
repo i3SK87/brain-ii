@@ -332,7 +332,7 @@ export function App(): React.JSX.Element {
   /** Dentro de la categoría elegida, la subcategoría (rama) o el hexágono en el que se ha entrado. */
   const [subfoco, setSubfoco] = useState<Subfoco>(null)
 
-  // Sonidos (18/12, la paleta «Niebla»): entrar y salir con el zoom, abrir y cerrar paneles, un nodo nuevo
+  // Sonidos (18/12, la paleta «Niebla»): entrar y salir con el zoom, abrir y cerrar el panel de un nexo, un nodo nuevo
   // y el clic de los botones principales (18/12, él: no al abrir una foto ni al botón de actualizar). Lo que
   // pasa a la vez suena una sola vez: lo más importante (sonido.ts).
   const nivel = useRef<{ hondo: number; donde: string } | null>(null)
@@ -343,15 +343,14 @@ export function App(): React.JSX.Element {
     if (!antes || antes.donde === ahora.donde) return
     sonar(ahora.hondo < antes.hondo ? 'salir' : 'entrar')
   }, [foco, subfoco])
-  const panelesAntes = useRef<string | null>(null)
+  // Solo el panel de un nexo: Ajustes, Papelera y Manual abren y cierran callados (20/12, él).
+  const nexoAntes = useRef<string | null | undefined>(undefined)
   useEffect(() => {
-    const ahora = [ajustes, papelera, manual, !!abierta].map(Number).join('') + (abierta ?? '')
-    const antes = panelesAntes.current
-    panelesAntes.current = ahora
-    if (antes === null || antes === ahora) return
-    const abiertos = (k: string): number => [...k.slice(0, 4)].filter((x) => x === '1').length
-    sonar(abiertos(ahora) < abiertos(antes) ? 'cerrar' : 'abrir')
-  }, [ajustes, papelera, manual, abierta])
+    const antes = nexoAntes.current
+    nexoAntes.current = abierta
+    if (antes === undefined || antes === abierta) return
+    sonar(abierta === null ? 'cerrar' : 'abrir')
+  }, [abierta])
   const conocidas = useRef<Set<string> | null>(null)
   useEffect(() => {
     const ids = new Set(galaxia.ideas.map((i) => i.id))
