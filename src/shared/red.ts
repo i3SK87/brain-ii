@@ -6,6 +6,7 @@
 import type { Galaxia, Hilo, Sintesis } from './tipos'
 import type { Punto } from './galaxia'
 import { nexoHecho } from './vista'
+import { aviso } from './avisoCorto'
 
 /** Lo más cerca de la calavera que puede quedar una síntesis, en el lienzo. */
 export const LEJOS_DEL_SOL = 170
@@ -674,7 +675,8 @@ export function acortar(texto: string, max = 34): string {
 
 /**
  * El aviso de los nodos recién clasificados (17/12, él: «sale un aviso de nexo nuevo; también me gustaría
- * uno de nodo nuevo»): uno, con su sitio y su texto; varios, cuántos y en qué categorías.
+ * uno de nodo nuevo»): uno, con su título y su sitio; varios, cuántos y en qué categorías. Corto desde el 20/12
+ * (ver `avisoCorto`).
  */
 export function avisoNodosNuevos(g: Galaxia, ids: string[]): string | null {
   const nuevas = ids.map((id) => g.ideas.find((i) => i.id === id)).filter((i) => !!i && i.temas.length > 0) as Galaxia['ideas']
@@ -686,11 +688,11 @@ export function avisoNodosNuevos(g: Galaxia, ids: string[]): string | null {
   }
   if (nuevas.length === 1) {
     const i = nuevas[0]
-    return `Nodo nuevo en «${donde(i)}»: «${acortar(i.texto || 'Nodo de voz', 40)}».`
+    return aviso('red', 'Nodo nuevo', g.titulos?.[i.id] ?? (i.texto || 'Nodo de voz'), { destino: donde(i) })
   }
   const sitios = [...new Set(nuevas.map((i) => g.temas.find((t) => t.id === i.temas[0])?.nombre).filter((n): n is string => !!n))]
-  const lista = sitios.length > 3 ? `${sitios.slice(0, 3).map((s) => `«${s}»`).join(', ')}…` : sitios.map((s) => `«${s}»`).join(', ').replace(/, ([^,]*)$/, ' y $1')
-  return `${nuevas.length} nodos nuevos, en ${lista}.`
+  const lista = sitios.length > 2 ? `${sitios.slice(0, 2).join(', ')}…` : sitios.join(' y ')
+  return aviso('red', 'Nodos nuevos', `${nuevas.length} nodos`, { destino: lista })
 }
 
 /** Un trozo de Markdown sencillo, para pintarlo sin librerías ni HTML crudo. */

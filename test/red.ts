@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { Almacen, aArchivo, deArchivo } from '../src/main/almacen'
 import { buscarClaude, construirPrompt, interpretar, type Lanzador } from '../src/main/clasificar'
 import { avisoNodosNuevos } from '../src/shared/red'
+import { leerAviso } from '../src/shared/avisoCorto'
 import { promptNodosVoz, promptResumen, resumirEnNodos, resumirVoz } from '../src/main/resumir'
 import { DICE_HORA } from '../src/shared/recordatorios'
 import type { Galaxia, Idea } from '../src/shared/tipos'
@@ -588,8 +589,9 @@ export async function pruebasRed(): Promise<void> {
           { id: 'z', texto: 'Sin clasificar', fecha: '', temas: [], subtemas: {}, hilos: [] }
         ]
       } as unknown as Galaxia
-      igual(avisoNodosNuevos(g, ['a']), 'Nodo nuevo en «Trabajo / Clientes»: «Llamar a Marta por el presupuesto de la…».')
-      igual(avisoNodosNuevos(g, ['a', 'b', 'z']), '2 nodos nuevos, en «Trabajo» y «Casa».')
+      igual(leerAviso(avisoNodosNuevos(g, ['a'])!), { tipo: 'red', rotulo: 'Nodo nuevo', titulo: 'Llamar a Marta por el presu…', destino: 'Trabajo / Clientes' })
+      igual(leerAviso(avisoNodosNuevos(g, ['a', 'b', 'z'])!), { tipo: 'red', rotulo: 'Nodos nuevos', titulo: '2 nodos', destino: 'Trabajo y Casa' })
+      igual(leerAviso('Una frase de antes.'), { tipo: 'red', rotulo: 'Aviso', titulo: 'Una frase de antes.' }, 'una frase suelta sale tal cual')
       igual(avisoNodosNuevos(g, ['z']), null, 'sin clasificar, nada')
     }
     {

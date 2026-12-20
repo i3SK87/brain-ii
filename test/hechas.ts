@@ -60,7 +60,7 @@ export async function pruebasHechas(): Promise<void> {
       // Obras se puso a mano en la prueba anterior: el grupo se queda con su nombre.
       const hecho = al.juntar([{ temas: ['Reformas', 'obras'], nombre: 'Casa' }])
       const g = al.galaxia()
-      igual(hecho, ['«Obras» y «Reformas» juntas en «Obras»'])
+      igual(hecho, [{ antes: ['Obras', 'Reformas'], final: 'Obras' }])
       cierto(!g.temas.some((t) => t.id === reformas.id), 'Reformas sigue ahí')
       const queda = g.temas.find((t) => t.id === obras.id)!
       igual(queda.color, obras.color)
@@ -72,7 +72,7 @@ export async function pruebasHechas(): Promise<void> {
     await prueba('renombrar: sí uno de Claude Code, no uno puesto a mano', () => {
       const w = al.guardar('Hablar con el casero')
       al.aplicar([{ id: w.id, temas: [{ tema: 'Alquier', subtema: 'Casero' }] }])
-      igual(al.juntar([{ temas: ['Alquier'], nombre: 'Alquiler' }]), ['«Alquier» ahora es «Alquiler»'])
+      igual(al.juntar([{ temas: ['Alquier'], nombre: 'Alquiler' }]), [{ antes: ['Alquier'], final: 'Alquiler' }])
       cierto(al.galaxia().temas.some((t) => t.nombre === 'Alquiler'), 'no se ha renombrado')
       igual(al.juntar([{ temas: ['Obras'], nombre: 'Reformas' }]), [], 'ha renombrado uno puesto a mano:')
     })

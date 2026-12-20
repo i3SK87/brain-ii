@@ -2198,10 +2198,10 @@ export class Almacen {
    * puesto a mano no cambia de nombre: si entra en un grupo, el grupo se queda
    * con su nombre. El que se queda es el más antiguo del grupo (conserva su
    * sitio y su color); las ideas de los demás pasan a él, con sus subtemas.
-   * Devuelve lo que ha cambiado, en frases para contarlo.
+   * Devuelve lo que ha cambiado, para contarlo: los nombres de antes y el que se queda.
    */
-  juntar(cambios: Cambio[]): string[] {
-    const hecho: string[] = []
+  juntar(cambios: Cambio[]): { antes: string[]; final: string }[] {
+    const hecho: { antes: string[]; final: string }[] = []
     for (const c of cambios) {
       const nombre = nombreLimpio(c.nombre ?? '')
       if (!nombre || !Array.isArray(c.temas)) continue
@@ -2219,7 +2219,7 @@ export class Almacen {
       if (grupo.length === 1) {
         if (aMano || queda.nombre === final) continue
         queda.nombre = final
-        hecho.push(`«${antes[0]}» ahora es «${final}»`)
+        hecho.push({ antes: [antes[0]], final })
         continue
       }
       queda.nombre = final
@@ -2253,7 +2253,7 @@ export class Almacen {
         this.ramasVistas = Object.fromEntries(Object.entries(this.ramasVistas).map(([k, v]) => [ramaNueva.get(k) ?? k, v]))
         escribir(this.rutaRamasVistas, JSON.stringify(this.ramasVistas, null, 2) + '\n')
       }
-      hecho.push(`${antes.map((n) => `«${n}»`).join(' y ')} juntas en «${final}»`)
+      hecho.push({ antes, final })
     }
     if (hecho.length > 0) {
       this.quitarTemasVacios()

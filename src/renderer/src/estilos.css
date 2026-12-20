@@ -44,8 +44,9 @@ input, textarea, [contenteditable="true"] { user-select: text; }
 .estado { font: 400 12px var(--mono); color: var(--apagado); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .estado.error { color: var(--aviso); white-space: normal; text-align: right; }
 
-/* Clasificar, abajo en el centro, con su recuento o su aviso centrado encima. */
-.clasificar { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+/* Los avisos y lo que hace Claude, bajo la barra en el centro (20/12, él: «debajo de la barra»; antes abajo, saltando
+   para no tapar las tarjetas). Ahí no llegan las tarjetas, que salen de abajo, ni el panel del nexo, a la derecha. */
+.clasificar { position: absolute; left: 50%; top: 72px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .clasificar .boton { display: inline-flex; align-items: center; gap: 8px; }
 .carga { animation: girar .8s linear infinite; }
 @keyframes girar { to { transform: rotate(360deg); } }
@@ -315,8 +316,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .clasificar, .atajo, .tarjeta, .zoom { z-index: 2; }
 /* Los avisos de abajo (los de Clasificar y los del atajo), por encima de cualquier menú abierto (19/12, él). */
 .clasificar, .atajo { z-index: 50; }
-/* Apartado al hueco de la izquierda de los paneles de un nodo, cuando no cabe entero: tan ancho como el hueco (19/12). */
-.clasificar.estrecho .actividad, .clasificar.estrecho .estado { max-width: 100%; }
 .lista h2 { margin: 18px 0 6px 10px; font: 400 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--apagado); }
 .lista section:first-child h2 { margin-top: 6px; }
 .lista ul { list-style: none; margin: 0; padding: 0; }
@@ -538,7 +537,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 
   .atajo { left: 12px; bottom: 14px; }
   .atajo > :not(.boton) { display: none; }
-  .clasificar { left: 12px; right: 12px; bottom: 60px; transform: none; }
+  .clasificar { left: 12px; right: 12px; top: 64px; transform: none; }
   .clasificar .estado { display: none; }
   .clasificar .estado.error { display: block; width: auto; max-width: none; }
   .zoom { right: 12px; }
@@ -551,9 +550,9 @@ body.grabacion { background: transparent; display: flex; justify-content: center
   .lista-dentro { margin: 0 16px; }
 }
 
-/* Con el panel de una unión abierto, la línea de abajo se centra en el hueco que queda a su izquierda (no debajo del panel). */
+/* Con el panel de un nexo abierto, el aviso se centra en lo que queda a su izquierda (no encima del panel). */
 @media (min-width: 761px) {
-  body:has(.sintesis:not(.plegada)) .clasificar { left: calc(50vw - 140px); }
+  body:has(.sintesis:not(.plegada)) .clasificar { left: calc((100vw - 456px) / 2); }
   body:has(.sintesis:not(.plegada)) .clasificar .estado { max-width: min(420px, calc(100vw - 680px)); }
 }
 /* El uso de Claude: el medidor de arriba y sus barras, y los modelos en los ajustes. */
@@ -626,12 +625,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 @keyframes consejo { from { opacity: 0; } to { opacity: .75; } }
 .clasificar .revisar { height: 26px; color: #c9a35a; }
 /* Claude sugiere absorber un nexo (16/12): su nombre lleva a él; debajo, las dos respuestas. */
-.clasificar .absorber { font-size: 11.5px; animation: consejo .8s ease; }
-.clasificar .absorber .nombre { color: #c9a35a; font-size: inherit; padding: 0; }
-.clasificar .absorber .nombre:hover { color: #f0c674; }
-.clasificar .absorber .botones { display: flex; justify-content: center; gap: 14px; margin-top: 4px; }
-.clasificar .absorber .si { color: #c9a35a; }
-.clasificar .absorber .si:hover { color: #f0c674; }
 .clasificar .revisar:hover { color: #f0c674; }
 
 /* La papelera, en el mismo sitio y con el mismo aire que los ajustes. */
@@ -749,13 +742,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta.lector .texto { height: 7.75em; max-height: none; }
 .tarjeta.lector .fecha { height: 16px; white-space: nowrap; }
 
-/* Lo que hace Claude, abajo en el centro (17/12): como la píldora de la nota de voz, discreta, con su icono animado. */
-.clasificar .actividad { display: inline-flex; align-items: center; gap: 10px; max-width: min(444px, max(260px, calc(100vw - 640px))); min-height: 40px; padding: 8px 18px 8px 15px; background: var(--panel); border: 1px solid #2a2a30; border-radius: 20px; box-shadow: 0 4px 10px rgba(0, 0, 0, .5); font: 400 12px var(--mono); line-height: 1.45; color: var(--claro); animation: actividad-entra .4s ease; }
-.clasificar .actividad .icono-actividad { flex: none; width: 15px; height: 15px; }
-.clasificar .actividad .texto-actividad { min-width: 0; }
-.clasificar .actividad.hecho { animation: actividad-entra .4s ease, actividad-apaga 1s ease 12s forwards; }
-.clasificar .actividad.hecho .icono-actividad { color: #7fd1b9; }
-.clasificar .actividad.fallo { color: var(--aviso); border-radius: 16px; }
 @keyframes actividad-entra { from { opacity: 0; transform: translateY(4px); } }
 @keyframes actividad-apaga { to { opacity: .55; } }
 .icono-actividad.gira { animation: actividad-gira 3.2s linear infinite; }
@@ -808,7 +794,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .accion.hecho:hover:not(:disabled), .accion.hecho.activo { color: #7fd1b9; border-color: rgba(127, 209, 185, .5); }
 .accion.hecho.activo { background: rgba(127, 209, 185, .08); }
 .tarjeta .pie, .tarjeta .propone-acciones { gap: 6px; margin: 2px 0 0; flex-wrap: wrap; }
-.clasificar .actividad.sale { animation: actividad-sale .32s ease forwards; }
 @keyframes actividad-sale { to { opacity: 0; transform: translateY(4px); } }
 /* El orden (17/12): lo que borra o descarta, aparte a la izquierda; la acción principal, a la derecha del todo. */
 .accion.aparte { margin-right: auto; }
@@ -986,3 +971,35 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 /* Desplegada, la cabecera también con su ancho final y pegada al nodo, como lo de dentro: al desplegar, el título
    no se desliza con el borde izquierdo, la tarjeta lo destapa (20/12, él: «es más al desplegarse»). */
 .tarjeta.propuestas:not(.plegada) .propone-cabeza { flex-shrink: 0; width: 312px; align-self: flex-end; }
+/* Los avisos como mini tarjetas (20/12, él, sobre maqueta: «las minitarjetas, pero con los iconos de la opción A»):
+   como la cabecera de una tarjeta, el rótulo en mayúsculas pequeñas encima del título en negrita, y el icono al lado.
+   Compactas, no pequeñas: el título, como el de un nodo. Entran y salen como las tarjetas, desde la barra. */
+.aviso-mini { --color: var(--claro); width: max-content; min-width: 220px; max-width: min(340px, calc(100vw - 24px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 9px; padding: 10px 14px 11px 12px; background: var(--panel-tarjeta); border: 1px solid var(--borde); border-radius: 12px; box-shadow: 0 4px 10px rgba(0, 0, 0, .5); animation: aviso-entra .18s ease-out both; }
+.aviso-mini.sale { animation: aviso-sale .15s ease-in both; pointer-events: none; }
+@keyframes aviso-entra { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes aviso-sale { to { opacity: 0; transform: translateY(-8px); } }
+.aviso-fila { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.aviso-fila > svg { flex: none; width: 15px; height: 15px; color: var(--color); }
+.aviso-mini.tipo-claude .aviso-fila > svg { color: var(--claro); }
+.aviso-cuerpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.aviso-cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.aviso-rotulo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--color); }
+.aviso-destino, .aviso-cuenta { color: var(--apagado); }
+.aviso-cuenta { flex: none; font: 600 10px var(--mono); letter-spacing: .08em; }
+.aviso-titulo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px/1.35 var(--mono); color: var(--texto); }
+.aviso-extra { font-weight: 400; color: var(--apagado); }
+.aviso-mini.tipo-hecho { --color: #7fd1b9; }
+.aviso-mini.tipo-nexo { --color: #f0c674; }
+.aviso-mini.tipo-fuera, .aviso-mini.tipo-error { --color: var(--aviso); }
+.aviso-mini.tipo-error { border-color: rgba(240, 164, 135, .35); }
+.aviso-mini.tipo-claude { --color: #d97757; }
+/* La pregunta de absorber: el nombre lleva al nexo; los botones, juntos de borde a borde como el pie de las tarjetas. */
+.aviso-ir { padding: 0; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; }
+.aviso-ir:hover { color: #f0c674; }
+.aviso-ir:focus-visible { outline: 1px solid var(--claro); outline-offset: 2px; border-radius: 3px; }
+.aviso-botones { display: flex; }
+.aviso-botones .accion { flex: 1 1 0; justify-content: center; margin: 0; border-radius: 0; }
+.aviso-botones .accion + .accion { margin-left: -1px; }
+.aviso-botones .accion:first-child { border-radius: 8px 0 0 8px; }
+.aviso-botones .accion:last-child { border-radius: 0 8px 8px 0; }
+.aviso-botones .accion:hover, .aviso-botones .accion.principal { position: relative; z-index: 1; }

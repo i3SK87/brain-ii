@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react'
 import type { EstadoClasificar } from '@shared/tipos'
+import { leerAviso, type TipoAviso } from '@shared/avisoCorto'
 
 /**
- * Lo que está haciendo Claude, abajo en el centro (17/12, él: «se acabaron los tips; lo que hace Claude,
- * con más feedback visual, porque son cosas importantes»): el texto más visible y un icono animado según
- * la tarea. Al acabar, lo que ha pasado con una marca; si falla, el error.
+ * Lo que está haciendo Claude (17/12, él: «se acabaron los tips; lo que hace Claude, con más feedback visual,
+ * porque son cosas importantes»): un icono animado según la tarea. Al acabar, lo que ha pasado; si falla, el error.
+ * Desde el 20/12, bajo la barra y como mini tarjeta (elegida sobre maqueta): el icono a la izquierda y, al lado,
+ * el rótulo en mayúsculas pequeñas encima del título en negrita.
  */
 
 type Tarea = 'red' | 'nexo' | 'ideas' | 'titulos' | 'clasificar'
 
 function tareaDe(que: string | undefined): Tarea {
   if (!que) return 'clasificar'
-  if (/nexo/i.test(que)) return 'nexo'
+  if (/nexo|reescrib/i.test(que)) return 'nexo'
   if (/red/i.test(que)) return 'red'
   if (/idea/i.test(que)) return 'ideas'
   if (/t[ií]tulo/i.test(que)) return 'titulos'
@@ -93,6 +95,44 @@ function IconoClasificar(): React.JSX.Element {
 
 const ICONO: Record<Tarea, () => React.JSX.Element> = { red: IconoRed, nexo: IconoNexo, ideas: IconoIdeas, titulos: IconoTitulos, clasificar: IconoClasificar }
 
+/** Los iconos de lo que ha pasado, uno por tipo, en su color (los de la opción A de la maqueta). */
+function IconoAviso({ tipo }: { tipo: TipoAviso | 'error' }): React.JSX.Element {
+  const comun = { className: 'icono-aviso', width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
+  if (tipo === 'hecho')
+    return (
+      <svg {...comun} strokeWidth="2.2">
+        <path d="m5 12.5 4.5 4.5L19 7.5" />
+      </svg>
+    )
+  if (tipo === 'nexo')
+    return (
+      <svg {...comun} strokeWidth="2">
+        <path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9Z" />
+      </svg>
+    )
+  if (tipo === 'fuera')
+    return (
+      <svg {...comun} strokeWidth="2">
+        <path d="M4 7h16M10 7V4.5h4V7M6.5 7l1 13h9l1-13" />
+      </svg>
+    )
+  if (tipo === 'error')
+    return (
+      <svg {...comun} strokeWidth="2">
+        <path d="M12 3 2.5 20h19Z" />
+        <path d="M12 10v4.5M12 17.4v.1" />
+      </svg>
+    )
+  return (
+    <svg {...comun} strokeWidth="2">
+      <path d="M6 17 12 6l6 9Z" strokeOpacity=".5" />
+      <circle cx="6" cy="17" r="2" fill="currentColor" />
+      <circle cx="12" cy="6" r="2" fill="currentColor" />
+      <circle cx="18" cy="15" r="2" fill="currentColor" />
+    </svg>
+  )
+}
+
 /** Qué se enseña: si cambia, lo de antes se va con un fundido antes de que entre lo nuevo. */
 function clave(clas: EstadoClasificar): string | null {
   if (clas.fase === 'clasificando') return `c:${clas.que ?? clas.cuantas}`
@@ -101,9 +141,10 @@ function clave(clas: EstadoClasificar): string | null {
 }
 
 /** Lo que tarda en irse (con `.sale`, en estilos.css). */
-const SALE_MS = 320
+const SALE_MS = 150
 
-export function Actividad({ clas }: { clas: EstadoClasificar }): React.JSX.Element | null {
+/** `cuenta`: «1/3» cuando vienen varios seguidos. */
+export function Actividad({ clas, cuenta }: { clas: EstadoClasificar; cuenta?: string }): React.JSX.Element | null {
   // Lo que está a la vista, y si se está yendo (17/12, él: «que se vayan con estilo, con un pequeño fade»).
   const [vista, setVista] = useState(clas)
   const [sale, setSale] = useState(false)
@@ -123,43 +164,48 @@ export function Actividad({ clas }: { clas: EstadoClasificar }): React.JSX.Eleme
     return () => clearTimeout(reloj)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ahora])
-  return pintar(vista, sale)
+  return pintar(vista, sale, cuenta)
 }
 
-function pintar(clas: EstadoClasificar, sale: boolean): React.JSX.Element | null {
-  const fuera = sale ? ' sale' : ''
+/** La mini tarjeta: el icono y, al lado, el rótulo encima del título. */
+export function MiniAviso(p: { icono: React.ReactNode; tipo: string; rotulo: string; destino?: string; cuenta?: string; titulo: React.ReactNode; extra?: string; pista?: string; sale?: boolean; alerta?: boolean; children?: React.ReactNode }): React.JSX.Element {
+  return (
+    <div className={`aviso-mini tipo-${p.tipo}${p.sale ? ' sale' : ''}`} role={p.alerta ? 'alert' : 'status'} title={p.pista}>
+      <div className="aviso-fila">
+        {p.icono}
+        <div className="aviso-cuerpo">
+          <span className="aviso-cabeza">
+            <span className="aviso-rotulo">
+              {p.rotulo}
+              {p.destino && <span className="aviso-destino"> → {p.destino}</span>}
+            </span>
+            {p.cuenta && <span className="aviso-cuenta">{p.cuenta}</span>}
+          </span>
+          <span className="aviso-titulo">
+            {p.titulo}
+            {p.extra && <span className="aviso-extra"> · {p.extra}</span>}
+          </span>
+        </div>
+      </div>
+      {p.children}
+    </div>
+  )
+}
+
+function pintar(clas: EstadoClasificar, sale: boolean, cuenta?: string): React.JSX.Element | null {
   if (clas.fase === 'clasificando') {
     const Icono = ICONO[tareaDe(clas.que)]
     const texto = clas.que ?? (clas.cuantas > 1 ? `Clasificando ${clas.cuantas} nodos…` : 'Clasificando…')
-    return (
-      <span key={texto} className={`actividad trabajando tarea-${tareaDe(clas.que)}${fuera}`} role="status">
-        <Icono />
-        <span className="texto-actividad">{texto}</span>
-      </span>
-    )
+    return <MiniAviso key={texto} tipo={`claude tarea-${tareaDe(clas.que)}`} icono={<Icono />} rotulo="Claude" titulo={texto} pista={texto} sale={sale} />
   }
-  if (clas.fase === 'error')
-    return (
-      <span className={`actividad fallo${fuera}`} role="alert">
-        <svg className="icono-actividad" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M12 3 2.5 20h19Z" />
-          <path d="M12 10v4.5M12 17.4v.1" />
-        </svg>
-        <span className="texto-actividad">{clas.mensaje}</span>
-      </span>
-    )
+  if (clas.fase === 'error') return <MiniAviso tipo="error" icono={<IconoAviso tipo="error" />} rotulo="Error" titulo={clas.mensaje} pista={clas.mensaje} sale={sale} alerta />
   if (clas.aviso) {
     // De uno en uno: el primero de la cola (vienen uno por línea).
-    const aviso = clas.aviso.split('\n')[0]
-    return (
-      <span key={clas.aviso} className={`actividad hecho${fuera}`} role="status">
-        <svg className="icono-actividad" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9.5" strokeOpacity=".45" />
-          <path d="m7.5 12.3 3 3 6-6.3" />
-        </svg>
-        <span className="texto-actividad">{aviso}</span>
-      </span>
-    )
+    const a = leerAviso(clas.aviso.split('\n')[0])
+    const pista = `${a.titulo}${a.destino ? ` → ${a.destino}` : ''}${a.extra ? ` · ${a.extra}` : ''}`
+    return <MiniAviso key={clas.aviso} tipo={a.tipo} icono={<IconoAviso tipo={a.tipo} />} rotulo={a.rotulo} destino={a.destino} cuenta={cuenta} titulo={a.titulo} extra={a.extra} pista={pista} sale={sale} />
   }
   return null
 }
+
+export { IconoAviso }

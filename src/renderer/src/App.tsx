@@ -41,13 +41,12 @@ import { Actualizacion } from './piezas/Actualizacion'
 import { Ajustes } from './piezas/Ajustes'
 import { Papelera } from './piezas/Papelera'
 import { Historial } from './piezas/Historial'
-import { Actividad } from './piezas/Actividad'
+import { Actividad, IconoAviso, MiniAviso } from './piezas/Actividad'
 import { Manual } from './piezas/Manual'
 import { Bienvenida, type EstadoClaude, type PasoTutorial } from './piezas/Bienvenida'
 import { MedidorUso } from './piezas/Uso'
 import { Lista } from './piezas/Lista'
 import { nexoHecho, sinHechas } from '@shared/vista'
-import { useAvisoSinTapar } from './piezas/avisoSinTapar'
 import { avanceDelOrden } from '@shared/hitos'
 import { Atajo } from './piezas/Atajo'
 import { Buscador } from './piezas/Buscador'
@@ -113,10 +112,10 @@ function gruposDe(g: Galaxia, id: string | null): Set<string> {
 }
 /** Lo que se acerca o aleja cada pulsación de + y −. */
 const PASO_ZOOM = 1.4
-/** Lo que tarda en irse el aviso de los temas juntados o renombrados, en ms. */
-const AVISO_DURA = 12000
-/** Lo que dura cada aviso cuando vienen varios seguidos. */
-const AVISO_UNO = 5_000
+/** Lo que dura cada aviso de lo que ha pasado, también el último (20/12, él: «que no tengan una duración excesiva»; antes 5 s y 12 s). */
+const AVISO_DURA = 4_000
+/** Lo que dura un error (20/12; antes se quedaba hasta lo siguiente). */
+const ERROR_DURA = 8_000
 /** El verde del check de las ideas hechas. */
 const VERDE_HECHA = '#6fd08c'
 /** El id del degradado del brillo de un color (16/12). */
@@ -194,6 +193,13 @@ const avanceDe = (s: Sintesis): number => {
 }
 const HEXAGONO = [0, 60, 120, 180, 240, 300].map((g) => `${(9 * Math.sin((g * Math.PI) / 180)).toFixed(2)},${(-9 * Math.cos((g * Math.PI) / 180)).toFixed(2)}`).join(' ')
 
+/** «1/3» cuando hay varios avisos en la tanda (20/12): los ya vistos más los que quedan. */
+function cuentaAvisos(clas: EstadoClasificar, vistos: number): string | undefined {
+  if (clas.fase !== 'quieto' || !clas.aviso) return undefined
+  const total = vistos + clas.aviso.split('\n').length
+  return total > 1 ? `${vistos + 1}/${total}` : undefined
+}
+
 function textoEstado(clas: EstadoClasificar): string {
   if (clas.fase === 'clasificando') return clas.que ?? 'Clasificando…'
   if (clas.fase === 'error') return clas.mensaje
@@ -256,8 +262,10 @@ export function App(): React.JSX.Element {
   const [usarClaude, setUsarClaude] = useState(true)
   /** El desarrollo que Claude repasa ahora, al arrancar (19/12, él: «creía que el programa no estaba haciendo nada»). */
   const [repaso, setRepaso] = useState<string | null>(null)
-  /** El aviso de abajo no tapa los paneles del nodo abierto (19/12): se aparta a su izquierda o se pone encima. */
-  const refAviso = useAvisoSinTapar()
+  /** Con el ratón encima, el aviso no se va (20/12): cuenta de nuevo al quitarlo. */
+  const [avisoQuieto, setAvisoQuieto] = useState(false)
+  /** Los avisos ya enseñados de la tanda que se está enseñando, para el «1/3». */
+  const avisosVistos = useRef(0)
   /** Si está Claude Code y con sesión; y la bienvenida con su tutorial, abierta. */
   const [claude, setClaude] = useState<EstadoClaude | null>(null)
   const [bienvenida, setBienvenida] = useState(false)
@@ -641,12 +649,24 @@ export function App(): React.JSX.Element {
 
   // Los avisos de lo que ha pasado salen de uno en uno (17/12, él: «avisos individuales»): cada uno un
   // rato y luego el siguiente; el último se va solo al rato.
+  // Desde el 20/12, 4 s cada uno, y quietos con el ratón encima.
   useEffect(() => {
-    if (clas.fase !== 'quieto' || !clas.aviso) return
+    if (avisoQuieto) return
+    if (clas.fase === 'error') {
+      const reloj = setTimeout(() => setClas((c) => (c === clas ? { fase: 'quieto' } : c)), ERROR_DURA)
+      return () => clearTimeout(reloj)
+    }
+    if (clas.fase !== 'quieto' || !clas.aviso) {
+      avisosVistos.current = 0
+      return
+    }
     const [, ...resto] = clas.aviso.split('\n')
-    const reloj = setTimeout(() => setClas(resto.length > 0 ? { fase: 'quieto', aviso: resto.join('\n') } : { fase: 'quieto' }), resto.length > 0 ? AVISO_UNO : AVISO_DURA)
+    const reloj = setTimeout(() => {
+      avisosVistos.current = resto.length > 0 ? avisosVistos.current + 1 : 0
+      setClas(resto.length > 0 ? { fase: 'quieto', aviso: resto.join('\n') } : { fase: 'quieto' })
+    }, AVISO_DURA)
     return () => clearTimeout(reloj)
-  }, [clas])
+  }, [clas, avisoQuieto])
 
   /** El sitio exacto al que apunta la cámara ahora mismo. */
   const objetivo = useCallback((): Camara => {
@@ -2709,7 +2729,7 @@ export function App(): React.JSX.Element {
           )
         })()}
 
-      <div className="clasificar" ref={refAviso}>
+      <div className="clasificar" onMouseEnter={() => setAvisoQuieto(true)} onMouseLeave={() => setAvisoQuieto(false)}>
         {usarClaude && !faltaClaude && clas.fase === 'quieto' && !clas.aviso && (galaxia.descartadas ?? 0) > 0 && (
           <button
             type="button"
@@ -2729,26 +2749,33 @@ export function App(): React.JSX.Element {
             Sin Claude Code la red no crece · Instalarlo
           </button>
         ) : usarClaude && textoEstado(clas) ? (
-          <Actividad clas={clas} />
+          <Actividad clas={clas} cuenta={cuentaAvisos(clas, avisosVistos.current)} />
         ) : usarClaude && repaso ? (
           // Sin otra cosa que contar, el repaso al arrancar: mientras Claude lee el código.
           <Actividad clas={{ fase: 'clasificando', cuantas: 0, que: repaso }} />
         ) : porAbsorber ? (
           // Claude cree que es momento de absorber un nexo (16/12): lo dice con su porqué y decide él.
-          <span className="estado absorber" role="status">
-            <button type="button" className="enlace nombre" title="Ir al nexo" onClick={() => irANexo(porAbsorber.id)}>
-              «{acortar(porAbsorber.titulo, 32)}»
-            </button>{' '}
-            {porAbsorber.absorber}. ¿Absorber sus nodos?
-            <span className="botones">
-              <button type="button" className="enlace si" onClick={() => void window.brain.red.plegarNexo(porAbsorber.id, true).catch((e: unknown) => setClas({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))}>
-                Absorber
+          // Como los demás avisos desde el 20/12: el porqué, al pasar el ratón; se queda hasta que contesta.
+          <MiniAviso
+            tipo="nexo pregunta"
+            icono={<IconoAviso tipo="nexo" />}
+            rotulo="¿Absorber sus nodos?"
+            pista={porAbsorber.absorber ? `${porAbsorber.absorber}.` : undefined}
+            titulo={
+              <button type="button" className="aviso-ir" title="Ir al nexo" onClick={() => irANexo(porAbsorber.id)}>
+                {acortar(porAbsorber.titulo, 28)}
               </button>
-              <button type="button" className="enlace" onClick={() => void window.brain.red.noAbsorber(porAbsorber.id).catch(() => undefined)}>
+            }
+          >
+            <div className="aviso-botones">
+              <button type="button" className="accion" onClick={() => void window.brain.red.noAbsorber(porAbsorber.id).catch(() => undefined)}>
                 Ahora no
               </button>
-            </span>
-          </span>
+              <button type="button" className="accion principal" onClick={() => void window.brain.red.plegarNexo(porAbsorber.id, true).catch((e: unknown) => setClas({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))}>
+                Absorber
+              </button>
+            </div>
+          </MiniAviso>
         ) : (
           <Actividad clas={{ fase: 'quieto' }} />
         )}
