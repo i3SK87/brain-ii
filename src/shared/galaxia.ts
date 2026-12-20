@@ -530,7 +530,9 @@ function calcularPlegados(galaxia: Galaxia): NexoPlegado[] {
   const enMayor = new Set((galaxia.sintesis ?? []).filter((s) => s.uniones && s.plegada).flatMap((s) => s.uniones!))
   const lista = (galaxia.sintesis ?? []).filter((s) => !s.uniones && (s.plegada || enMayor.has(s.id))).sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.id < b.id ? -1 : 1))
   for (const s of lista) {
-    const notas = [...new Set(s.de)].filter((id) => !cogidas.has(id) && !!ideas.get(id)?.temas.some((t) => orden.has(t)))
+    // Solo entran los completos, a mano o por el desarrollo del nexo (20/12, él: «un nexo no puede absorber
+    // nodos a menos que estén completados»); los demás siguen en la red, unidos a él por su curva.
+    const notas = [...new Set(s.de)].filter((id) => !cogidas.has(id) && !!ideas.get(id)?.hecha && !!ideas.get(id)?.temas.some((t) => orden.has(t)))
     if (notas.length === 0) continue
     const cuenta = new Map<string, number>()
     for (const id of notas) {

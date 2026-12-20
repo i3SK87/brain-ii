@@ -144,20 +144,110 @@ interface Absorcion {
 }
 const suave = (p: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3)
 
-/** Lo que dura la estrella fugaz de una idea borrada. */
-const FUGAZ = 1.3
+/**
+ * Lo que se borra se despide en su sitio, sin moverse (20/12, él): primero pierde sus líneas, una a una, como una
+ * luz que parpadea y se va; luego parpadea él, y al final revienta de un petardazo (lo eligió él frente a una
+ * desintegración en calma).
+ * El borrado de verdad llega al acabar: mientras tanto sigue en la red, girando con ella.
+ */
+/** Lo que parpadea cada línea antes de apagarse. */
+const PARPADEO = 0.55
+/** Lo que parpadea el elemento ya sin líneas. */
+const TIRITA = 0.45
+/** Lo que vuelan los trozos del petardazo. */
+const PETARDO = 1.5
 
-/** Una idea borrada, despidiéndose como estrella fugaz. */
-interface Fugaz {
+/** Una mota o un trozo de lo que se deshace, relativo a su centro. */
+interface Mota {
+  x0: number
+  y0: number
+  /** Su velocidad (px/s). */
+  vx: number
+  vy: number
+  r: number
+  retraso: number
+  fase: number
+  color: string
+}
+
+interface Despedida {
   id: string
+  /** Cuándo empieza a perder sus líneas. */
+  t0: number
   x: number
   y: number
-  /** Hacia dónde sale disparada (unitario). */
-  dx: number
-  dy: number
+  /** El radio de lo que se deshace, ya a la escala de la red. */
+  r: number
   color: string
-  t0: number
+  forma: 'punto' | 'nexo' | 'supernexo' | 'categoria'
+  escala: number
+  /** Sus líneas, en el orden en que se apagan. */
+  lineas: Map<string, number>
+  motas: Mota[] | null
+  listo: () => void
+  hecho: boolean
 }
+
+/** Ruido fijo para el parpadeo: el mismo en cada fotograma para la misma línea y el mismo instante. */
+const ruido = (a: number, b: number): number => {
+  const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453
+  return x - Math.floor(x)
+}
+/** Una luz que falla: encendida, a ratos apagada, cada vez más apagada, hasta irse. */
+const parpadeo = (u: number, dura: number, semilla: number): number => {
+  if (u < 0) return 1
+  if (u >= dura) return 0
+  const j = Math.floor(u * 22)
+  const umbral = 0.2 + 0.75 * (u / dura)
+  return ruido(semilla, j) > umbral ? 0.55 + 0.45 * ruido(semilla + 7.3, j) : 0.04
+}
+/** Entre línea y línea: más deprisa cuantas más tiene. */
+const pasoDe = (d: Despedida): number => Math.min(0.32, Math.max(0.12, 1.6 / Math.max(1, d.lineas.size)))
+/** Cuándo se queda sin líneas y cuándo empieza a deshacerse. */
+const sinLineas = (d: Despedida): number => d.t0 + (d.lineas.size ? (d.lineas.size - 1) * pasoDe(d) + PARPADEO : 0)
+const seDeshace = (d: Despedida): number => sinLineas(d) + TIRITA
+/** Cuándo ya no se ve el elemento (se puede borrar de verdad) y cuándo acaba todo. */
+const yaNoSeVe = (d: Despedida): number => seDeshace(d) + 0.05
+const acaba = (d: Despedida): number => seDeshace(d) + PETARDO
+
+/** Cuánto se ve el elemento: entero, parpadeando o apagándose. */
+function vidaDe(d: Despedida, t: number): number {
+  const u = t - sinLineas(d)
+  if (u < 0) return 1
+  return u < TIRITA ? Math.max(0.15, parpadeo(u, TIRITA * 1.6, 99)) : 0
+}
+
+function motasDe(d: Despedida): Mota[] {
+  const r = d.r
+  // Petardazo: trozos cuadrados que saltan hacia todos lados, algo hacia arriba, y caen.
+  const n = Math.round(Math.min(80, Math.max(28, r * 3)))
+  const fuerza = 0.6 + Math.min(0.7, r / 35)
+  return Array.from({ length: n }, (_, k) => {
+    const a = Math.random() * Math.PI * 2
+    const v = (45 + Math.random() * 85) * fuerza
+    return {
+      x0: (Math.random() - 0.5) * r,
+      y0: (Math.random() - 0.5) * r,
+      vx: Math.cos(a) * v,
+      vy: Math.sin(a) * v - 60 * fuerza,
+      r: 1.3 + Math.random() * 1.3,
+      retraso: Math.random() * 0.05,
+      fase: 0.75 + Math.random() * 0.35,
+      color: k % 5 === 0 ? '#ffffff' : k % 5 === 1 ? '#f0a35e' : d.color
+    }
+  })
+}
+
+/** Dónde está cada cosa que se puede borrar, y cómo se deshace. */
+interface SitioDeshacer {
+  x: number
+  y: number
+  r: number
+  color: string
+  forma: Despedida['forma']
+  escala: number
+}
+
 
 const acercarse = (a: number, b: number, k: number): number => a + (b - a) * k
 const limitarZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z))
@@ -432,7 +522,7 @@ export function App(): React.JSX.Element {
   const ultimaEscena = useRef<Escena | null>(null)
   const puntero = useRef<Punto | null>(null)
   const arrastre = useRef<{ x: number; y: number; ox: number; oy: number; movido: boolean } | null>(null)
-  const fugaces = useRef<Fugaz[]>([])
+  const despedidas = useRef<Despedida[]>([])
   const absorciones = useRef<Record<string, Absorcion>>({})
   /** Dónde y de qué tamaño se pintó cada hexágono en el último fotograma: de ahí sale su animación. */
   const hexPintados = useRef(new Map<string, { x: number; y: number; tam: number; guarda: number }>())
@@ -440,6 +530,7 @@ export function App(): React.JSX.Element {
   const rotulosAntes = useRef(new Map<string, number>())
   /** Dónde está cada nexo mayor (19/12): a él vuelan sus nexos al absorberlos. */
   const cumbresSitios = useRef(new Map<string, Punto>())
+  const sitiosDeshacer = useRef(new Map<string, SitioDeshacer>())
   /** Lo de la categoría recolocándose tras absorber o soltar: de dónde viene cada cosa (16/12). */
   const transicion = useRef<Transicion | null>(null)
   const lienzo = useRef<SVGSVGElement>(null)
@@ -771,12 +862,44 @@ export function App(): React.JSX.Element {
   }
   for (const i of esc.ideas) if (i.hueco !== null) enFila.current[i.id] = { x: i.x, y: i.y }
   for (const [id, ll] of Object.entries(llegadas.current)) if (reloj.current.t > ll.t0 + VIAJE + 1) delete llegadas.current[id]
-  fugaces.current = fugaces.current.filter((f) => reloj.current.t < f.t0 + FUGAZ)
+  // Lo que ya no se ve se borra de verdad; lo que ha acabado, fuera.
+  for (const d of despedidas.current) {
+    if (!d.hecho && reloj.current.t >= yaNoSeVe(d)) {
+      d.hecho = true
+      queueMicrotask(d.listo)
+    }
+  }
+  despedidas.current = despedidas.current.filter((d) => !d.hecho || reloj.current.t < acaba(d))
   for (const [id, a] of Object.entries(absorciones.current)) if (reloj.current.t > a.t0 + a.dura + 0.1) delete absorciones.current[id]
-  const despidiendose = new Set(fugaces.current.map((f) => f.id))
+  const despidiendose = new Map(despedidas.current.map((d) => [d.id, d]))
+  /** Cuánto se ve algo que se está despidiendo (1 si no). */
+  const vida = (id: string): number => {
+    const d = despidiendose.get(id)
+    return d ? vidaDe(d, reloj.current.t) : 1
+  }
+  /** Cuánto luce una línea de algo que se despide: cada una, en su turno, parpadea y se apaga. */
+  const luz = (clave: string, ...ids: (string | undefined | null)[]): number => {
+    if (!despidiendose.size) return 1
+    let l = 1
+    for (const id of ids) {
+      const d = id ? despidiendose.get(id) : undefined
+      if (!d) continue
+      let k = d.lineas.get(clave)
+      if (k === undefined) {
+        k = d.lineas.size
+        d.lineas.set(clave, k)
+      }
+      l = Math.min(l, parpadeo(reloj.current.t - (d.t0 + k * pasoDe(d)), PARPADEO, k + d.t0 * 3.1))
+    }
+    return l
+  }
+  const luzDe = luz
+  /** El estilo de algo con su luz: sin transición mientras parpadea, o el parpadeo se suavizaría. */
+  const conLuz = <T extends React.CSSProperties>(estilo: T, l: number, prop: 'opacity' | 'strokeOpacity' = 'opacity'): T =>
+    l >= 1 ? estilo : { ...estilo, [prop]: Number(estilo[prop] ?? 1) * l, transition: 'none' }
 
   // La red, en la escena de ahora: dónde está cada nota y qué se pinta encima.
-  const todasEnEscena = new Map(esc.ideas.filter((n) => !despidiendose.has(n.id)).map((n) => [n.id, n]))
+  const todasEnEscena = new Map(esc.ideas.map((n) => [n.id, n]))
   // Grafo más legible (16/12: «si los absorbe, solo saldrán dentro de su menú»): las notas de un
   // nexo no se pintan en el lienzo, ni al entrar en él; se ven en su panel («Sale de») y en su tarjeta.
   const enEscena = new Map([...todasEnEscena].filter(([, n]) => !n.nexo))
@@ -977,6 +1100,8 @@ export function App(): React.JSX.Element {
           const marco = hijas.map((h) => ({ x: h!.x, y: h!.y }))
           // Plegado, solo entran las absorbidas: los hijos en espera siguen fuera, unidos a él.
           const enEspera = (s.espera ?? []).map((id) => hexDe.get(id)).filter((h) => !!h).map((h) => ({ x: h!.x, y: h!.y }))
+          // Quién es cada una, para apagar sus líneas una a una al borrar (20/12).
+          const idsHijas = s.plegada ? (s.espera ?? []).filter((id) => hexDe.has(id)) : hijas.map((h) => h!.id)
           // Acabado: todas sus piezas concluidas o con todo hecho (19/12). Un todo no se desarrolla: sin «</>».
           const acabado = todoAcabado(s, galaxia)
           // El número cuenta a la vez (19/12): sube con cada nexo que entra y, al soltarlos, baja.
@@ -992,7 +1117,7 @@ export function App(): React.JSX.Element {
           // Absorbido, sus puntos dorados van a su categoría, como los de un nexo con sus nodos dentro.
           const casa = hueco ? temasEnEscena.get(hueco.tema) : undefined
           const alTema = s.plegada && hueco && casa ? curvaFija(sitio, casa, hueco.fijo, casa.fijo, esc.sol, radioSol, `${s.id}|${hueco.tema}`, 0.06).d : null
-          return [{ id: s.id, titulo: s.titulo, ...sitio, hijas: s.plegada ? enEspera : marco, marco, guarda, alTema, acabado, abierta: abierta === s.id, o, app: false, proyecto: usarClaude && !!s.proyecto, fijada: !!s.fijada, bloqueada: !!s.bloqueada }]
+          return [{ id: s.id, titulo: s.titulo, ...sitio, hijas: s.plegada ? enEspera : marco, idsHijas, marco, guarda, alTema, acabado, abierta: abierta === s.id, o, app: false, proyecto: usarClaude && !!s.proyecto, fijada: !!s.fijada, bloqueada: !!s.bloqueada }]
         })
       : []
   cumbresSitios.current = new Map(cumbresPintadas.map((c): [string, Punto] => [c.id, { x: c.x, y: c.y }]))
@@ -1036,6 +1161,18 @@ export function App(): React.JSX.Element {
     if (k === 3) return { x: 0, y: -baja + 3.5, ancla: 'middle', o: 1 }
     return { x: 0, y: baja + 3.5, ancla: 'middle', o: 1 }
   }
+  sitiosDeshacer.current = new Map<string, SitioDeshacer>([
+    ...[...enEscena.values()].map((n): [string, SitioDeshacer] => [n.id, { x: n.x, y: n.y, r: n.r * lupa, color: n.gris ? '#b8b8c0' : n.color, forma: 'punto', escala: lupa }]),
+    ...sintesisVisibles.map((x): [string, SitioDeshacer] => [x.id, { x: x.x, y: x.y, r: 22 * x.tam * lupa, color: ORO, forma: 'nexo', escala: x.tam * lupa }]),
+    ...cumbresPintadas.map((x): [string, SitioDeshacer] => [x.id, { x: x.x, y: x.y, r: 30 * lupa, color: ORO, forma: 'supernexo', escala: lupa }]),
+    ...esc.temas.map((x): [string, SitioDeshacer] => [x.id, { x: x.x, y: x.y, r: 9 * lupa, color: x.color, forma: 'categoria', escala: lupa }]),
+    ...esc.ramas.map((x): [string, SitioDeshacer] => [x.id, { x: x.x, y: x.y, r: 9 * lupa, color: x.color, forma: 'categoria', escala: lupa }])
+  ])
+  // Lo que se despide sigue a la red mientras está en ella: se deshace donde esté.
+  for (const d of despedidas.current) {
+    const aqui = sitiosDeshacer.current.get(d.id)
+    if (aqui) Object.assign(d, { x: aqui.x, y: aqui.y, r: aqui.r, escala: aqui.escala })
+  }
   sitiosNodos.current = new Map<string, Punto>([...[...enEscena.values()].map((n): [string, Punto] => [n.id, { x: n.x, y: n.y }]), ...sintesisVisibles.map((s): [string, Punto] => [s.id, { x: s.x, y: s.y }]), ...cumbresPintadas.map((s): [string, Punto] => [s.id, { x: s.x, y: s.y }])])
   // Lo que propone Claude brota de su nota: con la nota abierta, con sus textos;
   // si no, solo unos puntitos tenues que dicen «aquí hay ideas esperando».
@@ -1069,23 +1206,13 @@ export function App(): React.JSX.Element {
   const borrarIdea = async (id: string): Promise<void> => {
     if (galaxia.ideas.find((i) => i.id === id)?.bloqueada) throw new Error('Este nodo está bloqueado: desbloquéalo para borrarlo.')
     sonar('borrar')
-    const n = ultimaEscena.current?.ideas.find((i) => i.id === id)
-    // En la lista la red está parada (19/12): la fugaz saldría luego, al volver a la red.
-    if (n && !quieto.current && estado.current.modo !== 'lista') {
-      // Hacia fuera desde el centro de la pantalla, algo inclinada hacia abajo, como cae una fugaz.
-      let dx = n.x - CX
-      let dy = n.y - CY
-      const l = Math.hypot(dx, dy) || 1
-      dx = dx / l + 0.35
-      dy = dy / l + 0.55
-      const m = Math.hypot(dx, dy) || 1
-      fugaces.current.push({ id, x: n.x, y: n.y, dx: dx / m, dy: dy / m, color: n.gris ? '#b8b8c0' : n.color, t0: reloj.current.t })
-    }
     // Solo si se borra el que se lee, la tarjeta pasa al siguiente (19/12: borrar otro con el clic derecho la movía).
     if (id === sel) {
       const i = hermanas.findIndex((x) => x.id === id)
       setSel(i >= 0 && hermanas.length > 1 ? hermanas[(i + 1) % hermanas.length].id : null)
     }
+    // Se despide en la red y, cuando ya no se ve, se borra.
+    await despedir([id])
     await window.brain.ideas.borrar(id)
   }
 
@@ -1781,49 +1908,73 @@ export function App(): React.JSX.Element {
     const r = (e.currentTarget as Element).getBoundingClientRect()
     abrirMenuTema(id, r.right + 6, r.top + r.height / 2, rama)
   }
+  /** Un fallo al borrar con el menú ya cerrado: sale como aviso, arriba. */
+  const falloAlBorrar = (e: unknown): void => setClas({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) })
+
   const borrarSubtema = async (temaId: string, rama: RamaEnEscena): Promise<void> => {
+    setMenuTema(null)
     try {
+      await despedir([rama.id])
       await window.brain.temas.borrarSubtema(temaId, rama.sub, rama.notas)
-      setMenuTema(null)
     } catch (e) {
-      setErrorMenu(e instanceof Error ? e.message : String(e))
+      falloAlBorrar(e)
     }
   }
 
-  // Las notas que se van salen disparadas a la vez, como una lluvia de estrellas:
-  // todas hacia el mismo lado, cada una con un poco de retraso y de giro.
-  const lluvia = (seVan: Set<string>): void => {
-    if (!quieto.current) {
-      const nodos = (ultimaEscena.current?.ideas ?? []).filter((n) => seVan.has(n.id))
-      nodos.forEach((n, k) => {
-        const giro = (Math.random() - 0.5) * 0.12
-        const dx = 0.45 + giro
-        const dy = 0.89 - giro * 0.5
-        const m = Math.hypot(dx, dy)
-        fugaces.current.push({ id: n.id, x: n.x, y: n.y, dx: dx / m, dy: dy / m, color: n.gris ? '#b8b8c0' : n.color, t0: reloj.current.t + k * 0.07 + Math.random() * 0.12 })
-      })
-    }
-    if (sel && seVan.has(sel)) setSel(null)
+  /** Los nexos que se quedan sin ningún nodo si se van estos: se borran con ellos. */
+  const nexosQueSeVan = (notas: string[]): string[] => {
+    const van = new Set(notas)
+    return (galaxia.sintesis ?? []).filter((x) => x.de.length > 0 && x.de.every((n) => van.has(n))).map((x) => x.id)
+  }
+
+  /**
+   * Que se despidan en la red (20/12): sus líneas se apagan una a una, parpadean y se deshacen donde están.
+   * Se resuelve cuando ya no se ven, para borrarlos entonces. Lo que no está a la vista (o con la red quieta
+   * o en la lista) no espera. Lo que sigue por bloqueado no se despide.
+   */
+  const despedir = (ids: string[], escalon = 0.14): Promise<void> => {
+    if (quieto.current || estado.current.modo === 'lista') return Promise.resolve()
+    const t = reloj.current.t
+    const esperas = ids.flatMap((id, k) => {
+      const sitio = sitiosDeshacer.current.get(id)
+      if (!sitio || despedidas.current.some((d) => d.id === id) || galaxia.sintesis?.some((x) => x.id === id && x.bloqueada)) return []
+      return [
+        new Promise<void>((listo) => {
+          despedidas.current.push({ id, ...sitio, t0: t + k * escalon, lineas: new Map(), motas: null, listo, hecho: false })
+          // Por si la red deja de pintarse (la ventana escondida): que el borrado no se quede esperando.
+          setTimeout(listo, 9000 + k * escalon * 1000)
+        })
+      ]
+    })
+    return Promise.all(esperas).then(() => undefined)
   }
 
   const borrarNodosDeRama = async (temaId: string, subId: string, notas: string[]): Promise<void> => {
-    lluvia(new Set(galaxia.ideas.filter((i) => notas.includes(i.id) && i.temas.length === 1 && !i.bloqueada).map((i) => i.id)))
+    setMenuTema(null)
+    const seVan = galaxia.ideas.filter((i) => notas.includes(i.id) && i.temas.length === 1 && !i.bloqueada).map((i) => i.id)
+    if (sel && seVan.includes(sel)) setSel(null)
+    // Con algún nodo bloqueado, la subcategoría sigue con él: solo se despide lo que se va.
+    const queda = galaxia.ideas.some((i) => notas.includes(i.id) && i.bloqueada)
     try {
+      await despedir([...seVan, ...nexosQueSeVan(seVan), ...(queda ? [] : esc.ramas.filter((r) => r.tema === temaId && r.sub === subId).map((r) => r.id))])
       await window.brain.temas.borrarNodosDeRama(temaId, subId, notas)
-      setMenuTema(null)
     } catch (e) {
-      setErrorMenu(e instanceof Error ? e.message : String(e))
+      falloAlBorrar(e)
     }
   }
 
   const borrarTema = async (id: string): Promise<void> => {
-    lluvia(new Set(galaxia.ideas.filter((i) => i.temas.length === 1 && i.temas[0] === id && !i.bloqueada).map((i) => i.id)))
+    setMenuTema(null)
+    const seVan = galaxia.ideas.filter((i) => i.temas.length === 1 && i.temas[0] === id && !i.bloqueada).map((i) => i.id)
+    if (sel && seVan.includes(sel)) setSel(null)
+    // Una categoría con nodos bloqueados sigue solo con ellos: entonces ella no se despide, solo lo que se va.
+    const queda = galaxia.ideas.some((i) => i.temas.includes(id) && i.bloqueada)
     try {
+      await despedir([...seVan, ...nexosQueSeVan(seVan), ...(queda ? [] : [...esc.ramas.filter((r) => r.tema === id).map((r) => r.id), id])])
       await window.brain.temas.borrar(id)
       if (estado.current.foco === id) enfocar(null)
-      setMenuTema(null)
     } catch (e) {
-      setErrorMenu(e instanceof Error ? e.message : String(e))
+      falloAlBorrar(e)
     }
   }
 
@@ -1879,7 +2030,7 @@ export function App(): React.JSX.Element {
         )}
 
         {esc.rayos.map((r, i) => (
-          <line key={i} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke={r.color} strokeWidth="1.2" style={{ strokeOpacity: abierta || sel ? r.op * 0.15 : r.op, transition: 'stroke-opacity .6s ease' }} />
+          <line key={i} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke={r.color} strokeWidth="1.2" style={conLuz({ strokeOpacity: abierta || sel ? r.op * 0.15 : r.op, transition: 'stroke-opacity .6s ease' }, luz(`rayo:${i}`, galaxia.temas[i]?.id), 'strokeOpacity')} />
         ))}
 
         <g
@@ -1908,7 +2059,7 @@ export function App(): React.JSX.Element {
               stroke={r.color}
               strokeWidth={1.5}
               aria-hidden="true"
-              style={{ strokeOpacity: (abierta || sel ? 0.12 : 0.5) * r.o, transition: 'stroke-opacity .6s ease' }}
+              style={conLuz({ strokeOpacity: (abierta || sel ? 0.12 : 0.5) * r.o, transition: 'stroke-opacity .6s ease' }, luz(`rama:${r.id}`, r.id, r.tema), 'strokeOpacity')}
             />
           )
         })}
@@ -1930,7 +2081,7 @@ export function App(): React.JSX.Element {
         ))}
 
         {esc.lineas.filter((l) => !l.idea || enEscena.has(l.idea)).map((l, i) => (
-          <line key={i} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={l.color} strokeWidth="1" style={{ strokeOpacity: abierta || (sel && l.idea !== sel) ? l.op * 0.12 : l.op, transition: 'stroke-opacity .6s ease' }} />
+          <line key={i} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={l.color} strokeWidth="1" style={conLuz({ strokeOpacity: abierta || (sel && l.idea !== sel) ? l.op * 0.12 : l.op, transition: 'stroke-opacity .6s ease' }, luz(`linea:${l.idea ?? i}`, l.idea), 'strokeOpacity')} />
         ))}
 
         {/* La red: los hilos entre notas, curvos y punteados, por encima de las rectas de los temas. */}
@@ -1952,7 +2103,7 @@ export function App(): React.JSX.Element {
                 strokeDasharray="3 4"
                 strokeLinecap="round"
                 className={luz ? 'hilo-encendido' : undefined}
-                style={{ strokeOpacity: luz ? 1 : h.op, transition: 'stroke-opacity .25s ease, stroke-width .25s ease' }}
+                style={conLuz({ strokeOpacity: luz ? 1 : h.op, transition: 'stroke-opacity .25s ease, stroke-width .25s ease' }, luzDe(h.clave, h.a, h.b, h.ca, h.cb), 'strokeOpacity')}
                 aria-hidden="true"
               />
             )
@@ -1969,7 +2120,7 @@ export function App(): React.JSX.Element {
                 strokeWidth={2}
                 strokeDasharray="0 5"
                 strokeLinecap="round"
-                style={{ strokeOpacity: s.abierta ? 0.9 : abierta ? 0.06 : sel ? (nota === sel ? 0.7 : 0.06) : 0.35, transition: 'stroke-opacity .4s ease' }}
+                style={conLuz({ strokeOpacity: s.abierta ? 0.9 : abierta ? 0.06 : sel ? (nota === sel ? 0.7 : 0.06) : 0.35, transition: 'stroke-opacity .4s ease' }, luz(`${s.id}-${k}`, s.id, nota), 'strokeOpacity')}
                 aria-hidden="true"
               />
             ))
@@ -2021,7 +2172,7 @@ export function App(): React.JSX.Element {
             onClick={() => pulsarNota(n.id)}
             onContextMenu={(e) => abrirMenuCosa(e, 'nodo', n.id, () => acercarANodo(n.id))}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarNota(n.id)}
-            style={{ opacity: encendida === n.id || hiloEncendido === n.id ? 1 : n.o, transition: 'opacity .6s ease' }}
+            style={conLuz({ opacity: encendida === n.id || hiloEncendido === n.id ? 1 : n.o, transition: 'opacity .6s ease' }, vida(n.id))}
           >
             {(encendida === n.id || hiloEncendido === n.id) && (
               <g className="encendida" aria-hidden="true">
@@ -2088,7 +2239,7 @@ export function App(): React.JSX.Element {
               }
             }}
             transform={`translate(${m.x.toFixed(1)} ${m.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
-            style={{ opacity: m.o, transition: 'opacity .6s ease' }}
+            style={conLuz({ opacity: m.o, transition: 'opacity .6s ease' }, vida(m.clave))}
           >
             <circle r={14} fill="#ffffff" fillOpacity={0} />
             {m.clave === sitioEncendido && (
@@ -2120,7 +2271,7 @@ export function App(): React.JSX.Element {
               fill={x.color}
               textAnchor="middle"
               className="rotulo-tema"
-              style={{ opacity: x.o, transition: 'opacity .6s ease' }}
+              style={conLuz({ opacity: x.o, transition: 'opacity .6s ease' }, vida(x.id))}
             >
               {x.nombre.toLocaleUpperCase('es-ES')}
             </text>
@@ -2133,7 +2284,7 @@ export function App(): React.JSX.Element {
               fill={r.color}
               textAnchor="middle"
               className="rotulo-subtema"
-              style={{ opacity: r.o, transition: 'opacity .6s ease' }}
+              style={conLuz({ opacity: r.o, transition: 'opacity .6s ease' }, vida(r.id))}
             >
               {enFrase(r.nombre)}
             </text>
@@ -2175,7 +2326,7 @@ export function App(): React.JSX.Element {
                 strokeDasharray="0 5"
                 strokeLinecap="round"
                 aria-hidden="true"
-                style={{ strokeOpacity: c.abierta ? 0.9 : abierta || sel ? 0.06 : 0.45 * c.o, transition: 'stroke-opacity .4s ease' }}
+                style={conLuz({ strokeOpacity: c.abierta ? 0.9 : abierta || sel ? 0.06 : 0.45 * c.o, transition: 'stroke-opacity .4s ease' }, luz(`${c.id}-${k}`, c.id, c.idsHijas[k]), 'strokeOpacity')}
               />
             ))
           )}
@@ -2192,12 +2343,12 @@ export function App(): React.JSX.Element {
                   strokeDasharray="0 5"
                   strokeLinecap="round"
                   aria-hidden="true"
-                  style={{ strokeOpacity: c.abierta ? 0.9 : abierta || sel ? 0.06 : 0.35 * c.o, transition: 'stroke-opacity .4s ease' }}
+                  style={conLuz({ strokeOpacity: c.abierta ? 0.9 : abierta || sel ? 0.06 : 0.35 * c.o, transition: 'stroke-opacity .4s ease' }, luz(`${c.id}-tema`, c.id), 'strokeOpacity')}
                 />
               )
           )}
         {enlacesPintados.map((e) => (
-          <line key={e.clave} aria-hidden="true" x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke={ORO} strokeWidth={1.5} style={{ opacity: e.op, transition: 'opacity .4s ease' }} />
+          <line key={e.clave} aria-hidden="true" x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke={ORO} strokeWidth={1.5} style={conLuz({ opacity: e.op, transition: 'opacity .4s ease' }, luz(e.clave, ...e.clave.split('|')))} />
         ))}
         {cumbresPintadas.map((s) => (
           <g
@@ -2211,7 +2362,7 @@ export function App(): React.JSX.Element {
             onContextMenu={(e) => abrirMenuCosa(e, 'hex', s.id, () => pulsarHex(s.id, s, notasDeCumbre(s.id), s.marco))}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarHex(s.id, s, notasDeCumbre(s.id), s.marco)}
             transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
-            style={{ opacity: s.o, transition: 'opacity .6s ease' }}
+            style={conLuz({ opacity: s.o, transition: 'opacity .6s ease' }, vida(s.id))}
           >
             <circle r={34} fill={ORO} fillOpacity={s.abierta ? 0.2 : s.fijada ? 0.18 : 0.12} />
             <circle r={24} fill="none" stroke={ORO} strokeOpacity={0.6} strokeWidth={1.2} strokeDasharray="3 4" />
@@ -2302,7 +2453,7 @@ export function App(): React.JSX.Element {
                 onContextMenu={(e) => abrirMenuCosa(e, 'hex', s.id, () => pulsarHex(s.id, s, s.notas, s.marco))}
                 onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarHex(s.id, s, s.notas, s.marco)}
                 transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
-                style={{ opacity: s.o, transition: 'opacity .6s ease' }}
+                style={conLuz({ opacity: s.o, transition: 'opacity .6s ease' }, vida(s.id))}
               >
                 <circle r={22 * tam} fill={ORO} fillOpacity={s.abierta ? 0.18 : s.fijada ? 0.16 : 0.1} />
                 <polygon points={HEXAGONO} fill={ORO} transform={`scale(${((s.abierta ? 1.2 : 1) * tam).toFixed(3)})`} />
@@ -2373,29 +2524,25 @@ export function App(): React.JSX.Element {
               <path d="M-5 0h0M-2.5 -2.5v5M0 -4.5v9M2.5 -2v4M5 -0.5v1" stroke={n.gris ? '#b8b8c0' : n.color} strokeWidth={1.4} strokeLinecap="round" />
             </g>
           ))}
-        {fugaces.current.map((f) => {
-          // En una lluvia, cada una arranca con su retraso: hasta entonces, quieta en su sitio.
-          const p = Math.max(0, Math.min(1, (reloj.current.t - f.t0) / FUGAZ))
-          // Arranca despacio y acelera; la estela crece y todo se apaga al final.
-          const d = 620 * p * p
-          const cola = 150 * Math.min(1, p * 2.5)
-          const hx = f.x + f.dx * d
-          const hy = f.y + f.dy * d
-          const op = 1 - Math.pow(p, 1.8)
-          const destello = Math.max(0, 1 - p * 5)
+        {despedidas.current.map((d) => {
+          // Hasta que se deshace, solo parpadea (en su sitio, con la red): aquí no hay nada que pintar.
+          const u = reloj.current.t - seDeshace(d)
+          if (u < 0) return null
+          d.motas ??= motasDe(d)
+          // El petardazo: un fogonazo que no crece y trozos que saltan y caen.
+          const fogonazo = Math.max(0, 1 - u / 0.18)
           return (
-            <g key={f.id} aria-hidden="true" style={{ opacity: op }}>
-              <defs>
-                <linearGradient id={`fugaz-${f.id}`} gradientUnits="userSpaceOnUse" x1={hx - f.dx * cola} y1={hy - f.dy * cola} x2={hx} y2={hy}>
-                  <stop offset="0" stopColor={f.color} stopOpacity="0" />
-                  <stop offset="1" stopColor={f.color} stopOpacity="0.9" />
-                </linearGradient>
-              </defs>
-              <line x1={hx - f.dx * cola} y1={hy - f.dy * cola} x2={hx} y2={hy} stroke={`url(#fugaz-${f.id})`} strokeWidth={2} strokeLinecap="round" />
-              {/* El destello no crece (15/12, él: nada de extender): se apaga en su sitio. */}
-              <circle cx={f.x} cy={f.y} r={14} fill={f.color} fillOpacity={0.25 * destello} />
-              <circle cx={hx} cy={hy} r={10} fill={f.color} fillOpacity={0.15} />
-              <circle cx={hx} cy={hy} r={2.6} fill="#ffffff" />
+            <g key={d.id} aria-hidden="true" transform={`translate(${d.x.toFixed(1)} ${d.y.toFixed(1)})`}>
+              {fogonazo > 0 && <circle r={d.r + 6} fill="#ffffff" opacity={0.85 * fogonazo} />}
+              {d.motas.map((m, k) => {
+                const t = u - m.retraso
+                const vive = PETARDO * m.fase
+                if (t <= 0 || t >= vive) return null
+                const x = m.x0 + m.vx * t
+                const y = m.y0 + m.vy * t + 0.5 * 420 * t * t
+                const o = 1 - Math.pow(t / vive, 2)
+                return <rect key={k} x={(x - m.r / 2).toFixed(1)} y={(y - m.r / 2).toFixed(1)} width={m.r} height={m.r} fill={m.color} opacity={o} />
+              })}
             </g>
           )
         })}
@@ -2600,15 +2747,18 @@ export function App(): React.JSX.Element {
             const color = idea ? (galaxia.temas.find((t) => t.id === idea.temas[0])?.color ?? '#b8b8c0') : ORO
             const dentro = idea ? sel === idea.id : abierta === union!.id
             const borrar = async (): Promise<void> => {
+              // Lo bloqueado se dice en el menú; lo demás lo cierra y se despide en la red.
+              if (idea?.bloqueada || union?.bloqueada) return setErrorMenu(idea ? 'Este nodo está bloqueado: desbloquéalo para borrarlo.' : 'Este nexo está bloqueado: desbloquéalo para borrarlo.')
+              setMenuTema(null)
               try {
                 if (idea) await borrarIdea(idea.id)
                 else {
-                  await window.brain.red.borrarSintesis(union!.id)
                   if (abierta === union!.id) setAbierta(null)
+                  await despedir([union!.id])
+                  await window.brain.red.borrarSintesis(union!.id)
                 }
-                setMenuTema(null)
               } catch (e) {
-                setErrorMenu(e instanceof Error ? e.message : String(e))
+                falloAlBorrar(e)
               }
             }
             return (
@@ -2865,6 +3015,7 @@ export function App(): React.JSX.Element {
       {sintesisAbierta && (
         <PanelSintesis
           sintesis={sintesisAbierta}
+          alBorrarse={(id) => despedir([id])}
           galaxia={galaxia}
           usarClaude={usarClaude}
           alVerUnion={irANexo}

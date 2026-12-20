@@ -1114,7 +1114,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .pie .accion:last-of-type { border-radius: 0 8px 8px 0; }
 .sintesis .pie .accion:only-of-type { border-radius: 8px; }
 .sintesis .pie .accion:hover, .sintesis .pie .accion.principal, .sintesis .pie .accion.aceptar { position: relative; z-index: 1; }
-.sintesis .pie .accion.peligro.confirmar { color: var(--aviso); border-color: rgba(240, 164, 135, .55); }
+.sintesis .pie .accion.peligro.confirmar, .tarjeta .accion.peligro.confirmar { color: var(--aviso); border-color: rgba(240, 164, 135, .55); }
 /* Las laterales del nexo (20/12, él), como «Unido a» en el nodo: a la izquierda del panel, de abajo arriba. La primera,
    «Sus nodos» (o «Dentro» en un supernexo); la segunda, «Unido a», a su izquierda, que se arrima si la primera se pliega. */
 .tarjeta.lateral-nexo { right: calc(24px + 420px + 12px); bottom: 22px; }
@@ -1244,3 +1244,4 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 @media (prefers-reduced-motion: reduce) {
   .sintesis.pasa-der > *, .sintesis.pasa-izq > *, .sintesis.plegando, .sintesis.plegando > *, .sintesis.desplegando, .sintesis.desplegando > *, .lado-sale > *, .lado-entra > * { animation: none !important; }
 }
+

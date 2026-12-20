@@ -1092,12 +1092,13 @@ export class Almacen {
     const hechos: Array<{ titulo: string; cuantos: number; nexos: boolean }> = []
     for (const s of [...this.sintesis.values()]) {
       if (s.plegada) continue
-      const cuantos = s.uniones ? s.uniones.length : s.de.length
-      if (cuantos === 0) continue
+      if ((s.uniones ? s.uniones.length : s.de.length) === 0) continue
       const nueva: Sintesis = { ...s, plegada: true }
       delete nueva.absorber
       this.escribirSintesis(nueva)
-      hechos.push({ titulo: s.titulo, cuantos, nexos: !!s.uniones })
+      // Solo entran sus nodos completos (20/12): el aviso cuenta esos, y sin ninguno no hay nada que avisar.
+      const cuantos = s.uniones ? s.uniones.length : s.de.filter((id) => this.ideas.get(id)?.hecha).length
+      if (cuantos > 0) hechos.push({ titulo: s.titulo, cuantos, nexos: !!s.uniones })
     }
     return hechos
   }

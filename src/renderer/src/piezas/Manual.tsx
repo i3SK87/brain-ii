@@ -308,7 +308,7 @@ const COMO: Array<{ titulo: string; cosas: string[] }> = [
       'La chispa naranja de arriba de un nodo le pide ideas a Claude para él, y gira mientras piensa. Solo cuando lo pulsas: si editas el nodo, las que tuviera se quitan y las vuelves a pedir tú.',
       'El texto de un nexo lo escribe Claude: si sus nodos cambian, pulsa la flecha naranja de arriba para que lo reescriba. Concluido, ya no se reescribe.',
       'Si hay algo que tengas que decidir tú, sale en «Por decidir»: dices «Sí» o «No», o pulsas «Cambiar» y lo escribes a tu manera.',
-      'Un nexo guarda siempre sus nodos dentro de su hexágono, y te avisa cuando absorbe alguno. Los lees uno a uno en la tarjeta de su lado.',
+      'Un nexo guarda dentro de su hexágono los nodos completos, los que marcas como hechos o los que completa su desarrollo. Los demás siguen en la red, unidos a él por su línea. Te avisa cuando absorbe alguno, y los lees uno a uno en la tarjeta de su lado.',
       'Un supernexo absorbe sus nexos en cuanto están concluidos. Sus nexos se leen uno a uno en la tarjeta de su lado, «Dentro», y el icono de abrir lleva cada uno al panel grande.',
       'Un nexo sin concluir no entra en su supernexo: espera fuera, sigue recibiendo nodos y entra solo cuando lo concluyes. En su tarjeta lo marca un hexágono hueco delante del nombre del supernexo.',
       'Si un nexo no te convence, bórralo y pulsa «Pensar otro nexo», arriba a la izquierda.',
@@ -387,7 +387,7 @@ export function Manual({ alCerrar }: { alCerrar: () => void }): React.JSX.Elemen
             <p>
               Cuando varios nodos tienen que ver, Claude los junta en un <b>nexo</b>: un hexágono dorado con lo que sale de ellos (un plan, un proyecto, una
               idea más grande). Se forman solos mientras la red crece; un nodo está en un solo nexo. Ábrelo para leer su plan, escrito de seguido, y si
-              hay algo que tengas que decidir tú, sale en «Por decidir». Sus nodos entran siempre en el hexágono, y la cifra dice cuántos guarda.
+              hay algo que tengas que decidir tú, sale en «Por decidir». Sus nodos entran en el hexágono cuando están completos, y la cifra dice cuántos guarda.
             </p>
           </section>
           <section>

@@ -33,6 +33,8 @@ interface Props {
   /** La categoría en la que se está en la red, si se está en una: sus nexos van primero en la cuenta (18/12). */
   foco?: string | null
   alCerrar: () => void
+  /** Al borrarlo: se despide en la red, y se resuelve cuando ya no se ve, para borrarlo entonces (20/12). */
+  alBorrarse?: (id: string) => Promise<void>
   /** Las ideas de Claude para un nodo leído en «Sus nodos» (20/12, él): las mismas que en su tarjeta suelta. */
   /**
    * Leído dentro de su supernexo, en la tarjeta de al lado (20/12, él: «Dentro» como «Sus nodos»): uno cada vez,
@@ -286,7 +288,7 @@ function centrarAlAbrir(el: HTMLTextAreaElement | null): void {
  */
 let proximoSentido = 0
 
-export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEncender, empezarEn, foco = null, alCerrar, ideasDe, enSupernexo }: Props): React.JSX.Element {
+export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEncender, empezarEn, foco = null, alCerrar, alBorrarse, ideasDe, enSupernexo }: Props): React.JSX.Element {
   const [editando, setEditando] = useState(false)
   const [titulo, setTitulo] = useState('')
   const [texto, setTexto] = useState('')
@@ -440,6 +442,17 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
 
   const borrar = async (): Promise<void> => {
     if (!confirmar) return setConfirmar(true)
+    if (sintesis.bloqueada) return hacer(async () => {
+      throw new Error('Este nexo está bloqueado: desbloquéalo para borrarlo.')
+    })
+    if (alBorrarse) {
+      // El panel se cierra ya, para ver cómo se despide en la red; se borra al acabar.
+      const id = sintesis.id
+      alCerrar()
+      await alBorrarse(id)
+      await window.brain.red.borrarSintesis(id)
+      return
+    }
     await hacer(async () => {
       await window.brain.red.borrarSintesis(sintesis.id)
       alCerrar()

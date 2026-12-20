@@ -320,6 +320,14 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
   /** El lector de la tarjeta de una categoría (16/12, él): el nodo que se lee, o la lista. */
   const [leyendo, setLeyendo] = useState<string | null>(null)
   const ultimoBorrado = useRef(0)
+  /** El primer clic en Borrar pregunta «¿Seguro?» (20/12, él: como en el resto); se olvida a los 3 s o al cambiar de nodo. */
+  const [confirmarBorrar, setConfirmarBorrar] = useState(false)
+  useEffect(() => {
+    if (!confirmarBorrar) return
+    const reloj = setTimeout(() => setConfirmarBorrar(false), 3000)
+    return () => clearTimeout(reloj)
+  }, [confirmarBorrar])
+  useEffect(() => setConfirmarBorrar(false), [ideaActual?.id])
   // Se entra leyendo, en el carrusel (16/12: «quiero ver el carrusel de nodos»). Cada saco por su lado (16/12:
   // «no es lo mismo una categoría que una subcategoría»): solo los de la categoría misma; los de una
   // subcategoría se leen entrando en ella, con su chip o en el lienzo.
@@ -596,12 +604,13 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
     }
   }
 
-  /** De un clic: va a la papelera, que la guarda 24 h. */
+  /** Con dos clics: el primero pregunta, el segundo lo manda a la papelera, que lo guarda 24 h. */
   const borrar = async (): Promise<void> => {
-    // El segundo clic de un doble clic cae ya sobre el nodo siguiente: no lo borra (19/12). Solo este botón:
-    // el menú del clic derecho borra siempre.
+    // Un doble clic no vale como confirmación (19/12: el segundo clic caía ya sobre otro nodo).
     if (performance.now() - ultimoBorrado.current < 400) return
     ultimoBorrado.current = performance.now()
+    if (!confirmarBorrar) return setConfirmarBorrar(true)
+    setConfirmarBorrar(false)
     try {
       await alBorrar(idea.id)
     } catch (e) {
@@ -926,13 +935,13 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
           <>
             <button
               type="button"
-              className="accion peligro aparte"
+              className={confirmarBorrar ? 'accion peligro aparte confirmar' : 'accion peligro aparte'}
               disabled={!!idea.bloqueada || sinDeshacer}
-              title={sinDeshacer ? 'Su nexo está concluido: ya no se puede borrar' : idea.bloqueada ? 'Bloqueado: desbloquéalo para poder borrarlo' : 'A la papelera (24 h)'}
+              title={sinDeshacer ? 'Su nexo está concluido: ya no se puede borrar' : idea.bloqueada ? 'Bloqueado: desbloquéalo para poder borrarlo' : confirmarBorrar ? 'Pulsa otra vez: va a la papelera (24 h)' : 'A la papelera (24 h)'}
               onClick={() => void borrar()}
             >
               <Icono que="borrar" tam={13} />
-              Borrar
+              {confirmarBorrar ? '¿Seguro?' : 'Borrar'}
             </button>
             {idea.texto && (
               <button

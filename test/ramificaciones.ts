@@ -60,13 +60,14 @@ export async function pruebasRamificaciones(): Promise<void> {
     })
     await prueba('grafo más legible: un nexo pliega sus nodos (no se pintan) y ocupa el sitio de su rama (16/12)', () => {
       const t2 = { id: 'u', nombre: 'Compras', color: '#70c0a0', subtemas: [] }
+      // Completos: un nexo solo absorbe los nodos completos (20/12).
       const g: Galaxia = {
         ideas: [
-          ...['a1', 'a2', 'a3'].map((x) => idea(x, 'a')),
-          ...['b1', 'b2'].map((x) => idea(x, 'b')),
+          ...['a1', 'a2', 'a3'].map((x) => ({ ...idea(x, 'a'), hecha: true })),
+          ...['b1', 'b2'].map((x) => ({ ...idea(x, 'b'), hecha: true })),
           ...['c1', 'c2'].map((x) => idea(x, 'c')),
           idea('s1'),
-          { ...idea('h1'), temas: ['u'] },
+          { ...idea('h1'), temas: ['u'], hecha: true },
           { ...idea('h2'), temas: ['u'] }
         ],
         temas: [{ id: 't', nombre: 'Cocina', color: '#f0a070', subtemas: [{ id: 'a', nombre: 'Panadería' }, { id: 'b', nombre: 'Compra' }, { id: 'c', nombre: 'Cena' }] }, t2],
@@ -97,9 +98,23 @@ export async function pruebasRamificaciones(): Promise<void> {
       const dos: Galaxia = { ...g, sintesis: [...g.sintesis!, { id: 'M', titulo: 'Otro', texto: '', fecha: '2026-12-02T00:00:00Z', de: ['a3', 'b1', 'b2'], plegada: true }, { id: 'C', titulo: 'Arriba', texto: '', fecha: '2026-12-03T00:00:00Z', de: ['c1'], uniones: ['N', 'M'] }] }
       igual(nexosPlegados(dos).map((x) => [x.id, x.notas]), [['N', ['a1', 'a2', 'a3', 'h1']], ['M', ['b1', 'b2']]])
     })
+    await prueba('un nexo solo absorbe sus nodos completos: los demás siguen en la red (20/12)', () => {
+      const g: Galaxia = {
+        ideas: [{ ...idea('a1', 'a'), hecha: true }, idea('a2', 'a'), idea('a3', 'a'), idea('s1')],
+        temas: [{ id: 't', nombre: 'Cocina', color: '#f0a070', subtemas: [{ id: 'a', nombre: 'Panadería' }] }],
+        hilos: [h('a1', 'a2'), h('a2', 'a3')].map((x) => ({ ...x, motivo: 'm' })),
+        sintesis: [{ id: 'N', titulo: 'Pan', texto: '', fecha: '2026-12-01T00:00:00Z', de: ['a1', 'a2', 'a3'], auto: true, plegada: true }]
+      }
+      igual(nexosPlegados(g), [{ id: 'N', casa: 't', notas: ['a1'] }])
+      const e = escena({ galaxia: g, reloj: { t: 0, giro: 0, fases: {}, abiertos: {} } as Reloj, foco: null, camara: CAMARA_NORMAL, llegadas: {} })
+      igual(e.ideas.filter((n) => n.nexo === 'N').map((n) => n.id), ['a1'])
+      igual(e.ideas.filter((n) => !n.nexo).map((n) => n.id).sort(), ['a2', 'a3', 's1'])
+      // Sin ninguno completo, no absorbe nada: se ve como un nexo desplegado.
+      igual(nexosPlegados({ ...g, ideas: g.ideas.map((i) => ({ ...i, hecha: undefined })) }), [])
+    })
     await prueba('absorber sin saltos: lo de la categoría va de donde estaba a su sitio nuevo (16/12)', () => {
       const g: Galaxia = {
-        ideas: [...['a1', 'a2', 'a3'].map((x) => idea(x, 'a')), ...['b1', 'b2'].map((x) => idea(x, 'b')), ...['c1', 'c2'].map((x) => idea(x, 'c')), idea('s1')],
+        ideas: [...['a1', 'a2', 'a3'].map((x) => ({ ...idea(x, 'a'), hecha: true })), ...['b1', 'b2'].map((x) => idea(x, 'b')), ...['c1', 'c2'].map((x) => idea(x, 'c')), idea('s1')],
         temas: [{ id: 't', nombre: 'Cocina', color: '#f0a070', subtemas: [{ id: 'a', nombre: 'Panadería' }, { id: 'b', nombre: 'Compra' }, { id: 'c', nombre: 'Cena' }] }],
         hilos: [h('a1', 'a2'), h('a2', 'a3'), h('b1', 'b2'), h('c1', 'c2')].map((x) => ({ ...x, motivo: 'm' })),
         sintesis: [{ id: 'N', titulo: 'Pan', texto: '', fecha: '2026-12-01T00:00:00Z', de: ['a1', 'a2', 'a3'], auto: true }]
