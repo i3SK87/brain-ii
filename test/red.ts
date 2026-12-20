@@ -642,7 +642,10 @@ export async function pruebasRed(): Promise<void> {
     const dir = mkdtempSync(join(tmpdir(), 'citas-'))
     const a = new Almacen(dir)
     const ahora = new Date()
-    const partido = a.guardar('Partido de fútbol el domingo a las 4.', ahora)
+    // Pasado mañana, para que la cita quede siempre a más de una hora (con «el domingo», fallaba los domingos de 15:00 a 16:00).
+    const dia = (ahora.getDay() + 2) % 7
+    const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+    const partido = a.guardar(`Partido de fútbol el ${DIAS[dia]} a las 4.`, ahora)
     const idea = a.guardar('Montar un club de lectura.', ahora)
     a.aplicar([
       { id: partido.id, cita: true, temas: [{ tema: 'Deportes', subtema: 'Fútbol' }] },
@@ -652,7 +655,7 @@ export async function pruebasRed(): Promise<void> {
     const p = g.ideas.find((i) => i.id === partido.id)!
     igual(g.temas.find((t) => t.id === p.temas[0])?.nombre, 'Recordatorios')
     igual(g.temas.find((t) => t.id === p.temas[0])?.subtemas.find((s) => s.id === p.subtemas[p.temas[0]])?.nombre, 'Fútbol', 'con el subtema que dio Claude')
-    cierto(!!p.evento && new Date(p.evento).getDay() === 0 && new Date(p.evento).getHours() === 16, `la cita, el domingo a las 16: ${p.evento}`)
+    cierto(!!p.evento && new Date(p.evento).getDay() === dia && new Date(p.evento).getHours() === 16, `la cita, el ${DIAS[dia]} a las 16: ${p.evento}`)
     igual(p.aviso, new Date(Date.parse(p.evento!) - 3_600_000).toISOString(), 'sin elegir, una hora antes')
     const i = g.ideas.find((x) => x.id === idea.id)!
     igual([g.temas.find((t) => t.id === i.temas[0])?.nombre, i.evento], ['Ocio', undefined], 'sin fecha no es recordatorio')
