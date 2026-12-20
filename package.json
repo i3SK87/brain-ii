@@ -1,7 +1,7 @@
 {
   "name": "brain-ii",
   "productName": "BRAIN II",
-  "version": "0.73.0",
+  "version": "0.74.0",
   "description": "Apunta una idea en un segundo y Claude la ordena en una red de nodos y nexos",
   "author": "okli2",
   "private": true,

@@ -1199,7 +1199,6 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis .cabeza-grupo .flecha.plegar.panel { flex: none; margin: -4px -6px -4px auto; }
 .sintesis .cabeza-grupo .hecha + .flecha.plegar.panel { margin-left: 4px; }
 .sintesis .flecha.plegar.panel svg { transform: rotate(-90deg); }
-.sintesis.plegada:not(.en-supernexo) > .titulo { animation: estado-entra .2s ease-out both; }
 /* Esperando fuera de su supernexo: el hexágono hueco delante de su nombre. */
 .sintesis .ruta-padre .en-espera { margin-right: 6px; vertical-align: -1px; }
 /* Al pasar de nexo en «Dentro», lo de dentro llega deslizándose del lado hacia el que se pasa. */
@@ -1212,7 +1211,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 @keyframes estado-entra { from { opacity: 0; transform: translateY(3px); } }
 @keyframes estado-barre { from { background-position: -100% 0; } to { background-position: 200% 0; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .sintesis.en-supernexo > *, .sintesis .linea-nota.cambia, .sintesis .linea-nota.cambia::after, .sintesis .hecha.dorada.cambia, .sintesis.plegada > .titulo { animation: none !important; }
+  .sintesis.en-supernexo > *, .sintesis .linea-nota.cambia, .sintesis .linea-nota.cambia::after, .sintesis .hecha.dorada.cambia { animation: none !important; }
 }
 /* ── Más movimiento en los nexos (20/12, él: «no escatimes con las animaciones») ── */
 /* Pasar de nexo en el panel grande (‹ ›, o abrirlo desde «Dentro»), como en «Dentro»: llega del lado del que viene,
@@ -1222,51 +1221,21 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis.pasa-der > .linea-nota, .sintesis.pasa-izq > .linea-nota { animation-delay: .04s; }
 .sintesis.pasa-der > .cuerpo, .sintesis.pasa-izq > .cuerpo { animation-delay: .08s; }
 .sintesis.pasa-der > .unidos-dentro, .sintesis.pasa-izq > .unidos-dentro { animation-delay: .12s; }
-/* Plegar: el panel se recoge hacia arriba hasta su título, y lo de dentro se apaga antes. */
-.sintesis.plegando { animation: panel-recoge .26s cubic-bezier(.4, 0, .2, 1) both; }
-.sintesis.plegando > :not(.ruta-nodo):not(.cabeza):not(.titulo) { animation: apaga .14s ease-in both; }
-@keyframes panel-recoge { to { clip-path: inset(0 0 calc(100% - var(--alto-plegado)) 0 round 12px); } }
-@keyframes apaga { to { opacity: 0; transform: translateY(-4px); } }
-/* Desplegar: se abre hacia abajo desde su título, y lo de dentro baja escalonado. */
-.sintesis.desplegando { animation: panel-abre .32s cubic-bezier(.2, .7, .2, 1) both; }
-@keyframes panel-abre { from { clip-path: inset(0 0 calc(100% - var(--alto-plegado)) 0 round 12px); } to { clip-path: inset(0 0 0 0 round 12px); } }
-.sintesis.desplegando > :not(.ruta-nodo):not(.cabeza):not(.titulo) { animation: baja .28s cubic-bezier(.2, .7, .2, 1) both; }
-.sintesis.desplegando > .linea-nota { animation-delay: .06s; }
-.sintesis.desplegando > .cuerpo { animation-delay: .1s; }
-.sintesis.desplegando > .unidos-dentro { animation-delay: .16s; }
-.sintesis.desplegando > .pie { animation-delay: .2s; }
-@keyframes baja { from { opacity: 0; transform: translateY(-8px); } }
-/* La de al lado: al plegar se va hacia el panel; al desplegar llega de él, un poco después. */
-.lado-sale > .tarjeta, .lado-sale > .sintesis { animation: lado-sale .2s ease-in both !important; pointer-events: none; }
-.lado-entra > .tarjeta, .lado-entra > .sintesis { animation: lado-entra .3s cubic-bezier(.2, .7, .2, 1) .12s both !important; }
-@keyframes lado-sale { to { opacity: 0; transform: translateX(24px); } }
-@keyframes lado-entra { from { opacity: 0; transform: translateX(24px); } }
+/* Plegar y desplegar el panel y su tarjeta de al lado: en `pliegue.ts`, con animaciones de código (20/12). */
 @media (prefers-reduced-motion: reduce) {
-  .sintesis.pasa-der > *, .sintesis.pasa-izq > *, .sintesis.plegando, .sintesis.plegando > *, .sintesis.desplegando, .sintesis.desplegando > *, .lado-sale > *, .lado-entra > * { animation: none !important; }
+  .sintesis.pasa-der > *, .sintesis.pasa-izq > * { animation: none !important; }
 }
 
-
 /* La tarjeta del nodo plegada en su título (20/12, él: «replegar y desplegar nodos, como las tarjetas de los nexos»):
-   abajo, donde está (él: «que lo pliegue abajo»). Al plegar, se recoge y la cabecera baja hasta su sitio. */
+   abajo, donde está (él: «que lo pliegue abajo»). Sin título, la primera línea del texto. Lo animan `pliegue.ts`. */
 .tarjeta.nodo-plegado { height: auto; }
-.tarjeta.nodo-plegado > :not(.ruta-nodo):not(.cabeza):not(.titulo-nodo) { display: none; }
-.tarjeta.nodo-plegado > .titulo-nodo { margin: 0; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: estado-entra .2s ease-out both; }
+.tarjeta.nodo-plegado > :not(.ruta-nodo):not(.cabeza):not(.titulo-nodo):not(.texto), .tarjeta.nodo-plegado > .titulo-nodo ~ .texto { display: none; }
+.tarjeta.nodo-plegado > .texto { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; max-height: none; }
+.tarjeta.nodo-plegado > .titulo-nodo, .tarjeta.nodo-plegado > .texto { cursor: pointer; }
 .tarjeta .cabeza-grupo .flecha.plegar.panel { flex: none; margin: -4px -6px -4px auto; }
 .tarjeta .cabeza-grupo .hecha + .flecha.plegar.panel { margin-left: 4px; }
 /* Al revés que en el nexo: esta se pliega hacia abajo (20/12, él). */
 .tarjeta .flecha.plegar.panel svg { transform: rotate(90deg); }
-.tarjeta.plegando { animation: nodo-recoge .26s cubic-bezier(.4, 0, .2, 1) both !important; }
-@keyframes nodo-recoge { to { clip-path: inset(0 0 calc(100% - var(--alto-plegado)) 0 round 12px); transform: translateY(calc(var(--alto-total) - var(--alto-plegado))); } }
-@keyframes nodo-abre { from { clip-path: inset(0 0 calc(100% - var(--alto-plegado)) 0 round 12px); transform: translateY(calc(var(--alto-total) - var(--alto-plegado))); } to { clip-path: inset(0 0 0 0 round 12px); transform: none; } }
-.tarjeta.plegando > :not(.ruta-nodo):not(.cabeza):not(.titulo-nodo) { animation: apaga .14s ease-in both; }
-.tarjeta.desplegando { animation: nodo-abre .32s cubic-bezier(.2, .7, .2, 1) both !important; }
-.tarjeta.desplegando > :not(.ruta-nodo):not(.cabeza) { animation: baja .28s cubic-bezier(.2, .7, .2, 1) both; }
-.tarjeta.desplegando > .pie { animation-delay: .12s; }
-/* Las de al lado entran cuando ella ya se ha abierto: sin esperar más. */
-.lado-entra.ya > .tarjeta { animation-delay: 0s !important; }
-@media (prefers-reduced-motion: reduce) {
-  .tarjeta.plegando, .tarjeta.plegando > *, .tarjeta.desplegando, .tarjeta.desplegando > *, .tarjeta.nodo-plegado > .titulo-nodo { animation: none !important; }
-}
 
 /* Los tooltips, con el diseño de la app (20/12, él): como una tarjeta pequeña, en vez de los de Windows. */
 .pista { position: fixed; left: 0; top: 0; z-index: 1000; max-width: 280px; padding: 6px 10px; background: #18181c; border: 1px solid var(--borde-fuerte, #2e2e36); border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .45); color: var(--texto); font: 400 11.5px/1.45 var(--mono); white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; opacity: 0; transform: translateY(-3px); transition: opacity .12s ease, transform .12s ease; }

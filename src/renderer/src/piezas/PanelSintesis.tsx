@@ -2,7 +2,8 @@ import { sonar } from '../sonido'
 import { Candado, Chincheta, Icono } from './Iconos'
 import { nexoHecho, nexosEnFila } from '@shared/vista'
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
+import { abrir, altoCon, cambiarFranja, cancelar, irseLados, recoger, sinMovimiento } from '../pliegue'
 import type { Galaxia, Sintesis } from '@shared/tipos'
 import { bloques, piezasDe, type Bloque, type Trozo } from '@shared/red'
 import { Desarrollar, IconoCodigo } from './Desarrollar'
@@ -304,31 +305,38 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
     localStorage.setItem('nexo:panelPlegado', si ? '1' : '0')
   }
   /**
-   * Plegar y desplegar con su movimiento (20/12, él: «no escatimes»): al plegar, el panel se recoge hasta su título
-   * y la de al lado se va hacia él; al desplegar, se abre hacia abajo, lo de dentro llega escalonado y la de al lado
-   * entra después. `altoPlegado`: hasta dónde se recoge, medido al empezar.
+   * Plegar y desplegar por pasos (20/12, él: «no escatimes»; «en el orden que tienen que ir, suaves, sin parpadeos»):
+   * al plegar, se va la de al lado y luego el panel se recoge hasta su título; al desplegar, se abre hacia abajo, lo
+   * de dentro llega escalonado y luego vuelve la de al lado. Con `pliegue.ts`.
    */
-  const [pliegue, setPliegue] = useState<'plegando' | 'desplegando' | null>(null)
   const seccion = useRef<HTMLElement>(null)
-  const [altoPlegado, setAltoPlegado] = useState(0)
-  const medirPlegado = (): void => {
+  const [ladosEsperan, setLadosEsperan] = useState(false)
+  const plegandose = useRef(false)
+  const loDeDentro = (sec: HTMLElement): Element[] =>
+    [...sec.children].filter((x) => !x.classList.contains('ruta-nodo') && !x.classList.contains('cabeza') && !x.classList.contains('titulo'))
+  const setPlegada = async (si: boolean): Promise<void> => {
     const sec = seccion.current
-    const tit = sec?.querySelector(':scope > .titulo')
-    if (sec && tit) setAltoPlegado(Math.round(tit.getBoundingClientRect().bottom - sec.getBoundingClientRect().top + 17))
-  }
-  const setPlegada = (si: boolean): void => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return setPlegadaYa2(si)
-    medirPlegado()
-    if (si) {
-      setPliegue('plegando')
-      setTimeout(() => {
-        setPlegadaYa2(true)
-        setPliegue(null)
-      }, 260)
-    } else {
-      setPlegadaYa2(false)
-      setPliegue('desplegando')
-      setTimeout(() => setPliegue(null), 520)
+    if (!sec || sinMovimiento()) return setPlegadaYa2(si)
+    if (plegandose.current) return
+    plegandose.current = true
+    try {
+      if (si) {
+        const lados = [...(sec.parentElement?.querySelectorAll(':scope > .tarjeta.en-nexo, :scope > .tarjeta.lateral-nexo, :scope > .sintesis.en-supernexo') ?? [])]
+        const fuera = await irseLados(lados)
+        const hechas = await recoger(sec, altoCon(sec, 'plegada'), loDeDentro(sec), false)
+        flushSync(() => setPlegadaYa2(true))
+        cancelar([...hechas, ...fuera])
+      } else {
+        const alto = sec.getBoundingClientRect().height
+        flushSync(() => {
+          setLadosEsperan(true)
+          setPlegadaYa2(false)
+        })
+        await abrir(sec, alto, loDeDentro(sec), false)
+        setLadosEsperan(false)
+      }
+    } finally {
+      plegandose.current = false
     }
   }
   /** El cuadro de «Desarrollar», abierto. */
@@ -357,9 +365,14 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
   const sentidoPanel = enSupernexo ? enSupernexo.sentido : llegada.current.sentido
   const [sentido, setSentido] = useState(0)
   const plegarPrimera = (si: boolean): void => {
-    setCambioPliegue(true)
-    setPrimeraPlegada(si)
     localStorage.setItem('nexo:primeraPlegada', si ? '1' : '0')
+    const lado = seccion.current?.parentElement?.querySelector(':scope > .tarjeta.lateral-nexo.de-nodos, :scope > .tarjeta.en-nexo:not(.propuestas), :scope > .sintesis.en-supernexo')
+    void cambiarFranja(lado, () =>
+      flushSync(() => {
+        setCambioPliegue(true)
+        setPrimeraPlegada(si)
+      })
+    )
   }
   /** El punto del «Orden» que se está editando, y su texto; el que pide confirmar para borrarse. */
   const [puntoEditado, setPuntoEditado] = useState<number | null>(null)
@@ -842,12 +855,11 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
 
   return (
     <>
-    {lateral && (pliegue ? <div className={pliegue === 'plegando' ? 'lado-sale' : 'lado-entra'}>{lateral}</div> : lateral)}
+    {!ladosEsperan && lateral}
     <section
       key={sintesis.id}
       ref={seccion}
-      className={`sintesis${plegada ? ' plegada' : ''}${pliegue ? ` ${pliegue}` : ''}${enSupernexo ? ` en-supernexo${enSupernexo.despliega ? ' despliega' : ''}` : ''}${sentidoPanel > 0 ? ' pasa-der' : sentidoPanel < 0 ? ' pasa-izq' : ''}`}
-      style={{ '--alto-plegado': `${altoPlegado}px` } as React.CSSProperties}
+      className={`sintesis${plegada ? ' plegada' : ''}${enSupernexo ? ` en-supernexo${enSupernexo.despliega ? ' despliega' : ''}` : ''}${sentidoPanel > 0 ? ' pasa-der' : sentidoPanel < 0 ? ' pasa-izq' : ''}`}
       aria-label={`Nexo: ${sintesis.titulo}`}
     >
       {/* Como la tarjeta del nodo (20/12, él: «basándonos en las nuevas»): arriba, de dónde es, con la ✓ si está
@@ -882,7 +894,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
           )}
           {/* Plegar el panel grande en su cabecera y su título (20/12, él); el de «Dentro» pliega su franja. */}
           {!enSupernexo && (
-            <button type="button" className="flecha plegar panel" aria-label={plegada ? 'Desplegar el nexo' : 'Plegar el nexo'} aria-expanded={!plegada} title={plegada ? 'Desplegar' : 'Plegar'} onClick={() => setPlegada(!plegada)}>
+            <button type="button" className="flecha plegar panel" aria-label={plegada ? 'Desplegar el nexo' : 'Plegar el nexo'} aria-expanded={!plegada} title={plegada ? 'Desplegar' : 'Plegar'} onClick={() => void setPlegada(!plegada)}>
               <IconoPlegar plegada={plegada} />
             </button>
           )}
@@ -1013,7 +1025,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
         </>
       ) : (
         <>
-          <h2 className="titulo" onClick={plegada ? () => setPlegada(false) : undefined}>
+          <h2 className="titulo" onClick={plegada ? () => void setPlegada(false) : undefined}>
             {sintesis.titulo}
           </h2>
           {/* Su estado en una línea, como la del aviso en la tarjeta del nodo (20/12): lo que era la etiqueta de

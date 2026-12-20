@@ -1,5 +1,7 @@
 import { sonar } from '../sonido'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { abrir, altoCon, cambiarFranja, cancelar, irseLados, recoger, sinMovimiento } from '../pliegue'
 import { createPortal } from 'react-dom'
 import { leerEtiqueta } from '@shared/temas'
 import { normalizar } from '@shared/galaxia'
@@ -321,42 +323,47 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
   const [leyendo, setLeyendo] = useState<string | null>(null)
   const ultimoBorrado = useRef(0)
   /**
-   * Plegada en su cabecera y su título, como el panel del nexo (20/12, él: «replegar y desplegar nodos, hacia abajo»):
-   * se recuerda para todos los nodos; las de al lado se cierran mientras tanto. Dentro de un nexo no: ahí se pliega
-   * en su franja. Se queda abajo, donde está (él: «que lo pliegue abajo»): al plegar, la cabecera baja con ella.
+   * Plegada en su cabecera y su título, como el panel del nexo (20/12, él: «replegar y desplegar nodos»): se recuerda
+   * para todos los nodos; las de al lado se cierran mientras tanto. Dentro de un nexo no: ahí se pliega en su franja.
+   * Se queda abajo, donde está (él: «que lo pliegue abajo»). Por pasos y sin parpadeos, con `pliegue.ts`.
    */
   const [nodoPlegadoYa, setNodoPlegadoYa] = useState(() => localStorage.getItem('nodo:tarjetaPlegada') === '1')
-  /** Por pasos (20/12, él: «plega la contigua y luego la otra»): al plegar, se van las de al lado y luego se pliega
-   * ella; al desplegar, se abre ella y luego vuelven las de al lado. */
-  const [pliegue, setPliegue] = useState<'lados-salen' | 'plegando' | 'desplegando' | 'lados-entran' | null>(null)
+  /** Las de al lado, fuera mientras ella se abre: entran después. */
+  const [ladosEsperan, setLadosEsperan] = useState(false)
   const caja = useRef<HTMLDivElement>(null)
-  const [altoPlegado, setAltoPlegado] = useState(0)
-  const [altoTotal, setAltoTotal] = useState(0)
+  const plegandose = useRef(false)
   const guardarPlegado = (si: boolean): void => {
     setNodoPlegadoYa(si)
     localStorage.setItem('nodo:tarjetaPlegada', si ? '1' : '0')
   }
-  const plegarNodo = (si: boolean): void => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return guardarPlegado(si)
+  /** Lo que se apaga y vuelve al plegar y desplegar: todo menos la cabecera y el título (o, sin título, el texto). */
+  const loDeDentro = (c: HTMLElement): Element[] => {
+    const tit = c.querySelector(':scope > .titulo-nodo') ?? c.querySelector(':scope > .texto')
+    return [...c.children].filter((x) => x !== tit && !x.classList.contains('ruta-nodo') && !x.classList.contains('cabeza'))
+  }
+  const plegarNodo = async (si: boolean): Promise<void> => {
     const c = caja.current
-    const tit = c?.querySelector(':scope > .titulo-nodo')
-    if (c && tit) setAltoPlegado(Math.round(tit.getBoundingClientRect().bottom - c.getBoundingClientRect().top + 17))
-    // Lo que mide desplegada (el alto fijo de la tarjeta, en estilos.css): lo que baja la cabecera.
-    setAltoTotal(Math.min(400, window.innerHeight - 110))
-    const hayLados = !!c?.parentElement?.querySelector(':scope > .tarjeta.lateral')
-    const SALEN = hayLados ? 200 : 0
-    if (si) {
-      setPliegue(hayLados ? 'lados-salen' : 'plegando')
-      setTimeout(() => setPliegue('plegando'), SALEN)
-      setTimeout(() => {
-        guardarPlegado(true)
-        setPliegue(null)
-      }, SALEN + 260)
-    } else {
-      guardarPlegado(false)
-      setPliegue('desplegando')
-      setTimeout(() => setPliegue(hayLados ? 'lados-entran' : null), 320)
-      if (hayLados) setTimeout(() => setPliegue(null), 320 + 330)
+    if (!c || sinMovimiento()) return guardarPlegado(si)
+    if (plegandose.current) return
+    plegandose.current = true
+    try {
+      if (si) {
+        const lados = [...(c.parentElement?.querySelectorAll(':scope > .tarjeta.lateral') ?? [])]
+        const fuera = await irseLados(lados)
+        const hechas = await recoger(c, altoCon(c, 'nodo-plegado'), loDeDentro(c), true)
+        flushSync(() => guardarPlegado(true))
+        cancelar([...hechas, ...fuera])
+      } else {
+        const alto = c.getBoundingClientRect().height
+        flushSync(() => {
+          setLadosEsperan(true)
+          guardarPlegado(false)
+        })
+        await abrir(c, alto, loDeDentro(c), true)
+        setLadosEsperan(false)
+      }
+    } finally {
+      plegandose.current = false
     }
   }
   /** El primer clic en Borrar pregunta «¿Seguro?» (20/12, él: como en el resto); se olvida a los 3 s o al cambiar de nodo. */
@@ -427,19 +434,23 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
   const plegarPropuestas = (plegar: boolean): void => {
     if (!idea) return
     const id = idea.id
-    setPlegadas((p) => {
-      const n = new Set(p)
-      if (plegar) n.add(id)
-      else n.delete(id)
-      return n
-    })
+    void cambiarFranja(caja.current?.parentElement?.querySelector(':scope > .tarjeta.propuestas'), () =>
+      flushSync(() =>
+        setPlegadas((p) => {
+          const n = new Set(p)
+          if (plegar) n.add(id)
+          else n.delete(id)
+          return n
+        })
+      )
+    )
   }
   /** «Unido a» plegada (20/12, él: «plegar la tarjeta como en la de las propuestas»). Para todos los nodos y guardada
    *  entre arranques: es cómo quiere ver la tarjeta, no algo de un nodo. */
   const [unidosPlegada, setUnidosPlegada] = useState(() => localStorage.getItem('tarjeta:unidosPlegada') === '1')
   const plegarUnidos = (plegar: boolean): void => {
-    setUnidosPlegada(plegar)
     localStorage.setItem('tarjeta:unidosPlegada', plegar ? '1' : '0')
+    void cambiarFranja(caja.current?.parentElement?.querySelector(':scope > .tarjeta.unidos'), () => flushSync(() => setUnidosPlegada(plegar)))
   }
   /** Las propuestas elegidas con un clic (20/12, él): se bordean en verde y «Aceptar» apunta solo esas. */
   const [elegidas, setElegidas] = useState<Set<string>>(() => new Set())
@@ -666,30 +677,24 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
   const sinDeshacer = !!idea.hecha && !!red.nexo?.concluido
   /** Leído dentro de un nexo concluido (20/12, él): la chispa, la chincheta y el candado, a la vista pero deshabilitados. */
   const nexoCerrado = enNexo && !!red.nexo?.concluido
-  /** Plegada de verdad (editando, nunca); y las de al lado, fuera, saliendo o entrando. */
+  /** Plegada de verdad (editando, nunca); y las de al lado, fuera mientras tanto. */
   const nodoPlegado = nodoPlegadoYa && !enNexo && !editando
   const plegable = !enNexo && !editando
-  const lados = (lado: React.JSX.Element): React.JSX.Element | null =>
-    !plegable
-      ? lado
-      : pliegue === 'lados-salen'
-        ? <div className="lado-sale">{lado}</div>
-        : pliegue === 'lados-entran'
-          ? <div className="lado-entra ya">{lado}</div>
-          : pliegue || nodoPlegado
-            ? null
-            : lado
-  /** La animación de la tarjeta misma: solo al plegarse o abrirse ella. */
-  const suPliegue = pliegue === 'plegando' || pliegue === 'desplegando' ? pliegue : null
-  /** Plegada, el título; sin título, el principio del texto. */
-  const tituloPlegado = titulo && titulo !== idea.texto ? titulo : idea.texto.trim().split('\n')[0] || 'Nodo de voz'
+  const lados = (lado: React.JSX.Element): React.JSX.Element | null => (plegable && (nodoPlegado || ladosEsperan) ? null : lado)
 
   return (
     <>
     <div
       ref={caja}
-      className={`tarjeta anima${enCategoria ? ' en-categoria' : ''}${enNexo ? ' en-nexo' : ''}${despliega ? ' despliega' : ''}${saleNodo ? ' saliendo' : ''}${nodoPlegado ? ' nodo-plegado' : ''}${plegable && suPliegue ? ` ${suPliegue}` : ''}`}
-      style={{ '--alto-plegado': `${altoPlegado}px`, '--alto-total': `${altoTotal}px` } as React.CSSProperties}
+      className={`tarjeta anima${enCategoria ? ' en-categoria' : ''}${enNexo ? ' en-nexo' : ''}${despliega ? ' despliega' : ''}${saleNodo ? ' saliendo' : ''}${nodoPlegado ? ' nodo-plegado' : ''}`}
+      // Plegada, el título (o el texto, sin título) la despliega.
+      onClick={
+        nodoPlegado
+          ? (e) => {
+              if ((e.target as Element).closest('.titulo-nodo, .texto')?.parentElement === e.currentTarget) void plegarNodo(false)
+            }
+          : undefined
+      }
     >
       {/* La misma cabecera desde el nodo, la subcategoría o la categoría (20/12, él: «más coherente»): dónde vive el
           nodo, «● Categoría › Subcategoría», que lleva a ellas; y a la derecha, la ✓ si está hecho. */}
@@ -728,7 +733,7 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
           )}
           {/* Fuera de un nexo, plegarla en su título, como el panel del nexo (20/12, él). */}
           {plegable && (
-            <button type="button" className="flecha plegar panel" aria-label={nodoPlegado ? 'Desplegar el nodo' : 'Plegar el nodo'} aria-expanded={!nodoPlegado} title={nodoPlegado ? 'Desplegar' : 'Plegar'} onClick={() => plegarNodo(!nodoPlegado)}>
+            <button type="button" className="flecha plegar panel" aria-label={nodoPlegado ? 'Desplegar el nodo' : 'Plegar el nodo'} aria-expanded={!nodoPlegado} title={nodoPlegado ? 'Desplegar' : 'Plegar'} onClick={() => void plegarNodo(!nodoPlegado)}>
               <IconoPlegar plegada={nodoPlegado} />
             </button>
           )}
@@ -904,10 +909,6 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
           )}
           <span className="pista-editar">Empieza por «#» para cambiar su categoría.</span>
         </>
-      ) : nodoPlegado ? (
-        <h3 className="titulo-nodo" style={suyos[0] ? { color: suyos[0].color } : undefined} onClick={() => plegarNodo(false)}>
-          {tituloPlegado}
-        </h3>
       ) : idea.texto ? (
         <>
           {titulo && titulo !== idea.texto && (
