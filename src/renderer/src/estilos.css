@@ -278,6 +278,8 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta .flecha.ideas.on { background: rgba(217, 119, 87, .16); }
 .tarjeta .pasar .flecha.ideas:disabled { color: #d97757; opacity: 1; cursor: default; background: rgba(217, 119, 87, .16); }
 .tarjeta .flecha.ideas.girando svg { animation: girar 1.8s linear infinite; }
+/* Con Claude apagado (20/12, él): la chispa se queda, apagada como cualquier botón deshabilitado. */
+.tarjeta .pasar .flecha.ideas.sin-claude:disabled { color: var(--apagado); opacity: .35; background: none; }
 
 /* Avisos y notas parecidas: una línea en la tarjeta y en el cuadro de apuntar. */
 .cuadro .pie .aviso-nota { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; color: #f0c674; white-space: nowrap; }
@@ -380,17 +382,10 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta .hilo .ir:hover { background: #1c1c21; }
 .tarjeta .hilo .ir:focus-visible { outline: 1px solid var(--claro); }
 .tarjeta .hilo .t { font: 400 12px/1.45 var(--mono); color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tarjeta .hilo .m, .tarjeta .fantasma .m { font: 400 11px/1.4 var(--mono); color: var(--apagado); }
+.tarjeta .hilo .m { font: 400 11px/1.4 var(--mono); color: var(--apagado); }
 .tarjeta .hilo .quitar { height: 20px; padding: 0 4px; font-size: 13px; }
 .tarjeta .hilos .mas { align-self: flex-start; height: 20px; padding: 0; font-size: 11px; }
 .tarjeta .pensando { display: flex; align-items: center; gap: 8px; font: 400 12px var(--mono); color: var(--claro); }
-.tarjeta .fantasma { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 10px; border: 1px dashed #3a3a42; border-radius: 8px; animation: brotar .4s ease-out both; }
-.tarjeta .fantasma .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font: 400 12px/1.45 var(--mono); color: #d6d6dc; }
-.tarjeta .fantasma button { flex: none; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; background: none; border: 1px solid var(--borde-fuerte); border-radius: 12px; color: var(--apagado); font: 400 12px var(--mono); cursor: pointer; }
-.tarjeta .fantasma button.si { color: #9be29b; border-color: #3d5a3d; }
-.tarjeta .fantasma button:hover:not(:disabled) { background: #1c1c21; color: var(--texto); }
-.tarjeta .fantasma button:disabled { opacity: .4; cursor: default; }
-.tarjeta .fantasma button:focus-visible { outline: 1px solid var(--claro); }
 .enlace:disabled { opacity: .4; cursor: default; }
 
 
@@ -837,7 +832,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis ul.orden .acciones-punto .enlace.icono.peligro { width: auto; padding: 0 6px; color: var(--aviso); border-color: rgba(240, 164, 135, .55); }
 .sintesis ul.por-decidir { list-style: none; padding-left: 0; display: flex; flex-direction: column; gap: 8px; }
 .sintesis ul.por-decidir li { padding: 9px 10px 8px 12px; background: #16161a; border: 1px solid var(--borde); border-left: 2px solid rgba(240, 198, 116, .55); border-radius: 8px; }
-/* «Claude propone» (18/12): «Otras ideas» arriba, con el título; abajo, una sola fila. */
+/* «Claude propone» (18/12): el título arriba; abajo, una sola fila (desde el 20/12, «Descartar | Nuevas | Aceptar»). */
 .tarjeta.propuestas .propone-cabeza { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tarjeta.propuestas .propone-acciones { flex-wrap: nowrap; }
 /* La tarjeta de un nodo leído desde su categoría (18/12): arriba, la categoría y sus subcategorías. */
@@ -913,3 +908,84 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 
 /* Bajo el título «Por decidir»: cuándo reescribe Claude el nexo (19/12). */
 .sintesis .pista.pista-decidir { text-align: left; margin: 0 0 6px; }
+/* Los pies de la tarjeta del nodo y de «Claude propone», compactos (20/12, él): los botones, del mismo tamaño
+   que siempre, juntos en una sola pieza de lado a lado, sin huecos entre ellos. */
+.tarjeta .pie, .tarjeta .propone-acciones { gap: 0; flex-wrap: nowrap; }
+/* Todos del mismo ancho, y la barra de borde a borde: sin el relleno de la derecha que traía el pie. */
+.tarjeta .pie, .tarjeta .propone-acciones { padding-right: 0; margin-right: 0; }
+.tarjeta .pie .accion, .tarjeta .propone-acciones .accion { flex: 1 1 0; justify-content: center; margin: 0; border-radius: 0; }
+.tarjeta .pie .accion + .accion, .tarjeta .propone-acciones .accion + .accion { margin-left: -1px; }
+.tarjeta .pie .accion:first-of-type, .tarjeta .propone-acciones .accion:first-of-type { border-radius: 8px 0 0 8px; }
+.tarjeta .pie .accion:last-of-type, .tarjeta .propone-acciones .accion:last-of-type { border-radius: 0 8px 8px 0; }
+.tarjeta .pie .accion:only-of-type, .tarjeta .propone-acciones .accion:only-of-type { border-radius: 8px; }
+.tarjeta .pie .accion:hover, .tarjeta .pie .accion.principal, .tarjeta .pie .accion.activo,
+.tarjeta .propone-acciones .accion:hover, .tarjeta .propone-acciones .accion.principal { position: relative; z-index: 1; }
+/* Las propuestas (20/12, él): bloques de fondo algo más claro, sin borde ni botones. Un clic la elige y se bordea
+   en verde; «Aceptar» (en el mismo verde) apunta las elegidas o, sin ninguna, todas. */
+.tarjeta .propuesta { flex: none; display: block; width: 100%; box-sizing: border-box; padding: 10px 12px; text-align: left; background: #18181c; border: 1px solid transparent; border-radius: 8px; color: #d6d6dc; font: 400 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.tarjeta .propuesta:hover:not(:disabled) { background: #1c1c21; }
+.tarjeta .propuesta.elegida { border-color: #9be29b; }
+.tarjeta .propuesta:focus-visible { outline: 1px solid var(--claro); outline-offset: 1px; }
+.tarjeta .propuesta:disabled { opacity: .5; cursor: default; }
+.accion.aceptar { color: #9be29b; border-color: rgba(155, 226, 155, .45); background: rgba(155, 226, 155, .07); position: relative; z-index: 1; }
+.accion.aceptar:hover:not(:disabled) { color: #b9f0b9; border-color: rgba(155, 226, 155, .75); background: rgba(155, 226, 155, .12); }
+/* Mientras Claude piensa las propuestas (20/12, él: sin texto y sutil): huecos con el borde de las propuestas
+   y dos rayas grises dentro, como texto que aún no ha llegado. Quietos: lo que gira es la chispa del nodo. */
+.tarjeta.propuestas .pensando-huecos { display: flex; flex-direction: column; gap: 6px; }
+.tarjeta.propuestas .hueco { flex: none; height: 58px; box-sizing: border-box; display: flex; flex-direction: column; gap: 9px; padding: 14px 12px; background: #18181c; border-radius: 8px; }
+/* Las rayas, «cargándose» (20/12, él): un brillo suave las recorre de izquierda a derecha. Excepción suya a «solo giran». */
+.tarjeta.propuestas .hueco .raya { display: block; height: 7px; border-radius: 4px; background: linear-gradient(90deg, #1f1f25 0%, #1f1f25 35%, #2c2c34 50%, #1f1f25 65%, #1f1f25 100%) 0 0 / 300% 100%; animation: raya-carga 1.8s ease-in-out infinite; }
+@keyframes raya-carga { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.tarjeta.propuestas .hueco .raya.larga { width: 88%; }
+.tarjeta.propuestas .hueco .raya.corta { width: 56%; }
+/* «Descartar», arriba a la derecha como los iconos de la cabecera del nodo (20/12, él); en rojo al pasar. */
+.tarjeta.propuestas .propone-cabeza { min-height: 22px; margin-right: -4px; }
+.tarjeta .flecha.descartar:hover:not(:disabled) { color: var(--aviso); }
+.tarjeta .flecha.descartar:disabled { opacity: .35; cursor: default; background: none; }
+/* Las tarjetas entran y salen (20/12, él: «se cierran y se abren de golpe»), excepción suya a «solo giran»:
+   un fundido con un desliz corto; la del nodo desde abajo, las de al lado (propuestas, «Unido a») desde el nodo.
+   La salida dura SALIDA_MS (Tarjeta.tsx): si se cambia aquí, también allí. */
+.tarjeta.anima { animation: tarjeta-entra .18s ease-out both; }
+.tarjeta.anima.lateral { animation-name: lateral-entra; }
+.tarjeta.anima.saliendo { animation: tarjeta-sale .15s ease-in both; pointer-events: none; }
+.tarjeta.anima.lateral.saliendo { animation-name: lateral-sale; }
+@keyframes tarjeta-entra { from { opacity: 0; transform: translateY(8px); } }
+@keyframes tarjeta-sale { to { opacity: 0; transform: translateY(8px); } }
+@keyframes lateral-entra { from { opacity: 0; transform: translateX(14px); } }
+@keyframes lateral-sale { to { opacity: 0; transform: translateX(14px); } }
+/* Propuestas plegadas (20/12, él: «hacia la derecha»): una franja estrecha pegada al nodo, del mismo alto,
+   con los iconos arriba y «Propuestas» en vertical (sin el número: siempre son 3). Se despliegan con el mismo icono. */
+.tarjeta.propuestas .propone-cabeza .iconos { display: flex; align-items: center; gap: 2px; }
+/* Los iconos, a la misma distancia del borde derecho que desplegada (18 px de relleno menos los 4 de la cabecera):
+   plegar y desplegar caen bajo el ratón en el mismo punto (20/12, él). El texto, centrado bajo ellos. */
+.tarjeta.propuestas.plegada { width: 52px; padding: 16px 18px 16px 0; align-items: flex-end; }
+.tarjeta.propuestas.plegada > :not(.propone-cabeza) { display: none; }
+.tarjeta.propuestas.plegada .propone-cabeza { flex-direction: column-reverse; justify-content: flex-end; align-items: center; gap: 12px; margin: 0 -4px 0 0; }
+.tarjeta.propuestas.plegada .propone-cabeza .iconos { flex-direction: column-reverse; }
+.tarjeta.propuestas.plegada h4 { writing-mode: vertical-rl; margin: 0; }
+.tarjeta.unidos.con-propone-plegada { right: calc(24px + 344px + 12px + 52px + 12px); }
+/* Las tarjetas, algo transparentes (20/12, él: «slightly transparent»): se ve la red detrás, sin desenfoque.
+   El pie pegado de cada una lleva el mismo fondo, para que no se note una franja más oscura. */
+:root { --panel-tarjeta: rgba(19, 19, 22, .86); }
+.tarjeta { background: var(--panel-tarjeta); }
+.tarjeta .pie, .tarjeta .propone-acciones { background: transparent; box-shadow: none; }
+/* Plegar y desplegar las propuestas (20/12, él), animado: la tarjeta se estrecha hacia el nodo y, al abrirse,
+   lo de dentro aparece cuando ya tiene su ancho. «Unido a» se arrima a la vez. */
+.tarjeta.propuestas { transition: width .2s ease, padding .2s ease; }
+/* Lo de dentro, con su ancho final fijo y pegado al lado del nodo: al plegar y desplegar la tarjeta lo tapa y
+   destapa como un cajón, sin que el texto se recoloque a cada fotograma (20/12, él: «el texto hace un extraño»). */
+.tarjeta.propuestas > :not(.propone-cabeza) { flex-shrink: 0; width: 308px; align-self: flex-end; animation: dentro-aparece .14s ease-out both; }
+.tarjeta.propuestas > .lista-propuestas { width: 318px; }
+@keyframes dentro-aparece { from { opacity: 0; } }
+.tarjeta.unidos { transition: right .2s ease; }
+@media (prefers-reduced-motion: reduce) { .tarjeta.propuestas, .tarjeta.unidos { transition: none; } }
+/* El título y la × cambian de sitio al plegar y desplegar: en vez de saltar mientras la tarjeta se mueve, aparecen
+   ya colocados al final (20/12, él: «el texto Propuestas hace un extraño»). Dos nombres de animación iguales
+   para que se repita en cada cambio; el icono de plegar no se mueve y no la lleva. */
+.tarjeta.propuestas h4, .tarjeta.propuestas .flecha.descartar { animation: cabeza-aparece .14s ease-out .06s both; }
+.tarjeta.propuestas.plegada h4, .tarjeta.propuestas.plegada .flecha.descartar { animation: cabeza-aparece-plegada .14s ease-out .16s both; }
+@keyframes cabeza-aparece { from { opacity: 0; } }
+@keyframes cabeza-aparece-plegada { from { opacity: 0; } }
+/* Desplegada, la cabecera también con su ancho final y pegada al nodo, como lo de dentro: al desplegar, el título
+   no se desliza con el borde izquierdo, la tarjeta lo destapa (20/12, él: «es más al desplegarse»). */
+.tarjeta.propuestas:not(.plegada) .propone-cabeza { flex-shrink: 0; width: 312px; align-self: flex-end; }

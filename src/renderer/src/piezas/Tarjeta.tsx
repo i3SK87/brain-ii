@@ -132,6 +132,21 @@ interface Props {
  * Esc, la × o un clic fuera de la foto la cierran; con varias, ← → pasan de una a otra.
  * Mientras está abierta, las teclas son suyas: no llegan a la red ni a la tarjeta.
  */
+/** Mientras Claude piensa las propuestas (20/12, él): huecos con rayas grises, quietos, donde van a salir.
+ *  Tres, como las que propone Claude cada vez (`PROPUESTAS` en main/red.ts). */
+function PensandoHuecos(): React.JSX.Element {
+  return (
+    <div className="pensando-huecos" role="status" aria-label="Claude está pensando propuestas">
+      {[0, 1, 2].map((k) => (
+        <div className="hueco" key={k} aria-hidden="true">
+          <span className="raya larga" />
+          <span className="raya corta" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function Visor({ fotos, imagenes, inicial, alCerrar }: { fotos: string[]; imagenes: Record<string, string>; inicial: number; alCerrar: () => void }): React.JSX.Element {
   const [i, setI] = useState(inicial)
   const n = fotos.length
@@ -234,7 +249,41 @@ function Adjuntos({ id, archivos, alError }: { id: string; archivos: string[]; a
   )
 }
 
-export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasar, ocultaHechas, alBorrar, parecida, alVer, alEncender, alEncenderHilo, alEncenderRama, grupo, alIrCategoria, alIrSubcategoria, red, enCategoria }: Props): React.JSX.Element | null {
+/** Lo que dura la salida de una tarjeta (20/12, él: «se cierran y se abren de golpe»); va con `tarjeta-sale` del CSS. */
+const SALIDA_MS = 150
+
+/**
+ * Para que una tarjeta pueda irse con su animación: mientras `valor` está, lo devuelve; cuando pasa a no estar,
+ * sigue devolviendo el último durante `SALIDA_MS` con `saliendo` a true, y luego nada.
+ */
+function useSaliente<T>(valor: T | null | undefined): [T | null, boolean] {
+  const ultimo = useRef<T | null>(valor ?? null)
+  const [habia, setHabia] = useState(!!valor)
+  const [saliendo, setSaliendo] = useState(false)
+  // Al cambiar de «hay» a «no hay» se sabe en el mismo render, sin pintar un fotograma vacío entre medias.
+  if (!!valor !== habia) {
+    setHabia(!!valor)
+    setSaliendo(!valor)
+  }
+  if (valor) ultimo.current = valor
+  useEffect(() => {
+    if (!saliendo) return
+    const t = window.setTimeout(() => setSaliendo(false), SALIDA_MS)
+    return () => window.clearTimeout(t)
+  }, [saliendo])
+  if (valor) return [valor, false]
+  return saliendo && ultimo.current ? [ultimo.current, true] : [null, false]
+}
+
+export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, total, alPasar, ocultaHechas, alBorrar, parecida, alVer, alEncender, alEncenderHilo, alEncenderRama, grupo, alIrCategoria, alIrSubcategoria, red: redActual, enCategoria }: Props): React.JSX.Element | null {
+  // Al cerrarse el nodo, su tarjeta (y las de al lado) se quedan un momento con lo último que enseñaban, saliendo.
+  const [idea, saleNodo] = useSaliente(ideaActual)
+  const redGuardado = useRef(redActual)
+  if (ideaActual) redGuardado.current = redActual
+  const redBase = saleNodo ? redGuardado.current : redActual
+  // Las propuestas también se van solas (Descartar, la chispa): con lo último que había.
+  const [ramasVista, salenRamas] = useSaliente(redBase.ramas)
+  const red = ramasVista === redBase.ramas ? redBase : { ...redBase, ramas: ramasVista }
   /** El lector de la tarjeta de una categoría (16/12, él): el nodo que se lee, o la lista. */
   const [leyendo, setLeyendo] = useState<string | null>(null)
   const ultimoBorrado = useRef(0)
@@ -291,6 +340,31 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
   }, [enLector < 0])
   /** Aceptando una propuesta: no se puede pulsar otra a la vez. */
   const [aceptando, setAceptando] = useState(false)
+  /** Los nodos con sus propuestas plegadas (20/12, él: «por si me gustan pero quiero volver luego a verlas»):
+   *  la tarjeta se queda en su cabecera; las propuestas siguen guardadas. Dura lo que la app esté abierta. */
+  const [plegadas, setPlegadas] = useState<Set<string>>(() => new Set())
+  const propuestasPlegadas = !!idea && plegadas.has(idea.id)
+  const plegarPropuestas = (plegar: boolean): void => {
+    if (!idea) return
+    const id = idea.id
+    setPlegadas((p) => {
+      const n = new Set(p)
+      if (plegar) n.add(id)
+      else n.delete(id)
+      return n
+    })
+  }
+  /** Las propuestas elegidas con un clic (20/12, él): se bordean en verde y «Aceptar» apunta solo esas. */
+  const [elegidas, setElegidas] = useState<Set<string>>(() => new Set())
+  const clavePropuestas = red.ramas?.propuestas.map((p) => p.texto).join('\n') ?? ''
+  // Si cambia la lista (nuevas, aceptadas, otro nodo), se olvidan las que ya no están.
+  useEffect(() => {
+    setElegidas((e) => {
+      const hay = new Set(clavePropuestas.split('\n'))
+      const quedan = [...e].filter((t) => hay.has(t))
+      return quedan.length === e.size ? e : new Set(quedan)
+    })
+  }, [clavePropuestas])
   const [editando, setEditando] = useState(false)
   const [borrador, setBorrador] = useState('')
   /** Tras editar una idea con tema: ¿se vuelve a clasificar o se queda donde está? */
@@ -365,7 +439,7 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
     if (grupo && total > 0) {
       const n = enLector >= 0 ? listaGrupo[enLector] : null
       return (
-          <div className="tarjeta grupo lector" role="region" aria-label={n ? `Leyendo ${n.texto}, de ${grupo.nombre}` : `${grupo.nombre}, sin nodos sueltos`}>
+          <div className="tarjeta grupo lector anima" role="region" aria-label={n ? `Leyendo ${n.texto}, de ${grupo.nombre}` : `${grupo.nombre}, sin nodos sueltos`}>
             <div className="cabeza-grupo">
               {/* Fuera de un nexo, la categoría va por su cuenta (16/12: «el nexo es una zona de control»): su nombre y ya. */}
               <i style={{ background: grupo.color }} />
@@ -502,7 +576,7 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
 
   return (
     <>
-    <div className={enCategoria ? 'tarjeta en-categoria' : 'tarjeta'}>
+    <div className={`tarjeta anima${enCategoria ? ' en-categoria' : ''}${saleNodo ? ' saliendo' : ''}`}>
       {enCategoria && grupo && (
         <div className="desde-categoria">
           <div className="cabeza-grupo">
@@ -564,14 +638,15 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
         {!editando && (
           <div className="pasar copiar">
             {/* Las ideas de Claude, solo si las pide (20/12), la primera y en naranja Claude: enciende «Claude propone» y, encendido, lo apaga y las descarta. */}
-            {red.usarClaude && !!idea.texto.trim() && !idea.hecha && (
+            {/* Con Claude apagado sigue a la vista, pero deshabilitada (20/12, él). */}
+            {!!idea.texto.trim() && !idea.hecha && (
               <button
                 type="button"
-                className={red.ramas?.cargando ? 'flecha ideas on girando' : red.ramas ? 'flecha ideas on' : 'flecha ideas'}
+                className={!red.usarClaude ? 'flecha ideas sin-claude' : red.ramas?.cargando ? 'flecha ideas on girando' : red.ramas ? 'flecha ideas on' : 'flecha ideas'}
                 aria-pressed={!!red.ramas}
-                disabled={!!red.ramas?.cargando}
-                aria-label={red.ramas ? 'Quitar las ideas de Claude' : 'Pedirle ideas a Claude para este nodo'}
-                title={red.ramas?.cargando ? 'Pensando ideas…' : red.ramas ? 'Quitar las ideas' : 'Pedir ideas a Claude'}
+                disabled={!red.usarClaude || !!red.ramas?.cargando}
+                aria-label={!red.usarClaude ? 'Pedir ideas a Claude (Claude está apagado en los ajustes)' : red.ramas ? 'Quitar las ideas de Claude' : 'Pedirle ideas a Claude para este nodo'}
+                title={!red.usarClaude ? 'Claude está apagado en los ajustes' : red.ramas?.cargando ? 'Pensando ideas…' : red.ramas ? 'Quitar las ideas' : 'Pedir ideas a Claude'}
                 onClick={red.ramas ? red.alCerrarRamas : red.alPedirIdeas}
               >
                 <Icono que="chispa" tam={13} />
@@ -826,80 +901,105 @@ export function Tarjeta({ idea, titulo, temas, hayIdeas, posicion, total, alPasa
       {/* Las ideas que propone Claude, en una tarjeta aparte a la izquierda de la del nodo (16/12): la del
           nodo se queda con lo suyo, sin crecer hasta tener que desplazarse. */}
       {red.ramas && !editando && (
-        <div className="tarjeta propuestas propone" role="region" aria-label="Claude propone" aria-live="polite">
-          {/* «Otras ideas» cambia toda la lista: va arriba, con el título (18/12); abajo, descartar y aceptar, en una fila. */}
+        <div className={`tarjeta propuestas propone anima lateral${propuestasPlegadas ? ' plegada' : ''}${saleNodo || salenRamas ? ' saliendo' : ''}`} role="region" aria-label="Propuestas" aria-live="polite">
+          {/* Arriba, el título, plegar y «Descartar», como los iconos de la cabecera del nodo (20/12, él). */}
           <div className="propone-cabeza">
-            <h4>Claude propone</h4>
-            {red.usarClaude && (
-              <button type="button" className="accion mini" disabled={red.ramas.cargando || aceptando} onClick={red.alOtras} title="Pedirle a Claude otras ideas">
-                <Icono que="ideas" tam={12} />
-                Otras ideas
-              </button>
-            )}
-          </div>
-          {red.ramas.cargando && (
-            <span className="pensando">
-              <svg className="carga" width="12" height="12" viewBox="0 0 14 14" aria-hidden="true">
-                <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeOpacity=".25" strokeWidth="1.6" fill="none" />
-                <path d="M7 1.5a5.5 5.5 0 0 1 5.5 5.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+            <h4>Propuestas</h4>
+            <span className="iconos">
+            {/* Desplegada, la × primero y plegar a la derecha del todo, junto al nodo (20/12, él); plegada, al revés (CSS). */}
+            <button
+              type="button"
+              className="flecha descartar"
+              disabled={red.ramas.cargando || aceptando}
+              title="Descartar las propuestas"
+              aria-label="Descartar las propuestas"
+              onClick={red.alCerrarRamas}
+            >
+              <Icono que="cerrar" tam={13} />
+            </button>
+            {/* Como el que pliega el panel de un nexo (18/12, él), pero de lado: se pliega hacia la derecha, hacia el nodo (20/12, él). */}
+            <button
+              type="button"
+              className="flecha plegar"
+              aria-label={propuestasPlegadas ? 'Desplegar las propuestas' : 'Plegar las propuestas'}
+              aria-expanded={!propuestasPlegadas}
+              title={propuestasPlegadas ? 'Desplegar las propuestas' : 'Plegar las propuestas (se guardan para luego)'}
+              onClick={() => plegarPropuestas(!propuestasPlegadas)}
+            >
+              <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="2" y="2" width="12" height="12" rx="2.2" fill="none" stroke="currentColor" strokeWidth="1.3" />
+                <path d="M10 2h1.8A2.2 2.2 0 0 1 14 4.2v7.6A2.2 2.2 0 0 1 11.8 14H10z" fill="currentColor" />
+                <path d={propuestasPlegadas ? 'M7.2 5.8 5 8l2.2 2.2' : 'M5 5.8 7.2 8 5 10.2'} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              Pensando ideas…
+            </button>
             </span>
-          )}
+          </div>
           {red.ramas.error && <span className="error">{red.ramas.error}</span>}
           {/* Solo la lista se desplaza; el título y las acciones se quedan fijos y siempre a la vista (16/12). */}
           <div className="lista-propuestas">
+          {/* Pensando (20/12, él): sin texto, huecos con rayas donde van a salir. */}
+          {red.ramas.cargando && <PensandoHuecos />}
           {!red.ramas.cargando &&
-            red.ramas.propuestas.map((p) => (
-              <div className="fantasma" key={p.texto}>
-                <span className="t">
-                  {p.texto}
-                  <span className="m">{p.motivo}</span>
-                </span>
-                <button type="button" className="no" disabled={aceptando} title="Descartarla" aria-label={`Descartar: ${p.texto}`} onClick={() => red.alDescartar(p)}>
-                  ×
-                </button>
+            red.ramas.propuestas.map((p) => {
+              const elegida = elegidas.has(p.texto)
+              return (
+                // Un bloque por idea, sin botones (20/12, él): un clic la elige (borde verde) y otro la suelta.
                 <button
                   type="button"
-                  className="si"
+                  className={elegida ? 'propuesta elegida' : 'propuesta'}
+                  key={p.texto}
+                  aria-pressed={elegida}
                   disabled={aceptando}
-                  title="Apuntarla como nodo"
-                  aria-label={`Apuntar: ${p.texto}`}
-                  onClick={async () => {
-                    setAceptando(true)
-                    await red.alAceptar(p)
-                    setAceptando(false)
-                  }}
+                  onClick={() =>
+                    setElegidas((e) => {
+                      const n = new Set(e)
+                      if (n.has(p.texto)) n.delete(p.texto)
+                      else n.add(p.texto)
+                      return n
+                    })
+                  }
                 >
-                  ✓
+                  {p.texto}
                 </button>
-              </div>
-            ))}
+              )
+            })}
           </div>
           {/* Las acciones de las ideas, en su caja (15/12): el pie se queda con Borrar, Hecha y Editar. */}
           <div className="propone-acciones">
-            <button type="button" className="accion aparte" disabled={red.ramas.cargando || aceptando} onClick={red.alCerrarRamas}>
-              <Icono que="cerrar" tam={13} />
-              Descartarlas
-            </button>
+            {/* Cambia la lista entera por otras que no repiten las vistas. Con Claude apagado, a la vista pero deshabilitado, como la chispa. */}
             <button
               type="button"
-              className="accion principal"
+              className="accion"
+              disabled={!red.usarClaude || red.ramas.cargando || aceptando}
+              onClick={red.alOtras}
+              title={red.usarClaude ? 'Cambiarlas por otras ideas de Claude' : 'Claude está apagado en los ajustes'}
+            >
+              <Icono que="rehacer" tam={13} />
+              Nuevas
+            </button>
+            {/* En verde, como el borde de las elegidas (20/12, él). Sin ninguna elegida, las acepta todas. */}
+            <button
+              type="button"
+              className="accion aceptar"
               disabled={red.ramas.cargando || aceptando || red.ramas.propuestas.length === 0}
+              title={elegidas.size ? 'Apuntar como nodos las elegidas' : 'Apuntarlas todas como nodos'}
               onClick={async () => {
                 setAceptando(true)
-                await red.alAceptarTodas()
+                if (elegidas.size) {
+                  for (const p of red.ramas?.propuestas ?? []) if (elegidas.has(p.texto)) await red.alAceptar(p)
+                } else await red.alAceptarTodas()
+                setElegidas(new Set())
                 setAceptando(false)
               }}
             >
               <Icono que="todas" tam={13} />
-              Aceptar todas
+              {elegidas.size ? `Aceptar ${elegidas.size}` : 'Aceptar'}
             </button>
 </div>
         </div>
       )}
       {(red.hilos.length > 0 || red.nexo) && !editando && (
-        <div className={red.ramas ? 'tarjeta unidos con-propone' : 'tarjeta unidos'} role="region" aria-label="Unido a">
+        <div className={`tarjeta unidos anima lateral${red.ramas ? (propuestasPlegadas ? ' con-propone-plegada' : ' con-propone') : ''}${saleNodo ? ' saliendo' : ''}`} role="region" aria-label="Unido a">
           <h4>Unido a</h4>
           {/* En su menú, a la izquierda, como «Claude propone» (18/12, él): todos, con su barra si no caben. */}
           <div className="lista-unidos">

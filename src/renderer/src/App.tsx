@@ -302,7 +302,7 @@ export function App(): React.JSX.Element {
   const [leyendoCat, setLeyendoCat] = useState<string | null>(null)
   /**
    * Expandir a mano una nota: mientras Claude piensa, y lo ya propuesto (para
-   * que «Otras ideas» no repita). Lo propuesto se guarda en la nota y llega con
+   * que «Nuevas» no repita). Lo propuesto se guarda en la nota y llega con
    * la galaxia: brota de ella y se acepta o se descarta en la tarjeta.
    */
   const [ramas, setRamas] = useState<{ origen: string; cargando: boolean; error: string | null; vistas: string[] } | null>(null)

@@ -23,8 +23,8 @@ import { MAX_MOTIVO, MAX_SINTESIS, MAX_TITULO, MAX_TITULO_CORTO } from './almace
 export const MAX_CONTEXTO_HILOS = 150
 /** Hilos como mucho por cada nota nueva: mejor pocos y buenos. */
 export const MAX_HILOS_POR_NOTA = 3
-/** Ideas que propone «Expandir» cada vez. */
-export const PROPUESTAS = 4
+/** Ideas que propone Claude cada vez que se piden (3 desde el 20/12, él; antes 4). Los huecos de «pensando» de la tarjeta son tantos como estas. */
+export const PROPUESTAS = 3
 
 type Nota = { id: string; texto: string; tema?: string }
 
