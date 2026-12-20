@@ -771,17 +771,17 @@ export async function pruebasRed(): Promise<void> {
     igual(await titular([{ id: 'a', texto: 'Hacerme una chuleta propia con los atajos de LazyVim' }], join(carpeta, 'claude'), falso, 'claude.exe'), [{ id: 'a', titulo: 'Atajos de LazyVim' }])
     igual(await titular([], join(carpeta, 'claude'), falso, 'claude.exe'), [])
   })
-  await prueba('las notas largas guardan su título corto, que se rehace si cambia su texto', () => {
+  await prueba('todas las notas con texto guardan su título corto, que se rehace si cambia su texto', () => {
     const r2 = join(carpeta, 'red-titulos')
     const a = new Almacen(r2)
     const larga = a.guardar('Hacerme una chuleta propia con los atajos de LazyVim', new Date())
-    const corta = a.guardar('Comprar pan', new Date())
-    igual(a.porTitular().map((i) => i.id), [larga.id])
-    a.ponerTitulos([{ id: larga.id, titulo: 'Atajos de LazyVim' }, { id: 'fantasma', titulo: 'x' }])
+    const corta = a.guardar('Comprar bolso de Gucci.', new Date())
+    igual(a.porTitular().map((i) => i.id), [larga.id, corta.id])
+    a.ponerTitulos([{ id: larga.id, titulo: 'Atajos de LazyVim' }, { id: corta.id, titulo: 'Bolso de Gucci' }, { id: 'fantasma', titulo: 'x' }])
     igual(a.porTitular(), [])
-    igual(new Almacen(r2).galaxia().titulos, { [larga.id]: 'Atajos de LazyVim' })
+    igual(new Almacen(r2).galaxia().titulos, { [larga.id]: 'Atajos de LazyVim', [corta.id]: 'Bolso de Gucci' })
     a.editar(larga.id, 'Hacerme una chuleta propia con los atajos de Vim y LazyVim')
-    igual(a.galaxia().titulos, {})
+    igual(a.galaxia().titulos, { [corta.id]: 'Bolso de Gucci' })
     igual(a.porTitular().map((i) => i.id), [larga.id])
     // Una síntesis con título largo se acorta sin contar como retocada a mano.
     const s = a.crearSintesis('De LazyVim a tu primer juego en Godot', 'x', [larga.id, corta.id], new Date(), true)

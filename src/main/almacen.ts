@@ -197,7 +197,8 @@ export const MAX_MOTIVO = 80
 export const MAX_TITULO = 60
 /**
  * Lo que mide como mucho un título corto, de una nota o de una síntesis (14/12, él: «no quiero
- * ver frases largas como para tener que tirar de “…”»). Las notas más largas que esto llevan uno.
+ * ver frases largas como para tener que tirar de “…”»). Desde el 20/12 lo llevan todas las notas
+ * con texto, también las cortas (él: «que todos lleven título»).
  */
 export const MAX_TITULO_CORTO = 24
 export const MAX_SINTESIS = 4000
@@ -643,10 +644,10 @@ export class Almacen {
       .filter((de) => this.grupoDescartado(de))
   }
 
-  /** Las notas largas sin título corto (o con uno de un texto que ya cambió). */
+  /** Las notas con texto sin título corto (o con uno de un texto que ya cambió). */
   porTitular(): Idea[] {
     return [...this.ideas.values()]
-      .filter((i) => i.texto.trim().length > MAX_TITULO_CORTO && this.titulos.get(i.id)?.de !== i.texto)
+      .filter((i) => i.texto.trim().length > 0 && this.titulos.get(i.id)?.de !== i.texto)
       .map((i) => structuredClone(i))
   }
 

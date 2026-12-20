@@ -270,7 +270,7 @@ export const ESQUEMA_TITULOS = {
 export function promptTitulos(textos: { id: string; texto: string }[]): string {
   return [
     'Eres el bibliotecario de BRAIN II, una app donde una persona apunta ideas sueltas.',
-    'Pon a cada texto un título corto que lo resuma, para verlo en listas y etiquetas pequeñas donde no cabe entero.',
+    'Pon a cada texto un título corto que lo resuma, para verlo en listas y etiquetas pequeñas. También a los textos que ya son cortos: el título es lo esencial, no el texto entero.',
     '',
     'Reglas:',
     `- De 2 a 4 palabras y ${MAX_TITULO_CORTO} caracteres como mucho, contando espacios. Tiene que caber entero: nada de «…».`,
