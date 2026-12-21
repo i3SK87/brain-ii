@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { Almacen } from '../../src/main/almacen'
 import { AlmacenAjustes } from '../../src/main/ajustes'
 import { registrarIpc } from '../../src/main/ipc'
+import { registrarIdioma } from '../../src/main/idioma'
 
 const RAIZ = process.cwd()
 const SALIDA = join(RAIZ, 'capturas')
@@ -38,6 +39,7 @@ app.whenReady().then(async () => {
     const ahora = Date.now()
     ajustes.poner({ uso: { visto: ahora - 3 * 60000, cincoHoras: { uso: 0.32, renueva: ahora + 3 * 3600000 }, semanal: { uso: 0.46, renueva: ahora + 4 * 86400000 } } })
     registrarIpc(almacen, ajustes, join(TMP, 'claude'), () => {}, () => null)
+    registrarIdioma(ajustes, () => {})
 
     const v = new BrowserWindow({ width: 1280, height: 800, show: false, backgroundColor: '#0b0b0d', webPreferences: { offscreen: true, preload: join(RAIZ, 'out/preload/index.js'), contextIsolation: true, sandbox: false } })
     v.webContents.on('console-message', (_e, nivel, m) => nivel >= 2 && console.log('[página]', m))
