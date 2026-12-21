@@ -27,11 +27,11 @@ Todo se queda en tu equipo. No hay servidor ni cuenta de BRAIN II.
 
 - **Apuntar sin salir de lo que haces.** <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>N</kbd> abre el cuadro desde cualquier programa, también con la app escondida en la bandeja. Cada idea cabe en 140 caracteres, como un tuit.
 - **Notas de voz.** Con <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>G</kbd> grabas, Whisper lo pasa a texto en tu equipo y Claude lo resume. Si dices varias cosas, sale un nodo por cada una.
-- **Una red que se ordena sola.** Las ideas se agrupan en categorías y subcategorías, se unen por hilos y, cuando hay de dónde, forman nexos y supernexos.
+- **Una red que se ordena sola.** Las ideas se agrupan en categorías y subcategorías, se unen por hilos y, cuando hay de dónde, forman nexos y supernexos. El ojo junto al buscador oculta categorías, para ver solo tus ideas de trabajo, por ejemplo, sin partir la red.
 - **Ideas de Claude cuando las pides.** La chispa naranja de un nodo le pide tres ideas para seguir tirando de él. Eliges las que quieras y entran en la red.
 - **De la idea al código.** Un nexo marcado con `</>` es una app: **Desarrollar** le prepara una carpeta con su plan y abre Claude Code en ella. BRAIN II sigue su avance y marca lo que ya está programado.
 - **Recordatorios.** «Dentista el día 30 a las 7» se convierte en un recordatorio que avisa una hora antes. Con Google Calendar, el aviso llega también al móvil.
-- **Desde el móvil.** Con un bot de Telegram propio, lo que le escribes (texto, audio, fotos o archivos) entra como nodo.
+- **Desde el móvil.** Con un bot de Telegram propio, lo que le escribes (texto, audio, fotos o archivos) entra como nodo. Si empiezas el mensaje con «?», le preguntas por tu red y Claude te contesta en el chat.
 
 <table>
   <tr>
@@ -108,6 +108,7 @@ BRAIN II no tiene servidor: los nodos se guardan en tu equipo, en `%APPDATA%\BRA
   - Los audios se pasan a texto en el PC con Whisper, y el audio no se guarda.
   - Las fotos y los archivos (hasta 20 MB, el límite de Telegram para los bots) se guardan con el nodo en `ideas/adjuntos/`.
   - Cada nexo nuevo te llega al mismo chat, con su título y un resumen.
+  - Un mensaje que empieza por «?» es una pregunta, no un nodo: para contestarla, Claude Code manda a Anthropic tu red (nodos y nexos) junto con la pregunta, y la respuesta vuelve al chat.
   - Los mensajes entran con BRAIN II abierta. Con el PC apagado, Telegram los guarda unas 24 horas.
   - El token se guarda cifrado con tu usuario de Windows.
 - Ninguno de estos datos se comparte con nadie más.
