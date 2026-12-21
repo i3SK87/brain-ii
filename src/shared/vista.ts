@@ -30,6 +30,44 @@ export function sinHechas(g: Galaxia, quedan?: ReadonlySet<string>): Galaxia {
   return { ...g, ideas, temas }
 }
 
+/**
+ * La red con categorías ocultas (21/12, él: «si quieres ver solo los elementos de trabajo, ocultas las demás»).
+ * Es solo vista: la red sigue entera por debajo y Claude clasifica y une igual.
+ * - Un nodo se ve si tiene alguna categoría visible (o ninguna: sin clasificar); de lo oculto pierde la etiqueta.
+ * - Un nexo que mezcla visibles y ocultas se ve con sus nodos visibles; sin ninguno, no se ve.
+ * - Hilos y líneas doradas, solo entre lo que se ve.
+ */
+export function sinCategorias(g: Galaxia, ocultas: ReadonlySet<string>): Galaxia {
+  if (ocultas.size === 0) return g
+  const ideas = g.ideas
+    .filter((i) => i.temas.length === 0 || i.temas.some((t) => !ocultas.has(t)))
+    .map((i) =>
+      i.temas.some((t) => ocultas.has(t))
+        ? { ...i, temas: i.temas.filter((t) => !ocultas.has(t)), subtemas: Object.fromEntries(Object.entries(i.subtemas).filter(([t]) => !ocultas.has(t))) }
+        : i
+    )
+  const vistas = new Set(ideas.map((i) => i.id))
+  // Primero los nexos normales; luego los supernexos, con las piezas que quedan.
+  const normales = (g.sintesis ?? []).filter((s) => !s.uniones).map((s) => ({ ...s, de: s.de.filter((id) => vistas.has(id)) })).filter((s) => s.de.length > 0)
+  const quedan = new Set(normales.map((s) => s.id))
+  const supers = (g.sintesis ?? [])
+    .filter((s) => s.uniones)
+    .map((s) => ({ ...s, de: s.de.filter((id) => vistas.has(id)), uniones: s.uniones!.filter((u) => quedan.has(u)), espera: s.espera?.filter((u) => quedan.has(u)) }))
+    .filter((s) => s.de.length > 0 && s.uniones.length > 0)
+  for (const s of supers) quedan.add(s.id)
+  const sintesis = (g.sintesis ?? []).map((s) => (s.uniones ? supers : normales).find((x) => x.id === s.id)).filter((s): s is NonNullable<typeof s> => !!s)
+  return {
+    ...g,
+    molde: g.molde ?? g,
+    ideas,
+    temas: g.temas.filter((t) => !ocultas.has(t.id)),
+    hilos: g.hilos?.filter((h) => vistas.has(h.a) && vistas.has(h.b)),
+    sintesis,
+    enlaces: g.enlaces?.filter((e) => quedan.has(e.a) && quedan.has(e.b)),
+    todos: g.todos?.map((grupo) => grupo.filter((id) => quedan.has(id))).filter((grupo) => grupo.length > 0)
+  }
+}
+
 export type Trozo = { enlace: false; texto: string } | { enlace: true; texto: string; url: string }
 
 /** Lo que cuenta como enlace: con http(s):// delante, o empezando por «www.». */

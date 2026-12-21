@@ -1,5 +1,5 @@
 import type { Galaxia } from '../src/shared/tipos'
-import { esEnlaceWeb, nexoHecho, nexosEnFila, sinHechas, trozosConEnlaces } from '../src/shared/vista'
+import { esEnlaceWeb, nexoHecho, nexosEnFila, sinCategorias, sinHechas, trozosConEnlaces } from '../src/shared/vista'
 import { cierto, igual, prueba } from './ayudas'
 
 export async function pruebasOcultarYEnlaces(): Promise<void> {
@@ -16,6 +16,30 @@ export async function pruebasOcultarYEnlaces(): Promise<void> {
         { id: 'c', texto: 'Billetes', fecha: '2026-12-01T10:00:00.000Z', temas: ['viaje'], subtemas: {}, hecha: true }
       ]
     }
+    await prueba('ocultar categorías: nodos, hilos y nexos solo con lo que se ve (21/12)', () => {
+      const f = '2026-12-02T10:00:00.000Z'
+      const conRed: Galaxia = {
+        ...g,
+        ideas: [...g.ideas, { id: 'd', texto: 'Maleta', fecha: f, temas: ['viaje', 'casa'], subtemas: { casa: 'luz' } }, { id: 'e', texto: 'Suelta', fecha: f, temas: [], subtemas: {} }],
+        hilos: [{ a: 'a', b: 'c', motivo: 'x' }, { a: 'a', b: 'd', motivo: 'y' }],
+        sintesis: [
+          { id: 'mixto', titulo: 'Mixto', texto: '', fecha: f, de: ['a', 'c'] },
+          { id: 'fuera', titulo: 'Fuera', texto: '', fecha: f, de: ['c'] },
+          { id: 'otro', titulo: 'Otro', texto: '', fecha: f, de: ['a', 'b'] },
+          { id: 'super', titulo: 'Super', texto: '', fecha: f, de: ['a', 'b', 'c'], uniones: ['otro', 'fuera'] }
+        ],
+        enlaces: [{ a: 'mixto', b: 'fuera', motivo: 'z' }, { a: 'mixto', b: 'otro', motivo: 'z' }]
+      }
+      igual(sinCategorias(conRed, new Set()), conRed, 'sin nada oculto, tal cual')
+      const v = sinCategorias(conRed, new Set(['viaje']))
+      igual(v.temas.map((t) => t.id), ['casa'])
+      igual(v.ideas.map((i) => i.id), ['a', 'b', 'd', 'e'], 'la de dos categorías y la sin clasificar se quedan')
+      igual(v.ideas.find((i) => i.id === 'd')!.temas, ['casa'])
+      igual(v.hilos!.map((h) => h.b), ['d'])
+      igual(v.sintesis!.map((s) => [s.id, s.de, s.uniones]), [['mixto', ['a'], undefined], ['otro', ['a', 'b'], undefined], ['super', ['a', 'b'], ['otro']]])
+      igual(v.enlaces!.map((e) => e.b), ['otro'])
+      igual(conRed.ideas.find((i) => i.id === 'd')!.temas, ['viaje', 'casa'], 'la red de verdad no se toca')
+    })
     await prueba('ocultar las hechas quita también los temas y subtemas que se quedan vacíos', () => {
       const v = sinHechas(g)
       igual(v.ideas.map((i) => i.id), ['a'])

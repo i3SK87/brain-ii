@@ -1243,3 +1243,14 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .pista.visible { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .pista { transition: none; transform: none; } }
 
+
+/* Qué categorías se ven en la red (21/12). */
+.mostrar { position: relative; flex: none; }
+.mostrar .rueda.con-ocultas { width: auto; padding: 0 10px; gap: 7px; display: flex; align-items: center; color: var(--texto); border-color: #4a4a52; }
+.mostrar-cuenta { font: 400 11px var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mostrar-menu { position: absolute; top: calc(100% + 6px); right: 0; min-width: 230px; }
+.mostrar-menu .mostrar-fila { display: flex; align-items: center; gap: 9px; }
+.mostrar-casilla { flex: none; width: 13px; height: 13px; border: 1.3px solid; border-radius: 3px; display: grid; place-items: center; }
+.mostrar-nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mostrar-n { flex: none; color: var(--apagado); font-size: 11px; }
+.mostrar-fila.apagada .mostrar-nombre { color: var(--apagado); }

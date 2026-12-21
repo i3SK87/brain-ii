@@ -46,7 +46,8 @@ import { Manual } from './piezas/Manual'
 import { Bienvenida, type EstadoClaude, type PasoTutorial } from './piezas/Bienvenida'
 import { MedidorUso } from './piezas/Uso'
 import { Lista } from './piezas/Lista'
-import { nexoHecho, sinHechas } from '@shared/vista'
+import { nexoHecho, sinCategorias, sinHechas } from '@shared/vista'
+import { Mostrar } from './piezas/Mostrar'
 import { avanceDelOrden } from '@shared/hitos'
 import { Atajo } from './piezas/Atajo'
 import { Buscador } from './piezas/Buscador'
@@ -187,6 +188,8 @@ interface Despedida {
   motas: Mota[] | null
   listo: () => void
   hecho: boolean
+  /** Sin petardazo (21/12, al ocultar categorías): se desconecta y se apaga, nada más. */
+  calma?: boolean
 }
 
 /** Ruido fijo para el parpadeo: el mismo en cada fotograma para la misma línea y el mismo instante. */
@@ -209,7 +212,21 @@ const sinLineas = (d: Despedida): number => d.t0 + (d.lineas.size ? (d.lineas.si
 const seDeshace = (d: Despedida): number => sinLineas(d) + TIRITA
 /** Cuándo ya no se ve el elemento (se puede borrar de verdad) y cuándo acaba todo. */
 const yaNoSeVe = (d: Despedida): number => seDeshace(d) + 0.05
-const acaba = (d: Despedida): number => seDeshace(d) + PETARDO
+const acaba = (d: Despedida): number => seDeshace(d) + (d.calma ? 0.5 : PETARDO)
+
+/**
+ * Lo que vuelve al enseñar una categoría oculta (21/12, él: «que vuelvan con la misma animación pero
+ * conectándose»): la despedida al revés. Primero parpadea él hasta encenderse; luego sus líneas, una a una.
+ */
+interface Conexion {
+  id: string
+  t0: number
+  lineas: Map<string, number>
+}
+/** Una luz que arranca: apagada, a ratos encendida, cada vez más, hasta quedarse. */
+const encender = (u: number, dura: number, semilla: number): number => (u <= 0 ? 0 : u >= dura ? 1 : parpadeo(dura - u, dura, semilla))
+const pasoCon = (c: Conexion): number => Math.min(0.32, Math.max(0.12, 1.6 / Math.max(1, c.lineas.size)))
+const conectada = (c: Conexion): number => c.t0 + TIRITA + c.lineas.size * pasoCon(c) + PARPADEO + 0.1
 
 /** Cuánto se ve el elemento: entero, parpadeando o apagándose. */
 function vidaDe(d: Despedida, t: number): number {
@@ -378,12 +395,20 @@ export function App(): React.JSX.Element {
   const [ocultarHechas, setOcultarHechas] = useState(false)
   const ocultar = useRef(false)
   const cruda = useRef<Galaxia | null>(null)
+  /** Las categorías ocultas (21/12): solo vista; se guardan en los ajustes. */
+  const [categoriasOcultas, setCategoriasOcultas] = useState<string[]>([])
+  const ocultasCat = useRef<Set<string>>(new Set())
+  /** Nodos recién clasificados en una categoría oculta: su aviso espera a que acabe de clasificar. */
+  const avisosOcultas = useRef<string[]>([])
   /** Con «Ocultar los hechos»: las hechas que se están apagando y cuándo empezaron (performance.now()). */
   const apagando = useRef(new Map<string, number>())
   /** El nodo que se lee en la tarjeta: hecho, no se oculta hasta cerrarla (19/12). */
   const vistaId = useRef<string | null>(null)
   const pintarRef = useRef<() => void>(() => undefined)
   const enfocarRef = useRef<(id: string | null) => void>(() => undefined)
+  const despedirRef = useRef<(ids: string[], escalon?: number, calma?: boolean) => Promise<void>>(() => Promise.resolve())
+  /** La última vez que se cambiaron las ocultas: lo que se despide de antes no pisa a lo nuevo. */
+  const vezOcultas = useRef(0)
   /** La subcategoría en la que se está, para seguirla si cambia de id. */
   const ramaVista = useRef<{ id: string; sub: string | null; notas: string[] } | null>(null)
   const cerrarAjustes = useCallback(() => setAjustes(false), [])
@@ -528,6 +553,9 @@ export function App(): React.JSX.Element {
   const puntero = useRef<Punto | null>(null)
   const arrastre = useRef<{ x: number; y: number; ox: number; oy: number; movido: boolean } | null>(null)
   const despedidas = useRef<Despedida[]>([])
+  const conexiones = useRef<Conexion[]>([])
+  /** Lo que llega es solo otra vista (categorías ocultas o enseñadas): nada viaja ni se recoloca. */
+  const soloVista = useRef(false)
   const absorciones = useRef<Record<string, Absorcion>>({})
   /** Dónde y de qué tamaño se pintó cada hexágono en el último fotograma: de ahí sale su animación. */
   const hexPintados = useRef(new Map<string, { x: number; y: number; tam: number; guarda: number }>())
@@ -545,7 +573,9 @@ export function App(): React.JSX.Element {
 
   const recibir = useCallback((g: Galaxia) => {
     const antes = anterior.current
-    if (antes && !quieto.current) {
+    const vista = soloVista.current
+    soloVista.current = false
+    if (antes && !quieto.current && !vista) {
       const pendientesAntes = new Set(antes.ideas.filter((i) => i.temas.length === 0).map((i) => i.id))
       let k = 0
       for (const idea of g.ideas) {
@@ -614,19 +644,33 @@ export function App(): React.JSX.Element {
     const pintar = (): void => {
       const g = cruda.current
       if (!g) return
+      // Las categorías ocultas, lo último: lo que queda se coloca como en la red de antes de ocultarlas.
       if (!ocultar.current) {
         apagando.current.clear()
-        return recibir(g)
+        return recibir(sinCategorias(g, ocultasCat.current))
       }
       const ahora = performance.now()
       for (const [id, t0] of apagando.current) if (ahora - t0 >= APAGAR_HECHA_MS) apagando.current.delete(id)
       const quedan = new Set(apagando.current.keys())
       if (vistaId.current) quedan.add(vistaId.current)
-      recibir(sinHechas(g, quedan))
+      recibir(sinCategorias(sinHechas(g, quedan), ocultasCat.current))
     }
     pintarRef.current = pintar
     const traer = (): void => {
       window.brain.galaxia.obtener().then((g) => {
+        // Un nodo que acaba de caer en una categoría oculta (21/12): se avisa abajo, en vez de enseñarla.
+        const antes = cruda.current
+        if (antes && ocultasCat.current.size > 0) {
+          const temasAntes = new Map(antes.ideas.map((i) => [i.id, i.temas]))
+          for (const i of g.ideas) {
+            const viejos = temasAntes.get(i.id) ?? []
+            if (i.temas.length === 0 || i.temas.some((t) => !ocultasCat.current.has(t))) continue
+            if (viejos.length > 0 && viejos.every((t) => i.temas.includes(t))) continue
+            const tema = g.temas.find((x) => x.id === i.temas[0])?.nombre ?? ''
+            avisosOcultas.current.push(t('Guardado en {tema}, que tienes oculta', { tema }))
+          }
+          if (avisosOcultas.current.length > 0) setClas((c) => ({ ...c }))
+        }
         cruda.current = g
         pintar()
       }, (e) => console.error(e))
@@ -636,9 +680,45 @@ export function App(): React.JSX.Element {
       setOcultarHechas(si)
       pintar()
     }
-    window.brain.ajustes.ocultarHechas().then((si) => {
+    // Al ocultar (21/12, él): lo que se va se desconecta en su sitio, como al borrar pero sin petardazo, y lo
+    // que queda no se mueve. Al volver a enseñarlas, aparecen sin más.
+    const alOcultarCategorias = (ids: string[]): void => {
+      setCategoriasOcultas(ids)
+      const vez = ++vezOcultas.current
+      const poner = (): void => {
+        if (vez !== vezOcultas.current) return
+        const antes = anterior.current
+        ocultasCat.current = new Set(ids)
+        soloVista.current = true
+        pintar()
+        // Lo que vuelve, conectándose en su sitio: cada cosa en su turno, como al irse.
+        const ahora = anterior.current
+        if (!antes || !ahora) return
+        const habia = new Set([...antes.ideas.map((i) => i.id), ...(antes.sintesis ?? []).map((x) => x.id), ...antes.temas.map((x) => x.id)])
+        const vuelven = [...ahora.temas.map((x) => x.id), ...ahora.ideas.map((i) => i.id), ...(ahora.sintesis ?? []).map((x) => x.id)].filter((id) => !habia.has(id))
+        if (vuelven.length === 0 || quieto.current || estado.current.modo === 'lista') return
+        const t = reloj.current.t
+        const escalon = Math.min(0.14, 0.9 / vuelven.length)
+        conexiones.current = [...conexiones.current.filter((c) => !vuelven.includes(c.id)), ...vuelven.map((id, k) => ({ id, t0: t + k * escalon, lineas: new Map<string, number>() }))]
+      }
+      const nuevas = new Set(ids.filter((id) => !ocultasCat.current.has(id)))
+      const vis = estado.current.galaxia
+      if (nuevas.size === 0) return poner()
+      const luego = sinCategorias(vis, nuevas)
+      const quedan = new Set([...luego.ideas.map((i) => i.id), ...(luego.sintesis ?? []).map((s) => s.id)])
+      const seVan = [
+        ...vis.ideas.filter((i) => !quedan.has(i.id)).map((i) => i.id),
+        ...(vis.sintesis ?? []).filter((s) => !quedan.has(s.id)).map((s) => s.id),
+        ...(ultimaEscena.current?.ramas ?? []).filter((r) => nuevas.has(r.tema)).map((r) => r.id),
+        ...vis.temas.filter((x) => nuevas.has(x.id)).map((x) => x.id)
+      ]
+      despedirRef.current(seVan, Math.min(0.14, 0.9 / Math.max(1, seVan.length)), true).then(poner, poner)
+    }
+    Promise.all([window.brain.ajustes.ocultarHechas(), window.brain.ajustes.categoriasOcultas().catch(() => [] as string[])]).then(([si, ids]) => {
       ocultar.current = si
       setOcultarHechas(si)
+      ocultasCat.current = new Set(ids)
+      setCategoriasOcultas(ids)
       traer()
     }, traer)
     window.brain.clasificar.estado().then(setClas, () => undefined)
@@ -663,6 +743,7 @@ export function App(): React.JSX.Element {
     const dejar2 = window.brain.clasificar.alCambiar(setClas)
     const dejar3 = window.brain.ajustes.alCambiarUsarClaude(setUsarClaude)
     const dejar4 = window.brain.ajustes.alCambiarOcultarHechas(alOcultar)
+    const dejar7 = window.brain.ajustes.alCambiarCategoriasOcultas(alOcultarCategorias)
     // Al pulsar el aviso de una nota: se abre en la tarjeta.
     // De un aviso: una nota, o una unión (`union:<id>`).
     const abrirAviso = (id: string): void => {
@@ -684,6 +765,7 @@ export function App(): React.JSX.Element {
       dejar4()
       dejar5()
       dejar6()
+      dejar7()
     }
   }, [recibir])
 
@@ -753,6 +835,12 @@ export function App(): React.JSX.Element {
   // rato y luego el siguiente; el último se va solo al rato.
   // Desde el 20/12, 4 s cada uno, y quietos con el ratón encima.
   useEffect(() => {
+    // Los de nodos guardados en una categoría oculta, a la cola, cuando ya no clasifica.
+    if (clas.fase === 'quieto' && avisosOcultas.current.length > 0) {
+      const nuevos = avisosOcultas.current.splice(0)
+      setClas({ fase: 'quieto', aviso: [...(clas.aviso ? [clas.aviso] : []), ...nuevos].join('\n') })
+      return
+    }
     if (avisoQuieto) return
     if (clas.fase === 'error') {
       const reloj = setTimeout(() => setClas((c) => (c === clas ? { fase: 'quieto' } : c)), ERROR_DURA)
@@ -877,15 +965,30 @@ export function App(): React.JSX.Element {
   despedidas.current = despedidas.current.filter((d) => !d.hecho || reloj.current.t < acaba(d))
   for (const [id, a] of Object.entries(absorciones.current)) if (reloj.current.t > a.t0 + a.dura + 0.1) delete absorciones.current[id]
   const despidiendose = new Map(despedidas.current.map((d) => [d.id, d]))
-  /** Cuánto se ve algo que se está despidiendo (1 si no). */
+  conexiones.current = conexiones.current.filter((c) => reloj.current.t < conectada(c))
+  const conectandose = new Map(conexiones.current.map((c) => [c.id, c]))
+  /** Cuánto se ve algo que se está despidiendo o conectando (1 si no). */
   const vida = (id: string): number => {
     const d = despidiendose.get(id)
-    return d ? vidaDe(d, reloj.current.t) : 1
+    if (d) return vidaDe(d, reloj.current.t)
+    const c = conectandose.get(id)
+    return c ? encender(reloj.current.t - c.t0, TIRITA, 99) : 1
   }
-  /** Cuánto luce una línea de algo que se despide: cada una, en su turno, parpadea y se apaga. */
+  /** Cuánto luce una línea de algo que se despide: cada una, en su turno, parpadea y se apaga. Al conectarse, al revés. */
   const luz = (clave: string, ...ids: (string | undefined | null)[]): number => {
-    if (!despidiendose.size) return 1
+    if (!despidiendose.size && !conectandose.size) return 1
     let l = 1
+    for (const id of ids) {
+      const c = id ? conectandose.get(id) : undefined
+      if (c) {
+        let k = c.lineas.get(clave)
+        if (k === undefined) {
+          k = c.lineas.size
+          c.lineas.set(clave, k)
+        }
+        l = Math.min(l, encender(reloj.current.t - (c.t0 + TIRITA + k * pasoCon(c)), PARPADEO, k + c.t0 * 3.1))
+      }
+    }
     for (const id of ids) {
       const d = id ? despidiendose.get(id) : undefined
       if (!d) continue
@@ -1937,15 +2040,16 @@ export function App(): React.JSX.Element {
    * Se resuelve cuando ya no se ven, para borrarlos entonces. Lo que no está a la vista (o con la red quieta
    * o en la lista) no espera. Lo que sigue por bloqueado no se despide.
    */
-  const despedir = (ids: string[], escalon = 0.14): Promise<void> => {
+  const despedir = (ids: string[], escalon = 0.14, calma = false): Promise<void> => {
     if (quieto.current || estado.current.modo === 'lista') return Promise.resolve()
     const t = reloj.current.t
     const esperas = ids.flatMap((id, k) => {
       const sitio = sitiosDeshacer.current.get(id)
-      if (!sitio || despedidas.current.some((d) => d.id === id) || galaxia.sintesis?.some((x) => x.id === id && x.bloqueada)) return []
+      // Al ocultar (calma), lo bloqueado también se va: solo es vista.
+      if (!sitio || despedidas.current.some((d) => d.id === id) || (!calma && galaxia.sintesis?.some((x) => x.id === id && x.bloqueada))) return []
       return [
         new Promise<void>((listo) => {
-          despedidas.current.push({ id, ...sitio, t0: t + k * escalon, lineas: new Map(), motas: null, listo, hecho: false })
+          despedidas.current.push({ id, ...sitio, t0: t + k * escalon, lineas: new Map(), motas: null, listo, hecho: false, calma })
           // Por si la red deja de pintarse (la ventana escondida): que el borrado no se quede esperando.
           setTimeout(listo, 9000 + k * escalon * 1000)
         })
@@ -1953,6 +2057,8 @@ export function App(): React.JSX.Element {
     })
     return Promise.all(esperas).then(() => undefined)
   }
+
+  despedirRef.current = despedir
 
   const borrarNodosDeRama = async (temaId: string, subId: string, notas: string[]): Promise<void> => {
     setMenuTema(null)
@@ -2289,7 +2395,7 @@ export function App(): React.JSX.Element {
               fill={r.color}
               textAnchor="middle"
               className="rotulo-subtema"
-              style={conLuz({ opacity: r.o, transition: 'opacity .6s ease' }, vida(r.id))}
+              style={conLuz({ opacity: r.o, transition: 'opacity .6s ease' }, conectandose.has(r.tema) ? vida(r.tema) : vida(r.id))}
             >
               {enFrase(r.nombre)}
             </text>
@@ -2532,7 +2638,7 @@ export function App(): React.JSX.Element {
         {despedidas.current.map((d) => {
           // Hasta que se deshace, solo parpadea (en su sitio, con la red): aquí no hay nada que pintar.
           const u = reloj.current.t - seDeshace(d)
-          if (u < 0) return null
+          if (u < 0 || d.calma) return null
           d.motas ??= motasDe(d)
           // El petardazo: un fogonazo que no crece y trozos que saltan y caen.
           const fogonazo = Math.max(0, 1 - u / 0.18)
@@ -2612,6 +2718,7 @@ export function App(): React.JSX.Element {
               irANexo(id)
             }}
           />
+          <Mostrar galaxia={cruda.current ?? galaxia} ocultas={categoriasOcultas} />
           <button
             type="button"
             className={modo === 'lista' ? 'rueda abierta' : 'rueda'}

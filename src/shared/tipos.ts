@@ -178,6 +178,11 @@ export interface Galaxia {
   resumenes?: Record<string, string>
   /** Lo que Claude propone para cada nota (por id), esperando a que se acepte o descarte. */
   propuestas?: Record<string, Propuesta[]>
+  /**
+   * Solo vista (21/12): con categorías ocultas, la red entera de la que sale. Las que quedan se colocan como en
+   * ella, así que no se mueven de su sitio al ocultar las demás.
+   */
+  molde?: Galaxia
   /** Cuántos grupos de notas tienen su unión borrada y siguen formando grupo: «Pensar otra unión» les busca otra distinta. */
   descartadas?: number
 }

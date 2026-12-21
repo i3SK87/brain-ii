@@ -1474,6 +1474,13 @@ export function registrarIpc(
     avisarTodas('ajustes:ocultarHechas', !!si)
     return !!si
   })
+  manejar('ajustes:categoriasOcultas', () => ajustes.get().categoriasOcultas)
+  manejar('ajustes:ponerCategoriasOcultas', (ids: unknown) => {
+    const lista = Array.isArray(ids) ? [...new Set(ids.filter((x): x is string => typeof x === 'string'))] : []
+    ajustes.poner({ categoriasOcultas: lista })
+    avisarTodas('ajustes:categoriasOcultas', lista)
+    return lista
+  })
 
   manejar('ajustes:bienvenidaVista', () => ajustes.get().bienvenidaVista)
   manejar('ajustes:modelos', () => ({ ordenar: ajustes.get().modeloOrdenar, pensar: ajustes.get().modeloPensar }))

@@ -297,6 +297,12 @@ export interface Circulos {
  * Sin llenarse, los de siempre (320, 540, 760…).
  */
 export function circulos(galaxia: Galaxia, reloj: Reloj): Circulos {
+  // Con categorías ocultas (21/12), las que quedan, en el sitio que tienen en la red entera.
+  if (galaxia.molde) {
+    const c = circulos(galaxia.molde, reloj)
+    const indice = new Map(galaxia.molde.temas.map((t, i) => [t.id, i]))
+    return { ...c, centros: galaxia.temas.map((t) => c.centros[indice.get(t.id) ?? -1] ?? { x: 0, y: 0 }) }
+  }
   // Solo dependen de la galaxia y de cuánto está abierta cada categoría (el giro no cambia distancias).
   const porAbiertos = deMemoria(memoriaCirculos, galaxia, () => new Map<string, Circulos>())
   const clave = Object.entries(reloj.abiertos)

@@ -171,6 +171,10 @@ const api = {
     ocultarHechas: () => llamar<boolean>('ajustes:ocultarHechas'),
     ponerOcultarHechas: (si: boolean) => llamar<boolean>('ajustes:ponerOcultarHechas', si),
     alCambiarOcultarHechas: (fn: (si: boolean) => void) => escuchar('ajustes:ocultarHechas', fn),
+    /** Las categorías ocultas en la red (21/12): solo vista. */
+    categoriasOcultas: () => llamar<string[]>('ajustes:categoriasOcultas'),
+    ponerCategoriasOcultas: (ids: string[]) => llamar<string[]>('ajustes:ponerCategoriasOcultas', ids),
+    alCambiarCategoriasOcultas: (fn: (ids: string[]) => void) => escuchar('ajustes:categoriasOcultas', fn),
     modelos: () => llamar<Record<Tarea, Modelo>>('ajustes:modelos'),
     ponerModelo: (tarea: Tarea, modelo: Modelo) => llamar<Record<Tarea, Modelo>>('ajustes:ponerModelo', tarea, modelo),
     esfuerzos: () => llamar<Record<Tarea, Esfuerzo>>('ajustes:esfuerzos'),

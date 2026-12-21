@@ -22,6 +22,8 @@ export interface Ajustes {
   usarClaude: boolean
   /** Las notas hechas, fuera de la galaxia. */
   ocultarHechas: boolean
+  /** Las categorías ocultas en la red (21/12), por id: solo vista. */
+  categoriasOcultas: string[]
   /** Avisos de Windows con lo que hace la red sola: uniones nuevas, desarrollos, ideas. */
   avisarRed: boolean
   /** Los sonidos de los botones y del zoom (18/12). */
@@ -40,7 +42,7 @@ export interface Ajustes {
   uso?: Uso
 }
 
-export const POR_DEFECTO: Ajustes = { atajo: 'Control+Shift+N', atajoVoz: 'Control+Shift+G', atajoSeguir: SEGUIR_POR_DEFECTO, usarClaude: true, ocultarHechas: false, avisarRed: true, sonido: true, bienvenidaVista: false, modeloOrdenar: MODELOS_POR_DEFECTO.ordenar, modeloPensar: MODELOS_POR_DEFECTO.pensar, esfuerzoOrdenar: ESFUERZOS_POR_DEFECTO.ordenar, esfuerzoPensar: ESFUERZOS_POR_DEFECTO.pensar, idioma: 'auto' }
+export const POR_DEFECTO: Ajustes = { atajo: 'Control+Shift+N', atajoVoz: 'Control+Shift+G', atajoSeguir: SEGUIR_POR_DEFECTO, usarClaude: true, ocultarHechas: false, categoriasOcultas: [], avisarRed: true, sonido: true, bienvenidaVista: false, modeloOrdenar: MODELOS_POR_DEFECTO.ordenar, modeloPensar: MODELOS_POR_DEFECTO.pensar, esfuerzoOrdenar: ESFUERZOS_POR_DEFECTO.ordenar, esfuerzoPensar: ESFUERZOS_POR_DEFECTO.pensar, idioma: 'auto' }
 
 export class AlmacenAjustes {
   private readonly ruta: string
@@ -60,6 +62,7 @@ export class AlmacenAjustes {
         if (typeof leidos.atajoSeguir === 'string' && leidos.atajoSeguir) this.ajustes.atajoSeguir = leidos.atajoSeguir
         if (typeof leidos.usarClaude === 'boolean') this.ajustes.usarClaude = leidos.usarClaude
         if (typeof leidos.ocultarHechas === 'boolean') this.ajustes.ocultarHechas = leidos.ocultarHechas
+        if (Array.isArray(leidos.categoriasOcultas)) this.ajustes.categoriasOcultas = leidos.categoriasOcultas.filter((x): x is string => typeof x === 'string')
         if (typeof leidos.avisarRed === 'boolean') this.ajustes.avisarRed = leidos.avisarRed
         if (typeof leidos.sonido === 'boolean') this.ajustes.sonido = leidos.sonido
         if (typeof leidos.bienvenidaVista === 'boolean') this.ajustes.bienvenidaVista = leidos.bienvenidaVista

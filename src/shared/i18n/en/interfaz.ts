@@ -183,7 +183,15 @@ const textos: Record<string, string> = {
   Medio: 'Medium',
   Alto: 'High',
   'Muy alto': 'Very high',
-  Máximo: 'Max'
+  Máximo: 'Max',
+  // Mostrar.tsx (21/12)
+  'Categorías que se ven': 'Visible categories',
+  '{n} de {total}': '{n} of {total}',
+  'VER EN LA RED': 'SHOW IN THE NETWORK',
+  'Ver todas': 'Show all',
+  'Ocultar todas': 'Hide all',
+  'Desmarca una categoría para ocultarla. Lo oculto sigue vivo: Claude lo ordena y lo une igual.': 'Untick a category to hide it. Hidden things stay alive: Claude still sorts and links them.',
+  'Guardado en {tema}, que tienes oculta': 'Saved in {tema}, which you have hidden'
 }
 
 export default textos
