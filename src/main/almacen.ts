@@ -2163,6 +2163,9 @@ export class Almacen {
   recuperar(ids: string[]): { ideas: Idea[]; uniones: number; sinNotas: number } {
     const salida: Idea[] = []
     const hilosVuelta: Hilo[] = []
+    // Los nexos que se retiraron solos al quedarse cortos (no los que borró él) y vuelven con sus nodos (21/12, él:
+    // «que vuelva el mismo», con su texto y lo suyo, en vez de que la red escriba otro).
+    const conSusNodos = new Set<string>()
     for (const id of ids) {
       const e = this.papelera.find((x) => x.id === id)
       if (!e || e.union) continue
@@ -2212,6 +2215,7 @@ export class Almacen {
         } else {
           const u = this.papelera.find((x) => x.id === n && x.union)
           if (u?.union && !u.union.de.includes(id)) u.union.de.push(id)
+          if (u?.union && !ids.includes(n) && !this.descartadas.some((d) => d.id === n)) conSusNodos.add(n)
         }
       }
     }
@@ -2228,7 +2232,7 @@ export class Almacen {
     let sinNotas = 0
     let descartadas = false
     const leidas = new Map<string, Sintesis | null>()
-    for (const id of ids) {
+    for (const id of [...ids, ...conSusNodos]) {
       const ruta = join(this.carpetaPapelera, `${id}.md`)
       if (this.papelera.find((x) => x.id === id)?.union) leidas.set(id, existsSync(ruta) ? sintesisDeArchivo(id, readFileSync(ruta, 'utf8')) : null)
     }
@@ -2252,7 +2256,8 @@ export class Almacen {
         ? [...new Set([...this.sintesis.values()].filter((o) => piezas.includes(o.id)).flatMap((o) => o.de))]
         : e.union.de.filter((x) => this.ideas.has(x) && !enOtro.has(x))
       if (piezas ? piezas.length < 2 : de.length < 2) {
-        sinNotas++
+        // El que vuelve con sus nodos y aún no tiene bastantes se queda esperando a los demás, sin decir nada.
+        if (!conSusNodos.has(id)) sinNotas++
         continue
       }
       // El supernexo, con cada pieza donde le toca ahora: absorbida si está desarrollada, en espera si no.

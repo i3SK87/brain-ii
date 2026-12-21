@@ -1042,7 +1042,8 @@ export async function pruebasRed(): Promise<void> {
       igual(al.vaciarCaducadas(new Date('2026-12-16T10:00:00Z')), 2)
       igual(existsSync(join(dir, 'papelera', `${dos.id}.md`)), false, 'borrada del todo')
       igual(new Almacen(dir).verPapelera().length, 0, 'y al volver a abrir')
-      // Una nota recuperada vuelve a sus nexos (18/12); si el nexo se retiró por quedarse corto, también se recupera.
+      // Una nota recuperada vuelve a sus nexos (18/12); si el nexo se retiró por quedarse corto, vuelve con ella
+      // (21/12, él: el mismo, no otro nuevo).
       const h1 = al.guardar('#Huerto# Tomates')
       const h2 = al.guardar('#Huerto# Riego por goteo')
       const h3 = al.guardar('#Huerto# Compost')
@@ -1053,9 +1054,11 @@ export async function pruebasRed(): Promise<void> {
       al.borrar(h4.id, t0)
       igual(al.galaxia().sintesis!.find((s) => s.id === huerto.id)?.de, [h2.id, h3.id], 'sale de su nexo')
       al.retirarUnion(par.id, t0)
-      al.recuperar([h1.id, h4.id])
+      const vueltas = al.recuperar([h1.id, h4.id])
+      igual([vueltas.ideas.length, vueltas.uniones, vueltas.sinNotas], [2, 1, 0], 'los dos nodos, y el nexo que se quedó corto sin uno de ellos')
       igual(al.galaxia().sintesis!.find((s) => s.id === huerto.id)?.de, [h2.id, h3.id, h1.id], 'vuelve a su nexo')
-      igual(al.recuperar([par.id]).uniones, 1, 'y el nexo que se quedó corto sin ella se puede recuperar')
+      igual(al.galaxia().sintesis!.find((s) => s.id === par.id)?.titulo, 'Riego', 'el mismo nexo, con su título')
+      cierto(!al.verPapelera().some((e) => e.id === par.id), 'ya no está en la papelera')
       // Uno cuyos nodos ya están en otro nexo no vuelve con ellos (19/12: un nodo, en un solo nexo).
       const otro = al.crearSintesis('Otro', 'plan', [h2.id, h3.id, h5.id].filter((x) => !al.galaxia().sintesis!.some((s) => s.de.includes(x))).concat([al.guardar('#Huerto# A').id, al.guardar('#Huerto# B').id]))
       al.borrarSintesis(otro.id, t0)

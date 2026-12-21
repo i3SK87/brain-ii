@@ -298,7 +298,8 @@ const distintas = (a: string[], b: string[]): number => a.filter((x) => !b.inclu
  * - Si dos uniones caen en el mismo grupo (se juntaron), no se funden (16/12:
  *   «la fusión automática la quiero fuera»): cada una se queda con lo suyo y
  *   las notas nuevas van con la que tienen más cerca por sus hilos. Sin grupo,
- *   fuera. Con proyecto no se tira: se rehace con las notas que le queden.
+ *   se rehace con las notas que le queden si son al menos dos (21/12, él: 3
+ *   para nacer, 2 para seguir vivo); con una, fuera, salvo con proyecto.
  * - Las hechas a mano (no automáticas) solo se rehacen si se borró o editó
  *   alguna de sus notas; con menos de dos, fuera.
  * - Los grupos que se quedan sin unión tienen una nueva, salvo si la que
@@ -335,14 +336,16 @@ export function planUniones(g0: Galaxia, descartado: (ids: string[]) => boolean,
       return { s, grupo, comun }
     })
     .sort((a, b) => b.comun - a.comun)
-  const conProyecto = (s: Sintesis): void => {
+  const conLoQueLeQueda = (s: Sintesis): void => {
     const vivas = s.de.filter((id) => existe.has(id))
     if (s.desfasada && vivas.length >= 2) plan.rehacer.push({ id: s.id, de: vivas })
   }
   const porGrupo = new Map<number, Sintesis[]>()
   for (const { s, grupo, comun } of autos) {
     if (grupo < 0 || comun === 0) {
-      if (s.proyecto) conProyecto(s)
+      // 3 para nacer, 2 para seguir vivo (21/12, él): sin grupo pero con dos de sus nodos aún, se queda y se
+      // reconfigura con ellos (como uno con proyecto o uno hecho a mano); con uno solo, fuera.
+      if (s.proyecto || s.de.filter((id) => existe.has(id)).length >= 2) conLoQueLeQueda(s)
       else plan.retirar.push(s.id)
       continue
     }
@@ -355,7 +358,7 @@ export function planUniones(g0: Galaxia, descartado: (ids: string[]) => boolean,
       const parte = partes[k]
       // Con menos de dos (no debería pasar: cada una conserva las suyas), fuera, salvo con proyecto.
       if (parte.length < 2) {
-        if (s.proyecto) conProyecto(s)
+        if (s.proyecto) conLoQueLeQueda(s)
         else plan.retirar.push(s.id)
         return
       }

@@ -40,6 +40,35 @@ export async function pruebasUniones(): Promise<void> {
     cierto(!al.grupoDescartado(ns.slice(1).map((n) => n.id)), 'no cuenta como rechazada')
   })
 
+  await prueba('un nexo retirado por quedarse corto vuelve con sus nodos; el que borró él, no (21/12)', () => {
+    const al = new Almacen(join(carpeta, 'vuelve-con-sus-nodos'))
+    const t0 = new Date('2026-12-21T10:00:00Z')
+    const [a, b, c] = ['Tomates', 'Riego', 'Compost'].map((x) => al.guardar(`#Huerto# ${x}`, t0))
+    const u = al.crearSintesis('Huerto', 'Plan', [a.id, b.id, c.id], t0, true)
+    // Se borran los tres y la red lo retira (con menos de dos, fuera).
+    al.borrar(a.id, t0)
+    al.borrar(b.id, t0)
+    al.borrar(c.id, t0)
+    al.retirarUnion(u.id, t0)
+    // Recuperando uno aún no tiene dos: se queda en la papelera esperando, sin quejarse.
+    igual(al.recuperar([b.id]), { ideas: al.galaxia().ideas.filter((i) => i.id === b.id), uniones: 0, sinNotas: 0 }, 'uno solo no basta')
+    cierto(al.verPapelera().some((e) => e.id === u.id), 'sigue en la papelera')
+    // Con el segundo, vuelve el mismo, con su título y su texto.
+    igual(al.recuperar([c.id]).uniones, 1, 'con dos, vuelve')
+    const vuelto = al.galaxia().sintesis!.find((s) => s.id === u.id)!
+    igual([vuelto.titulo, vuelto.texto, [...vuelto.de].sort()], ['Huerto', 'Plan', [b.id, c.id].sort()])
+    // El tercero, recuperado luego, entra en él.
+    al.recuperar([a.id])
+    igual([...al.galaxia().sintesis!.find((s) => s.id === u.id)!.de].sort(), [a.id, b.id, c.id].sort(), 'y el tercero, dentro')
+    // Uno que borró él no vuelve al recuperar un nodo suyo: lo dijo que no.
+    const v = al.crearSintesis('Otro', 'Plan', [b.id, c.id], t0, true)
+    al.sacarDeNexos([b.id, c.id], v.id, t0)
+    al.borrarSintesis(v.id, t0)
+    al.borrar(b.id, t0)
+    igual(al.recuperar([b.id]).uniones, 0, 'el borrado a mano no vuelve solo')
+    cierto(al.verPapelera().some((e) => e.id === v.id), 'se queda en la papelera')
+  })
+
   await prueba('la red sigue a una nota que cambia: revisar hilos; sus propuestas no se repiensan solas', () => {
     const al = new Almacen(join(carpeta, 'revisar'))
     const t0 = new Date('2026-12-15T10:00:00Z')
@@ -102,8 +131,12 @@ export async function pruebasUniones(): Promise<void> {
     igual(partida.rehacer.length, 1)
     igual(partida.crear.length, 1)
     igual([...partida.rehacer[0].de, ...partida.crear[0].de].sort(), ['a', 'b', 'c', 'd', 'e', 'f'])
-    // Se quedó sin grupo (menos de 3): fuera; con proyecto, no.
-    igual(planUniones(g(['a', 'b'], cadena(['a', 'b']), [union('U', ['a', 'b'])]), sin).retirar, ['U'])
+    // Sin grupo (menos de 3): 3 para nacer, 2 para seguir vivo (21/12, él). Con dos de sus nodos se queda, y se
+    // reconfigura si alguno se borró o editó; con uno, fuera.
+    cierto(planVacio(planUniones(g(['a', 'b'], cadena(['a', 'b']), [union('U', ['a', 'b'])]), sin)), 'con dos, al día, se queda como está')
+    igual(planUniones(g(['a', 'b'], cadena(['a', 'b']), [union('U', ['a', 'b', 'c'], { desfasada: 'x' })]), sin), { rehacer: [{ id: 'U', de: ['a', 'b'] }], retirar: [], crear: [] }, 'con uno borrado, se reconfigura con los dos')
+    igual(planUniones(g(['a', 'b'], [], [union('U', ['a', 'b', 'c'], { desfasada: 'x' })]), sin).rehacer, [{ id: 'U', de: ['a', 'b'] }], 'aunque el borrado fuera el que los unía')
+    igual(planUniones(g(['a'], [], [union('U', ['a', 'b', 'c'], { desfasada: 'x' })]), sin).retirar, ['U'], 'con uno solo, fuera')
     const conProyecto = planUniones(g(['a', 'b'], cadena(['a', 'b']), [union('U', ['a', 'b'], { proyecto: { carpeta: 'C:\\p', desde: 'x' }, desfasada: 'x' })]), sin)
     igual([conProyecto.retirar, conProyecto.rehacer], [[], [{ id: 'U', de: ['a', 'b'] }]])
     // Dos grupos que se juntan: no se funden (16/12); cada una se queda con lo suyo.
