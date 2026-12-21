@@ -323,7 +323,8 @@ const como = (): Array<{ titulo: string; cosas: string[] }> => [
       t('Un supernexo absorbe sus nexos en cuanto están concluidos. Sus nexos se leen uno a uno en la tarjeta de su lado, «Dentro», y el icono de abrir lleva cada uno al panel grande.'),
       t('Un nexo sin concluir no entra en su supernexo: espera fuera, sigue recibiendo nodos y entra solo cuando lo concluyes. En su tarjeta lo marca un hexágono hueco delante del nombre del supernexo.'),
       t('Si un nexo no te convence, bórralo: arriba a la izquierda te pregunta si quieres crear otro con esos nodos. «No» no te lo vuelve a preguntar por ese nexo.'),
-      t('Un nexo con «</>» es una app: DESARROLLAR la programa con Claude Code. Si ya la tienes hecha, «Concluir», a su lado, la da por terminada sin pasar por Claude Code.')
+      t('Un nexo con «</>» es una app: DESARROLLAR la programa con Claude Code. Si ya la tienes hecha, «Concluir», a su lado, la da por terminada sin pasar por Claude Code.'),
+      t('Por Telegram, un mensaje que empieza por «?» es una pregunta, no un nodo: Claude lee tu red y te contesta en el chat. Necesita BRAIN II abierta en el PC.')
     ]
   }
 ]
