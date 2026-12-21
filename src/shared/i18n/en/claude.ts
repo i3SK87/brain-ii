@@ -24,6 +24,8 @@ const textos: Record<string, string> = {
   // main/resumir.ts
   'resumir el nodo de voz': 'summarize the voice node',
   'Claude Code no ha devuelto el nodo.': "Claude Code didn’t return the node.",
+  'contestar la pregunta': 'answer the question',
+  'Claude Code no ha devuelto la respuesta.': "Claude Code didn’t return the answer.",
   'No encuentro Claude Code en este equipo.': "Can’t find Claude Code on this computer.",
 
   // main/clasificar.ts

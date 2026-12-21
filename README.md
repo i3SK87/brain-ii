@@ -31,7 +31,7 @@ Everything stays on your computer. There is no BRAIN II server or account.
 - **Ideas from Claude when you ask for them.** A node's orange spark asks for three ideas to keep pulling on it. You pick the ones you want and they join the network.
 - **From idea to code.** A nexus marked `</>` is an app: **Develop** sets up a folder with its plan and opens Claude Code in it. BRAIN II follows its progress and marks what's already built.
 - **Reminders.** “Dentist on the 30th at 7” becomes a reminder that alerts you an hour before. With Google Calendar, the alert reaches your phone too.
-- **From your phone.** With a Telegram bot of your own, whatever you send it (text, audio, photos or files) comes in as a node.
+- **From your phone.** With a Telegram bot of your own, whatever you send it (text, audio, photos or files) comes in as a node. Start a message with “?” to ask it about your network instead, and Claude answers in the chat.
 
 <table>
   <tr>
@@ -110,6 +110,7 @@ BRAIN II has no server: your nodes are stored on your computer, in `%APPDATA%\BR
   - Audio messages are turned into text on your PC with Whisper, and the audio isn't kept.
   - Photos and files (up to 20 MB, Telegram's limit for bots) are saved with the node in `ideas/adjuntos/`.
   - Every new nexus is sent to the same chat, with its title and a summary.
+  - A message that starts with “?” is a question, not a node: to answer it, Claude Code sends Anthropic your network (nodes and nexuses) along with the question, and the answer goes back to the chat.
   - Messages come in while BRAIN II is open. With the PC off, Telegram keeps them for about 24 hours.
   - The token is stored encrypted with your Windows user.
 - None of this data is shared with anyone else.

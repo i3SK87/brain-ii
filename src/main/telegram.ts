@@ -22,15 +22,16 @@ import { net, safeStorage } from 'electron'
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MAX_TEXTO, type EstadoTelegram } from '@shared/tipos'
-import { nuevoCodigo, partirMensaje, traeCodigo } from '@shared/telegram'
+import { leerPregunta, nuevoCodigo, partirMensaje, redEnTexto, traeCodigo } from '@shared/telegram'
 import { partirEnNotas, recortarNota } from '@shared/voz'
 import { buscarAviso, diceHora } from '@shared/avisos'
 import { DICE_HORA, leerRecordatorio } from '@shared/recordatorios'
-import { acortar, describirImagen, resumirEnNodos, resumirVoz } from './resumir'
+import { acortar, contestar, describirImagen, resumirEnNodos, resumirVoz } from './resumir'
 import { tipoImagen } from '@shared/adjuntos'
 import { audioAWav, prepararModelo, transcribir } from './voz'
 import { avisoCifrado, cifradoDebil } from './cifrado'
 import { locale, t } from '@shared/i18n'
+import type { Galaxia } from '@shared/tipos'
 
 /** Lo que espera Telegram con la pregunta abierta antes de contestar que no hay nada. */
 const ESPERA_S = 50
@@ -85,6 +86,8 @@ export interface OpcionesTelegram {
   adjuntar: (id: string, nombre: string, datos: Uint8Array) => void
   usarClaude: () => boolean
   avisar: (e: EstadoTelegram) => void
+  /** La red tal como está, para contestar las preguntas que empiezan por «?» (21/12/2026). */
+  red: () => Galaxia
 }
 
 let opciones: OpcionesTelegram | null = null
@@ -440,6 +443,26 @@ function adjuntoDe(m: NonNullable<Update['message']>): { fileId: string; nombre:
   return { fileId: a.file_id, nombre: a.file_name || `${t('archivo-{n}', { n: m.message_id })}${ext ? `.${ext}` : ''}` }
 }
 
+/**
+ * Contesta en el chat una pregunta sobre la red (21/12/2026, él: «preguntar a Telegram y que me
+ * devuelva respuesta»). La contesta Claude con la red entera en texto; no se apunta nada.
+ */
+async function responder(pregunta: string): Promise<void> {
+  if (!pregunta) return mandarTelegram(t('Escribe la pregunta después del «?». Por ejemplo: ? qué tengo sobre finanzas'))
+  if (!opciones?.usarClaude()) return mandarTelegram(t('Para contestar preguntas hace falta Claude, y está apagado en los ajustes de BRAIN II.'))
+  const g = guardado
+  if (g?.chat != null) {
+    // «Escribiendo…» mientras Claude piensa; si falla, da igual.
+    llamar(g.token, 'sendChatAction', { chat_id: g.chat, action: 'typing' }, AbortSignal.timeout(10_000)).catch(() => {})
+  }
+  try {
+    mandarTelegram(await contestar(pregunta, redEnTexto(opciones.red()), opciones.carpetaClaude))
+  } catch (e) {
+    console.error('[telegram] pregunta sin contestar', e)
+    mandarTelegram(t('No he podido contestar: {error}', { error: e instanceof Error ? e.message : String(e) }))
+  }
+}
+
 /** Pregunta a Telegram sin parar mientras siga conectado con esta generación. */
 async function bucle(gen: number): Promise<void> {
   while (gen === generacion && guardado) {
@@ -463,7 +486,7 @@ async function bucle(gen: number): Promise<void> {
           guardado.chat = m.chat.id
           if (nombre) guardado.nombre = nombre.slice(0, 60)
           escribirGuardado()
-          mandarTelegram(t('Vinculado. Cada mensaje que me mandes será un nodo en BRAIN II.'))
+          mandarTelegram(t('Vinculado. Cada mensaje que me mandes será un nodo en BRAIN II. Empieza por «?» para preguntarme por tu red.'))
           continue
         }
         if (m.chat.id !== guardado.chat) continue
@@ -476,9 +499,11 @@ async function bucle(gen: number): Promise<void> {
           ultimo.adjuntos = [...(ultimo.adjuntos ?? []), adjunto]
           if (!ultimo.texto && texto) ultimo.texto = texto
         } else if (adjunto) cola.mensajes.push({ texto, fecha: m.date * 1000, adjuntos: [adjunto], ...(m.media_group_id ? { grupo: m.media_group_id } : {}) })
-        // «/start» y demás órdenes del bot no son nodos.
+        // «/start» y demás órdenes del bot no son nodos; lo que empieza por «?» es una pregunta, tampoco.
         else if (texto) {
-          if (!texto.startsWith('/')) cola.mensajes.push({ texto, fecha: m.date * 1000 })
+          const pregunta = leerPregunta(texto)
+          if (pregunta !== null) void responder(pregunta)
+          else if (!texto.startsWith('/')) cola.mensajes.push({ texto, fecha: m.date * 1000 })
         } else mandarTelegram(t('Solo entiendo texto, audios, fotos y archivos.'))
       }
       if (updates.length > 0) escribirCola()

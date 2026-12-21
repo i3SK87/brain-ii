@@ -237,7 +237,8 @@ if (!app.requestSingleInstanceLock()) {
       usarClaude: () => ajustes.get().usarClaude,
       avisar: (e) => {
         for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('telegram:cambio', e)
-      }
+      },
+      red: () => almacen.galaxia()
     })
     fijarPrincipal(() => ventana)
     const { atajo, atajoVoz: deVoz } = ajustes.get()

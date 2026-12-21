@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import { Almacen } from '../src/main/almacen'
 import { type Lanzador } from '../src/main/clasificar'
 import { aWav, haySonido, limpiarTranscripcion, partirEnNotas, recortarNota } from '../src/shared/voz'
-import { acortar, entradaImagen, juntar, promptJuntar, interpretarNota, promptAcortar, promptResumen, resumir } from '../src/main/resumir'
-import { mensajeNexo, partirMensaje } from '../src/shared/telegram'
+import { acortar, contestar, entradaImagen, juntar, promptJuntar, interpretarNota, promptAcortar, promptPregunta, promptResumen, resumir } from '../src/main/resumir'
+import { leerPregunta, mensajeNexo, partirMensaje, redEnTexto } from '../src/shared/telegram'
 import { esNombreAdjunto, esPeligroso, nombreAdjunto, tipoImagen } from '../src/shared/adjuntos'
 import { carpeta, cierto, igual, lanza, prueba } from './ayudas'
 
@@ -97,6 +97,42 @@ export async function pruebasVoz(): Promise<void> {
       'Nexo nuevo: Huerto en la terraza\nJunta 10 nodos\n\nUn huerto pequeño en la terraza; lo que sobre, en conservas.\n\nSiguiente paso: Mirar qué se planta en marzo.'
     )
     igual(mensajeNexo({ titulo: 'Ciclo del café', texto: '', nodos: 2, deNexos: true, app: true }), 'Supernexo: Ciclo del café\nJunta 2 nexos · se puede desarrollar')
+  })
+  await prueba('Telegram: lo que empieza por «?» es una pregunta, lo demás un nodo', () => {
+    igual(leerPregunta('? qué tengo sobre finanzas'), 'qué tengo sobre finanzas')
+    igual(leerPregunta('  ?nexos a medias  '), 'nexos a medias')
+    igual(leerPregunta('?'), '')
+    igual([leerPregunta('¿y si cambio de banco?'), leerPregunta('Comprar pan?'), leerPregunta('/start')], [null, null, null], 'un nodo que pregunta sigue siendo un nodo:')
+  })
+  await prueba('Telegram: la red en texto, con categorías, nodos y nexos numerados', () => {
+    const red = redEnTexto({
+      temas: [{ id: 'fin', nombre: 'Finanzas', color: '#fff', subtemas: [{ id: 'aho', nombre: 'Ahorro' }] }],
+      ideas: [
+        { id: 'b', texto: 'Comprar la tele', fecha: '2026-12-20T10:00:00.000Z', temas: ['fin'], subtemas: {}, hecha: true },
+        { id: 'a', texto: 'Apartar 250 al mes', fecha: '2026-12-01T10:00:00.000Z', temas: ['fin'], subtemas: { fin: 'aho' } },
+        { id: 'c', texto: 'Sin   ordenar', fecha: '2026-12-21T10:00:00.000Z', temas: [], subtemas: {} }
+      ],
+      sintesis: [{ id: 's', titulo: 'Plan de ahorro', texto: 'Ahorrar para la tele.', fecha: '2026-12-21T11:00:00.000Z', de: ['a', 'b'], app: true }]
+    })
+    cierto(red.includes('- Finanzas (subcategorías: Ahorro)'), 'categorías')
+    cierto(red.includes('- n1 [01/12/2026 · Finanzas › Ahorro] Apartar 250 al mes'), 'el nodo más viejo es el n1, con su subcategoría')
+    cierto(red.includes('- n2 [20/12/2026 · Finanzas · HECHO] Comprar la tele'), 'hecho')
+    cierto(red.includes('- n3 [21/12/2026 · sin clasificar] Sin ordenar'), 'sin clasificar, sin espacios de más')
+    cierto(red.includes('## x1 «Plan de ahorro» [21/12/2026 · se puede desarrollar]\nNodos: n1, n2\nAhorrar para la tele.'), 'el nexo con sus nodos')
+  })
+  await prueba('Telegram: contesta Claude con la red, y su fallo se nota', async () => {
+    const entradas: string[] = []
+    const falso: Lanzador = async (_exe, args, entrada) => {
+      entradas.push(entrada)
+      cierto(args.includes('--json-schema') || args.join(' ').includes('respuesta'), 'pide la respuesta con su esquema')
+      return JSON.stringify({ is_error: false, structured_output: { respuesta: '  Tienes un plan de ahorro.  ' } })
+    }
+    igual(await contestar('qué tengo de ahorro', 'LA RED', carpeta, falso, 'claude.exe'), 'Tienes un plan de ahorro.')
+    const prompt = promptPregunta('LA RED', 'qué tengo de ahorro', new Date('2026-12-21T12:00:00'))
+    igual(entradas, [prompt])
+    cierto(prompt.includes('Pregunta: qué tengo de ahorro') && prompt.endsWith('LA RED') && prompt.includes('21 de diciembre de 2026'), 'lleva pregunta, red y fecha')
+    await lanza(() => contestar('x', 'r', carpeta, async () => JSON.stringify({ is_error: false, structured_output: { respuesta: '' } }), 'claude.exe'), /respuesta/)
+    await lanza(() => contestar('x', 'r', carpeta, falso, null), /Claude Code/)
   })
   await prueba('adjuntos: nombres seguros, imágenes y ejecutables', () => {
     igual(nombreAdjunto('C:\\fotos\\Café en Málaga?.JPG'), 'Cafe en Malaga-.jpg')
