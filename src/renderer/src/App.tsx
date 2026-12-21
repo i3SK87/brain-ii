@@ -212,7 +212,8 @@ const sinLineas = (d: Despedida): number => d.t0 + (d.lineas.size ? (d.lineas.si
 const seDeshace = (d: Despedida): number => sinLineas(d) + TIRITA
 /** Cuándo ya no se ve el elemento (se puede borrar de verdad) y cuándo acaba todo. */
 const yaNoSeVe = (d: Despedida): number => seDeshace(d) + 0.05
-const acaba = (d: Despedida): number => seDeshace(d) + (d.calma ? 0.5 : PETARDO)
+// Al ocultar, lo apagado sigue apagado hasta que su categoría entera se quita (y deja de pintarse).
+const acaba = (d: Despedida): number => seDeshace(d) + (d.calma ? 8 : PETARDO)
 
 /**
  * Lo que vuelve al enseñar una categoría oculta (21/12, él: «que vuelvan con la misma animación pero
@@ -406,7 +407,7 @@ export function App(): React.JSX.Element {
   const vistaId = useRef<string | null>(null)
   const pintarRef = useRef<() => void>(() => undefined)
   const enfocarRef = useRef<(id: string | null) => void>(() => undefined)
-  const despedirRef = useRef<(ids: string[], escalon?: number, calma?: boolean) => Promise<void>>(() => Promise.resolve())
+  const despedirRef = useRef<(ids: string[], escalon?: number, calma?: boolean, retraso?: number) => Promise<void>>(() => Promise.resolve())
   /** La última vez que se cambiaron las ocultas: lo que se despide de antes no pisa a lo nuevo. */
   const vezOcultas = useRef(0)
   /** La subcategoría en la que se está, para seguirla si cambia de id. */
@@ -682,37 +683,78 @@ export function App(): React.JSX.Element {
     }
     // Al ocultar (21/12, él): lo que se va se desconecta en su sitio, como al borrar pero sin petardazo, y lo
     // que queda no se mueve. Al volver a enseñarlas, aparecen sin más.
+    // De una en una y a ritmo irregular (21/12, él: «que lo hagan de una en una… que sea algo irregular»): cada
+    // categoría empieza un poco después que la anterior, sin compás fijo, y se quita en cuanto acaba la suya.
+    const visibles = (g: Galaxia): Set<string> => new Set([...g.temas.map((x) => x.id), ...g.ideas.map((i) => i.id), ...(g.sintesis ?? []).map((x) => x.id)])
+    const barajar = <T,>(xs: T[]): T[] => {
+      const a = [...xs]
+      for (let k = a.length - 1; k > 0; k--) {
+        const j = Math.floor(Math.random() * (k + 1))
+        ;[a[k], a[j]] = [a[j], a[k]]
+      }
+      return a
+    }
+    /** Lo que tarda en arrancar la siguiente categoría: entre 0,35 y 1 s. */
+    const hueco = (): number => 0.35 + Math.random() * 0.65
     const alOcultarCategorias = (ids: string[]): void => {
       setCategoriasOcultas(ids)
       const vez = ++vezOcultas.current
-      const poner = (): void => {
-        if (vez !== vezOcultas.current) return
-        const antes = anterior.current
-        ocultasCat.current = new Set(ids)
+      // Lo que se estaba ocultando de antes se olvida: lo que siga yéndose empieza de nuevo, lo que vuelve se ve.
+      despedidas.current = despedidas.current.filter((d) => !d.calma)
+      const final = new Set(ids)
+      const nuevas = barajar(ids.filter((id) => !ocultasCat.current.has(id)))
+      const vuelven = barajar([...ocultasCat.current].filter((id) => !final.has(id)))
+      const animar = !quieto.current && estado.current.modo !== 'lista'
+      // Las que vuelven: fuera del filtro todas a la vez, pero cada una se enciende en su turno (hasta entonces, apagada).
+      if (vuelven.length > 0) {
+        const base = anterior.current ? (anterior.current.molde ?? anterior.current) : null
+        const acum = new Set(ocultasCat.current)
+        for (const id of vuelven) ocultasCat.current.delete(id)
         soloVista.current = true
         pintar()
-        // Lo que vuelve, conectándose en su sitio: cada cosa en su turno, como al irse.
-        const ahora = anterior.current
-        if (!antes || !ahora) return
-        const habia = new Set([...antes.ideas.map((i) => i.id), ...(antes.sintesis ?? []).map((x) => x.id), ...antes.temas.map((x) => x.id)])
-        const vuelven = [...ahora.temas.map((x) => x.id), ...ahora.ideas.map((i) => i.id), ...(ahora.sintesis ?? []).map((x) => x.id)].filter((id) => !habia.has(id))
-        if (vuelven.length === 0 || quieto.current || estado.current.modo === 'lista') return
-        const t = reloj.current.t
-        const escalon = Math.min(0.14, 0.9 / vuelven.length)
-        conexiones.current = [...conexiones.current.filter((c) => !vuelven.includes(c.id)), ...vuelven.map((id, k) => ({ id, t0: t + k * escalon, lineas: new Map<string, number>() }))]
+        if (base && animar) {
+          let t = reloj.current.t
+          const llegan: Conexion[] = []
+          for (const c of vuelven) {
+            const antes = visibles(sinCategorias(base, acum))
+            acum.delete(c)
+            const suyas = [...visibles(sinCategorias(base, acum))].filter((id) => !antes.has(id))
+            // Primero la categoría, luego lo suyo, sin compás fijo.
+            const orden = [c, ...barajar(suyas.filter((id) => id !== c))]
+            let at = t
+            for (const id of orden) {
+              llegan.push({ id, t0: at, lineas: new Map() })
+              at += Math.min(0.12, 0.8 / orden.length) * (0.4 + Math.random() * 1.2)
+            }
+            t += hueco()
+          }
+          const ya = new Set(llegan.map((c) => c.id))
+          conexiones.current = [...conexiones.current.filter((c) => !ya.has(c.id)), ...llegan]
+        }
       }
-      const nuevas = new Set(ids.filter((id) => !ocultasCat.current.has(id)))
+      // Las que se van: cada una se desconecta en su turno y se quita al acabar la suya.
+      if (nuevas.length === 0) return
       const vis = estado.current.galaxia
-      if (nuevas.size === 0) return poner()
-      const luego = sinCategorias(vis, nuevas)
-      const quedan = new Set([...luego.ideas.map((i) => i.id), ...(luego.sintesis ?? []).map((s) => s.id)])
-      const seVan = [
-        ...vis.ideas.filter((i) => !quedan.has(i.id)).map((i) => i.id),
-        ...(vis.sintesis ?? []).filter((s) => !quedan.has(s.id)).map((s) => s.id),
-        ...(ultimaEscena.current?.ramas ?? []).filter((r) => nuevas.has(r.tema)).map((r) => r.id),
-        ...vis.temas.filter((x) => nuevas.has(x.id)).map((x) => x.id)
-      ]
-      despedirRef.current(seVan, Math.min(0.14, 0.9 / Math.max(1, seVan.length)), true).then(poner, poner)
+      const acum = new Set<string>()
+      let retraso = 0
+      for (const c of nuevas) {
+        const antes = visibles(sinCategorias(vis, acum))
+        acum.add(c)
+        const despues = visibles(sinCategorias(vis, acum))
+        const seVan = [
+          ...barajar([...antes].filter((id) => !despues.has(id) && id !== c)),
+          ...(ultimaEscena.current?.ramas ?? []).filter((r) => r.tema === c).map((r) => r.id),
+          c
+        ]
+        const quitar = (): void => {
+          if (vez !== vezOcultas.current) return
+          ocultasCat.current.add(c)
+          soloVista.current = true
+          pintar()
+        }
+        despedirRef.current(seVan, Math.min(0.12, 0.8 / Math.max(1, seVan.length)), true, retraso).then(quitar, quitar)
+        retraso += hueco()
+      }
     }
     Promise.all([window.brain.ajustes.ocultarHechas(), window.brain.ajustes.categoriasOcultas().catch(() => [] as string[])]).then(([si, ids]) => {
       ocultar.current = si
@@ -2040,18 +2082,21 @@ export function App(): React.JSX.Element {
    * Se resuelve cuando ya no se ven, para borrarlos entonces. Lo que no está a la vista (o con la red quieta
    * o en la lista) no espera. Lo que sigue por bloqueado no se despide.
    */
-  const despedir = (ids: string[], escalon = 0.14, calma = false): Promise<void> => {
+  const despedir = (ids: string[], escalon = 0.14, calma = false, retraso = 0): Promise<void> => {
     if (quieto.current || estado.current.modo === 'lista') return Promise.resolve()
     const t = reloj.current.t
+    // Al ocultar (calma), a destiempo: cada cosa un poco antes o después de su turno.
+    let at = t + retraso
+    const turnos = ids.map((_, k) => (calma ? ((at += k === 0 ? 0 : escalon * (0.4 + Math.random() * 1.2)), at) : t + k * escalon))
     const esperas = ids.flatMap((id, k) => {
       const sitio = sitiosDeshacer.current.get(id)
       // Al ocultar (calma), lo bloqueado también se va: solo es vista.
       if (!sitio || despedidas.current.some((d) => d.id === id) || (!calma && galaxia.sintesis?.some((x) => x.id === id && x.bloqueada))) return []
       return [
         new Promise<void>((listo) => {
-          despedidas.current.push({ id, ...sitio, t0: t + k * escalon, lineas: new Map(), motas: null, listo, hecho: false, calma })
+          despedidas.current.push({ id, ...sitio, t0: turnos[k], lineas: new Map(), motas: null, listo, hecho: false, calma })
           // Por si la red deja de pintarse (la ventana escondida): que el borrado no se quede esperando.
-          setTimeout(listo, 9000 + k * escalon * 1000)
+          setTimeout(listo, 9000 + (turnos[k] - t) * 1000)
         })
       ]
     })
