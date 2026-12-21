@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { EstadoCalendario, EstadoTelegram } from '@shared/tipos'
+import { NOMBRES_IDIOMA, esIdiomaElegido, locale, t, tn, type IdiomaElegido } from '@shared/i18n'
 import { usarAtajo } from './Atajo'
 import { SeccionModelos, SeccionUso } from './Uso'
 import { activarSonido } from '../sonido'
@@ -22,7 +23,6 @@ function SeccionCalendario(): React.JSX.Element | null {
 
   if (!estado || estado.fase === 'sin-credenciales') return null
   const c = window.brain.calendario
-  const recordatorios = `${estado.eventos} ${estado.eventos === 1 ? 'aviso' : 'avisos'}`
 
   return (
     <section>
@@ -30,30 +30,30 @@ function SeccionCalendario(): React.JSX.Element | null {
       {estado.fase === 'desconectado' && (
         <>
           <div className="fila">
-            <b>Recordatorios en el móvil</b>
+            <b>{t('Recordatorios en el móvil')}</b>
             <button type="button" className="boton-sec" onClick={() => void c.conectar().then(setEstado)}>
-              Conectar
+              {t('Conectar')}
             </button>
           </div>
-          <div className="nota">Pasa los recordatorios a un calendario «BRAIN II» de tu Google: el móvil avisa aunque el PC esté apagado.</div>
+          <div className="nota">{t('Pasa los recordatorios a un calendario «BRAIN II» de tu Google: el móvil avisa aunque el PC esté apagado.')}</div>
         </>
       )}
       {estado.fase === 'conectando' && (
         <>
           <div className="estado-claude" role="status">
             <i style={{ background: 'var(--aviso)' }} />
-            Esperando el permiso en el navegador…
+            {t('Esperando el permiso en el navegador…')}
           </div>
           <div className="fila">
             {estado.enlace ? (
               <button type="button" className="boton-sec" onClick={() => void navigator.clipboard.writeText(estado.enlace!).then(() => setCopiado(true))}>
-                {copiado ? 'Enlace copiado' : 'Copiar el enlace'}
+                {copiado ? t('Enlace copiado') : t('Copiar el enlace')}
               </button>
             ) : (
               <span />
             )}
             <button type="button" className="boton-sec" onClick={() => void c.cancelar().then(setEstado)}>
-              Cancelar
+              {t('Cancelar')}
             </button>
           </div>
         </>
@@ -61,7 +61,9 @@ function SeccionCalendario(): React.JSX.Element | null {
       {(estado.fase === 'al-dia' || estado.fase === 'sincronizando') && (
         <div className="estado-claude">
           <i style={{ background: '#6fd08c' }} />
-          {estado.fase === 'sincronizando' ? 'Conectado · poniéndolo al día…' : `Conectado · ${recordatorios} por venir`}
+          {estado.fase === 'sincronizando'
+            ? t('Conectado · poniéndolo al día…')
+            : tn(estado.eventos, 'Conectado · {n} aviso por venir', 'Conectado · {n} avisos por venir')}
         </div>
       )}
       {estado.fase === 'error' && (
@@ -69,10 +71,10 @@ function SeccionCalendario(): React.JSX.Element | null {
           <div className="fila">
             <span className="estado-claude">
               <i style={{ background: 'var(--aviso)' }} />
-              No se ha podido copiar
+              {t('No se ha podido copiar')}
             </span>
             <button type="button" className="boton-sec" onClick={() => void c.sincronizar().then(setEstado)}>
-              Reintentar
+              {t('Reintentar')}
             </button>
           </div>
           {estado.mensaje && <div className="nota aviso">{estado.mensaje}</div>}
@@ -98,18 +100,18 @@ function SeccionTelegram(): React.JSX.Element | null {
   }, [])
 
   if (!estado) return null
-  const t = window.brain.telegram
+  const tg = window.brain.telegram
   const conectar = (): void => {
     if (!token.trim()) return
-    void t.conectar(token).then((e) => {
+    void tg.conectar(token).then((e) => {
       setEstado(e)
       if (e.fase !== 'desconectado') setToken('')
     })
   }
-  const esperando = estado.pendientes > 0 ? ` · ${estado.pendientes} por acortar` : ''
+  const esperando = estado.pendientes > 0 ? ` · ${t('{n} por acortar', { n: estado.pendientes })}` : ''
   const desconectar = (
-    <button type="button" className="boton-sec" onClick={() => void t.desconectar().then(setEstado)}>
-      Desconectar
+    <button type="button" className="boton-sec" onClick={() => void tg.desconectar().then(setEstado)}>
+      {t('Desconectar')}
     </button>
   )
 
@@ -122,18 +124,18 @@ function SeccionTelegram(): React.JSX.Element | null {
             <input
               type="password"
               className="token"
-              placeholder="Token del bot"
-              aria-label="Token del bot de Telegram"
+              placeholder={t('Token del bot')}
+              aria-label={t('Token del bot de Telegram')}
               value={token}
               disabled={estado.fase === 'conectando'}
               onChange={(e) => setToken(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && conectar()}
             />
             <button type="button" className="boton-sec" disabled={estado.fase === 'conectando' || !token.trim()} onClick={conectar}>
-              {estado.fase === 'conectando' ? 'Conectando…' : 'Conectar'}
+              {estado.fase === 'conectando' ? t('Conectando…') : t('Conectar')}
             </button>
           </div>
-          <div className="nota">Escribe nodos desde el móvil. Crea un bot con @BotFather en Telegram y pega aquí su token.</div>
+          <div className="nota">{t('Escribe nodos desde el móvil. Crea un bot con @BotFather en Telegram y pega aquí su token.')}</div>
         </>
       )}
       {estado.fase === 'esperando' && (
@@ -141,11 +143,11 @@ function SeccionTelegram(): React.JSX.Element | null {
           <div className="fila">
             <span className="estado-claude">
               <i style={{ background: 'var(--aviso)' }} />
-              Mándale a @{estado.bot} este código: <b className="codigo-tg">{estado.codigo}</b>
+              {t('Mándale a @{bot} este código:', { bot: estado.bot ?? '' })} <b className="codigo-tg">{estado.codigo}</b>
             </span>
             {desconectar}
           </div>
-          <div className="nota">Solo quedará vinculado el chat que mande el código; los demás se ignoran.</div>
+          <div className="nota">{t('Solo quedará vinculado el chat que mande el código; los demás se ignoran.')}</div>
         </>
       )}
       {estado.fase === 'conectado' && (
@@ -153,20 +155,19 @@ function SeccionTelegram(): React.JSX.Element | null {
           <div className="fila">
             <span className="estado-claude">
               <i style={{ background: '#6fd08c' }} />
-              Conectado · @{estado.bot}
-              {estado.chat ? ` con ${estado.chat}` : ''}
+              {estado.chat ? t('Conectado · @{bot} con {chat}', { bot: estado.bot ?? '', chat: estado.chat }) : t('Conectado · @{bot}', { bot: estado.bot ?? '' })}
               {esperando}
             </span>
             {desconectar}
           </div>
-          <div className="nota">Cada mensaje es un nodo. Si pasa de 140 caracteres, Claude lo acorta.</div>
+          <div className="nota">{t('Cada mensaje es un nodo. Si pasa de 140 caracteres, Claude lo acorta.')}</div>
         </>
       )}
       {estado.fase === 'error' && (
         <div className="fila">
           <span className="estado-claude">
             <i style={{ background: 'var(--aviso)' }} />
-            @{estado.bot} sin conexión
+            {t('@{bot} sin conexión', { bot: estado.bot ?? '' })}
           </span>
           {desconectar}
         </div>
@@ -184,15 +185,15 @@ function FilaAtajo({ cual, nombre }: { cual: 'nota' | 'voz' | 'seguir'; nombre: 
       <div className="fila">
         <b>{nombre}</b>
         <span className="atajo-fila">
-          <button type="button" className="grabar" onClick={alternar} aria-label={grabando ? 'Pulsa el atajo nuevo; Esc cancela' : `Cambiar el atajo de ${nombre.toLocaleLowerCase('es-ES')}: ${texto}`}>
-            <kbd className={grabando ? 'grabando' : undefined}>{grabando ? 'Pulsa el atajo…' : texto}</kbd>
+          <button type="button" className="grabar" onClick={alternar} aria-label={grabando ? t('Pulsa el atajo nuevo; Esc cancela') : t('Cambiar el atajo de {nombre}: {atajo}', { nombre: nombre.toLocaleLowerCase(locale()), atajo: texto })}>
+            <kbd className={grabando ? 'grabando' : undefined}>{grabando ? t('Pulsa el atajo…') : texto}</kbd>
           </button>
           <button type="button" className="cambiar" onClick={alternar}>
-            · {grabando ? 'Esc cancela' : 'Cambiar'}
+            · {grabando ? t('Esc cancela') : t('Cambiar')}
           </button>
         </span>
       </div>
-      {aviso ? <div className="nota aviso">{aviso}</div> : estado && !estado.activo && !grabando ? <div className="nota aviso">Lo tiene otro programa: cámbialo.</div> : null}
+      {aviso ? <div className="nota aviso">{aviso}</div> : estado && !estado.activo && !grabando ? <div className="nota aviso">{t('Lo tiene otro programa: cámbialo.')}</div> : null}
     </>
   )
 }
@@ -215,12 +216,14 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Pro
   const [error, setError] = useState<string | null>(null)
   const [avisarRed, setAvisarRed] = useState<boolean | null>(null)
   const [sonido, setSonido] = useState<boolean | null>(null)
+  const [idiomaElegido, setIdiomaElegido] = useState<IdiomaElegido | null>(null)
   const panel = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     window.brain.claude.estado().then(setClaude, () => undefined)
     window.brain.ajustes.avisarRed().then(setAvisarRed, () => undefined)
     window.brain.ajustes.sonido().then(setSonido, () => undefined)
+    window.brain.ajustes.idioma().then((i) => setIdiomaElegido(i.elegido), () => undefined)
   }, [])
 
   // Un clic fuera lo cierra (la rueda se cuida sola: abre y cierra).
@@ -239,38 +242,38 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Pro
   }
 
   const estadoClaude = !claude
-    ? { color: '#5d5d66', texto: 'Mirando Claude Code…' }
+    ? { color: '#5d5d66', texto: t('Mirando Claude Code…') }
     : !claude.encontrado
-      ? { color: 'var(--aviso)', texto: 'No encuentro Claude Code en este equipo' }
+      ? { color: 'var(--aviso)', texto: t('No encuentro Claude Code en este equipo') }
       : !claude.sesion
-        ? { color: 'var(--aviso)', texto: 'Claude Code sin sesión: falta entrar con tu cuenta' }
-        : { color: '#6fd08c', texto: 'Claude Code encontrado · sesión iniciada' }
+        ? { color: 'var(--aviso)', texto: t('Claude Code sin sesión: falta entrar con tu cuenta') }
+        : { color: '#6fd08c', texto: t('Claude Code encontrado · sesión iniciada') }
 
   return (
-    <div className="ajustes" ref={panel} role="dialog" aria-label="Ajustes">
+    <div className="ajustes" ref={panel} role="dialog" aria-label={t('Ajustes')}>
       <h2>
-        AJUSTES
-        <button type="button" className="cerrar-ajustes" aria-label="Cerrar los ajustes" onClick={alCerrar}>
+        {t('AJUSTES')}
+        <button type="button" className="cerrar-ajustes" aria-label={t('Cerrar los ajustes')} onClick={alCerrar}>
           ×
         </button>
       </h2>
       <section>
         <h3>Claude</h3>
         <div className="fila">
-          <b id="usar-claude">Usar Claude</b>
+          <b id="usar-claude">{t('Usar Claude')}</b>
           <button type="button" role="switch" aria-checked={usarClaude} aria-labelledby="usar-claude" className={usarClaude ? 'interruptor si' : 'interruptor'} onClick={() => ponerClaude(!usarClaude)} />
         </div>
         {usarClaude ? (
           <>
             {avisarRed !== null && (
               <div className="fila">
-                <b id="avisar-red">Avisar de lo nuevo en la red</b>
+                <b id="avisar-red">{t('Avisar de lo nuevo en la red')}</b>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={avisarRed}
                   aria-labelledby="avisar-red"
-                  title="Nexos nuevos y los que se pueden desarrollar"
+                  title={t('Nexos nuevos y los que se pueden desarrollar')}
                   className={avisarRed ? 'interruptor si' : 'interruptor'}
                   onClick={() => window.brain.ajustes.ponerAvisarRed(!avisarRed).then(setAvisarRed, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))}
                 />
@@ -282,18 +285,18 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Pro
             </div>
             {claude && !(claude.encontrado && claude.sesion) && (
               <button type="button" className="cambiar como-instalar" onClick={alTutorial}>
-                Cómo instalarlo
+                {t('Cómo instalarlo')}
               </button>
             )}
-            <div className="nota">Clasifica los nodos, resume los de voz y teje la red: hilos, ideas y nexos. Tus nodos se mandan a Anthropic para eso.</div>
+            <div className="nota">{t('Clasifica los nodos, resume los de voz y teje la red: hilos, ideas y nexos. Tus nodos se mandan a Anthropic para eso.')}</div>
           </>
         ) : (
           <>
             <div className="estado-claude">
               <i style={{ background: '#5d5d66' }} />
-              Sin conexión: ningún nodo sale del ordenador
+              {t('Sin conexión: ningún nodo sale del ordenador')}
             </div>
-            <div className="nota">Categorías a mano, con #Tema# o desde el chip. La voz se pasa a texto en el PC, sin resumir.</div>
+            <div className="nota">{t('Categorías a mano, con #Tema# o desde el chip. La voz se pasa a texto en el PC, sin resumir.')}</div>
           </>
         )}
       </section>
@@ -304,16 +307,16 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Pro
         </>
       )}
       <section>
-        <h3>Atajos</h3>
-        <FilaAtajo cual="nota" nombre="Nuevo nodo" />
-        <FilaAtajo cual="voz" nombre="Nodo de voz" />
-        <FilaAtajo cual="seguir" nombre="Guardar y seguir" />
+        <h3>{t('Atajos')}</h3>
+        <FilaAtajo cual="nota" nombre={t('Nuevo nodo')} />
+        <FilaAtajo cual="voz" nombre={t('Nodo de voz')} />
+        <FilaAtajo cual="seguir" nombre={t('Guardar y seguir')} />
       </section>
       {sonido !== null && (
         <section>
-          <h3>Sonido</h3>
+          <h3>{t('Sonido')}</h3>
           <div className="fila">
-            <b id="con-sonido">Sonidos de botones y zoom</b>
+            <b id="con-sonido">{t('Sonidos de botones y zoom')}</b>
             <button
               type="button"
               role="switch"
@@ -333,16 +336,42 @@ export function Ajustes({ usarClaude, ocultarHechas, alCerrar, alTutorial }: Pro
           </div>
         </section>
       )}
+      {idiomaElegido !== null && (
+        <section>
+          <h3>{t('Idioma')}</h3>
+          <div className="fila">
+            <label htmlFor="idioma">
+              <b>{t('Idioma de la app')}</b>
+            </label>
+            <select
+              id="idioma"
+              className="elegir-modelo"
+              value={idiomaElegido}
+              onChange={(e) => {
+                const v = e.target.value
+                if (!esIdiomaElegido(v)) return
+                setError(null)
+                // Si el idioma cambia, el proceso principal recarga las ventanas solo.
+                window.brain.ajustes.ponerIdioma(v).then((i) => setIdiomaElegido(i.elegido), (err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+              }}
+            >
+              <option value="auto">{t('Automático')}</option>
+              <option value="es">{NOMBRES_IDIOMA.es}</option>
+              <option value="en">{NOMBRES_IDIOMA.en}</option>
+            </select>
+          </div>
+        </section>
+      )}
       <section>
-        <h3>Nodos</h3>
+        <h3>{t('Nodos')}</h3>
         <div className="fila">
-          <span>Guardados en este ordenador</span>
+          <span>{t('Guardados en este ordenador')}</span>
           <button type="button" className="boton-sec" onClick={() => window.brain.notas.abrirCarpeta().catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
-            Abrir la carpeta
+            {t('Abrir la carpeta')}
           </button>
         </div>
         <div className="fila">
-          <b id="ocultar-hechas">Ocultar los hechos</b>
+          <b id="ocultar-hechas">{t('Ocultar los hechos')}</b>
           <button
             type="button"
             role="switch"

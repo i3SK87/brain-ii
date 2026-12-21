@@ -9,6 +9,7 @@ import { ESFUERZOS_POR_DEFECTO, MODELOS_POR_DEFECTO, type Esfuerzo, type Modelo,
 import { SEGUIR_POR_DEFECTO } from '@shared/atajos'
 import { esEsfuerzo, esModelo } from './modelos'
 import { apartarRoto } from './rotos'
+import { esIdiomaElegido, type IdiomaElegido } from '@shared/i18n'
 
 export interface Ajustes {
   /** En formato de Electron: «Control+Shift+N». */
@@ -33,11 +34,13 @@ export interface Ajustes {
   /** Cuánto piensa cada uno (el «effort» de Claude Code). */
   esfuerzoOrdenar: Esfuerzo
   esfuerzoPensar: Esfuerzo
+  /** El idioma de la app (21/12): «auto» sigue al del sistema. */
+  idioma: IdiomaElegido
   /** Lo último que contó Claude Code del uso de la cuenta. */
   uso?: Uso
 }
 
-export const POR_DEFECTO: Ajustes = { atajo: 'Control+Shift+N', atajoVoz: 'Control+Shift+G', atajoSeguir: SEGUIR_POR_DEFECTO, usarClaude: true, ocultarHechas: false, avisarRed: true, sonido: true, bienvenidaVista: false, modeloOrdenar: MODELOS_POR_DEFECTO.ordenar, modeloPensar: MODELOS_POR_DEFECTO.pensar, esfuerzoOrdenar: ESFUERZOS_POR_DEFECTO.ordenar, esfuerzoPensar: ESFUERZOS_POR_DEFECTO.pensar }
+export const POR_DEFECTO: Ajustes = { atajo: 'Control+Shift+N', atajoVoz: 'Control+Shift+G', atajoSeguir: SEGUIR_POR_DEFECTO, usarClaude: true, ocultarHechas: false, avisarRed: true, sonido: true, bienvenidaVista: false, modeloOrdenar: MODELOS_POR_DEFECTO.ordenar, modeloPensar: MODELOS_POR_DEFECTO.pensar, esfuerzoOrdenar: ESFUERZOS_POR_DEFECTO.ordenar, esfuerzoPensar: ESFUERZOS_POR_DEFECTO.pensar, idioma: 'auto' }
 
 export class AlmacenAjustes {
   private readonly ruta: string
@@ -64,6 +67,7 @@ export class AlmacenAjustes {
         if (esModelo(leidos.modeloPensar)) this.ajustes.modeloPensar = leidos.modeloPensar
         if (esEsfuerzo(leidos.esfuerzoOrdenar)) this.ajustes.esfuerzoOrdenar = leidos.esfuerzoOrdenar
         if (esEsfuerzo(leidos.esfuerzoPensar)) this.ajustes.esfuerzoPensar = leidos.esfuerzoPensar
+        if (esIdiomaElegido(leidos.idioma)) this.ajustes.idioma = leidos.idioma
         if (leidos.uso && typeof leidos.uso.visto === 'number') this.ajustes.uso = leidos.uso
       } catch (e) {
         apartarRoto(this.ruta, e)

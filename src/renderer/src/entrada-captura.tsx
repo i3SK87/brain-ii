@@ -1,3 +1,4 @@
+import './idioma'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Captura } from './Captura'

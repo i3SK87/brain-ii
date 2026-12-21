@@ -1,33 +1,35 @@
 import { useMemo, useState } from 'react'
 import type { Galaxia } from '@shared/tipos'
 import { sucesos, tandas, type DeDonde, type Suceso, type Tanda } from '@shared/historial'
+import { locale, t, tn } from '@shared/i18n'
 
-const QUE_PASO: Record<Suceso['tipo'], string> = {
-  nexo: 'Nexo nuevo',
-  desarrollo: 'Desarrollo empezado',
-  concluido: 'Desarrollo concluido',
-  hito: 'Hito conseguido'
+function quePaso(tipo: Suceso['tipo']): string {
+  if (tipo === 'nexo') return t('Nexo nuevo')
+  if (tipo === 'desarrollo') return t('Desarrollo empezado')
+  if (tipo === 'concluido') return t('Desarrollo concluido')
+  return t('Hito conseguido')
 }
 
 /** Lo que se ve de entrada (tandas y sucesos); «Ver más» enseña otro tanto. */
 const POR_PAGINA = 25
 
-const DE_DONDE: Record<DeDonde, string> = {
-  mano: '',
-  voz: 'de voz',
-  telegram: 'desde Telegram',
-  claude: 'idea de Claude'
+/** «3 nodos», con de dónde vinieron: «de voz», «desde Telegram» o «idea de Claude». */
+function cuantosNodos(n: number, origen: DeDonde): string {
+  if (origen === 'voz') return tn(n, '{n} nodo de voz', '{n} nodos de voz')
+  if (origen === 'telegram') return tn(n, '{n} nodo desde Telegram', '{n} nodos desde Telegram')
+  if (origen === 'claude') return tn(n, '{n} nodo idea de Claude', '{n} nodos idea de Claude')
+  return tn(n, '{n} nodo', '{n} nodos')
 }
 
 /** «Hoy · 20:41», «Ayer · 07:06» o «15 dic · 18:02». */
 function cuando(fecha: string, ahora = new Date()): string {
   const d = new Date(fecha)
-  const hora = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+  const hora = d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
   const dia = (x: Date): number => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
   const dias = Math.round((dia(ahora) - dia(d)) / 86_400_000)
-  if (dias === 0) return `Hoy · ${hora}`
-  if (dias === 1) return `Ayer · ${hora}`
-  const fechaCorta = d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', ...(d.getFullYear() !== ahora.getFullYear() ? { year: 'numeric' } : {}) }).replace('.', '')
+  if (dias === 0) return t('Hoy · {hora}', { hora })
+  if (dias === 1) return t('Ayer · {hora}', { hora })
+  const fechaCorta = d.toLocaleDateString(locale(), { day: 'numeric', month: 'short', ...(d.getFullYear() !== ahora.getFullYear() ? { year: 'numeric' } : {}) }).replace('.', '')
   return `${fechaCorta} · ${hora}`
 }
 
@@ -62,27 +64,27 @@ export function Historial({ galaxia, enNexo, tandaVista, alElegirIdea, alElegirT
   const temas = useMemo(() => new Map(galaxia.temas.map((t) => [t.id, t])), [galaxia.temas])
 
   return (
-    <div className="ajustes historial" role="dialog" aria-label="Historial">
+    <div className="ajustes historial" role="dialog" aria-label={t('Historial')}>
       <h2>
-        HISTORIAL
-        <button type="button" className="cerrar-ajustes" aria-label="Ocultar el historial" onClick={alCerrar}>
+        {t('HISTORIAL')}
+        <button type="button" className="cerrar-ajustes" aria-label={t('Ocultar el historial')} onClick={alCerrar}>
           ×
         </button>
       </h2>
-      <div className="nota">Pincha un nodo o un nexo para ir a él en el mapa, o la hora de una tanda para iluminarla entera.</div>
-      {lista.length === 0 && <div className="vacia">Aún no hay nada.</div>}
+      <div className="nota">{t('Pincha un nodo o un nexo para ir a él en el mapa, o la hora de una tanda para iluminarla entera.')}</div>
+      {lista.length === 0 && <div className="vacia">{t('Aún no hay nada.')}</div>}
       <div className="tandas">
         {lista.slice(0, cuantas).map((x) => {
           if ('suceso' in x) {
             const s = x.suceso
             return (
-              <button key={`${s.tipo}-${s.id}-${s.tipo === 'hito' ? s.titulo : ''}`} type="button" className={`suceso ${s.tipo}`} onClick={() => alElegirNexo(s.id)} title="Ir al nexo">
+              <button key={`${s.tipo}-${s.id}-${s.tipo === 'hito' ? s.titulo : ''}`} type="button" className={`suceso ${s.tipo}`} onClick={() => alElegirNexo(s.id)} title={t('Ir al nexo')}>
                 <svg className="en-nexo" width="11" height="11" viewBox="-5 -5 10 10" aria-hidden="true">
                   <polygon points="0,-4.6 4,-2.3 4,2.3 0,4.6 -4,2.3 -4,-2.3" />
                 </svg>
                 <span className="que">
                   {(s.tipo === 'concluido' || s.tipo === 'hito') && '✓ '}
-                  {QUE_PASO[s.tipo]} · <span className="cuando">{cuando(s.fecha)}</span>
+                  {quePaso(s.tipo)} · <span className="cuando">{cuando(s.fecha)}</span>
                 </span>
                 <span className="texto">
                   {s.titulo}
@@ -91,26 +93,23 @@ export function Historial({ galaxia, enNexo, tandaVista, alElegirIdea, alElegirT
               </button>
             )
           }
-          const t = x.tanda
-          const vista = tandaVista === t.fecha
-          const ids = t.ideas.map((i) => i.id)
+          const tanda = x.tanda
+          const vista = tandaVista === tanda.fecha
+          const ids = tanda.ideas.map((i) => i.id)
           return (
-            <section key={t.fecha + ids[0]} className={vista ? 'vista' : undefined}>
+            <section key={tanda.fecha + ids[0]} className={vista ? 'vista' : undefined}>
               <button
                 type="button"
                 className="cabecera-tanda"
                 aria-pressed={vista}
-                title={vista ? 'Dejar de iluminarla' : 'Iluminarla en el mapa'}
-                onClick={() => alElegirTanda(vista ? null : t.fecha, ids)}
+                title={vista ? t('Dejar de iluminarla') : t('Iluminarla en el mapa')}
+                onClick={() => alElegirTanda(vista ? null : tanda.fecha, ids)}
               >
-                <span>{cuando(t.fecha)}</span>
-                <span className="cuantos">
-                  {t.ideas.length === 1 ? '1 nodo' : `${t.ideas.length} nodos`}
-                  {DE_DONDE[t.origen] && ` ${DE_DONDE[t.origen]}`}
-                </span>
+                <span>{cuando(tanda.fecha)}</span>
+                <span className="cuantos">{cuantosNodos(tanda.ideas.length, tanda.origen)}</span>
               </button>
               <ul>
-                {t.ideas.map((i) => {
+                {tanda.ideas.map((i) => {
                   const tema = i.temas[0] ? temas.get(i.temas[0]) : undefined
                   const sub = tema?.subtemas.find((s) => s.id === i.subtemas[tema.id])
                   return (
@@ -118,17 +117,17 @@ export function Historial({ galaxia, enNexo, tandaVista, alElegirIdea, alElegirT
                       <button type="button" className="nodo-historial" onClick={() => alElegirIdea(i.id)} title={i.texto}>
                         <span className="punto" style={{ background: tema?.color ?? '#5d5d66' }} />
                         <span className="donde">
-                          {tema ? tema.nombre : 'Clasificando…'}
+                          {tema ? tema.nombre : t('Clasificando…')}
                           {sub && <> › {sub.nombre}</>}
                           {enNexo.has(i.id) && (
-                            <svg className="en-nexo" width="9" height="9" viewBox="-5 -5 10 10" role="img" aria-label="En un nexo">
+                            <svg className="en-nexo" width="9" height="9" viewBox="-5 -5 10 10" role="img" aria-label={t('En un nexo')}>
                               <polygon points="0,-4.6 4,-2.3 4,2.3 0,4.6 -4,2.3 -4,-2.3" />
                             </svg>
                           )}
-                          {i.audio && <span className="marca"> · voz</span>}
-                          {(i.adjuntos?.length ?? 0) > 0 && <span className="marca"> · adjunto</span>}
+                          {i.audio && <span className="marca"> · {t('voz')}</span>}
+                          {(i.adjuntos?.length ?? 0) > 0 && <span className="marca"> · {t('adjunto')}</span>}
                         </span>
-                        <span className="texto">{i.texto || 'Nodo de voz'}</span>
+                        <span className="texto">{i.texto || t('Nodo de voz')}</span>
                       </button>
                     </li>
                   )
@@ -140,7 +139,7 @@ export function Historial({ galaxia, enNexo, tandaVista, alElegirIdea, alElegirT
       </div>
       {lista.length > cuantas && (
         <button type="button" className="cambiar ver-mas" onClick={() => setCuantas((c) => c + POR_PAGINA)}>
-          Ver más
+          {t('Ver más')}
         </button>
       )}
     </div>

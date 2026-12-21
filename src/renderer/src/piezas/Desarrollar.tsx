@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Sintesis } from '@shared/tipos'
+import { t, tn } from '@shared/i18n'
+import { Rico } from './Manual'
 
 /** El `</>` de lo que se puede programar. */
 export function IconoCodigo({ ancho = 16 }: { ancho?: number }): React.JSX.Element {
@@ -73,11 +75,11 @@ export function Desarrollar({ sintesis, alCerrar }: Props): React.JSX.Element {
       <div className="desarrollar" role="dialog" aria-modal="true" aria-labelledby="titulo-desarrollar">
         <div className="marca">
           <IconoCodigo />
-          DESARROLLAR
+          {t('DESARROLLAR')}
         </div>
-        <h2 id="titulo-desarrollar">«{sintesis.titulo}»</h2>
+        <h2 id="titulo-desarrollar">{t('«{titulo}»', { titulo: sintesis.titulo })}</h2>
         <div className="campo">
-          <label htmlFor="carpeta-proyecto">CARPETA NUEVA</label>
+          <label htmlFor="carpeta-proyecto">{t('CARPETA NUEVA')}</label>
           <input
             id="carpeta-proyecto"
             ref={campo}
@@ -90,23 +92,21 @@ export function Desarrollar({ sintesis, alCerrar }: Props): React.JSX.Element {
           />
         </div>
         <div className="recibe">
-          <div className="etiqueta">CLAUDE CODE RECIBE</div>
-          <div className="punto">El plan del nexo: su orden y lo que falta por decidir.</div>
-          <div className="punto">
-            {notas === 1 ? 'El nodo' : `Los ${notas} nodos`} de los que sale, con sus hilos.
-          </div>
-          <div className="punto">Que trabaje en español, pregunte antes de decidir y no publique nada.</div>
+          <div className="etiqueta">{t('CLAUDE CODE RECIBE')}</div>
+          <div className="punto">{t('El plan del nexo: su orden y lo que falta por decidir.')}</div>
+          <div className="punto">{tn(notas, 'El nodo del que sale, con sus hilos.', 'Los {n} nodos de los que sale, con sus hilos.')}</div>
+          <div className="punto">{t('Que trabaje en español, pregunte antes de decidir y no publique nada.')}</div>
         </div>
         <div className="primero">
-          <b>Lo primero que hará:</b> preguntarte lo que falta por decidir. No programa hasta que contestes.
+          <Rico texto={t('**Lo primero que hará:** preguntarte lo que falta por decidir. No programa hasta que contestes.')} />
         </div>
         {error && <div className="nota aviso">{error}</div>}
         <div className="botones">
           <button type="button" className="cancelar" disabled={empezando} onClick={alCerrar}>
-            Cancelar
+            {t('Cancelar')}
           </button>
           <button type="button" className="empezar" disabled={empezando || !carpeta.trim()} onClick={() => void empezar()}>
-            {empezando ? 'Abriendo…' : 'Empezar'}
+            {empezando ? t('Abriendo…') : t('Empezar')}
           </button>
         </div>
       </div>

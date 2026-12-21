@@ -7,6 +7,8 @@
  *
  * Viajan como hasta ahora, uno por línea en `EstadoClasificar.aviso`: cada línea es uno de estos en JSON.
  */
+import { t } from './i18n'
+
 /** Qué es, para el color y el icono: lo hecho (verde), lo de los nexos (oro), lo de la red (gris) y lo que se va (salmón). */
 export type TipoAviso = 'hecho' | 'nexo' | 'red' | 'fuera'
 
@@ -42,7 +44,7 @@ export function leerAviso(linea: string): AvisoCorto {
   } catch {
     // No es JSON: una frase.
   }
-  return { tipo: 'red', rotulo: 'Aviso', titulo: linea }
+  return { tipo: 'red', rotulo: t('Aviso'), titulo: linea }
 }
 
 /** «1 nodo», «3 nodos». */

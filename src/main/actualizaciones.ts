@@ -15,6 +15,7 @@
 import { app } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import type { EstadoActualizacion } from '@shared/tipos'
+import { t } from '@shared/i18n'
 
 const PRIMERA = 20_000
 
@@ -32,9 +33,9 @@ function poner(cambios: Partial<EstadoActualizacion>): void {
 
 function legible(error: unknown): string {
   const texto = error instanceof Error ? error.message : String(error)
-  if (/ENOTFOUND|ENETUNREACH|EAI_AGAIN|ETIMEDOUT|ECONNREFUSED|ECONNRESET/.test(texto)) return 'Sin conexión con GitHub.'
-  if (/sha512|checksum/i.test(texto)) return 'La descarga no cuadra con la versión publicada. No se ha instalado nada.'
-  return 'No se ha podido actualizar.'
+  if (/ENOTFOUND|ENETUNREACH|EAI_AGAIN|ETIMEDOUT|ECONNREFUSED|ECONNRESET/.test(texto)) return t('Sin conexión con GitHub.')
+  if (/sha512|checksum/i.test(texto)) return t('La descarga no cuadra con la versión publicada. No se ha instalado nada.')
+  return t('No se ha podido actualizar.')
 }
 
 export function iniciarActualizaciones(notificar: (e: EstadoActualizacion) => void, alHaberNueva: (version: string) => void = () => {}): void {

@@ -2,6 +2,7 @@
  * Atajos: de una pulsación del teclado al formato de Electron («Control+Alt+N»)
  * y de ahí a como se enseña («Ctrl+Alt+N»).
  */
+import { t } from './i18n'
 
 export interface Pulsacion {
   code: string
@@ -59,15 +60,15 @@ export type Grabado = { acelerador: string } | { falta: string }
  * solo Mayús (o sin nada) taparía letras normales al escribir en cualquier sitio.
  */
 export function aAcelerador(p: Pulsacion): Grabado | null {
-  const t = tecla(p.code)
-  if (!t) return null
-  if (!p.ctrlKey && !p.altKey && !p.metaKey) return { falta: 'Tiene que llevar Ctrl, Alt o Win' }
+  const k = tecla(p.code)
+  if (!k) return null
+  if (!p.ctrlKey && !p.altKey && !p.metaKey) return { falta: t('Tiene que llevar Ctrl, Alt o Win') }
   const partes: string[] = []
   if (p.ctrlKey) partes.push('Control')
   if (p.altKey) partes.push('Alt')
   if (p.shiftKey) partes.push('Shift')
   if (p.metaKey) partes.push('Super')
-  partes.push(t)
+  partes.push(k)
   return { acelerador: partes.join('+') }
 }
 
@@ -75,7 +76,7 @@ export function aAcelerador(p: Pulsacion): Grabado | null {
 export function aTexto(acelerador: string): string {
   return acelerador
     .split('+')
-    .map((p) => ({ Control: 'Ctrl', CommandOrControl: 'Ctrl', Super: 'Win', Shift: 'Mayús', Space: 'Espacio' })[p] ?? p)
+    .map((p) => ({ Control: 'Ctrl', CommandOrControl: 'Ctrl', Super: 'Win', Shift: t('Mayús'), Space: t('Espacio') })[p] ?? p)
     .join('+')
 }
 
@@ -91,19 +92,19 @@ const SIN_TEXTO = /^(Enter|Insert|Delete|Home|End|PageUp|PageDown|F\d{1,2})$/
  * línea), ni Ctrl+Intro (guardar y cerrar).
  */
 export function aAtajoCuadro(p: Pulsacion): Grabado | null {
-  const t = tecla(p.code)
-  if (!t) return null
+  const k = tecla(p.code)
+  if (!k) return null
   if (!p.ctrlKey && !p.altKey && !p.metaKey) {
-    if (!p.shiftKey) return { falta: 'Tiene que llevar Mayús, Ctrl, Alt o Win' }
-    if (!SIN_TEXTO.test(t)) return { falta: 'Con solo Mayús, tiene que ser Intro, una F u otra tecla que no escriba' }
+    if (!p.shiftKey) return { falta: t('Tiene que llevar Mayús, Ctrl, Alt o Win') }
+    if (!SIN_TEXTO.test(k)) return { falta: t('Con solo Mayús, tiene que ser Intro, una F u otra tecla que no escriba') }
   }
-  if (t === 'Enter' && p.ctrlKey && !p.altKey && !p.shiftKey && !p.metaKey) return { falta: 'Ctrl+Intro ya es guardar y cerrar' }
+  if (k === 'Enter' && p.ctrlKey && !p.altKey && !p.shiftKey && !p.metaKey) return { falta: t('Ctrl+Intro ya es guardar y cerrar') }
   const partes: string[] = []
   if (p.ctrlKey) partes.push('Control')
   if (p.altKey) partes.push('Alt')
   if (p.shiftKey) partes.push('Shift')
   if (p.metaKey) partes.push('Super')
-  partes.push(t)
+  partes.push(k)
   return { acelerador: partes.join('+') }
 }
 

@@ -7,6 +7,7 @@ import type { Galaxia, Hilo, Sintesis } from './tipos'
 import type { Punto } from './galaxia'
 import { nexoHecho } from './vista'
 import { aviso } from './avisoCorto'
+import { t, tn } from './i18n'
 
 /** Lo más cerca de la calavera que puede quedar una síntesis, en el lienzo. */
 export const LEJOS_DEL_SOL = 170
@@ -682,17 +683,17 @@ export function avisoNodosNuevos(g: Galaxia, ids: string[]): string | null {
   const nuevas = ids.map((id) => g.ideas.find((i) => i.id === id)).filter((i) => !!i && i.temas.length > 0) as Galaxia['ideas']
   if (nuevas.length === 0) return null
   const donde = (i: Galaxia['ideas'][number]): string => {
-    const t = g.temas.find((x) => x.id === i.temas[0])
-    const sub = t?.subtemas.find((s) => s.id === i.subtemas[i.temas[0]])
-    return t ? (sub ? `${t.nombre} / ${sub.nombre}` : t.nombre) : ''
+    const tema = g.temas.find((x) => x.id === i.temas[0])
+    const sub = tema?.subtemas.find((s) => s.id === i.subtemas[i.temas[0]])
+    return tema ? (sub ? `${tema.nombre} / ${sub.nombre}` : tema.nombre) : ''
   }
   if (nuevas.length === 1) {
     const i = nuevas[0]
-    return aviso('red', 'Nodo nuevo', g.titulos?.[i.id] ?? (i.texto || 'Nodo de voz'), { destino: donde(i) })
+    return aviso('red', t('Nodo nuevo'), g.titulos?.[i.id] ?? (i.texto || t('Nodo de voz')), { destino: donde(i) })
   }
-  const sitios = [...new Set(nuevas.map((i) => g.temas.find((t) => t.id === i.temas[0])?.nombre).filter((n): n is string => !!n))]
-  const lista = sitios.join(', ').replace(/, ([^,]*)$/, ' y $1')
-  return aviso('red', 'Nodos nuevos', `${nuevas.length} nodos`, { destino: lista })
+  const sitios = [...new Set(nuevas.map((i) => g.temas.find((x) => x.id === i.temas[0])?.nombre).filter((n): n is string => !!n))]
+  const lista = sitios.join(', ').replace(/, ([^,]*)$/, (_m, ultima: string) => ` ${t('y {ultima}', { ultima })}`)
+  return aviso('red', t('Nodos nuevos'), tn(nuevas.length, '{n} nodo', '{n} nodos'), { destino: lista })
 }
 
 /** Un trozo de Markdown sencillo, para pintarlo sin librerías ni HTML crudo. */

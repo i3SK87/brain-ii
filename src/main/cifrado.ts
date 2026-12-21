@@ -1,4 +1,5 @@
 import { safeStorage } from 'electron'
+import { t } from '@shared/i18n'
 
 /**
  * En un Linux sin llavero (sin GNOME Keyring ni KWallet), Electron «cifra» con una clave fija: los
@@ -13,4 +14,7 @@ export function cifradoDebil(): boolean {
   }
 }
 
-export const AVISO_CIFRADO = 'Este Linux no tiene llavero (GNOME Keyring o KWallet): el token se guarda casi sin cifrar.'
+/** Se pide al usarlo, no al cargar el módulo: así sale en el idioma puesto. */
+export function avisoCifrado(): string {
+  return t('Este Linux no tiene llavero (GNOME Keyring o KWallet): el token se guarda casi sin cifrar.')
+}

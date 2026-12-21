@@ -13,7 +13,8 @@ import { argumentosPara, avisarUso } from './modelos'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { delimiter, dirname, join, posix } from 'node:path'
 import type { Asignacion, Cambio, Clasificacion, Idea, Tema } from '@shared/tipos'
-import { REGLA_CITA } from '@shared/recordatorios'
+import { REGLA_CITA, nombreTemaRecordatorios } from '@shared/recordatorios'
+import { nombreDelIdioma, t } from '@shared/i18n'
 
 const LIMITE_MS = 180_000
 
@@ -84,13 +85,14 @@ export function construirPrompt(temas: Tema[], ideas: Idea[]): string {
     'Reglas:',
     '- Cada idea va a un tema. Solo a dos si pertenece de verdad a los dos.',
     '- Usa un tema existente siempre que encaje, escrito exactamente como en la lista.',
-    '- Crea un tema nuevo solo si ninguno encaja: una o dos palabras en español, general (que puedan caber más ideas parecidas), sin emojis.',
+    `- Crea un tema nuevo solo si ninguno encaja: una o dos palabras en ${nombreDelIdioma()}, general (que puedan caber más ideas parecidas), sin emojis.`,
     '- Varias ideas nuevas parecidas pueden compartir un tema nuevo.',
-    '- Dentro de cada tema, da también un subtema: un grupo más concreto de ideas parecidas (una a tres palabras en español).',
+    `- Dentro de cada tema, da también un subtema: un grupo más concreto de ideas parecidas (una a tres palabras en ${nombreDelIdioma()}).`,
     '- Usa un subtema existente de ese tema siempre que encaje; si no, crea uno que pueda juntar más ideas parecidas, no uno a medida de esta idea.',
     '- El subtema no puede llamarse igual que su tema.',
     '- Si una idea trae «tema», ese tema lo ha elegido la persona: devuélvelo tal cual, solo ese, y dale un subtema dentro de él.',
-    `- ${REGLA_CITA} Una cita va al tema «Recordatorios», salvo si la idea trae «tema».`,
+    // El de los recordatorios, con el nombre que ya tenga o el del idioma de la app (21/12/2026: «Reminders» en inglés).
+    `- ${REGLA_CITA} Una cita va al tema «${nombreTemaRecordatorios(temas.map((x) => x.nombre))}», salvo si la idea trae «tema».`,
     '- Devuelve todas las ideas nuevas, con su id tal cual.',
     '',
     'Antes de asignar, repasa los temas existentes por parejas, para que la galaxia no acabe con temas repetidos. Lo que haya que arreglar va en «cambios»:',
@@ -109,7 +111,7 @@ export function construirPrompt(temas: Tema[], ideas: Idea[]): string {
 }
 
 /** La respuesta JSON de `claude -p`: lo que haya en `structured_output`, o el error convertido en uno legible. */
-export function leerSalida(salida: string, queHacia = 'clasificar los nodos'): Record<string, unknown> | undefined {
+export function leerSalida(salida: string, queHacia = t('clasificar los nodos')): Record<string, unknown> | undefined {
   let json: Record<string, unknown>
   try {
     // En stream-json, la línea del resultado; si no, el último objeto JSON (por si algo escribe delante).
@@ -117,7 +119,7 @@ export function leerSalida(salida: string, queHacia = 'clasificar los nodos'): R
     const ultima = lineas.filter((l) => l.includes('"type":"result"')).pop() ?? lineas.pop() ?? salida
     json = JSON.parse(ultima) as Record<string, unknown>
   } catch {
-    throw new Error('Claude Code ha contestado algo que no se entiende.')
+    throw new Error(t('Claude Code ha contestado algo que no se entiende.'))
   }
   if (json.is_error) throw new Error(errorLegible(String(json.result ?? json.subtype ?? ''), queHacia))
   return json.structured_output as Record<string, unknown> | undefined
@@ -127,7 +129,7 @@ export function leerSalida(salida: string, queHacia = 'clasificar los nodos'): R
 export function interpretar(salida: string): Clasificacion {
   const so = leerSalida(salida) as { asignaciones?: unknown; cambios?: unknown } | undefined
   const lista = so?.asignaciones
-  if (!Array.isArray(lista)) throw new Error('Claude Code no ha devuelto los temas.')
+  if (!Array.isArray(lista)) throw new Error(t('Claude Code no ha devuelto los temas.'))
   const cambios: Cambio[] = (Array.isArray(so?.cambios) ? so.cambios : [])
     .filter((c): c is Cambio => !!c && typeof c.nombre === 'string' && Array.isArray(c.temas))
     .map((c) => ({ temas: c.temas.filter((t): t is string => typeof t === 'string'), nombre: c.nombre }))
@@ -145,14 +147,15 @@ export function interpretar(salida: string): Clasificacion {
   return { asignaciones, cambios }
 }
 
-export function errorLegible(texto: string, queHacia = 'clasificar los nodos'): string {
-  if (/usage credits|extra usage|requires .*credits/i.test(texto)) return 'Ese modelo no entra en tu plan: necesita créditos de uso aparte. Elige otro en Ajustes.'
-  if (/model/i.test(texto) && /not (available|found|supported)|no access|invalid model/i.test(texto)) return 'Tu plan no incluye ese modelo. Elige otro en Ajustes.'
-  if (/limit|usage/i.test(texto) && /reach|exceed|hit/i.test(texto)) return 'Has llegado al límite de uso de Claude. Prueba cuando se reinicie.'
-  if (/login|log in|auth|credential|api key/i.test(texto)) return 'Claude Code no tiene la sesión iniciada. Abre «claude» en la terminal y entra.'
-  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|network|connection/i.test(texto)) return 'Sin conexión con Claude.'
-  if (/unknown option|unrecognized option|unknown argument/i.test(texto)) return 'Tu Claude Code es antiguo para BRAIN II: actualízalo con «claude update» en la terminal.'
-  return `Claude Code no ha podido ${queHacia}.`
+/** `queHacia` llega ya traducido: quien llama lo pasa por `t` («buscar hilos entre nodos»). */
+export function errorLegible(texto: string, queHacia = t('clasificar los nodos')): string {
+  if (/usage credits|extra usage|requires .*credits/i.test(texto)) return t('Ese modelo no entra en tu plan: necesita créditos de uso aparte. Elige otro en Ajustes.')
+  if (/model/i.test(texto) && /not (available|found|supported)|no access|invalid model/i.test(texto)) return t('Tu plan no incluye ese modelo. Elige otro en Ajustes.')
+  if (/limit|usage/i.test(texto) && /reach|exceed|hit/i.test(texto)) return t('Has llegado al límite de uso de Claude. Prueba cuando se reinicie.')
+  if (/login|log in|auth|credential|api key/i.test(texto)) return t('Claude Code no tiene la sesión iniciada. Abre «claude» en la terminal y entra.')
+  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|network|connection/i.test(texto)) return t('Sin conexión con Claude.')
+  if (/unknown option|unrecognized option|unknown argument/i.test(texto)) return t('Tu Claude Code es antiguo para BRAIN II: actualízalo con «claude update» en la terminal.')
+  return t('Claude Code no ha podido {queHacia}.', { queHacia })
 }
 
 /**
@@ -220,13 +223,13 @@ export const lanzarClaude: Lanzador = (exe, args, entrada, cwd) =>
     let err = ''
     const reloj = setTimeout(() => {
       hijo.kill()
-      reject(new Error('Claude Code ha tardado demasiado. Prueba otra vez.'))
+      reject(new Error(t('Claude Code ha tardado demasiado. Prueba otra vez.')))
     }, limitePara(args))
     hijo.stdout.setEncoding('utf8').on('data', (d: string) => (out += d))
     hijo.stderr.setEncoding('utf8').on('data', (d: string) => (err += d))
     hijo.on('error', (e) => {
       clearTimeout(reloj)
-      reject(new Error(`No se ha podido abrir Claude Code: ${e.message}`))
+      reject(new Error(t('No se ha podido abrir Claude Code: {error}', { error: e.message })))
     })
     hijo.on('close', (codigo) => {
       clearTimeout(reloj)
@@ -234,7 +237,7 @@ export const lanzarClaude: Lanzador = (exe, args, entrada, cwd) =>
       if (out.trim()) return resolve(out)
       // Para poder saber luego qué pasó (una versión vieja de Claude Code, la sesión caducada…).
       console.error('[claude] sin respuesta, código', codigo, err.slice(-2000))
-      reject(new Error(errorLegible(err || `código ${codigo}`, 'contestar')))
+      reject(new Error(errorLegible(err || `código ${codigo}`, t('contestar'))))
     })
     // Si Claude se cierra antes de leerlo todo (no conoce una opción, sesión caducada), escribir da EPIPE:
     // sin esto, un error sin recoger en la app. El fallo ya lo cuenta «close».
@@ -248,7 +251,7 @@ export const lanzarClaude: Lanzador = (exe, args, entrada, cwd) =>
  */
 export async function clasificar(temas: Tema[], ideas: Idea[], cwd: string, lanzar: Lanzador = lanzarClaude, exe = buscarClaude()): Promise<Clasificacion> {
   if (ideas.length === 0) return { asignaciones: [], cambios: [] }
-  if (!exe) throw new Error('No encuentro Claude Code en este equipo.')
+  if (!exe) throw new Error(t('No encuentro Claude Code en este equipo.'))
   mkdirSync(cwd, { recursive: true })
   const args = argumentosPara('ordenar', ESQUEMA)
   const salida = await lanzar(exe, args, construirPrompt(temas, ideas), cwd)
@@ -291,9 +294,9 @@ export function promptParecidas(nuevas: Idea[], existentes: Idea[]): string {
 
 /** Las parejas [nueva, guardada] que de verdad existen (Claude podría inventarse un id). */
 export function interpretarParecidas(salida: string, nuevas: Idea[], existentes: Idea[]): Array<{ id: string; parecida: string }> {
-  const json = leerSalida(salida, 'buscar nodos repetidos')
+  const json = leerSalida(salida, t('buscar nodos repetidos'))
   const lista = json?.parecidas
-  if (!Array.isArray(lista)) throw new Error('Claude Code no ha dicho qué nodos se repiten.')
+  if (!Array.isArray(lista)) throw new Error(t('Claude Code no ha dicho qué nodos se repiten.'))
   const nuevasIds = new Set(nuevas.map((i) => i.id))
   const viejasIds = new Set(existentes.map((i) => i.id))
   const fuera: Array<{ id: string; parecida: string }> = []
@@ -311,7 +314,7 @@ export function interpretarParecidas(salida: string, nuevas: Idea[], existentes:
  */
 export async function buscarParecidas(nuevas: Idea[], existentes: Idea[], cwd: string, lanzar: Lanzador = lanzarClaude, exe = buscarClaude()): Promise<Array<{ id: string; parecida: string }>> {
   if (nuevas.length === 0 || existentes.length === 0) return []
-  if (!exe) throw new Error('No encuentro Claude Code en este equipo.')
+  if (!exe) throw new Error(t('No encuentro Claude Code en este equipo.'))
   mkdirSync(cwd, { recursive: true })
   const args = argumentosPara('ordenar', ESQUEMA_PARECIDAS)
   return interpretarParecidas(await lanzar(exe, args, promptParecidas(nuevas, existentes), cwd), nuevas, existentes)

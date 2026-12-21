@@ -47,7 +47,8 @@ import { ARCHIVO_HECHAS, ARCHIVO_HITOS, conOrden, hitosAlDia, leerHechas, leerHi
 import { CARPETA_BRAIN } from './desarrollar'
 import { apartarRoto } from './rotos'
 import { conApartado, conLoSuyo, mismaPregunta, puntosDe, sinPorDecidir } from '@shared/apartados'
-import { TEMA_RECORDATORIOS, avisoDeCita, cuandoEs, leerRecordatorio, textoAlDia } from '@shared/recordatorios'
+import { nombreTemaRecordatorios, avisoDeCita, cuandoEs, leerRecordatorio, textoAlDia } from '@shared/recordatorios'
+import { t } from '@shared/i18n'
 
 
 function escribir(ruta: string, contenido: string | Uint8Array): void {
@@ -77,8 +78,8 @@ function escribir(ruta: string, contenido: string | Uint8Array): void {
 }
 
 /** Lo que se dice al intentar borrar un nodo bloqueado (19/12, «Chincheta que protege»). */
-export const NODO_BLOQUEADO = 'Este nodo está bloqueado: desbloquéalo para borrarlo.'
-export const NEXO_BLOQUEADO = 'Este nexo está bloqueado: desbloquéalo para borrarlo.'
+export const nodoBloqueado = (): string => t('Este nodo está bloqueado: desbloquéalo para borrarlo.')
+export const nexoBloqueado = (): string => t('Este nexo está bloqueado: desbloquéalo para borrarlo.')
 
 export function aArchivo(idea: Idea): string {
   const temas = idea.temas.map((t) => (idea.subtemas[t] ? `${t}/${idea.subtemas[t]}` : t))
@@ -302,11 +303,11 @@ function huellaNexo(s: Sintesis): string {
 }
 
 function limpiarSintesis(titulo: string, texto: string): { titulo: string; texto: string } {
-  const t = titulo.replace(/\s+/g, ' ').trim().slice(0, MAX_TITULO)
+  const tt = titulo.replace(/\s+/g, ' ').trim().slice(0, MAX_TITULO)
   const x = texto.replace(/\r\n/g, '\n').trim().slice(0, MAX_SINTESIS)
-  if (!t) throw new Error('El nexo necesita un título.')
-  if (!x) throw new Error('El nexo está vacío.')
-  return { titulo: t, texto: x }
+  if (!tt) throw new Error(t('El nexo necesita un título.'))
+  if (!x) throw new Error(t('El nexo está vacío.'))
+  return { titulo: tt, texto: x }
 }
 
 /** Un JSON de datos. Si está roto, se aparta entero (ver `rotos.ts`) y se sigue con `siFalla`: nunca se escribe encima. */
@@ -357,10 +358,10 @@ function ponerAvisos(idea: Idea, avisos: Date[]): void {
 }
 
 function limpiarTexto(texto: string): string {
-  const t = texto.replace(/\r\n/g, '\n').trim()
-  if (!t) throw new Error('El nodo está vacío.')
-  if (t.length > MAX_TEXTO) throw new Error(`Como mucho ${MAX_TEXTO} caracteres por nodo.`)
-  return t
+  const x = texto.replace(/\r\n/g, '\n').trim()
+  if (!x) throw new Error(t('El nodo está vacío.'))
+  if (x.length > MAX_TEXTO) throw new Error(t('Como mucho {n} caracteres por nodo.', { n: MAX_TEXTO }))
+  return x
 }
 
 /** Una unión borrada: de qué notas salía y qué decía (las de antes, solo sus notas). */
@@ -615,7 +616,7 @@ export class Almacen {
         if (s.uniones || s.rama) continue
         const suyas = s.de.filter((id) => this.ideas.has(id))
         for (let k = 1; k < suyas.length; k++)
-          if (!this.hilos.some((x) => mismoHilo(x, suyas[k - 1], suyas[k]))) this.hilos.push({ a: suyas[k - 1], b: suyas[k], motivo: `Del nexo «${s.titulo}»`.slice(0, MAX_MOTIVO) })
+          if (!this.hilos.some((x) => mismoHilo(x, suyas[k - 1], suyas[k]))) this.hilos.push({ a: suyas[k - 1], b: suyas[k], motivo: t('Del nexo «{titulo}»', { titulo: s.titulo }).slice(0, MAX_MOTIVO) })
       }
     // Antes, retocado a mano antes de poder fijar el «Orden» (17/12): el suyo de ahora se conserva. Con todos ya
     // leídos (19/12): escrito a media lectura, su supernexo daba por borradas las piezas que faltaban por leer.
@@ -856,7 +857,7 @@ export class Almacen {
    * (sin clasificar, como cualquier otra) unida a la de la que sale.
    */
   aceptarPropuesta(origen: string, texto: string, motivo: string, ahora = new Date()): Idea {
-    if (!this.ideas.has(origen)) throw new Error('Ese nodo ya no existe.')
+    if (!this.ideas.has(origen)) throw new Error(t('Ese nodo ya no existe.'))
     const idea = this.guardar(texto, ahora, 'claude')
     // Se lee desde las dos puntas (18/12: «siguiente paso» a secas confundía en «Unido a»).
     this.ponerHilos([{ a: origen, b: idea.id, motivo: `propuesta de Claude: ${motivo}`, rama: true }])
@@ -866,7 +867,7 @@ export class Almacen {
 
   crearSintesis(titulo: string, texto: string, de: string[], ahora = new Date(), auto = false, app?: boolean): Sintesis {
     const suyas = [...new Set(de)].filter((id) => this.ideas.has(id))
-    if (suyas.length < 2) throw new Error('Hacen falta al menos dos nodos.')
+    if (suyas.length < 2) throw new Error(t('Hacen falta al menos dos nodos.'))
     const s: Sintesis = {
       id: this.idLibre(ahora),
       ...limpiarSintesis(titulo, texto),
@@ -884,7 +885,7 @@ export class Almacen {
   /** Retocada a mano (se rehace igual si sus notas cambian). */
   cambiarSintesis(id: string, titulo: string, texto: string): Sintesis {
     const s = this.sintesis.get(id)
-    if (!s) throw new Error('Ese nexo ya no existe.')
+    if (!s) throw new Error(t('Ese nexo ya no existe.'))
     const nueva = { ...s, ...limpiarSintesis(titulo, texto), ...(s.auto ? { editada: true } : {}) }
     this.escribirSintesis(nueva)
     return structuredClone(nueva)
@@ -901,9 +902,9 @@ export class Almacen {
    */
   rehacerSintesis(id: string, titulo: string, texto: string, de?: string[], app?: boolean, marca?: string, antes?: Sintesis): Sintesis {
     const s = this.sintesis.get(id)
-    if (!s) throw new Error('Ese nexo ya no existe.')
+    if (!s) throw new Error(t('Ese nexo ya no existe.'))
     if (antes && (huellaNexo(s) !== huellaNexo(antes) || nexoCerrado(s, [...this.ideas.values()])))
-      throw new Error('El nexo ha cambiado mientras Claude lo rehacía: se deja como está.')
+      throw new Error(t('El nexo ha cambiado mientras Claude lo rehacía: se deja como está.'))
     const suyas = de ? [...new Set(de)].filter((x) => this.ideas.has(x)) : s.de
     // Una que ya tiene proyecto sigue siéndolo aunque Claude ahora diga que no.
     const nueva: Sintesis = { ...s, ...limpiarSintesis(titulo, texto), de: suyas, ...(app !== undefined ? { app: app || !!s.proyecto } : {}) }
@@ -925,11 +926,11 @@ export class Almacen {
    */
   responder(id: string, pregunta: string, respuesta: string, ahora = new Date()): Sintesis {
     const s = this.sintesis.get(id)
-    if (!s) throw new Error('Ese nexo ya no existe.')
-    if (s.proyecto?.terminado) throw new Error('Su desarrollo está concluido: reanúdalo para cambiarlo.')
+    if (!s) throw new Error(t('Ese nexo ya no existe.'))
+    if (s.proyecto?.terminado) throw new Error(t('Su desarrollo está concluido: reanúdalo para cambiarlo.'))
     const p = pregunta.replace(/\s+/g, ' ').trim().slice(0, 300)
     const r = respuesta.replace(/\s+/g, ' ').trim().slice(0, 600)
-    if (!p || !r) throw new Error('Falta la respuesta.')
+    if (!p || !r) throw new Error(t('Falta la respuesta.'))
     const decididas = [...(s.decididas ?? []).filter((d) => !mismaPregunta(d.pregunta, p)), { pregunta: p, respuesta: r, fecha: ahora.toISOString() }]
     const nueva: Sintesis = { ...s, decididas, porReescribir: true }
     nueva.texto = conLoSuyo(s.texto, nueva)
@@ -940,8 +941,8 @@ export class Almacen {
   /** Quitar una pregunta de «Por decidir»: no vuelve aunque Claude reescriba el nexo (17/12). */
   quitarPregunta(id: string, pregunta: string): Sintesis {
     const s = this.sintesis.get(id)
-    if (!s) throw new Error('Ese nexo ya no existe.')
-    if (s.proyecto?.terminado) throw new Error('Su desarrollo está concluido: reanúdalo para cambiarlo.')
+    if (!s) throw new Error(t('Ese nexo ya no existe.'))
+    if (s.proyecto?.terminado) throw new Error(t('Su desarrollo está concluido: reanúdalo para cambiarlo.'))
     const p = pregunta.replace(/\s+/g, ' ').trim()
     const nueva: Sintesis = { ...s, quitadas: [...(s.quitadas ?? []), p] }
     nueva.texto = conApartado(s.texto, 'Por decidir', puntosDe(s.texto, 'Por decidir').filter((x) => x.replace(/\s+/g, ' ').trim() !== p))
@@ -955,8 +956,8 @@ export class Almacen {
    */
   fijarOrden(id: string, puntos: string[]): Sintesis {
     const s = this.sintesis.get(id)
-    if (!s) throw new Error('Ese nexo ya no existe.')
-    if (s.proyecto?.terminado) throw new Error('Su desarrollo está concluido: reanúdalo para cambiarlo.')
+    if (!s) throw new Error(t('Ese nexo ya no existe.'))
+    if (s.proyecto?.terminado) throw new Error(t('Su desarrollo está concluido: reanúdalo para cambiarlo.'))
     const orden = puntos.map((p) => p.replace(/\s+/g, ' ').trim().slice(0, 300)).filter((p) => p.length > 0)
     const nueva: Sintesis = { ...s, texto: conOrden(s.texto, orden), orden }
     this.escribirSintesis(nueva)
@@ -1041,7 +1042,7 @@ export class Almacen {
   /** «Desarrollar»: la unión ya tiene su proyecto en esta carpeta. */
   ponerProyecto(id: string, carpeta: string, ahora = new Date()): Sintesis {
     const s = this.sintesis.get(id)
-    if (!s) throw new Error('Ese nexo ya no existe.')
+    if (!s) throw new Error(t('Ese nexo ya no existe.'))
     const nueva: Sintesis = { ...s, app: true, proyecto: { carpeta, desde: ahora.toISOString() } }
     this.escribirSintesis(nueva)
     return structuredClone(nueva)
@@ -1053,7 +1054,7 @@ export class Almacen {
    */
   terminarProyecto(id: string, terminado: boolean, ahora = new Date()): Sintesis {
     const s = this.sintesis.get(id)
-    if (!s?.proyecto) throw new Error('Este nexo no tiene proyecto.')
+    if (!s?.proyecto) throw new Error(t('Este nexo no tiene proyecto.'))
     const proyecto = { carpeta: s.proyecto.carpeta, desde: s.proyecto.desde, ...(terminado ? { terminado: ahora.toISOString() } : {}), ...(s.proyecto.hitos ? { hitos: s.proyecto.hitos } : {}) }
     // Concluido o reanudado, sus nodos siguen dentro (20/12, él: los nexos absorben siempre).
     const nueva: Sintesis = { ...s, proyecto, plegada: true, ...(terminado ? { de: this.notasQueSeQuedan(s), texto: sinPorDecidir(s.texto) } : {}) }
@@ -1069,8 +1070,8 @@ export class Almacen {
    */
   darPorHecho(id: string, hecho: boolean): Sintesis {
     const s = this.sintesis.get(id)
-    if (!s || s.uniones) throw new Error('Ese nexo ya no existe.')
-    if (s.proyecto) throw new Error('Tiene un desarrollo: se concluye desde su proyecto.')
+    if (!s || s.uniones) throw new Error(t('Ese nexo ya no existe.'))
+    if (s.proyecto) throw new Error(t('Tiene un desarrollo: se concluye desde su proyecto.'))
     // Al reabrirlo, solo se desmarcan las que marcó él (19/12): las que ya estaban hechas, se quedan.
     // Sin lista (dadas por hechas antes del 19/12), todas, como antes.
     const marcadas = hecho ? s.de.filter((nota) => this.ideas.has(nota) && !this.ideas.get(nota)!.hecha) : (s.marcadas ?? s.de).filter((nota) => s.de.includes(nota))
@@ -1090,7 +1091,7 @@ export class Almacen {
   /** Fijar un nexo o soltarlo, y bloquearlo o desbloquearlo (20/12, él: como a un nodo). */
   marcarNexo(id: string, que: 'fijada' | 'bloqueada', si: boolean): Sintesis {
     const s = this.sintesis.get(id)
-    if (!s) throw new Error('Ese nexo ya no existe.')
+    if (!s) throw new Error(t('Ese nexo ya no existe.'))
     const nueva: Sintesis = { ...s }
     if (si) nueva[que] = true
     else delete nueva[que]
@@ -1121,7 +1122,7 @@ export class Almacen {
   /** Plegar sus nodos en el hexágono o desplegarlos en el lienzo (16/12): solo cambia la vista. */
   plegarNexo(id: string, plegada: boolean): Sintesis {
     const s = this.sintesis.get(id)
-    if (!s) throw new Error('Ese nexo ya no existe.')
+    if (!s) throw new Error(t('Ese nexo ya no existe.'))
     // Un supernexo con todas sus piezas en espera no tiene nada que absorber (19/12).
     const nueva: Sintesis = { ...s, plegada: plegada && !(s.uniones && s.uniones.length === 0) }
     if (!nueva.plegada) delete nueva.plegada
@@ -1433,7 +1434,7 @@ export class Almacen {
 
   crearCumbre(titulo: string, texto: string, uniones: string[], app: boolean, ahora = new Date()): Sintesis {
     const suyas = uniones.filter((u) => this.sintesis.has(u) && !this.sintesis.get(u)!.uniones)
-    if (suyas.length < 2) throw new Error('Hacen falta al menos dos nexos.')
+    if (suyas.length < 2) throw new Error(t('Hacen falta al menos dos nexos.'))
     const limpio = limpiarSintesis(titulo, texto)
     this.soltarDeOtros(suyas)
     const base: Sintesis = { id: this.idLibre(ahora), ...limpio, texto: sinPorDecidir(limpio.texto), fecha: ahora.toISOString(), de: [], auto: true, app }
@@ -1447,10 +1448,10 @@ export class Almacen {
 
   rehacerCumbre(id: string, titulo: string, texto: string, uniones: string[], app: boolean): Sintesis {
     const s = this.sintesis.get(id)
-    if (!s?.uniones) throw new Error('Ese nexo ya no existe.')
+    if (!s?.uniones) throw new Error(t('Ese nexo ya no existe.'))
     const suyas = uniones.filter((u) => this.sintesis.has(u) && !this.sintesis.get(u)!.uniones)
     // Como al crearlo (19/12): con una sola pieza dejaba de leerse como supernexo al reiniciar.
-    if (suyas.length < 2) throw new Error('Hacen falta al menos dos nexos.')
+    if (suyas.length < 2) throw new Error(t('Hacen falta al menos dos nexos.'))
     this.soltarDeOtros(suyas, id)
     const limpio = limpiarSintesis(titulo, texto)
     // Ampliado o rehecho, cada pieza se vuelve a mirar: absorbida si está desarrollada, en espera si no.
@@ -1483,7 +1484,7 @@ export class Almacen {
   /** Las notas de una síntesis que aún existen. */
   notasDe(id: string): Idea[] {
     const s = this.sintesis.get(id)
-    if (!s) throw new Error('Ese nexo ya no existe.')
+    if (!s) throw new Error(t('Ese nexo ya no existe.'))
     return s.de.map((x) => this.ideas.get(x)).filter((i): i is Idea => !!i).map((i) => structuredClone(i))
   }
 
@@ -1496,7 +1497,7 @@ export class Almacen {
     const s = this.sintesis.get(id)
     if (!s) return
     // Bloqueado (20/12, él), como un nodo: antes hay que desbloquearlo.
-    if (s.bloqueada) throw new Error(NEXO_BLOQUEADO)
+    if (s.bloqueada) throw new Error(nexoBloqueado())
     this.unionAPapelera(s, s.de, ahora)
     // La de arriba se recuerda por sus uniones, no por sus notas: si no, frenaría las uniones de abajo.
     this.descartadas.push(s.uniones ? { id: s.id, de: [], titulo: s.titulo, texto: s.texto, uniones: piezasDe(s), todo: true } : { id: s.id, de: s.de, titulo: s.titulo, texto: s.texto })
@@ -1728,7 +1729,7 @@ export class Almacen {
   /** Guarda un archivo junto al nodo (con otro nombre si ya hay uno igual). Devuelve el nodo. */
   adjuntar(id: string, nombre: string, datos: Uint8Array): Idea {
     const idea = this.ideas.get(id)
-    if (!idea) throw new Error('Ese nodo ya no existe.')
+    if (!idea) throw new Error(t('Ese nodo ya no existe.'))
     const carpeta = this.carpetaAdjuntos(id)
     mkdirSync(carpeta, { recursive: true })
     const limpio = nombreAdjunto(nombre)
@@ -1745,9 +1746,9 @@ export class Almacen {
   /** La ruta de un adjunto del nodo; solo de los suyos. */
   rutaAdjunto(id: string, archivo: string): string {
     const idea = this.ideas.get(id)
-    if (!idea?.adjuntos?.includes(archivo)) throw new Error('Ese archivo ya no está.')
+    if (!idea?.adjuntos?.includes(archivo)) throw new Error(t('Ese archivo ya no está.'))
     const ruta = join(this.carpetaAdjuntos(id), archivo)
-    if (!existsSync(ruta)) throw new Error('Ese archivo ya no está en la carpeta.')
+    if (!existsSync(ruta)) throw new Error(t('Ese archivo ya no está en la carpeta.'))
     return ruta
   }
 
@@ -1766,7 +1767,7 @@ export class Almacen {
   /** El audio de una nota de voz. */
   leerAudio(id: string): Uint8Array {
     const idea = this.ideas.get(id)
-    if (!idea?.audio) throw new Error('Ese nodo no tiene audio.')
+    if (!idea?.audio) throw new Error(t('Ese nodo no tiene audio.'))
     return new Uint8Array(readFileSync(join(this.carpeta, idea.audio)))
   }
 
@@ -1807,14 +1808,14 @@ export class Almacen {
   editar(id: string, texto: string, ahora = new Date()): Idea {
     const etiqueta = leerEtiqueta(texto)
     if (etiqueta) {
-      if (!etiqueta.resto.trim()) throw new Error('Falta el texto del nodo.')
+      if (!etiqueta.resto.trim()) throw new Error(t('Falta el texto del nodo.'))
       const idea = this.ideas.get(id)
-      if (!idea) throw new Error('Ese nodo ya no existe.')
+      if (!idea) throw new Error(t('Ese nodo ya no existe.'))
       this.editar(id, etiqueta.resto, ahora)
       return this.cambiarCategoria(id, idea.temas[0] ?? null, etiqueta.tema, etiqueta.subtema)
     }
     const idea = this.ideas.get(id)
-    if (!idea) throw new Error('Ese nodo ya no existe.')
+    if (!idea) throw new Error(t('Ese nodo ya no existe.'))
     const nueva: Idea = { ...idea, texto: limpiarTexto(texto) }
     if (nueva.texto !== idea.texto) {
       if (idea.evento) {
@@ -1844,7 +1845,7 @@ export class Almacen {
    * solo le busca subtema) y, si se sabe cuándo es, con su aviso.
    */
   private hacerRecordatorio(idea: Idea, evento: Date | null, conHora: boolean, ahora: Date): void {
-    const tema = this.temaPorNombre(TEMA_RECORDATORIOS)
+    const tema = this.temaPorNombre(nombreTemaRecordatorios(this.temas.map((x) => x.nombre)))
     tema.aMano = true
     idea.temas = [tema.id]
     idea.subtemas = {}
@@ -1918,7 +1919,7 @@ export class Almacen {
 
   private cambiarIdea(id: string, fn: (n: Idea) => void): Idea {
     const idea = this.ideas.get(id)
-    if (!idea) throw new Error('Ese nodo ya no existe.')
+    if (!idea) throw new Error(t('Ese nodo ya no existe.'))
     const nueva: Idea = { ...idea }
     fn(nueva)
     this.escribirIdea(nueva)
@@ -1928,7 +1929,7 @@ export class Almacen {
   /** La marca para que Claude Code la lea otra vez; mientras, se queda en su tema. */
   reclasificar(id: string): Idea {
     const idea = this.ideas.get(id)
-    if (!idea) throw new Error('Ese nodo ya no existe.')
+    if (!idea) throw new Error(t('Ese nodo ya no existe.'))
     const nueva: Idea = idea.temas.length > 0 ? { ...idea, reclasificar: true } : idea
     this.escribirIdea(nueva)
     // Con su tema nuevo, sus hilos se revisan.
@@ -1940,7 +1941,7 @@ export class Almacen {
   /** Marcarla como hecha o quitarle la marca. */
   marcarHecha(id: string, hecha: boolean): Idea {
     const idea = this.ideas.get(id)
-    if (!idea) throw new Error('Ese nodo ya no existe.')
+    if (!idea) throw new Error(t('Ese nodo ya no existe.'))
     const nueva: Idea = { ...idea }
     if (hecha) nueva.hecha = true
     else delete nueva.hecha
@@ -1956,8 +1957,8 @@ export class Almacen {
    */
   cambiarCategoria(id: string, viejo: string | null, tema: string, subtema = ''): Idea {
     const idea = this.ideas.get(id)
-    if (!idea) throw new Error('Ese nodo ya no existe.')
-    if (!nombreLimpio(tema)) throw new Error('Falta el nombre de la categoría.')
+    if (!idea) throw new Error(t('Ese nodo ya no existe.'))
+    if (!nombreLimpio(tema)) throw new Error(t('Falta el nombre de la categoría.'))
     const nuevo = this.temaPorNombre(tema)
     nuevo.aMano = true
     const temas = idea.temas.filter((t) => t !== viejo && t !== nuevo.id)
@@ -1981,7 +1982,7 @@ export class Almacen {
   borrar(id: string, ahora = new Date()): void {
     const idea = this.ideas.get(id)
     if (!idea) return
-    if (idea.bloqueada) throw new Error(NODO_BLOQUEADO)
+    if (idea.bloqueada) throw new Error(nodoBloqueado())
     this.aPapelera(id, ahora)
     this.quitarTemasVacios()
     this.alCambiarNota()
@@ -2009,7 +2010,7 @@ export class Almacen {
    */
   borrarTema(temaId: string, ahora = new Date()): number {
     const tema = this.temas.find((t) => t.id === temaId)
-    if (!tema) throw new Error('Esa categoría ya no existe.')
+    if (!tema) throw new Error(t('Esa categoría ya no existe.'))
     const suyas = new Set([...this.sintesis.values()].filter((s) => this.casaDe(s) === temaId).map((s) => s.id))
     const tocadas = new Set([...this.sintesis.values()].filter((s) => s.de.some((id) => this.ideas.get(id)?.temas.includes(temaId))).map((s) => s.id))
     const deAntes = new Map([...this.sintesis.values()].map((s) => [s.id, s.de]))
@@ -2058,7 +2059,7 @@ export class Almacen {
    */
   borrarSubtema(temaId: string, subId: string | null, notasRama: string[]): void {
     const tema = this.temas.find((t) => t.id === temaId)
-    if (!tema) throw new Error('Esa categoría ya no existe.')
+    if (!tema) throw new Error(t('Esa categoría ya no existe.'))
     if (subId) {
       for (const idea of [...this.ideas.values()]) {
         if (idea.subtemas[temaId] !== subId) continue
@@ -2089,9 +2090,9 @@ export class Almacen {
    */
   borrarNodosDeRama(temaId: string, subId: string, notas: string[], ahora = new Date()): number {
     const tema = this.temas.find((t) => t.id === temaId)
-    if (!tema) throw new Error('Esa categoría ya no existe.')
+    if (!tema) throw new Error(t('Esa categoría ya no existe.'))
     const sub = tema.subtemas.find((s) => s.id === subId)
-    if (!sub) throw new Error('Esa subcategoría ya no existe.')
+    if (!sub) throw new Error(t('Esa subcategoría ya no existe.'))
     const etiqueta = `${tema.nombre} › ${sub.nombre}`
     const deAntes = new Map([...this.sintesis.values()].map((s) => [s.id, s.de]))
     const seVan = new Set<string>()
@@ -2291,7 +2292,7 @@ export class Almacen {
         renameSync(this.carpetaAdjuntos(id), this.carpetaAdjuntos(id, true))
       } catch (e) {
         console.error('[papelera] adjuntos en uso', e)
-        throw new Error('Algún adjunto de este nodo está abierto en otro programa: ciérralo y bórralo otra vez.')
+        throw new Error(t('Algún adjunto de este nodo está abierto en otro programa: ciérralo y bórralo otra vez.'))
       }
     }
     if (idea.audio && existsSync(join(this.carpeta, idea.audio))) renameSync(join(this.carpeta, idea.audio), join(this.carpetaPapelera, idea.audio))
@@ -2443,7 +2444,7 @@ export class Almacen {
       // subtema que le dio Claude) y avisa una hora antes (a las 9:00 si no dice la hora).
       const cuando = a.cita && !idea.evento ? buscarAviso(idea.texto, new Date(idea.fecha)) : null
       if (cuando && cuando.getTime() > Date.now()) {
-        const rec = this.temaPorNombre(TEMA_RECORDATORIOS)
+        const rec = this.temaPorNombre(nombreTemaRecordatorios(this.temas.map((x) => x.nombre)))
         rec.aMano = true
         const sub = (a.temas.find((t) => mismoNombre(t.tema, rec.nombre)) ?? a.temas[0])?.subtema ?? ''
         nueva.temas = [rec.id]

@@ -32,8 +32,10 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: BRAIN II
-  installerLanguages: [es_ES]
-  language: 1034
+  # En inglés y en español (21/12): sale en el de Windows, sin preguntar.
+  installerLanguages: [en_US, es_ES]
+  multiLanguageInstaller: true
+  displayLanguageSelector: false
   # Las ideas viven en %APPDATA%\BRAIN II y desinstalar no se las lleva.
   deleteAppDataOnUninstall: false
 # De dónde saca las versiones nuevas, como GG, BONK y CLAC: las releases del

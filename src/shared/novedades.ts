@@ -4,6 +4,8 @@
  * desarrollar. Las ideas propuestas, los hilos y las uniones rehechas no avisan
  * (15/12: con las ideas salían demasiados avisos).
  */
+import { t, tn } from '@shared/i18n'
+
 export interface Novedad {
   tipo: 'union' | 'app'
   /** La unión. */
@@ -20,8 +22,8 @@ export interface AvisoRed {
   abrir: string
 }
 
-const corto = (t: string, n = 60): string => {
-  const limpio = t.replace(/\s+/g, ' ').trim()
+const corto = (texto: string, n = 60): string => {
+  const limpio = texto.replace(/\s+/g, ' ').trim()
   return limpio.length > n ? `${limpio.slice(0, n - 1).trimEnd()}…` : limpio
 }
 
@@ -41,16 +43,16 @@ export function avisoDeNovedades(lista: Novedad[]): AvisoRed | null {
 
   if (todas.length === 1) {
     const n = todas[0]
-    if (n.tipo === 'app') return { titulo: 'Se puede desarrollar', cuerpo: `«${corto(n.titulo)}»`, abrir }
-    return { titulo: n.app ? 'Nexo nuevo · se puede desarrollar' : 'Nexo nuevo', cuerpo: `«${corto(n.titulo)}»`, abrir }
+    if (n.tipo === 'app') return { titulo: t('Se puede desarrollar'), cuerpo: t('«{titulo}»', { titulo: corto(n.titulo) }), abrir }
+    return { titulo: n.app ? t('Nexo nuevo · se puede desarrollar') : t('Nexo nuevo'), cuerpo: t('«{titulo}»', { titulo: corto(n.titulo) }), abrir }
   }
 
   const lineas: string[] = []
-  if (uniones.length === 1) lineas.push(`Nexo nuevo: «${corto(uniones[0].titulo, 40)}»`)
-  else if (uniones.length > 1) lineas.push(`${uniones.length} nexos nuevos`)
+  if (uniones.length === 1) lineas.push(t('Nexo nuevo: «{titulo}»', { titulo: corto(uniones[0].titulo, 40) }))
+  else if (uniones.length > 1) lineas.push(tn(uniones.length, '{n} nexo nuevo', '{n} nexos nuevos'))
   const appsSolas = apps.filter((a) => a.tipo === 'app')
-  if (apps.length === 1 && appsSolas.length === 1) lineas.push(`Se puede desarrollar: «${corto(appsSolas[0].titulo, 40)}»`)
-  else if (apps.length === 1) lineas.push('Uno se puede desarrollar')
-  else if (apps.length > 1) lineas.push(`${apps.length} se pueden desarrollar`)
-  return { titulo: 'La red ha crecido', cuerpo: lineas.join('\n'), abrir }
+  if (apps.length === 1 && appsSolas.length === 1) lineas.push(t('Se puede desarrollar: «{titulo}»', { titulo: corto(appsSolas[0].titulo, 40) }))
+  else if (apps.length === 1) lineas.push(t('Uno se puede desarrollar'))
+  else if (apps.length > 1) lineas.push(tn(apps.length, '{n} se puede desarrollar', '{n} se pueden desarrollar'))
+  return { titulo: t('La red ha crecido'), cuerpo: lineas.join('\n'), abrir }
 }

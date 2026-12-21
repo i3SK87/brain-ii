@@ -1,7 +1,8 @@
 import { join } from 'node:path'
 import { Almacen } from '../src/main/almacen'
 import type { Idea } from '../src/shared/tipos'
-import { buscarAviso, textoAviso } from '../src/shared/avisos'
+import { buscarAviso, textoAviso, textoAvisoCorto } from '../src/shared/avisos'
+import { ponerIdioma } from '../src/shared/i18n'
 import { interpretarParecidas, promptParecidas } from '../src/main/clasificar'
 import { alarmaPendiente, fijadasPrimero } from '../src/shared/galaxia'
 import { carpeta, cierto, igual, prueba } from './ayudas'
@@ -73,6 +74,88 @@ export async function pruebasAvisos(): Promise<void> {
       for (const t of ['Anoche a las 3 me desperté', 'El pasado sábado a las 10 cenamos fuera', 'El lunes pasado a las 10 fui al médico', 'Nota de voz sin pasar a texto (19/12, 10:30)', 'Nota de voz sin pasar a texto (5/1, 09:05)'])
         igual(c(t), '—', t)
     })
+    // En inglés (21/12/2026): las mismas reglas con sus palabras. El idioma vuelve a español aunque falle.
+    const enIngles = (fn: () => void) => () => {
+      ponerIdioma('en')
+      try {
+        fn()
+      } finally {
+        ponerIdioma('es')
+      }
+    }
+    await prueba(
+      'en inglés: los avisos se leen del texto',
+      enIngles(() => {
+        igual(cuando('Call the plumber tomorrow'), 'tomorrow at 9:00 AM')
+        igual(cuando('Appointment on Friday at 5'), 'on Fri, Dec 18 at 5:00 PM')
+        igual(cuando('meeting on Monday'), 'on Mon, Dec 21 at 9:00 AM')
+        igual(cuando('dinner on 12/24 at 21:00'), 'on Thu, Dec 24 at 9:00 PM')
+        igual(cuando('take the laundry out in 2 hours'), 'today at 2:00 PM')
+        igual(cuando('in half an hour'), 'today at 12:30 PM')
+        igual(cuando('at quarter to 10'), 'tomorrow at 9:45 AM')
+        igual(cuando('take out the trash tonight'), 'today at 9:00 PM')
+        igual(cuando('this afternoon dentist'), 'today at 5:00 PM')
+        igual(cuando('on the 30th'), 'on Wed, Dec 30 at 9:00 AM')
+        igual(cuando('Dentist on the 30th at 7'), 'on Wed, Dec 30 at 7:00 PM')
+        igual(cuando('in two days'), 'on Wed, Dec 16 at 9:00 AM')
+        igual(cuando('Lunch at noon tomorrow'), 'tomorrow at 12:00 PM')
+        igual(cuando('Tomorrow morning at 7'), 'tomorrow at 7:00 AM')
+        igual(cuando('Tomorrow evening'), 'tomorrow at 7:00 PM')
+        igual(cuando('Run at 7:30 am'), 'tomorrow at 7:30 AM')
+        igual(cuando('19:30 dinner'), 'today at 7:30 PM')
+        igual(cuando('Call at 7pm'), 'today at 7:00 PM')
+        igual(cuando('Call at 7 p.m.'), 'today at 7:00 PM')
+        igual(cuando('Dinner at seven in the evening'), 'today at 7:00 PM')
+      })
+    )
+    await prueba(
+      'en inglés: fechas enteras, días de la semana y «next»',
+      enIngles(() => {
+        for (const t of ['December 20', 'Dec 20th', 'Dec. 20', '20 December', 'the 20th of December', 'on 12/20']) igual(cuando(`Party ${t}`), 'on Sun, Dec 20 at 9:00 AM', t)
+        igual(cuando('Party December 20th, 2027 at 8 pm'), 'on Mon, Dec 20, 2027 at 8:00 PM')
+        igual(cuando('Meeting on Friday, January 8'), 'on Fri, Jan 8, 2027 at 9:00 AM')
+        igual(cuando('Dentist Friday at 10'), 'on Fri, Dec 18 at 10:00 AM')
+        igual(cuando('Game at 18:00 on Sunday'), 'on Sun, Dec 20 at 6:00 PM')
+        igual(cuando('Call mom next Friday at 7pm'), 'on Fri, Dec 18 at 7:00 PM')
+        igual(cuando('Call mom next Monday'), 'on Mon, Dec 21 at 9:00 AM')
+        igual(cuando('Dentist this Monday at 11'), 'on Mon, Dec 21 at 11:00 AM')
+        igual(cuando('Gym on Wednesday the 16th'), 'on Wed, Dec 16 at 9:00 AM')
+        igual(cuando('Friday night drinks'), 'on Fri, Dec 18 at 9:00 PM')
+      })
+    )
+    await prueba(
+      'en inglés: lo que no dice cuándo, habla del pasado o es otra palabra, no avisa',
+      enIngles(() => {
+        for (const t of [
+          'Flour for the Sunday bread',
+          'Movie: Friday the 13th',
+          'yesterday at 10 I talked to him',
+          'last Monday I saw a movie',
+          'Last night at 3 I woke up',
+          'We met two days ago at 10',
+          'Buy 2 kg of coffee',
+          'today I thought about the galaxy',
+          'This morning I went to the doctor',
+          'Make the galaxy spin slower',
+          'At one point we may march on',
+          'The 5th may be better',
+          'Bring 3 dollars on the bus',
+          'Untranscribed voice note (12/19, 10:30)',
+          'Nota de voz sin pasar a texto (19/12, 10:30)',
+          'Llamar al fontanero mañana'
+        ])
+          igual(cuando(t), '—', t)
+      })
+    )
+    await prueba(
+      'en inglés: el aviso corto del cuadro de apuntar',
+      enIngles(() => {
+        igual(textoAvisoCorto(new Date(2026, 11, 14, 18, 0), ahora), 'today, 6:00 PM')
+        igual(textoAvisoCorto(new Date(2026, 11, 18, 9, 0), ahora), 'Fri, Dec 18, 9:00 AM')
+        igual(textoAvisoCorto(new Date(2027, 0, 8, 0, 5), ahora), 'Fri, Jan 8, 2027, 12:05 AM')
+      })
+    )
+    igual(cuando('Llamar al fontanero mañana'), 'mañana a las 9:00', 'de vuelta en español:')
     const otra = join(carpeta, 'avisos')
     const al = new Almacen(otra)
     const a = al.guardar('Llamar al fontanero mañana', ahora)

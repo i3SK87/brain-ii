@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { cambiosPendientes, eventosDeseados, type EventoDeCalendario, type EventoSubido } from '@shared/calendario'
 import type { EstadoCalendario } from '@shared/tipos'
 import type { Almacen } from './almacen'
-import { AVISO_CIFRADO, cifradoDebil } from './cifrado'
+import { avisoCifrado, cifradoDebil } from './cifrado'
+import { idioma, t } from '@shared/i18n'
 
 /**
  * Los recordatorios, copiados a un calendario «BRAIN II» de Google
@@ -92,14 +93,14 @@ function leerGuardado(): Guardado | null {
 }
 
 function escribirGuardado(guardado: Guardado): void {
-  if (cifradoDebil()) console.warn('[calendario]', AVISO_CIFRADO)
+  if (cifradoDebil()) console.warn('[calendario]', avisoCifrado())
   writeFileSync(rutaToken(), safeStorage.encryptString(JSON.stringify(guardado)))
 }
 
 function legible(error: unknown): string {
   const texto = error instanceof Error ? error.message : String(error)
   if (/ENOTFOUND|ENETUNREACH|EAI_AGAIN|ETIMEDOUT|ECONNREFUSED|ECONNRESET|ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ERR_NETWORK/.test(texto)) {
-    return 'Sin conexión con Google. Se reintenta sola.'
+    return t('Sin conexión con Google. Se reintenta sola.')
   }
   return texto
 }
@@ -135,21 +136,21 @@ async function tokenDeAcceso(): Promise<string> {
   if (acceso && acceso.caduca > Date.now() + 60_000) return acceso.token
   const cred = credenciales()
   const guardado = leerGuardado()
-  if (!cred || !guardado) throw new Error('BRAIN II no está conectado con Google Calendar.')
+  if (!cred || !guardado) throw new Error(t('BRAIN II no está conectado con Google Calendar.'))
   try {
-    const t = await pedirToken({
+    const tk = await pedirToken({
       client_id: cred.client_id,
       client_secret: cred.client_secret,
       refresh_token: guardado.refreshToken,
       grant_type: 'refresh_token'
     })
-    acceso = { token: t.access_token, caduca: Date.now() + t.expires_in * 1000 }
+    acceso = { token: tk.access_token, caduca: Date.now() + tk.expires_in * 1000 }
     return acceso.token
   } catch (error) {
     if (error instanceof ErrorDeGoogle && error.message === 'invalid_grant') {
       rmSync(rutaToken(), { force: true })
       acceso = null
-      throw new Error('Google ya no reconoce el permiso. Vuelve a conectar.')
+      throw new Error(t('Google ya no reconoce el permiso. Vuelve a conectar.'))
     }
     throw error
   }
@@ -166,7 +167,7 @@ async function google<T>(metodo: string, ruta: string, cuerpo?: unknown): Promis
   if (respuesta.status === 204) return undefined as T
   const texto = await respuesta.text()
   if (!respuesta.ok) {
-    let mensaje = `Google respondió ${respuesta.status}`
+    let mensaje = t('Google respondió {status}', { status: respuesta.status })
     try {
       const leido = JSON.parse(texto) as { error?: { message?: string } }
       if (leido.error?.message) mensaje = `${mensaje}: ${leido.error.message}`
@@ -192,7 +193,7 @@ async function calendario(guardado: Guardado): Promise<string> {
   }
   const creado = await google<{ id: string }>('POST', '/calendars', {
     summary: NOMBRE_CALENDARIO,
-    description: 'Los recordatorios de BRAIN II. Lo rehace BRAIN II solo.',
+    description: t('Los recordatorios de BRAIN II. Lo rehace BRAIN II solo.'),
     timeZone: zona()
   })
   escribirGuardado({ ...guardado, calendarId: creado.id })
@@ -312,7 +313,7 @@ export function pedirSincronizacion(): void {
 }
 
 function pagina(titulo: string, texto: string): string {
-  return `<!DOCTYPE html><html lang="es"><meta charset="utf-8"><title>BRAIN II</title>
+  return `<!DOCTYPE html><html lang="${idioma()}"><meta charset="utf-8"><title>BRAIN II</title>
 <body style="font-family:'JetBrains Mono',Consolas,monospace;background:#0b0b0d;color:#e8e8e8;display:grid;place-items:center;height:100vh;margin:0">
 <div style="text-align:center;max-width:460px"><h1 style="font-weight:400">${titulo}</h1><p style="opacity:.7">${texto}</p></div></body></html>`
 }
@@ -349,24 +350,24 @@ export async function conectarCalendario(): Promise<EstadoCalendario> {
         const code = url.searchParams.get('code')
         respuesta.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
         if (url.searchParams.get('state') !== marca || (!code && !error)) {
-          respuesta.end(pagina('Algo no cuadra', 'Esta respuesta no es la que esperaba BRAIN II. Vuelve a intentarlo.'))
+          respuesta.end(pagina(t('Algo no cuadra'), t('Esta respuesta no es la que esperaba BRAIN II. Vuelve a intentarlo.')))
           return
         }
         if (error || !code) {
-          respuesta.end(pagina('Sin permiso', 'No se ha conectado nada. Puedes cerrar esta pestaña.'))
-          rechazar(new Error('No se dio permiso en Google.'))
+          respuesta.end(pagina(t('Sin permiso'), t('No se ha conectado nada. Puedes cerrar esta pestaña.')))
+          rechazar(new Error(t('No se dio permiso en Google.')))
           return
         }
-        respuesta.end(pagina('BRAIN II conectado', 'Puedes cerrar esta pestaña y volver a BRAIN II.'))
+        respuesta.end(pagina(t('BRAIN II conectado'), t('Puedes cerrar esta pestaña y volver a BRAIN II.')))
         const { port } = srv!.address() as { port: number }
         resolver({ code, redirect: `http://127.0.0.1:${port}` })
       })
       servidor = srv
-      const plazo = setTimeout(() => rechazar(new Error('Se acabó el tiempo para dar permiso en Google.')), PLAZO_PERMISO)
+      const plazo = setTimeout(() => rechazar(new Error(t('Se acabó el tiempo para dar permiso en Google.'))), PLAZO_PERMISO)
       // Cerrado antes de contestar (cancelado, u otro intento): la espera se acaba; si no, se quedaba colgada.
       srv.on('close', () => {
         clearTimeout(plazo)
-        rechazar(new Error('Se ha cancelado la conexión.'))
+        rechazar(new Error(t('Se ha cancelado la conexión.')))
       })
       srv.listen(0, '127.0.0.1', () => {
         const { port } = srv!.address() as { port: number }
@@ -393,7 +394,7 @@ export async function conectarCalendario(): Promise<EstadoCalendario> {
       }
     })
 
-    const t = await pedirToken({
+    const tk = await pedirToken({
       client_id: cred.client_id,
       client_secret: cred.client_secret,
       code: codigo.code,
@@ -401,13 +402,13 @@ export async function conectarCalendario(): Promise<EstadoCalendario> {
       redirect_uri: codigo.redirect,
       grant_type: 'authorization_code'
     })
-    if (!t.refresh_token) throw new Error('Google no devolvió un permiso duradero. Vuelve a intentarlo.')
-    if (t.scope && !t.scope.split(' ').includes(AMBITO)) {
-      throw new Error('Hace falta marcar el permiso de calendarios en la pantalla de Google.')
+    if (!tk.refresh_token) throw new Error(t('Google no devolvió un permiso duradero. Vuelve a intentarlo.'))
+    if (tk.scope && !tk.scope.split(' ').includes(AMBITO)) {
+      throw new Error(t('Hace falta marcar el permiso de calendarios en la pantalla de Google.'))
     }
     const anterior = leerGuardado()
-    escribirGuardado({ refreshToken: t.refresh_token, calendarId: anterior?.calendarId ?? null })
-    acceso = { token: t.access_token, caduca: Date.now() + t.expires_in * 1000 }
+    escribirGuardado({ refreshToken: tk.refresh_token, calendarId: anterior?.calendarId ?? null })
+    acceso = { token: tk.access_token, caduca: Date.now() + tk.expires_in * 1000 }
   } catch (error) {
     if (intento === intentos) poner({ fase: leerGuardado() ? 'error' : 'desconectado', mensaje: legible(error) })
     return estado

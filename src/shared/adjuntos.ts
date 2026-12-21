@@ -1,4 +1,5 @@
 /** Los adjuntos de un nodo: nombres seguros en disco y qué se enseña como imagen. */
+import { t } from './i18n'
 
 /** Las imágenes que se ven en la tarjeta (y que Claude sabe mirar). */
 const IMAGENES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp' }
@@ -42,7 +43,7 @@ export function nombreAdjunto(nombre: string): string {
     .replace(/[\s.]+$/, '')
   const ext = extension(base)
   const sinExt = ext ? base.slice(0, -(ext.length + 1)) : base
-  const corto = sinExt.slice(0, 80).trim() || 'archivo'
+  const corto = sinExt.slice(0, 80).trim() || t('archivo')
   return ext ? `${corto}.${ext}` : corto
 }
 

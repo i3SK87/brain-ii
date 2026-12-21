@@ -29,7 +29,8 @@ import { DICE_HORA, leerRecordatorio } from '@shared/recordatorios'
 import { acortar, describirImagen, resumirEnNodos, resumirVoz } from './resumir'
 import { tipoImagen } from '@shared/adjuntos'
 import { audioAWav, prepararModelo, transcribir } from './voz'
-import { AVISO_CIFRADO, cifradoDebil } from './cifrado'
+import { avisoCifrado, cifradoDebil } from './cifrado'
+import { locale, t } from '@shared/i18n'
 
 /** Lo que espera Telegram con la pregunta abierta antes de contestar que no hay nada. */
 const ESPERA_S = 50
@@ -191,7 +192,7 @@ async function llamar<T>(token: string, metodo: string, cuerpo: object, señal?:
 /** Reintentar dentro de un rato lo que no ha podido hacerse ahora (sin red, sin Claude). */
 function esperar(motivo: string, e: unknown): void {
   console.error(`[telegram] ${motivo}`, e)
-  motivoEspera = `Un mensaje espera: ${motivo}. Se reintenta en 10 minutos.`
+  motivoEspera = t('Un mensaje espera: {motivo}. Se reintenta en 10 minutos.', { motivo })
   if (!reintento) reintento = setTimeout(() => ((reintento = null), void procesar()), REINTENTO_CLAUDE_MS)
   poner({ mensaje: motivoEspera })
 }
@@ -246,9 +247,9 @@ function guardarConAdjuntos(texto: string, fecha: Date, bajados: { nombre: strin
 /** Un audio que no se ha podido pasar a texto: un nodo con él dentro, para escucharlo o volver a dictarlo. */
 function guardarAudio(m: Mensaje, audio: Uint8Array): void {
   const fecha = new Date(m.fecha)
-  const hora = fecha.toLocaleString('es-ES', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
-  guardarConAdjuntos(`Nota de voz sin pasar a texto (${hora})`, fecha, [{ nombre: 'nota-de-voz.ogg', datos: audio }])
-  mandarTelegram('No he podido pasar ese audio a texto: lo tienes en un nodo para escucharlo.')
+  const hora = fecha.toLocaleString(locale(), { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
+  guardarConAdjuntos(t('Nota de voz sin pasar a texto ({hora})', { hora }), fecha, [{ nombre: t('nota-de-voz.ogg'), datos: audio }])
+  mandarTelegram(t('No he podido pasar ese audio a texto: lo tienes en un nodo para escucharlo.'))
   siguiente()
 }
 
@@ -268,18 +269,18 @@ async function procesar(): Promise<void> {
           // Uno que Telegram no deja bajar (19/12: antes atascaba la cola para siempre).
           if (e instanceof ErrorTelegram && e.codigo === 400) {
             console.error('[telegram] audio sin bajar', e)
-            mandarTelegram('No he podido bajar ese audio: Telegram no deja a los bots bajar archivos de más de 20 MB.')
+            mandarTelegram(t('No he podido bajar ese audio: Telegram no deja a los bots bajar archivos de más de 20 MB.'))
             siguiente()
             continue
           }
-          return esperar('sin conexión para bajar un audio', e)
+          return esperar(t('sin conexión para bajar un audio'), e)
         }
         let modelo: string
         try {
           modelo = await prepararModelo()
         } catch (e) {
           // Sin el modelo de voz (sin red la primera vez): se reintenta; si no hay manera, se guarda el audio.
-          if (!rendirse(m, 'no se ha podido preparar el modelo de voz', e)) return
+          if (!rendirse(m, t('no se ha podido preparar el modelo de voz'), e)) return
           guardarAudio(m, audio)
           continue
         }
@@ -293,7 +294,7 @@ async function procesar(): Promise<void> {
           continue
         }
         if (!dicho) {
-          mandarTelegram('En ese audio no se oye nada.')
+          mandarTelegram(t('En ese audio no se oye nada.'))
           siguiente()
           continue
         }
@@ -317,7 +318,7 @@ async function procesar(): Promise<void> {
             try {
               nodos = await resumirEnNodos(dicho, opciones.carpetaClaude)
             } catch (e) {
-              if (!rendirse(m, 'Claude no ha podido resumir un audio', e)) return
+              if (!rendirse(m, t('Claude no ha podido resumir un audio'), e)) return
               nodos = nodos.map((n) => ({ ...n, cita: DICE_HORA.test(n.nota) }))
             }
           }
@@ -338,7 +339,7 @@ async function procesar(): Promise<void> {
           try {
             ;({ nota, cita } = await resumirVoz(dicho, opciones.carpetaClaude))
           } catch (e) {
-            if (!rendirse(m, 'Claude no ha podido resumir un audio', e)) return
+            if (!rendirse(m, t('Claude no ha podido resumir un audio'), e)) return
           }
         }
         const deDicho = buscarAviso(dicho, fecha)
@@ -358,9 +359,9 @@ async function procesar(): Promise<void> {
         try {
           bajados.push({ nombre: a.nombre, datos: await bajarArchivo(a.fileId) })
         } catch (e) {
-          if (!(e instanceof ErrorTelegram && e.codigo === 400)) return esperar('sin conexión para bajar un adjunto', e)
+          if (!(e instanceof ErrorTelegram && e.codigo === 400)) return esperar(t('sin conexión para bajar un adjunto'), e)
           console.error('[telegram] adjunto sin bajar', e)
-          mandarTelegram(`No he podido guardar «${a.nombre}»: Telegram no deja a los bots bajar archivos de más de 20 MB.`)
+          mandarTelegram(t('No he podido guardar «{nombre}»: Telegram no deja a los bots bajar archivos de más de 20 MB.', { nombre: a.nombre }))
         }
       }
       const { delante, cuerpo } = partirMensaje(m.texto ?? '')
@@ -372,12 +373,12 @@ async function procesar(): Promise<void> {
         }
         // Sin pie de foto: lo que Claude ve en la primera imagen; sin imagen (o sin Claude), los nombres.
         const imagen = bajados.find((b) => tipoImagen(b.nombre))
-        let texto = imagen ? 'Imagen' : recortarNota(bajados.map((b) => b.nombre).join(', '))
+        let texto = imagen ? t('Imagen') : recortarNota(bajados.map((b) => b.nombre).join(', '))
         if (imagen && opciones.usarClaude()) {
           try {
             texto = await describirImagen(imagen.datos, tipoImagen(imagen.nombre)!, opciones.carpetaClaude)
           } catch (e) {
-            if (!rendirse(m, 'Claude no ha podido mirar una imagen', e)) return
+            if (!rendirse(m, t('Claude no ha podido mirar una imagen'), e)) return
           }
         }
         guardarConAdjuntos(delante && !delante.endsWith(" ") ? `${delante} ${texto}` : delante + texto, new Date(m.fecha), bajados)
@@ -390,7 +391,7 @@ async function procesar(): Promise<void> {
           try {
             texto = delante + (await acortar(cuerpo, opciones.carpetaClaude))
           } catch (e) {
-            if (!rendirse(m, 'Claude no ha podido acortar un mensaje largo', e)) return
+            if (!rendirse(m, t('Claude no ha podido acortar un mensaje largo'), e)) return
             texto = delante + recortarNota(cuerpo)
           }
         } else texto = delante + recortarNota(cuerpo)
@@ -432,11 +433,11 @@ const EXT_DE_TIPO: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 
 
 /** El adjunto de un mensaje, si trae foto o archivo. */
 function adjuntoDe(m: NonNullable<Update['message']>): { fileId: string; nombre: string } | null {
-  if (m.photo?.length) return { fileId: m.photo[m.photo.length - 1].file_id, nombre: `foto-${m.message_id}.jpg` }
+  if (m.photo?.length) return { fileId: m.photo[m.photo.length - 1].file_id, nombre: t('foto-{n}.jpg', { n: m.message_id }) }
   const a = m.document ?? m.video ?? m.audio
   if (!a) return null
   const ext = a.mime_type ? EXT_DE_TIPO[a.mime_type] : undefined
-  return { fileId: a.file_id, nombre: a.file_name || `archivo-${m.message_id}${ext ? `.${ext}` : ''}` }
+  return { fileId: a.file_id, nombre: a.file_name || `${t('archivo-{n}', { n: m.message_id })}${ext ? `.${ext}` : ''}` }
 }
 
 /** Pregunta a Telegram sin parar mientras siga conectado con esta generación. */
@@ -462,7 +463,7 @@ async function bucle(gen: number): Promise<void> {
           guardado.chat = m.chat.id
           if (nombre) guardado.nombre = nombre.slice(0, 60)
           escribirGuardado()
-          mandarTelegram('Vinculado. Cada mensaje que me mandes será un nodo en BRAIN II.')
+          mandarTelegram(t('Vinculado. Cada mensaje que me mandes será un nodo en BRAIN II.'))
           continue
         }
         if (m.chat.id !== guardado.chat) continue
@@ -478,7 +479,7 @@ async function bucle(gen: number): Promise<void> {
         // «/start» y demás órdenes del bot no son nodos.
         else if (texto) {
           if (!texto.startsWith('/')) cola.mensajes.push({ texto, fecha: m.date * 1000 })
-        } else mandarTelegram('Solo entiendo texto, audios, fotos y archivos.')
+        } else mandarTelegram(t('Solo entiendo texto, audios, fotos y archivos.'))
       }
       if (updates.length > 0) escribirCola()
       poner({ fase: guardado.chat === null ? 'esperando' : 'conectado', mensaje: motivoEspera })
@@ -487,10 +488,10 @@ async function bucle(gen: number): Promise<void> {
     } catch (e) {
       if (gen !== generacion) return
       if (e instanceof ErrorTelegram && e.codigo === 401) {
-        return poner({ fase: 'error', mensaje: 'Telegram ya no acepta este token: desconecta y pega uno nuevo.' })
+        return poner({ fase: 'error', mensaje: t('Telegram ya no acepta este token: desconecta y pega uno nuevo.') })
       }
       console.error('[telegram]', e)
-      poner({ mensaje: e instanceof ErrorTelegram && e.codigo === 409 ? 'Otro programa está leyendo este bot.' : 'Sin conexión con Telegram: reintentando…' })
+      poner({ mensaje: e instanceof ErrorTelegram && e.codigo === 409 ? t('Otro programa está leyendo este bot.') : t('Sin conexión con Telegram: reintentando…') })
       await new Promise((r) => setTimeout(r, REINTENTO_RED_MS))
     }
   }
@@ -512,28 +513,28 @@ export function estadoTelegram(): EstadoTelegram {
 
 /** Comprueba el token con Telegram, lo guarda y empieza a escuchar; queda vinculado el chat que mande el código. */
 export async function conectarTelegram(token: string): Promise<EstadoTelegram> {
-  const t = String(token).trim()
-  if (!/^\d+:[\w-]{20,}$/.test(t)) {
-    poner({ fase: 'desconectado', mensaje: 'Eso no parece un token de bot: es como 123456789:ABC…' })
+  const tk = String(token).trim()
+  if (!/^\d+:[\w-]{20,}$/.test(tk)) {
+    poner({ fase: 'desconectado', mensaje: t('Eso no parece un token de bot: es como 123456789:ABC…') })
     return estado
   }
   if (!safeStorage.isEncryptionAvailable()) {
-    poner({ fase: 'desconectado', mensaje: 'Este equipo no deja cifrar el token.' })
+    poner({ fase: 'desconectado', mensaje: t('Este equipo no deja cifrar el token.') })
     return estado
   }
   poner({ fase: 'conectando', mensaje: null })
   try {
-    const yo = await llamar<{ username: string }>(t, 'getMe', {}, AbortSignal.timeout(15_000))
-    guardado = { token: t, bot: yo.username, chat: null, codigo: nuevoCodigo() }
+    const yo = await llamar<{ username: string }>(tk, 'getMe', {}, AbortSignal.timeout(15_000))
+    guardado = { token: tk, bot: yo.username, chat: null, codigo: nuevoCodigo() }
     escribirGuardado()
     cola = { offset: 0, mensajes: cola.mensajes }
     escribirCola()
-    poner({ fase: 'esperando', bot: yo.username, mensaje: cifradoDebil() ? AVISO_CIFRADO : null })
+    poner({ fase: 'esperando', bot: yo.username, mensaje: cifradoDebil() ? avisoCifrado() : null })
     void bucle(++generacion)
   } catch (e) {
     poner({
       fase: 'desconectado',
-      mensaje: e instanceof ErrorTelegram && e.codigo === 401 ? 'Telegram no reconoce ese token.' : 'No se ha podido hablar con Telegram. ¿Hay conexión?'
+      mensaje: e instanceof ErrorTelegram && e.codigo === 401 ? t('Telegram no reconoce ese token.') : t('No se ha podido hablar con Telegram. ¿Hay conexión?')
     })
   }
   return estado

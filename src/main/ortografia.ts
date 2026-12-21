@@ -1,16 +1,18 @@
 /**
- * El corrector: el de Windows, en español de España. Las palabras mal
+ * El corrector: el de Windows, en el idioma de la app (español de España o
+ * inglés de Estados Unidos). Las palabras mal
  * escritas salen subrayadas, y el clic derecho da las sugerencias, «Añadir al
  * diccionario» y cortar, copiar y pegar.
  */
 import { Menu, session, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
+import { idioma, t } from '@shared/i18n'
 
 /** Mientras el menú está abierto, el cuadro de apuntar no debe esconderse al perder el foco. */
 let menuAbierto = false
 export const hayMenuAbierto = (): boolean => menuAbierto
 
 export function prepararCorrector(): void {
-  session.defaultSession.setSpellCheckerLanguages(['es-ES'])
+  session.defaultSession.setSpellCheckerLanguages([idioma() === 'en' ? 'en-US' : 'es-ES'])
 }
 
 export function menuDeTexto(ventana: BrowserWindow): void {
@@ -20,22 +22,22 @@ export function menuDeTexto(ventana: BrowserWindow): void {
     const items: MenuItemConstructorOptions[] = []
     if (p.misspelledWord) {
       for (const s of p.dictionarySuggestions.slice(0, 6)) items.push({ label: s, click: () => wc.replaceMisspelling(s) })
-      if (p.dictionarySuggestions.length === 0) items.push({ label: 'Sin sugerencias', enabled: false })
+      if (p.dictionarySuggestions.length === 0) items.push({ label: t('Sin sugerencias'), enabled: false })
       items.push(
         { type: 'separator' },
         {
-          label: 'Añadir al diccionario',
+          label: t('Añadir al diccionario'),
           click: () => wc.session.addWordToSpellCheckerDictionary(p.misspelledWord)
         },
         { type: 'separator' }
       )
     }
     items.push(
-      { label: 'Cortar', role: 'cut', enabled: p.editFlags.canCut },
-      { label: 'Copiar', role: 'copy', enabled: p.editFlags.canCopy },
-      { label: 'Pegar', role: 'paste', enabled: p.editFlags.canPaste },
+      { label: t('Cortar'), role: 'cut', enabled: p.editFlags.canCut },
+      { label: t('Copiar'), role: 'copy', enabled: p.editFlags.canCopy },
+      { label: t('Pegar'), role: 'paste', enabled: p.editFlags.canPaste },
       { type: 'separator' },
-      { label: 'Seleccionar todo', role: 'selectAll' }
+      { label: t('Seleccionar todo'), role: 'selectAll' }
     )
     menuAbierto = true
     Menu.buildFromTemplate(items).popup({

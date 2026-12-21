@@ -3,6 +3,7 @@ import type { Galaxia } from '@shared/tipos'
 import { normalizar } from '@shared/galaxia'
 import { piezasDe } from '@shared/red'
 import { Hexagono } from './Hexagono'
+import { t } from '@shared/i18n'
 
 const MAX_IDEAS = 8
 
@@ -65,7 +66,7 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
     // Las uniones (15/12): por su título o por su plan; se abre su panel.
     for (const s of galaxia.sintesis ?? [])
       if (normalizar(s.titulo).includes(q) || normalizar(s.texto).includes(q))
-        fuera.push({ clave: `u:${s.id}`, tipo: 'union', tema: null, idea: null, union: s.id, texto: s.titulo, detalle: s.uniones ? `${piezasDe(s).length} nexos` : `${s.de.length}`, color: '' })
+        fuera.push({ clave: `u:${s.id}`, tipo: 'union', tema: null, idea: null, union: s.id, texto: s.titulo, detalle: s.uniones ? t('{n} nexos', { n: piezasDe(s).length }) : `${s.de.length}`, color: '' })
     const colores = new Map(galaxia.temas.map((t) => [t.id, t.color]))
     // Las notas de voz salen también por su categoría (las de solo audio no tienen texto en el que buscar).
     const porCategoria = (i: Galaxia['ideas'][number]): boolean =>
@@ -85,7 +86,7 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
         tipo: 'idea',
         tema: i.temas[0] ?? null,
         idea: i.id,
-        texto: i.texto ? recorte(i.texto, q) : 'Nodo de voz',
+        texto: i.texto ? recorte(i.texto, q) : t('Nodo de voz'),
         detalle: i.audio ? minutos(i.duracion ?? 0) : '',
         color: colores.get(i.temas[0]) ?? '#5d5d66'
       })
@@ -139,11 +140,11 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
         ref={ref}
         type="search"
         role="combobox"
-        aria-label="Buscar nodos y categorías"
+        aria-label={t('Buscar nodos y categorías')}
         aria-expanded={visible}
         aria-controls="resultados"
         aria-activedescendant={visible && resultados.length ? `resultado-${activo}` : undefined}
-        placeholder="Buscar"
+        placeholder={t('Buscar')}
         value={consulta}
         spellCheck={false}
         onChange={(e) => {
@@ -173,23 +174,23 @@ export function Buscador({ ref, galaxia, consulta, alCambiar, alElegirTema, alEl
       />
       {!consulta && <kbd className="tecla">Ctrl+F</kbd>}
       {visible && (
-        <div className="resultados" id="resultados" role="listbox" aria-label="Resultados">
-          {resultados.length === 0 && <p className="nada">Nada con «{consulta.trim()}»</p>}
+        <div className="resultados" id="resultados" role="listbox" aria-label={t('Resultados')}>
+          {resultados.length === 0 && <p className="nada">{t('Nada con «{consulta}»', { consulta: consulta.trim() })}</p>}
           {temas.length > 0 && (
             <>
-              <p className="grupo">Categorías</p>
+              <p className="grupo">{t('Categorías')}</p>
               <ul>{temas.map(fila)}</ul>
             </>
           )}
           {uniones.length > 0 && (
             <>
-              <p className="grupo">Nexos</p>
+              <p className="grupo">{t('Nexos')}</p>
               <ul>{uniones.map(fila)}</ul>
             </>
           )}
           {ideas.length > 0 && (
             <>
-              <p className="grupo">Nodos</p>
+              <p className="grupo">{t('Nodos')}</p>
               <ul>{ideas.map(fila)}</ul>
             </>
           )}

@@ -10,6 +10,9 @@ jobs:
   linux:
     # La más antigua que hay: lo compilado aquí funciona en sistemas de su edad en adelante.
     runs-on: ubuntu-22.04
+    # Ubuntu de Actions está en inglés y el arnés de capturas busca los textos en español.
+    env:
+      BRAIN_II_IDIOMA: es
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

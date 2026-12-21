@@ -17,6 +17,7 @@
  * nodos pendientes de su categoría, estén sueltos o en un nexo, y BRAIN II marca como hechos los que ya están
  * programados. Con las mismas reglas: solo lee, solo si algo ha cambiado, y una vez por nodo.
  */
+import { t } from '@shared/i18n'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -426,7 +427,7 @@ export async function repasarDesarrollos(desarrollos: Desarrollo[], o: OpcionesR
     decir(d.titulo)
     try {
       const salida = await lanzar(exe, argumentosRepaso(o.codigoBrain), promptRepaso(d, o.codigoBrain, o.ahora ?? new Date()), d.carpeta)
-      const r = leerSalida(salida, 'repasar el desarrollo') as { hitos?: unknown; notas?: unknown } | undefined
+      const r = leerSalida(salida, t('repasar el desarrollo')) as { hitos?: unknown; notas?: unknown } | undefined
       if (!r || !Array.isArray(r.hitos) || !Array.isArray(r.notas)) throw new Error('Claude Code no ha dicho qué está programado.')
       const textos = (x: unknown[]): string[] => x.filter((t): t is string => typeof t === 'string')
       // Las marcas las pone BRAIN II, sobre los archivos como estén ahora: lo que se haya escrito mientras, se queda.
@@ -494,7 +495,7 @@ export async function repasarNodos(categorias: CategoriaConCodigo[], o: Omit<Opc
     decir(c.nombre, { categoria: true })
     try {
       const texto = await lanzar(exe, argumentosRepaso(null, undefined, undefined, ESQUEMA_NODOS), promptNodos(c, nodos), c.carpeta)
-      const r = leerSalida(texto, 'comparar los nodos con el código') as { hechos?: unknown } | undefined
+      const r = leerSalida(texto, t('comparar los nodos con el código')) as { hechos?: unknown } | undefined
       if (!r || !Array.isArray(r.hechos)) throw new Error('Claude Code no ha dicho qué está programado.')
       // Solo los que se le han preguntado: un id inventado, o de otro sitio, no marca nada.
       const preguntados = new Set(nodos.map((n) => n.id))

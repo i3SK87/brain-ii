@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { HORAS_PAPELERA, type EnPapelera } from '@shared/tipos'
 import { Icono } from './Iconos'
+import { t } from '@shared/i18n'
 
 /** «23 h» o «40 min»: lo que le falta para irse del todo (19/12, él: más compacto). */
 function queda(borrada: string, ahora: number): string {
   const ms = Date.parse(borrada) + HORAS_PAPELERA * 3_600_000 - ahora
-  if (ms <= 60_000) return 'ya'
+  if (ms <= 60_000) return t('ya')
   const min = Math.floor(ms / 60_000)
   return min >= 60 ? `${Math.floor(min / 60)} h` : `${min} min`
 }
@@ -75,17 +76,17 @@ export function Papelera({ alCerrar }: Props): React.JSX.Element {
   }
 
   return (
-    <div className="ajustes papelera" ref={panel} role="dialog" aria-label="Papelera">
+    <div className="ajustes papelera" ref={panel} role="dialog" aria-label={t('Papelera')}>
       {/* Compacta (19/12, él): sin la frase de las 24 h (va en el título), y «Recuperar» como icono. */}
-      <h2 title={`Lo borrado se va del todo a las ${HORAS_PAPELERA} h`}>
+      <h2 title={t('Lo borrado se va del todo a las {n} h', { n: HORAS_PAPELERA })}>
         <span>
-          PAPELERA <span className="horas">· {HORAS_PAPELERA} h</span>
+          {t('PAPELERA')} <span className="horas">· {HORAS_PAPELERA} h</span>
         </span>
-        <button type="button" className="cerrar-ajustes" aria-label="Cerrar la papelera" onClick={alCerrar}>
+        <button type="button" className="cerrar-ajustes" aria-label={t('Cerrar la papelera')} onClick={alCerrar}>
           ×
         </button>
       </h2>
-      {lista && lista.length === 0 && <div className="vacia">Vacía.</div>}
+      {lista && lista.length === 0 && <div className="vacia">{t('Vacía.')}</div>}
       {lista &&
         agrupar(lista).map((g) => {
           const color = g.notas.find((n) => n.temas?.[0]?.color)?.temas?.[0]?.color
@@ -94,10 +95,10 @@ export function Papelera({ alCerrar }: Props): React.JSX.Element {
               <div className="cabeza-grupo">
                 <h3 title={g.categoria ?? undefined}>
                   {g.categoria && color && <i style={{ background: color }} />}
-                  <span className="corta">{g.categoria ?? (g.uniones ? 'Nexos' : 'Nodos')}</span>
+                  <span className="corta">{g.categoria ?? (g.uniones ? t('Nexos') : t('Nodos'))}</span>
                 </h3>
                 {g.notas.length > 1 && (
-                  <button type="button" className="recuperar todo" title={`Recuperar todo (${g.notas.length})`} aria-label={`Recuperar los ${g.notas.length}`} onClick={() => recuperar(g.notas.map((n) => n.id))}>
+                  <button type="button" className="recuperar todo" title={t('Recuperar todo ({n})', { n: g.notas.length })} aria-label={t('Recuperar los {n}', { n: g.notas.length })} onClick={() => recuperar(g.notas.map((n) => n.id))}>
                     <span>{g.notas.length}</span>
                     <Icono que="deshacer" tam={12} />
                   </button>
@@ -107,18 +108,18 @@ export function Papelera({ alCerrar }: Props): React.JSX.Element {
                 {g.notas.map((n) => (
                   <li key={n.id}>
                     {n.union && (
-                      <svg className="hexagono-borrado" width="9" height="9" viewBox="-5 -5 10 10" role="img" aria-label="Nexo">
+                      <svg className="hexagono-borrado" width="9" height="9" viewBox="-5 -5 10 10" role="img" aria-label={t('Nexo')}>
                         <polygon points="0,-4.6 4,-2.3 4,2.3 0,4.6 -4,2.3 -4,-2.3" />
                       </svg>
                     )}
                     {/* Su título corto si lo tiene (19/12, él); el texto entero, al pasar el ratón. */}
                     <span className="texto-borrado" title={n.texto}>
-                      {n.titulo || n.texto || 'Nodo de voz'}
+                      {n.titulo || n.texto || t('Nodo de voz')}
                     </span>
-                    <span className="queda" title={`Se va del todo en ${queda(n.borrada, ahora)}`}>
+                    <span className="queda" title={t('Se va del todo en {tiempo}', { tiempo: queda(n.borrada, ahora) })}>
                       {queda(n.borrada, ahora)}
                     </span>
-                    <button type="button" className="recuperar" title="Recuperar" aria-label={`Recuperar ${n.titulo || n.texto || 'el nodo de voz'}`} onClick={() => recuperar([n.id])}>
+                    <button type="button" className="recuperar" title={t('Recuperar')} aria-label={t('Recuperar {que}', { que: n.titulo || n.texto || t('el nodo de voz') })} onClick={() => recuperar([n.id])}>
                       <Icono que="deshacer" tam={12} />
                     </button>
                   </li>

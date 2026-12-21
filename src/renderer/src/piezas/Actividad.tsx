@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { EstadoClasificar } from '@shared/tipos'
 import { leerAviso, type TipoAviso } from '@shared/avisoCorto'
+import { t } from '@shared/i18n'
 
 /**
  * Lo que está haciendo Claude (17/12, él: «se acabaron los tips; lo que hace Claude, con más feedback visual,
@@ -13,10 +14,11 @@ type Tarea = 'red' | 'nexo' | 'ideas' | 'titulos' | 'clasificar'
 
 function tareaDe(que: string | undefined): Tarea {
   if (!que) return 'clasificar'
-  if (/nexo|reescrib/i.test(que)) return 'nexo'
-  if (/red/i.test(que)) return 'red'
+  // Lo que hace llega ya en el idioma de la app: se reconoce en español y en inglés.
+  if (/nexo|reescrib|nexus|rewrit/i.test(que)) return 'nexo'
+  if (/\bred\b|network/i.test(que)) return 'red'
   if (/idea/i.test(que)) return 'ideas'
-  if (/t[ií]tulo/i.test(que)) return 'titulos'
+  if (/t[ií]tulo|title/i.test(que)) return 'titulos'
   return 'clasificar'
 }
 
@@ -209,10 +211,10 @@ export function MiniAviso(p: { icono: React.ReactNode; tipo: string; rotulo: str
 function pintar(clas: EstadoClasificar, sale: boolean, cuenta?: string): React.JSX.Element | null {
   if (clas.fase === 'clasificando') {
     const Icono = ICONO[tareaDe(clas.que)]
-    const texto = sinPuntos(clas.que ?? (clas.cuantas > 1 ? `Clasificando ${clas.cuantas} nodos` : 'Clasificando'))
+    const texto = sinPuntos(clas.que ?? (clas.cuantas > 1 ? t('Clasificando {n} nodos', { n: clas.cuantas }) : t('Clasificando')))
     return <MiniAviso key={texto} tipo={`claude tarea-${tareaDe(clas.que)}`} icono={<Icono />} rotulo="Claude" titulo={texto} sale={sale} />
   }
-  if (clas.fase === 'error') return <MiniAviso tipo="error" icono={<IconoAviso tipo="error" />} rotulo="Error" titulo={sinPuntos(clas.mensaje)} sale={sale} alerta />
+  if (clas.fase === 'error') return <MiniAviso tipo="error" icono={<IconoAviso tipo="error" />} rotulo={t('Error')} titulo={sinPuntos(clas.mensaje)} sale={sale} alerta />
   if (clas.aviso) {
     // De uno en uno: el primero de la cola (vienen uno por línea).
     const a = leerAviso(clas.aviso.split('\n')[0])

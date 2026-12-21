@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { EstadoCalendario, EstadoTelegram } from '@shared/tipos'
+import { t, tn } from '@shared/i18n'
+import { Rico } from './Manual'
 
 export interface EstadoClaude {
   encontrado: boolean
@@ -30,7 +32,7 @@ function Orden({ texto }: { texto: string }): React.JSX.Element {
         className="copiar-orden"
         onClick={() => navigator.clipboard.writeText(texto).then(() => setCopiada(true), () => undefined)}
       >
-        {copiada ? 'Copiada' : 'Copiar'}
+        {copiada ? t('Copiada') : t('Copiar')}
       </button>
     </div>
   )
@@ -39,7 +41,7 @@ function Orden({ texto }: { texto: string }): React.JSX.Element {
 function Paso({ n, hecho, titulo, children }: { n: number; hecho: boolean | null; titulo: string; children: React.ReactNode }): React.JSX.Element {
   return (
     <li className={hecho ? 'paso hecho' : 'paso'}>
-      <span className="numero" aria-label={hecho ? 'Hecho' : `Paso ${n}`}>
+      <span className="numero" aria-label={hecho ? t('Hecho') : t('Paso {n}', { n })}>
         {hecho ? (
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
             <path d="M2.4 6.2l2.4 2.4L9.6 3.6" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
@@ -77,7 +79,7 @@ function Botones({ listo, ultimo, alSeguir, izquierda }: { listo: boolean; ultim
     <div className="botones">
       {izquierda}
       <button type="button" className={listo ? 'empezar' : 'luego'} onClick={alSeguir} autoFocus>
-        {listo ? (ultimo ? 'Empezar' : 'Siguiente') : ultimo ? 'Saltar y empezar' : 'Saltar'}
+        {listo ? (ultimo ? t('Empezar') : t('Siguiente')) : ultimo ? t('Saltar y empezar') : t('Saltar')}
       </button>
     </div>
   )
@@ -90,40 +92,46 @@ function VentanaCalendario({ estado, ultimo, alSeguir }: { estado: EstadoCalenda
   const listo = estado.fase === 'al-dia' || estado.fase === 'sincronizando'
   return (
     <>
-      <h2 id="titulo-bienvenida">{listo ? 'Google Calendar, conectado' : 'Los avisos, también en el móvil'}</h2>
+      <h2 id="titulo-bienvenida">{listo ? t('Google Calendar, conectado') : t('Los avisos, también en el móvil')}</h2>
       <p className="intro">
-        Opcional. BRAIN II copia tus recordatorios a un calendario «BRAIN II» de tu <b>Google Calendar</b>, y el móvil te avisa aunque el PC esté apagado. Solo puede tocar ese calendario: los tuyos no los ve.
+        <Rico
+          texto={t(
+            'Opcional. BRAIN II copia tus recordatorios a un calendario «BRAIN II» de tu **Google Calendar**, y el móvil te avisa aunque el PC esté apagado. Solo puede tocar ese calendario: los tuyos no los ve.'
+          )}
+        />
       </p>
       <ol className="pasos">
-        <Paso n={1} hecho={listo || estado.fase === 'conectando'} titulo="Conecta tu cuenta de Google">
+        <Paso n={1} hecho={listo || estado.fase === 'conectando'} titulo={t('Conecta tu cuenta de Google')}>
           {estado.fase === 'desconectado' || estado.fase === 'error' ? (
             <span>
               <button type="button" className="copiar-orden" onClick={() => void c.conectar().catch(() => undefined)}>
-                Conectar con Google
+                {t('Conectar con Google')}
               </button>
             </span>
           ) : estado.fase === 'conectando' ? (
             <span className="fila-bienvenida">
-              Esperando el permiso en el navegador…
+              {t('Esperando el permiso en el navegador…')}
               {estado.enlace && (
                 <button type="button" className="enlace-bienvenida" onClick={() => void navigator.clipboard.writeText(estado.enlace!).then(() => setCopiado(true))}>
-                  {copiado ? 'Enlace copiado' : 'Copiar el enlace'}
+                  {copiado ? t('Enlace copiado') : t('Copiar el enlace')}
                 </button>
               )}
               <button type="button" className="enlace-bienvenida" onClick={() => void c.cancelar().catch(() => undefined)}>
-                Cancelar
+                {t('Cancelar')}
               </button>
             </span>
           ) : (
-            <span>Conectado.</span>
+            <span>{t('Conectado.')}</span>
           )}
         </Paso>
-        <Paso n={2} hecho={listo} titulo="Dale permiso">
-          <span>En el navegador, elige tu cuenta y pulsa «Continuar». Si Google avisa de que la aplicación no está verificada, entra en «Configuración avanzada» y sigue.</span>
+        <Paso n={2} hecho={listo} titulo={t('Dale permiso')}>
+          <span>{t('En el navegador, elige tu cuenta y pulsa «Continuar». Si Google avisa de que la aplicación no está verificada, entra en «Configuración avanzada» y sigue.')}</span>
         </Paso>
       </ol>
       <div className="vigila" role="status">
-        {listo ? `Listo: ${estado.eventos === 1 ? 'un aviso por venir' : `${estado.eventos} avisos por venir`} en tu calendario.` : estado.mensaje ?? 'Cada paso se marca solo al hacerlo. Se puede conectar más tarde en Ajustes.'}
+        {listo
+          ? tn(estado.eventos, 'Listo: un aviso por venir en tu calendario.', 'Listo: {n} avisos por venir en tu calendario.')
+          : estado.mensaje ?? t('Cada paso se marca solo al hacerlo. Se puede conectar más tarde en Ajustes.')}
       </div>
       <Botones listo={listo} ultimo={ultimo} alSeguir={alSeguir} />
     </>
@@ -133,61 +141,70 @@ function VentanaCalendario({ estado, ultimo, alSeguir }: { estado: EstadoCalenda
 /** Telegram: nodos desde el móvil, con un bot propio. Opcional. */
 function VentanaTelegram({ estado, ultimo, alSeguir, abrir }: { estado: EstadoTelegram; ultimo: boolean; alSeguir: () => void; abrir: (url: string) => void }): React.JSX.Element {
   const [token, setToken] = useState('')
-  const t = window.brain.telegram
+  const tg = window.brain.telegram
   const conToken = estado.fase === 'esperando' || estado.fase === 'conectado' || estado.fase === 'error'
   const listo = estado.fase === 'conectado'
   const conectar = (): void => {
     if (!token.trim()) return
-    void t.conectar(token).then((e) => e.fase !== 'desconectado' && setToken(''), () => undefined)
+    void tg.conectar(token).then((e) => e.fase !== 'desconectado' && setToken(''), () => undefined)
   }
   return (
     <>
-      <h2 id="titulo-bienvenida">{listo ? 'Telegram, conectado' : 'Nodos desde el móvil'}</h2>
+      <h2 id="titulo-bienvenida">{listo ? t('Telegram, conectado') : t('Nodos desde el móvil')}</h2>
       <p className="intro">
-        Opcional. Con un bot tuyo de <b>Telegram</b>, cada mensaje que le mandes es un nodo; también los audios, las fotos y los archivos. Llegan mientras BRAIN II esté abierta.
+        <Rico
+          texto={t(
+            'Opcional. Con un bot tuyo de **Telegram**, cada mensaje que le mandes es un nodo; también los audios, las fotos y los archivos. Llegan mientras BRAIN II esté abierta.'
+          )}
+        />
       </p>
       <ol className="pasos">
-        <Paso n={1} hecho={conToken} titulo="Crea tu bot">
+        <Paso n={1} hecho={conToken} titulo={t('Crea tu bot')}>
           <span>
-            En Telegram, escribe a @BotFather, mándale <code className="corto">/newbot</code> y elige un nombre y un usuario que acabe en «bot».{' '}
+            <Rico
+              texto={t('En Telegram, escribe a @BotFather, mándale {orden} y elige un nombre y un usuario que acabe en «bot».')}
+              piezas={{ orden: <code className="corto">/newbot</code> }}
+            />{' '}
             <button type="button" className="enlace-bienvenida" onClick={() => abrir('https://t.me/BotFather')}>
-              Abrir @BotFather
+              {t('Abrir @BotFather')}
             </button>
           </span>
         </Paso>
-        <Paso n={2} hecho={conToken} titulo="Pega aquí su token">
-          <span>BotFather te contesta con un token, algo como «123456789:AAH…».</span>
+        <Paso n={2} hecho={conToken} titulo={t('Pega aquí su token')}>
+          <span>{t('BotFather te contesta con un token, algo como «123456789:AAH…».')}</span>
           {!conToken && (
             <div className="orden">
               <input
                 type="password"
                 className="token-bienvenida"
-                placeholder="Token del bot"
-                aria-label="Token del bot de Telegram"
+                placeholder={t('Token del bot')}
+                aria-label={t('Token del bot de Telegram')}
                 value={token}
                 disabled={estado.fase === 'conectando'}
                 onChange={(e) => setToken(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && conectar()}
               />
               <button type="button" className="copiar-orden" disabled={estado.fase === 'conectando' || !token.trim()} onClick={conectar}>
-                {estado.fase === 'conectando' ? 'Conectando…' : 'Conectar'}
+                {estado.fase === 'conectando' ? t('Conectando…') : t('Conectar')}
               </button>
             </div>
           )}
         </Paso>
-        <Paso n={3} hecho={listo} titulo="Escríbele">
+        <Paso n={3} hecho={listo} titulo={t('Escríbele')}>
           <span>
-            Mándale cualquier mensaje{estado.bot ? ` a @${estado.bot}` : ''}: solo valdrá el chat que le escriba primero.{' '}
+            {estado.bot
+              ? t('Mándale cualquier mensaje a @{bot}: solo valdrá el chat que le escriba primero.', { bot: estado.bot })
+              : t('Mándale cualquier mensaje: solo valdrá el chat que le escriba primero.')}{' '}
             {estado.bot && !listo && (
               <button type="button" className="enlace-bienvenida" onClick={() => abrir(`https://t.me/${estado.bot}`)}>
-                Abrir @{estado.bot}
+                {t('Abrir @{bot}', { bot: estado.bot })}
               </button>
             )}
           </span>
         </Paso>
       </ol>
       <div className="vigila" role="status">
-        {estado.mensaje ?? (listo ? 'Listo: lo que le escribas a tu bot llegará como nodo.' : 'Cada paso se marca solo al hacerlo. Se puede conectar más tarde en Ajustes.')}
+        {estado.mensaje ?? (listo ? t('Listo: lo que le escribas a tu bot llegará como nodo.') : t('Cada paso se marca solo al hacerlo. Se puede conectar más tarde en Ajustes.'))}
       </div>
       <Botones listo={listo} ultimo={ultimo} alSeguir={alSeguir} />
     </>
@@ -240,7 +257,7 @@ export function Bienvenida({ estado, alEstado, inicio = 'claude', alCerrar, alSi
         <div className="marca">
           BRAIN II
           {pasos.length > 1 && (
-            <span className="puntos-tutorial" aria-label={`Paso ${n + 1} de ${pasos.length}`}>
+            <span className="puntos-tutorial" aria-label={t('Paso {n} de {total}', { n: n + 1, total: pasos.length })}>
               {pasos.map((x, k) => (
                 <i key={x} className={k === n ? 'actual' : k < n ? 'visto' : undefined} />
               ))}
@@ -251,40 +268,40 @@ export function Bienvenida({ estado, alEstado, inicio = 'claude', alCerrar, alSi
         {actual === 'telegram' && telegram && <VentanaTelegram key="telegram" estado={telegram} ultimo={ultimo} alSeguir={seguir} abrir={abrir} />}
         {actual === 'claude' && (
           <>
-        <h2 id="titulo-bienvenida">{listo ? 'Todo listo' : 'Para que tu red piense sola'}</h2>
+        <h2 id="titulo-bienvenida">{listo ? t('Todo listo') : t('Para que tu red piense sola')}</h2>
         <p className="intro">
-          BRAIN II ya funciona así. Para que la red crezca sola necesita <b>Claude Code</b>, el Claude de la terminal (Claude Desktop no vale).
+          <Rico texto={t('BRAIN II ya funciona así. Para que la red crezca sola necesita **Claude Code**, el Claude de la terminal (Claude Desktop no vale).')} />
         </p>
         <ol className="pasos">
-          <Paso n={1} hecho={null} titulo="Una cuenta de pago de Claude">
+          <Paso n={1} hecho={null} titulo={t('Una cuenta de pago de Claude')}>
             <span>
-              Pro, Max, Team o Enterprise: el plan gratis no incluye Claude Code.{' '}
+              {t('Pro, Max, Team o Enterprise: el plan gratis no incluye Claude Code.')}{' '}
               <button type="button" className="enlace-bienvenida" onClick={() => abrir(PLANES)}>
-                Ver los planes
+                {t('Ver los planes')}
               </button>
             </span>
           </Paso>
-          <Paso n={2} hecho={!!estado?.encontrado} titulo="Instala Claude Code">
-            <span>{EN_LINUX ? 'Abre una terminal y pega esta línea:' : 'Abre PowerShell (pulsa Inicio y escribe «PowerShell») y pega esta línea:'}</span>
+          <Paso n={2} hecho={!!estado?.encontrado} titulo={t('Instala Claude Code')}>
+            <span>{EN_LINUX ? t('Abre una terminal y pega esta línea:') : t('Abre PowerShell (pulsa Inicio y escribe «PowerShell») y pega esta línea:')}</span>
             <Orden texto={INSTALAR} />
             <span className="pista-paso">
-              {EN_LINUX ? 'Sin sudo. Si luego no encuentra «claude», abre otra terminal.' : 'Tarda un poco: espera a que vuelva el cursor.'}
+              {EN_LINUX ? t('Sin sudo. Si luego no encuentra «claude», abre otra terminal.') : t('Tarda un poco: espera a que vuelva el cursor.')}
             </span>
           </Paso>
-          <Paso n={3} hecho={!!estado?.sesion} titulo="Entra con tu cuenta">
-            <span>{EN_LINUX ? 'Abre otra terminal y escribe:' : 'Cierra PowerShell, abre otra y escribe:'}</span>
+          <Paso n={3} hecho={!!estado?.sesion} titulo={t('Entra con tu cuenta')}>
+            <span>{EN_LINUX ? t('Abre otra terminal y escribe:') : t('Cierra PowerShell, abre otra y escribe:')}</span>
             <Orden texto="claude" />
-            <span className="pista-paso">Se abre el navegador para entrar. Luego puedes cerrar la terminal.</span>
+            <span className="pista-paso">{t('Se abre el navegador para entrar. Luego puedes cerrar la terminal.')}</span>
           </Paso>
         </ol>
         <div className="vigila" role="status">
           {listo ? (
-            'Claude Code listo: tu red ya puede crecer sola.'
+            t('Claude Code listo: tu red ya puede crecer sola.')
           ) : (
             <>
-              Cada paso se marca solo al hacerlo. ¿Algo falla?{' '}
+              {t('Cada paso se marca solo al hacerlo. ¿Algo falla?')}{' '}
               <button type="button" className="enlace-bienvenida" onClick={() => abrir(GUIA)}>
-                Guía oficial de instalación
+                {t('Guía oficial de instalación')}
               </button>
             </>
           )}
@@ -303,7 +320,7 @@ export function Bienvenida({ estado, alEstado, inicio = 'claude', alCerrar, alSi
                   seguir()
                 }}
               >
-                Usarla sin Claude
+                {t('Usarla sin Claude')}
               </button>
             )
           }

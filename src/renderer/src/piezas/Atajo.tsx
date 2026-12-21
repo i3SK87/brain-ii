@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { aAcelerador, aAtajoCuadro, aTexto } from '@shared/atajos'
+import { t } from '@shared/i18n'
 
 interface EstadoAtajo {
   acelerador: string
@@ -89,25 +90,25 @@ export function Atajo({ cual, nombre, para, alPulsar }: Props): React.JSX.Elemen
   const { estado, texto, grabando, aviso, alternar } = usarAtajo(cual)
   return (
     <div className="atajo">
-      <button type="button" className="boton secundario" title={`${para} (${texto})`} onClick={alPulsar}>
+      <button type="button" className="boton secundario" title={t('{para} ({atajo})', { para, atajo: texto })} onClick={alPulsar}>
         {nombre}
       </button>
       <button
         type="button"
         className={grabando ? 'grabar grabando' : 'grabar'}
-        title="Cambiar el atajo"
-        aria-label={grabando ? 'Pulsa el atajo nuevo; Esc cancela' : `Atajo para ${para.toLocaleLowerCase('es-ES')}: ${texto}. Pulsa para cambiarlo`}
+        title={t('Cambiar el atajo')}
+        aria-label={grabando ? t('Pulsa el atajo nuevo; Esc cancela') : t('Atajo para {para}: {atajo}. Pulsa para cambiarlo', { para: para.toLocaleLowerCase('es-ES'), atajo: texto })}
         onClick={alternar}
       >
-        <kbd>{grabando ? 'Pulsa el atajo nuevo…' : texto}</kbd>
+        <kbd>{grabando ? t('Pulsa el atajo nuevo…') : texto}</kbd>
       </button>
       {/* Encima del botón, no al lado: al lado se pisaba con la línea de abajo en el centro. */}
       {(grabando || (estado && !estado.activo) || aviso) && (
         <div className="avisos">
           {grabando ? (
-            <span>{aviso ?? 'Esc cancela'}</span>
+            <span>{aviso ?? t('Esc cancela')}</span>
           ) : estado && !estado.activo ? (
-            <span className="aviso">Lo tiene otro programa · pulsa el atajo para cambiarlo</span>
+            <span className="aviso">{t('Lo tiene otro programa · pulsa el atajo para cambiarlo')}</span>
           ) : null}
           {aviso && !grabando && <span className="aviso">{aviso}</span>}
         </div>

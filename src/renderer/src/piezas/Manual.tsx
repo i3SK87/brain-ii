@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { t } from '@shared/i18n'
 import calavera from '../recursos/calavera.webp'
 
 /**
@@ -14,6 +15,17 @@ const AMBAR = '#f2b880'
 const VIOLETA = '#c79bf2'
 const VERDE = '#7fd1b9'
 const ROSA = '#f29bb0'
+
+/**
+ * Un texto traducido con sus negritas (`**así**`) y sus piezas (`{orden}` → un elemento), para los
+ * párrafos que mezclan texto y JSX: el orden de las palabras cambia de un idioma a otro, así que va
+ * entero en una sola clave.
+ */
+export function Rico({ texto, piezas = {} }: { texto: string; piezas?: Record<string, React.ReactNode> }): React.JSX.Element {
+  const conPiezas = (s: string): React.ReactNode[] =>
+    s.split(/\{(\w+)\}/).map((x, i) => (i % 2 ? <Fragment key={i}>{piezas[x] ?? `{${x}}`}</Fragment> : x))
+  return <>{texto.split('**').map((s, k) => (k % 2 ? <b key={k}>{conPiezas(s)}</b> : <Fragment key={k}>{conPiezas(s)}</Fragment>))}</>
+}
 
 function hex(r: number): string {
   return [0, 60, 120, 180, 240, 300].map((g) => `${(r * Math.sin((g * Math.PI) / 180)).toFixed(2)},${(-r * Math.cos((g * Math.PI) / 180)).toFixed(2)}`).join(' ')
@@ -64,13 +76,13 @@ function Hexagono({ x, y, r = 11, texto, cuantos }: { x: number; y: number; r?: 
 
 function DibujoNodo(): React.JSX.Element {
   return (
-    <Lienzo etiqueta="Una nota escrita se convierte en un nodo">
+    <Lienzo etiqueta={t('Una nota escrita se convierte en un nodo')}>
       <rect x="14" y="38" width="158" height="30" rx="7" fill="#131316" stroke="#2f2f36" />
       <text x="24" y="57" className="rotulo claro">
-        Dentista el 30 a las 7
+        {t('Dentista el 30 a las 7')}
       </text>
       <text x="14" y="88" className="rotulo">
-        escrita · por voz · Telegram
+        {t('escrita · por voz · Telegram')}
       </text>
       <path d="M180 53 H222" stroke="#8a8a93" strokeDasharray="3 4" markerEnd="url(#flecha)" />
       <defs>
@@ -78,14 +90,14 @@ function DibujoNodo(): React.JSX.Element {
           <path d="M0 0 8 4 0 8Z" fill="#8a8a93" />
         </marker>
       </defs>
-      <Nodo x={262} y={53} color={ROSA} texto="Dentista el 30…" />
+      <Nodo x={262} y={53} color={ROSA} texto={t('Dentista el 30…')} />
     </Lienzo>
   )
 }
 
 function DibujoCategorias(): React.JSX.Element {
   return (
-    <Lienzo alto={140} etiqueta="La calavera en el centro, las categorías alrededor y una subcategoría como rama">
+    <Lienzo alto={140} etiqueta={t('La calavera en el centro, las categorías alrededor y una subcategoría como rama')}>
       <line x1="58" y1="70" x2="150" y2="38" stroke={AZUL} strokeOpacity=".6" strokeWidth="1.2" />
       <line x1="58" y1="70" x2="140" y2="108" stroke={AMBAR} strokeOpacity=".6" strokeWidth="1.2" />
       <image href={calavera} x="25.02" y="37.94" width="65.72" height="66.83" style={{ mixBlendMode: 'screen' }} />
@@ -99,7 +111,7 @@ function DibujoCategorias(): React.JSX.Element {
       ))}
       <circle cx="150" cy="38" r="6" fill={AZUL} />
       <text x="150" y="20" textAnchor="middle" className="rotulo azul">
-        TRABAJO
+        {t('TRABAJO')}
       </text>
       {[
         [186, 22],
@@ -112,7 +124,7 @@ function DibujoCategorias(): React.JSX.Element {
       <path d="M150 38 Q230 4 268 40" fill="none" stroke={AZUL} strokeOpacity=".55" strokeWidth="1.5" />
       <circle cx="268" cy="40" r="4.5" fill="none" stroke={AZUL} strokeWidth="1.4" />
       <text x="268" y="62" textAnchor="middle" className="rotulo azul">
-        Clientes
+        {t('Clientes')}
       </text>
       {[
         [292, 28],
@@ -136,7 +148,7 @@ function DibujoCategorias(): React.JSX.Element {
       ))}
       <circle cx="140" cy="108" r="6" fill={AMBAR} />
       <text x="122" y="132" textAnchor="middle" className="rotulo ambar">
-        CASA
+        {t('CASA')}
       </text>
     </Lienzo>
   )
@@ -150,7 +162,7 @@ function DibujoNexo(): React.JSX.Element {
     [104, 20, ROSA]
   ]
   return (
-    <Lienzo alto={130} etiqueta="Cuatro nodos unidos por líneas doradas punteadas a un hexágono: un nexo">
+    <Lienzo alto={130} etiqueta={t('Cuatro nodos unidos por líneas doradas punteadas a un hexágono: un nexo')}>
       {nodos.map(([x, y], i) => (
         <path key={i} d={`M${x} ${y} Q${(x + 220) / 2} ${(y + 62) / 2 - 18} 220 62`} fill="none" stroke={ORO} strokeWidth="2" strokeDasharray="0 5" strokeLinecap="round" strokeOpacity=".6" />
       ))}
@@ -158,14 +170,14 @@ function DibujoNexo(): React.JSX.Element {
       {nodos.map(([x, y, c], i) => (
         <Nodo key={i} x={x} y={y} color={c} />
       ))}
-      <Hexagono x={220} y={62} texto="SÁBADO EN BARCELONA" cuantos={4} />
+      <Hexagono x={220} y={62} texto={t('SÁBADO EN BARCELONA')} cuantos={4} />
     </Lienzo>
   )
 }
 
 function DibujoCumbre(): React.JSX.Element {
   return (
-    <Lienzo alto={130} etiqueta="Tres nexos, piezas de un mismo todo, y el supernexo que los junta">
+    <Lienzo alto={130} etiqueta={t('Tres nexos, piezas de un mismo todo, y el supernexo que los junta')}>
       <line x1="60" y1="96" x2="160" y2="96" stroke={ORO} strokeWidth="1.5" />
       {[60, 160, 260].map((x) => (
         <line key={x} x1="160" y1="36" x2={x} y2="96" stroke={ORO} strokeWidth="2" strokeDasharray="0 5" strokeLinecap="round" strokeOpacity=".7" />
@@ -179,10 +191,10 @@ function DibujoCumbre(): React.JSX.Element {
         <polygon points={hex(13)} fill={ORO} />
       </g>
       <text x="160" y="122" textAnchor="middle" className="rotulo oro">
-        SUS NEXOS
+        {t('SUS NEXOS')}
       </text>
       <text x="200" y="30" className="rotulo oro">
-        SUPERNEXO
+        {t('SUPERNEXO')}
       </text>
     </Lienzo>
   )
@@ -190,7 +202,7 @@ function DibujoCumbre(): React.JSX.Element {
 
 function DibujoDesarrollar(): React.JSX.Element {
   return (
-    <Lienzo alto={130} etiqueta="Un nexo con la marca de app, el anillo de desarrollo y un arco de avance, y la terminal de Claude Code">
+    <Lienzo alto={130} etiqueta={t('Un nexo con la marca de app, el anillo de desarrollo y un arco de avance, y la terminal de Claude Code')}>
       <g transform="translate(86 62)">
         <circle r="34" fill={ORO} fillOpacity=".08" />
         <circle r="26" fill="none" stroke={ORO} strokeOpacity=".75" strokeWidth="1.3" strokeDasharray="4 4" />
@@ -202,7 +214,7 @@ function DibujoDesarrollar(): React.JSX.Element {
         </g>
       </g>
       <text x="86" y="116" textAnchor="middle" className="rotulo oro">
-        3 de 5 partes hechas
+        {t('3 de 5 partes hechas')}
       </text>
       <path d="M140 62 H186" stroke="#8a8a93" strokeDasharray="3 4" markerEnd="url(#flecha2)" />
       <defs>
@@ -215,14 +227,14 @@ function DibujoDesarrollar(): React.JSX.Element {
         Claude Code
       </text>
       <text x="204" y="74" className="rotulo oro">
-        {'> plan.md, hitos'}
+        {t('> plan.md, hitos')}
       </text>
     </Lienzo>
   )
 }
 
-/** Las líneas del lienzo, una a una. */
-const LINEAS: Array<{ dibujo: React.JSX.Element; texto: React.ReactNode }> = [
+/** Las líneas del lienzo, una a una (función: el texto, en el idioma de la app). */
+const lineas = (): Array<{ dibujo: React.JSX.Element; texto: React.ReactNode }> => [
   {
     dibujo: (
       <>
@@ -231,23 +243,19 @@ const LINEAS: Array<{ dibujo: React.JSX.Element; texto: React.ReactNode }> = [
         <circle cx="50" cy="10" r="2.3" fill={AZUL} />
       </>
     ),
-    texto: <>Recta, fina y de color: un nodo y su categoría.</>
+    texto: t('Recta, fina y de color: un nodo y su categoría.')
   },
   {
     dibujo: <path d="M6 14 Q28 0 50 12" fill="none" stroke="#e6e6ea" strokeOpacity=".75" strokeDasharray="3 4" strokeLinecap="round" />,
-    texto: (
-      <>
-        <b>Discontinua blanca</b>: un hilo. Claude ve que esos dos nodos tienen que ver.
-      </>
-    )
+    texto: <Rico texto={t('**Discontinua blanca**: un hilo. Claude ve que esos dos nodos tienen que ver.')} />
   },
   {
     dibujo: <path d="M6 12 Q28 2 50 10" fill="none" stroke={ORO} strokeWidth="2" strokeDasharray="0 5" strokeLinecap="round" />,
-    texto: <>Punteada dorada: de un nexo a sus nodos (o a sus nexos).</>
+    texto: t('Punteada dorada: de un nexo a sus nodos (o a sus nexos).')
   },
   {
     dibujo: <line x1="6" y1="10" x2="50" y2="10" stroke={ORO} strokeWidth="1.5" />,
-    texto: <>Dorada continua: dos nexos que tienen que ver entre sí.</>
+    texto: t('Dorada continua: dos nexos que tienen que ver entre sí.')
   },
   {
     dibujo: (
@@ -257,64 +265,64 @@ const LINEAS: Array<{ dibujo: React.JSX.Element; texto: React.ReactNode }> = [
         <circle cx="46" cy="6" r="4.5" fill="#0b0b0d" stroke={VIOLETA} strokeDasharray="2 2" />
       </>
     ),
-    texto: <>Círculos discontinuos junto a un nodo: las ideas que le has pedido a Claude y aún esperan.</>
+    texto: t('Círculos discontinuos junto a un nodo: las ideas que le has pedido a Claude y aún esperan.')
   },
   {
     dibujo: <ellipse cx="28" cy="10" rx="24" ry="7" fill="none" stroke="#d8d8e0" strokeOpacity=".4" strokeDasharray="2 6" />,
-    texto: <>El óvalo discontinuo de fuera: el borde de la red.</>
+    texto: t('El óvalo discontinuo de fuera: el borde de la red.')
   }
 ]
 
-/** «Cómo se hace»: los trucos que antes salían abajo, por temas. */
-const COMO: Array<{ titulo: string; cosas: string[] }> = [
+/** «Cómo se hace»: los trucos que antes salían abajo, por temas (función: en el idioma de la app). */
+const como = (): Array<{ titulo: string; cosas: string[] }> => [
   {
-    titulo: 'Apuntar',
+    titulo: t('Apuntar'),
     cosas: [
-      '«Nuevo nodo», abajo a la izquierda, abre el cuadro para apuntar; su atajo funciona desde cualquier programa.',
-      '«Guardar y otro» deja el cuadro abierto: lo que apuntes así va a la red todo junto al cerrarlo.',
-      'Los nodos de voz tienen su atajo en Ajustes y paran solos tras 3 segundos de silencio. Si en un audio dices varias cosas, sale un nodo por cada una.',
-      'Empieza con «#Tema#» o «#Tema/Subtema#» para elegir tú su categoría.',
-      'Una cita con su día («dentista el 30 a las 7») va sola a Recordatorios y te avisa una hora antes (a las 9:00 si no dice la hora).',
-      'Con Google Calendar, en Ajustes, también te avisa el móvil.'
+      t('«Nuevo nodo», abajo a la izquierda, abre el cuadro para apuntar; su atajo funciona desde cualquier programa.'),
+      t('«Guardar y otro» deja el cuadro abierto: lo que apuntes así va a la red todo junto al cerrarlo.'),
+      t('Los nodos de voz tienen su atajo en Ajustes y paran solos tras 3 segundos de silencio. Si en un audio dices varias cosas, sale un nodo por cada una.'),
+      t('Empieza con «#Tema#» o «#Tema/Subtema#» para elegir tú su categoría.'),
+      t('Una cita con su día («dentista el 30 a las 7») va sola a Recordatorios y te avisa una hora antes (a las 9:00 si no dice la hora).'),
+      t('Con Google Calendar, en Ajustes, también te avisa el móvil.')
     ]
   },
   {
-    titulo: 'Moverse',
+    titulo: t('Moverse'),
     cosas: [
-      'Rueda para el zoom y arrastrar para moverte. La calavera o la tecla 0 encuadran toda la red.',
-      'Ctrl+F busca nodos y categorías.',
-      'Con un nodo abierto, ← y → pasan por los demás de su grupo: los de su categoría, su subcategoría o su nexo.',
-      'Alt+← y Alt+→ vuelven al nodo o nexo de antes.'
+      t('Rueda para el zoom y arrastrar para moverte. La calavera o la tecla 0 encuadran toda la red.'),
+      t('Ctrl+F busca nodos y categorías.'),
+      t('Con un nodo abierto, ← y → pasan por los demás de su grupo: los de su categoría, su subcategoría o su nexo.'),
+      t('Alt+← y Alt+→ vuelven al nodo o nexo de antes.')
     ]
   },
   {
-    titulo: 'Ordenar',
+    titulo: t('Ordenar||organizar'),
     cosas: [
-      'La etiqueta de abajo de un nodo cambia su categoría.',
-      'La chincheta fija un nodo, un nexo o un supernexo: lleva un anillo dorado, brilla más y sale el primero en la lista y al pasar de uno a otro.',
-      'El candado bloquea un nodo, un nexo o un supernexo: no se borra de ninguna manera hasta que lo desbloqueas.',
-      'Las marcas de un nodo: un reloj si tiene un aviso por saltar, un candado si está bloqueado y un ✓ si está hecho.',
-      'Las de un nexo o un supernexo: el anillo dorado si está fijado, el candado si está bloqueado y una ✓ dorada si está concluido.',
-      'El botón de plegar de arriba del panel grande lo recoge hasta su título y cierra también la tarjeta de su lado.',
-      'La tarjeta de un nodo también se pliega con el botón de arriba: baja hasta quedarse en su título, y la de su lado se cierra. Plegada o no, sigue así al pasar a otros nodos.',
-      'Borrar un nodo desde su tarjeta pide «¿Seguro?»: hay que pulsarlo dos veces.',
-      'Clic derecho en una categoría, un nodo o un nexo para acercarte o borrarlo.',
-      'Lo borrado pasa 24 h en la papelera, arriba a la derecha.',
-      'Los recordatorios se marcan como hechos al día siguiente.'
+      t('La etiqueta de abajo de un nodo cambia su categoría.'),
+      t('La chincheta fija un nodo, un nexo o un supernexo: lleva un anillo dorado, brilla más y sale el primero en la lista y al pasar de uno a otro.'),
+      t('El candado bloquea un nodo, un nexo o un supernexo: no se borra de ninguna manera hasta que lo desbloqueas.'),
+      t('Las marcas de un nodo: un reloj si tiene un aviso por saltar, un candado si está bloqueado y un ✓ si está hecho.'),
+      t('Las de un nexo o un supernexo: el anillo dorado si está fijado, el candado si está bloqueado y una ✓ dorada si está concluido.'),
+      t('El botón de plegar de arriba del panel grande lo recoge hasta su título y cierra también la tarjeta de su lado.'),
+      t('La tarjeta de un nodo también se pliega con el botón de arriba: baja hasta quedarse en su título, y la de su lado se cierra. Plegada o no, sigue así al pasar a otros nodos.'),
+      t('Borrar un nodo desde su tarjeta pide «¿Seguro?»: hay que pulsarlo dos veces.'),
+      t('Clic derecho en una categoría, un nodo o un nexo para acercarte o borrarlo.'),
+      t('Lo borrado pasa 24 h en la papelera, arriba a la derecha.'),
+      t('Los recordatorios se marcan como hechos al día siguiente.')
     ]
   },
   {
-    titulo: 'Con Claude',
+    titulo: t('Con Claude'),
     cosas: [
-      'Mientras Claude trabaja, lo que hace sale arriba a la izquierda, bajo el logo.',
-      'La chispa naranja de arriba de un nodo le pide ideas a Claude para él, y gira mientras piensa. Solo cuando lo pulsas: si editas el nodo, las que tuviera se quitan y las vuelves a pedir tú.',
-      'El texto de un nexo lo escribe Claude: si sus nodos cambian, pulsa la flecha naranja de arriba para que lo reescriba. Concluido, ya no se reescribe.',
-      'Si hay algo que tengas que decidir tú, sale en «Por decidir»: dices «Sí» o «No», o pulsas «Cambiar» y lo escribes a tu manera.',
-      'Un nexo guarda dentro de su hexágono los nodos completos, los que marcas como hechos o los que completa su desarrollo. Los demás siguen en la red, unidos a él por su línea. Te avisa cuando absorbe alguno, y los lees uno a uno en la tarjeta de su lado.',
-      'Un supernexo absorbe sus nexos en cuanto están concluidos. Sus nexos se leen uno a uno en la tarjeta de su lado, «Dentro», y el icono de abrir lleva cada uno al panel grande.',
-      'Un nexo sin concluir no entra en su supernexo: espera fuera, sigue recibiendo nodos y entra solo cuando lo concluyes. En su tarjeta lo marca un hexágono hueco delante del nombre del supernexo.',
-      'Si un nexo no te convence, bórralo: arriba a la izquierda te pregunta si quieres crear otro con esos nodos. «No» no te lo vuelve a preguntar por ese nexo.',
-      'Un nexo con «</>» es una app: DESARROLLAR la programa con Claude Code. Si ya la tienes hecha, «Concluir», a su lado, la da por terminada sin pasar por Claude Code.'
+      t('Mientras Claude trabaja, lo que hace sale arriba a la izquierda, bajo el logo.'),
+      t('La chispa naranja de arriba de un nodo le pide ideas a Claude para él, y gira mientras piensa. Solo cuando lo pulsas: si editas el nodo, las que tuviera se quitan y las vuelves a pedir tú.'),
+      t('El texto de un nexo lo escribe Claude: si sus nodos cambian, pulsa la flecha naranja de arriba para que lo reescriba. Concluido, ya no se reescribe.'),
+      t('Si hay algo que tengas que decidir tú, sale en «Por decidir»: dices «Sí» o «No», o pulsas «Cambiar» y lo escribes a tu manera.'),
+      t('Un nexo guarda dentro de su hexágono los nodos completos, los que marcas como hechos o los que completa su desarrollo. Los demás siguen en la red, unidos a él por su línea. Te avisa cuando absorbe alguno, y los lees uno a uno en la tarjeta de su lado.'),
+      t('Un supernexo absorbe sus nexos en cuanto están concluidos. Sus nexos se leen uno a uno en la tarjeta de su lado, «Dentro», y el icono de abrir lleva cada uno al panel grande.'),
+      t('Un nexo sin concluir no entra en su supernexo: espera fuera, sigue recibiendo nodos y entra solo cuando lo concluyes. En su tarjeta lo marca un hexágono hueco delante del nombre del supernexo.'),
+      t('Si un nexo no te convence, bórralo: arriba a la izquierda te pregunta si quieres crear otro con esos nodos. «No» no te lo vuelve a preguntar por ese nexo.'),
+      t('Un nexo con «</>» es una app: DESARROLLAR la programa con Claude Code. Si ya la tienes hecha, «Concluir», a su lado, la da por terminada sin pasar por Claude Code.')
     ]
   }
 ]
@@ -335,45 +343,46 @@ export function Manual({ alCerrar }: { alCerrar: () => void }): React.JSX.Elemen
   }, [alCerrar])
 
   return (
-    <div className="ajustes manual" ref={panel} role="dialog" aria-label="Cómo funciona BRAIN II">
+    <div className="ajustes manual" ref={panel} role="dialog" aria-label={t('Cómo funciona BRAIN II')}>
       <h2>
-        CÓMO FUNCIONA
-        <button type="button" className="cerrar-ajustes" aria-label="Cerrar el manual" onClick={alCerrar}>
+        {t('CÓMO FUNCIONA')}
+        <button type="button" className="cerrar-ajustes" aria-label={t('Cerrar el manual')} onClick={alCerrar}>
           ×
         </button>
       </h2>
       <div className="pestanas" role="tablist">
         <button type="button" role="tab" aria-selected={pestana === 'que'} className={pestana === 'que' ? 'elegida' : undefined} onClick={() => setPestana('que')}>
-          Qué es cada cosa
+          {t('Qué es cada cosa')}
         </button>
         <button type="button" role="tab" aria-selected={pestana === 'como'} className={pestana === 'como' ? 'elegida' : undefined} onClick={() => setPestana('como')}>
-          Cómo se hace
+          {t('Cómo se hace')}
         </button>
       </div>
 
       {pestana === 'que' ? (
         <>
           <section>
-            <h3>Un nodo</h3>
+            <h3>{t('Un nodo')}</h3>
             <DibujoNodo />
             <p>
-              Cada cosa que apuntas es un <b>nodo</b>: un punto con el color de su categoría. Lo creas escribiendo, por voz o desde Telegram, y Claude lo coloca
-              solo.
+              <Rico texto={t('Cada cosa que apuntas es un **nodo**: un punto con el color de su categoría. Lo creas escribiendo, por voz o desde Telegram, y Claude lo coloca solo.')} />
             </p>
           </section>
           <section>
-            <h3>Categorías y subcategorías</h3>
+            <h3>{t('Categorías y subcategorías')}</h3>
             <DibujoCategorias />
             <p>
-              Claude pone cada nodo en una <b>categoría</b>. Las categorías salen de la calavera del centro, cada una con su color. Cuando dentro de una
-              categoría hay dos o más líneas de pensamiento que no se tocan (nodos unidos entre sí por hilos), cada una sale como una <b>subcategoría</b>: una
-              rama con sus propios nodos. Pulsa una para entrar en ella.
+              <Rico
+                texto={t(
+                  'Claude pone cada nodo en una **categoría**. Las categorías salen de la calavera del centro, cada una con su color. Cuando dentro de una categoría hay dos o más líneas de pensamiento que no se tocan (nodos unidos entre sí por hilos), cada una sale como una **subcategoría**: una rama con sus propios nodos. Pulsa una para entrar en ella.'
+                )}
+              />
             </p>
           </section>
           <section>
-            <h3>Las líneas</h3>
+            <h3>{t('Las líneas')}</h3>
             <ul className="leyenda">
-              {LINEAS.map((l, i) => (
+              {lineas().map((l, i) => (
                 <li key={i}>
                   <svg width="56" height="20" viewBox="0 0 56 20" aria-hidden="true">
                     {l.dibujo}
@@ -384,38 +393,41 @@ export function Manual({ alCerrar }: { alCerrar: () => void }): React.JSX.Elemen
             </ul>
           </section>
           <section>
-            <h3>Un nexo</h3>
+            <h3>{t('Un nexo')}</h3>
             <DibujoNexo />
             <p>
-              Cuando varios nodos tienen que ver, Claude los junta en un <b>nexo</b>: un hexágono dorado con lo que sale de ellos (un plan, un proyecto, una
-              idea más grande). Se forman solos mientras la red crece; un nodo está en un solo nexo. Ábrelo para leer su plan, escrito de seguido, y si
-              hay algo que tengas que decidir tú, sale en «Por decidir». Sus nodos entran en el hexágono cuando están completos, y la cifra dice cuántos guarda.
+              <Rico
+                texto={t(
+                  'Cuando varios nodos tienen que ver, Claude los junta en un **nexo**: un hexágono dorado con lo que sale de ellos (un plan, un proyecto, una idea más grande). Se forman solos mientras la red crece; un nodo está en un solo nexo. Ábrelo para leer su plan, escrito de seguido, y si hay algo que tengas que decidir tú, sale en «Por decidir». Sus nodos entran en el hexágono cuando están completos, y la cifra dice cuántos guarda.'
+                )}
+              />
             </p>
           </section>
           <section>
-            <h3>Un supernexo</h3>
+            <h3>{t('Un supernexo')}</h3>
             <DibujoCumbre />
             <p>
-              Si dos nexos tienen que ver, una línea dorada los une. Y cuando tres o más son piezas de un mismo todo, sale un <b>supernexo</b> que lo
-              describe. Absorbe a sus nexos como un nexo a sus nodos: primero cada uno recoge los suyos y luego él los recoge a todos; al soltarlos, salen
-              de él. No se desarrolla: lo que se desarrolla son sus piezas. Solo entran en él las que ya están concluidas; las demás cuelgan de él{' '}
-              <b>en espera</b>, a la vista y recibiendo nodos, y se fusionan solas (con un aviso arriba) cuando las concluyes. Si reanudas una, vuelve a
-              esperar.
+              <Rico
+                texto={t(
+                  'Si dos nexos tienen que ver, una línea dorada los une. Y cuando tres o más son piezas de un mismo todo, sale un **supernexo** que lo describe. Absorbe a sus nexos como un nexo a sus nodos: primero cada uno recoge los suyos y luego él los recoge a todos; al soltarlos, salen de él. No se desarrolla: lo que se desarrolla son sus piezas. Solo entran en él las que ya están concluidas; las demás cuelgan de él **en espera**, a la vista y recibiendo nodos, y se fusionan solas (con un aviso arriba) cuando las concluyes. Si reanudas una, vuelve a esperar.'
+                )}
+              />
             </p>
           </section>
           <section>
-            <h3>Desarrollar</h3>
+            <h3>{t('Desarrollar')}</h3>
             <DibujoDesarrollar />
             <p>
-              Un nexo con <b>{'</>'}</b> es algo que se puede programar. <b>DESARROLLAR</b> le crea una carpeta con su plan y abre Claude Code en ella.
-              Mientras dura, el hexágono lleva un anillo discontinuo y un arco que se llena con las partes hechas del «Orden». Lo que Claude Code programa se
-              marca como hecho en el mapa. Cuando está todo, te propone darlo por concluido. Si ya está hecho, «Concluir» lo da por terminado sin
-              desarrollarlo.
+              <Rico
+                texto={t(
+                  'Un nexo con **</>** es algo que se puede programar. **DESARROLLAR** le crea una carpeta con su plan y abre Claude Code en ella. Mientras dura, el hexágono lleva un anillo discontinuo y un arco que se llena con las partes hechas del «Orden». Lo que Claude Code programa se marca como hecho en el mapa. Cuando está todo, te propone darlo por concluido. Si ya está hecho, «Concluir» lo da por terminado sin desarrollarlo.'
+                )}
+              />
             </p>
           </section>
         </>
       ) : (
-        COMO.map((g) => (
+        como().map((g) => (
           <section key={g.titulo}>
             <h3>{g.titulo}</h3>
             <ul className="como">

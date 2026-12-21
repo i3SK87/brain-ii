@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Tema } from '@shared/tipos'
 import { normalizar } from '@shared/galaxia'
+import { t } from '@shared/i18n'
 
 
 interface Opcion {
@@ -58,8 +59,8 @@ export function ElegirCategoria({ temas, alElegir, alCerrar }: Props): React.JSX
         autoFocus
         type="text"
         spellCheck={false}
-        placeholder="Categoría o Categoría/Subcategoría"
-        aria-label="Nueva categoría"
+        placeholder={t('Categoría o Categoría/Subcategoría')}
+        aria-label={t('Nueva categoría')}
         role="combobox"
         aria-controls="opciones-categoria"
         aria-expanded={opciones.length > 0}
@@ -84,7 +85,7 @@ export function ElegirCategoria({ temas, alElegir, alCerrar }: Props): React.JSX
         }}
       />
       {opciones.length > 0 && (
-        <ul ref={lista} id="opciones-categoria" className="categorias" role="listbox" aria-label="Categorías">
+        <ul ref={lista} id="opciones-categoria" className="categorias" role="listbox" aria-label={t('Categorías')}>
           {opciones.map((o, i) => {
             return (
               <li
@@ -101,7 +102,7 @@ export function ElegirCategoria({ temas, alElegir, alCerrar }: Props): React.JSX
                 }}
               >
                 <i style={{ background: o.color, color: o.color }} />
-                {o.nueva && <span className="sub">Nueva:</span>}
+                {o.nueva && <span className="sub">{t('Nueva:')}</span>}
                 {o.tema}
                 {o.subtema && <span className="sub">/ {o.subtema}</span>}
               </li>

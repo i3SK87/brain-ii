@@ -2,138 +2,145 @@
 
 # BRAIN II
 
-**Apunta una idea en un segundo. Claude la ordena en una red de nodos y nexos.**
+**Jot down an idea in a second. Claude sorts it into a network of nodes and nexuses.**
 
-[![Última versión](https://img.shields.io/github/v/release/i3SK87/brain-ii?label=versi%C3%B3n&color=f0c674)](https://github.com/i3SK87/brain-ii/releases/latest)
+[![Latest version](https://img.shields.io/github/v/release/i3SK87/brain-ii?label=version&color=f0c674)](https://github.com/i3SK87/brain-ii/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-2b2b30)](https://github.com/i3SK87/brain-ii/releases/latest)
 [![Linux](https://img.shields.io/badge/Linux-AppImage%20%7C%20.deb-2b2b30)](https://github.com/i3SK87/brain-ii-linux/releases/latest)
-[![Hecho con Claude Code](https://img.shields.io/badge/con-Claude%20Code-d97757)](https://code.claude.com)
+[![Made with Claude Code](https://img.shields.io/badge/with-Claude%20Code-d97757)](https://code.claude.com)
 
-![La red de BRAIN II: categorías en círculos alrededor de la calavera, y nexos dorados que juntan ideas](docs/red.png)
+**English** · [Español](README.es.md)
+
+![The BRAIN II network: categories and subcategories in circles around the skull, nexuses and a supernexus, and golden lines between them](docs/red.png)
 
 </div>
 
-## Qué es
+## What it is
 
-BRAIN II es una aplicación de escritorio para soltar ideas al vuelo, sin pararte a ordenarlas. Con un atajo de teclado, estés donde estés, sale un cuadro pequeño: escribes la idea (o la dices en voz alta) y vuelves a lo que hacías.
+BRAIN II is a desktop app, in English and Spanish, for catching ideas on the fly without stopping to organize them. A keyboard shortcut brings up a small box wherever you are: you type the idea (or say it out loud) and get back to what you were doing.
 
-Después, Claude se encarga del orden. Pone cada idea en su categoría y la une con las que tienen que ver. Cuando varias forman algo más grande, un plan o un proyecto, las junta en un **nexo**. Si un nexo es una app, **Desarrollar** la programa con Claude Code.
+Then Claude takes care of the order. It puts each idea in its category and links it to the ones it relates to. When several of them add up to something bigger, a plan or a project, it brings them together in a **nexus**. If a nexus is an app, **Develop** builds it with Claude Code.
 
-Todo se queda en tu equipo. No hay servidor ni cuenta de BRAIN II.
+Everything stays on your computer. There is no BRAIN II server or account.
 
-## Lo principal
+## Highlights
 
-- **Apuntar sin salir de lo que haces.** <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>N</kbd> abre el cuadro desde cualquier programa, también con la app escondida en la bandeja. Cada idea cabe en 140 caracteres, como un tuit.
-- **Notas de voz.** Con <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>G</kbd> grabas, Whisper lo pasa a texto en tu equipo y Claude lo resume. Si dices varias cosas, sale un nodo por cada una.
-- **Una red que se ordena sola.** Las ideas se agrupan en categorías y subcategorías, se unen por hilos y, cuando hay de dónde, forman nexos y supernexos.
-- **Ideas de Claude cuando las pides.** La chispa naranja de un nodo le pide tres ideas para seguir tirando de él. Eliges las que quieras y entran en la red.
-- **De la idea al código.** Un nexo marcado con `</>` es una app: **Desarrollar** le prepara una carpeta con su plan y abre Claude Code en ella. BRAIN II sigue su avance y marca lo que ya está programado.
-- **Recordatorios.** «Dentista el día 30 a las 7» se convierte en un recordatorio que avisa una hora antes. Con Google Calendar, el aviso llega también al móvil.
-- **Desde el móvil.** Con un bot de Telegram propio, lo que le escribes (texto, audio, fotos o archivos) entra como nodo.
+- **Jot things down without leaving what you're doing.** <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> opens the box from any program, even with the app hidden in the tray. Each idea fits in 140 characters, like a tweet.
+- **Voice notes.** <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> records, Whisper turns it into text on your computer and Claude sums it up. If you say several things, you get one node for each.
+- **A network that sorts itself.** Ideas are grouped into categories and subcategories, linked by threads and, when there's enough to go on, they form nexuses and supernexuses.
+- **Ideas from Claude when you ask for them.** A node's orange spark asks for three ideas to keep pulling on it. You pick the ones you want and they join the network.
+- **From idea to code.** A nexus marked `</>` is an app: **Develop** sets up a folder with its plan and opens Claude Code in it. BRAIN II follows its progress and marks what's already built.
+- **Reminders.** “Dentist on the 30th at 7” becomes a reminder that alerts you an hour before. With Google Calendar, the alert reaches your phone too.
+- **From your phone.** With a Telegram bot of your own, whatever you send it (text, audio, photos or files) comes in as a node.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/nexo.png" alt="Un nexo abierto: su plan escrito por Claude, sus nodos al lado y el botón Desarrollar"></td>
-    <td width="50%"><img src="docs/nodo.png" alt="Un nodo con las tres propuestas de Claude en su tarjeta y en la red"></td>
+    <td width="50%"><img src="docs/nexo.png" alt="A nexus in development: its plan written by Claude, its steps checked off as Claude Code builds them, and one of its nodes beside it"></td>
+    <td width="50%"><img src="docs/nodo.png" alt="A node with Claude's three suggestions on its card and in the network"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Un nexo que se puede desarrollar, con sus nodos al lado</sub></td>
-    <td align="center"><sub>Las propuestas de Claude para un nodo</sub></td>
+    <td align="center"><sub>A nexus in development: each step is checked off as Claude Code builds it</sub></td>
+    <td align="center"><sub>Claude's suggestions for a node</sub></td>
   </tr>
 </table>
 
-## Descargar
+## Download
 
-| Sistema | Descarga | Se actualiza sola |
+| System | Download | Updates itself |
 |---|---|---|
-| **Windows 10 u 11** (64 bits) | [`BRAIN-II-x.y.z-Setup.exe`](https://github.com/i3SK87/brain-ii/releases/latest) | Sí |
-| **Linux** (x86_64) | [AppImage o `.deb`](https://github.com/i3SK87/brain-ii-linux/releases/latest) | El AppImage, sí |
+| **Windows 10 or 11** (64-bit) | [`BRAIN-II-x.y.z-Setup.exe`](https://github.com/i3SK87/brain-ii/releases/latest) | Yes |
+| **Linux** (x86_64) | [AppImage or `.deb`](https://github.com/i3SK87/brain-ii-linux/releases/latest) | The AppImage does |
 
-El instalador de Windows no está firmado, así que la primera vez Windows SmartScreen puede pedirte que confirmes («Más información» › «Ejecutar de todas formas»).
+The Windows installer isn't signed, so the first time Windows SmartScreen may ask you to confirm (“More info” › “Run anyway”).
 
-## Para que la red piense sola
+The app follows your system language (English or Spanish); you can change it in **Settings**.
 
-BRAIN II funciona sin nada más como app de notas. Para que la red crezca sola (clasificar, unir, proponer ideas y desarrollar) necesita **Claude Code**, el Claude de la terminal. Claude Desktop no sirve para esto. La primera vez que abres la app, un tutorial te guía y marca cada paso en cuanto lo haces:
+## Letting the network think for itself
 
-1. **Una cuenta de pago de Claude** (Pro, Max, Team o Enterprise). El plan gratis no incluye Claude Code, y no hace falta clave de API.
-2. **Instala Claude Code.** En PowerShell, sin ser administrador:
+On its own, BRAIN II works as a notes app. For the network to grow by itself (sorting, linking, suggesting ideas and developing) it needs **Claude Code**, Claude in the terminal. Claude Desktop won't do. The first time you open the app, a walkthrough guides you and checks off each step as soon as you do it:
+
+1. **A paid Claude account** (Pro, Max, Team or Enterprise). The free plan doesn't include Claude Code, and you don't need an API key.
+2. **Install Claude Code.** In PowerShell, without admin rights:
    ```powershell
    irm https://claude.ai/install.ps1 | iex
    ```
-3. **Entra con tu cuenta.** En otra PowerShell, escribe `claude` y sigue los pasos en el navegador.
+3. **Sign in with your account.** In another PowerShell window, type `claude` and follow the steps in the browser.
 
-BRAIN II usa la sesión de Claude Code que ya tengas abierta en el equipo. Más detalles en la [guía oficial de instalación](https://code.claude.com/docs/en/setup).
+BRAIN II uses the Claude Code session you already have on your computer. More details in the [official setup guide](https://code.claude.com/docs/en/setup).
 
-En **Ajustes** eliges dos modelos, cada uno con su esfuerzo: uno para ordenar, que de serie es Haiku con esfuerzo bajo, y otro para pensar, que de serie es Sonnet con esfuerzo alto. Arriba se ve cuánto llevas gastado de tu cuenta de Claude en la franja de 5 horas y en la semana.
+In **Settings** you pick two models, each with its own effort: one for sorting, Haiku with low effort by default, and one for thinking, Sonnet with high effort by default. At the top you can see how much of your Claude account you've used in the 5-hour window and in the week.
 
-## Cómo funciona
+## How it works
 
 | | |
 |---|---|
-| **Nodo** | Una idea: un archivo `.md` de hasta 140 caracteres. Se fija con la chincheta, se bloquea con el candado para que no se borre y se marca como hecho. |
-| **Categoría** | Un tema, con su color. Las categorías se colocan en círculos alrededor de la calavera, y dentro de cada una las líneas de pensamiento salen como subcategorías. |
-| **Hilo** | La línea entre dos nodos que tienen que ver, con el porqué escrito por Claude. |
-| **Nexo** | Un hexágono dorado que junta varios nodos en algo más grande, con un plan escrito por Claude. Si hay algo que tienes que decidir tú, sale en «Por decidir». |
-| **Supernexo** | Un hexágono mayor que junta tres o más nexos que son piezas de un mismo todo. Solo absorbe los nexos concluidos; los demás esperan fuera. |
-| **Desarrollar** | Para los nexos marcados con `</>`: crea la carpeta del proyecto, le pasa el plan a Claude Code y sigue sus hitos hasta que lo das por concluido. |
+| **Node** | An idea: a `.md` file of up to 140 characters. Pin it with the pin, lock it with the padlock so it can't be deleted, and mark it as done. |
+| **Category** | A topic, with its own color. Categories sit in circles around the skull, and inside each one the lines of thought show up as subcategories. |
+| **Thread** | The line between two related nodes, with the reason written by Claude. |
+| **Nexus** | A golden hexagon that brings several nodes together into something bigger, with a plan written by Claude. Anything you need to decide yourself shows up under “To decide”. |
+| **Supernexus** | A bigger hexagon that brings together three or more nexuses that are pieces of the same whole. It only absorbs wrapped-up nexuses; the rest wait outside. |
+| **Develop** | For nexuses marked `</>`: it creates the project folder, hands the plan to Claude Code and follows its milestones until you wrap it up. |
 
-El manual ilustrado (ⓘ, arriba a la derecha) lo explica con dibujos y recoge todos los atajos.
+The illustrated guide (ⓘ, top right) explains it with drawings and lists every shortcut.
 
-### Atajos
+### Shortcuts
 
-| Atajo | Qué hace |
+| Shortcut | What it does |
 |---|---|
-| <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>N</kbd> | Apuntar un nodo, desde cualquier programa |
-| <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>G</kbd> | Grabar una nota de voz |
-| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> / <kbd>Mayús</kbd>+<kbd>Enter</kbd> | Guardar / guardar y apuntar otro |
-| <kbd>Ctrl</kbd>+<kbd>F</kbd> | Buscar nodos, categorías y nexos |
-| <kbd>←</kbd> <kbd>→</kbd> | Pasar por los nodos del mismo grupo |
-| <kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd> | Volver al nodo o nexo de antes, o ir al siguiente |
-| <kbd>0</kbd> | Encuadrar toda la red |
-| `#Tema#` o `#Tema/Subtema#` | Al empezar una idea, elegir tú su categoría |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> | Jot down a node, from any program |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> | Record a voice note |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> / <kbd>Shift</kbd>+<kbd>Enter</kbd> | Save / save and jot down another |
+| <kbd>Ctrl</kbd>+<kbd>F</kbd> | Search nodes, categories and nexuses |
+| <kbd>←</kbd> <kbd>→</kbd> | Go through the nodes in the same group |
+| <kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd> | Go back to the previous node or nexus, or forward to the next |
+| <kbd>0</kbd> | Fit the whole network |
+| `#Topic#` or `#Topic/Subtopic#` | At the start of an idea, choose its category yourself |
 
-Los atajos globales se cambian en Ajustes.
+The global shortcuts can be changed in Settings.
 
-## Tus datos
+## Your data
 
-BRAIN II no tiene servidor: los nodos se guardan en tu equipo, en `%APPDATA%\BRAIN II`, y solo salen de él hacia los servicios que tú actives.
+BRAIN II has no server: your nodes are stored on your computer, in `%APPDATA%\BRAIN II`, and only leave it for the services you turn on.
 
-- **Claude**, si está activado en Ajustes. Para clasificar, resumir y tejer la red, Claude Code manda a Anthropic los nodos que hacen falta.
-- **Google Calendar**, solo si lo conectas. BRAIN II pide el permiso más limitado que existe, `calendar.app.created`, que solo le deja crear calendarios y tocar los que ha creado él. No ve tus otros calendarios ni nada más de tu cuenta. Sube el texto, el día y la hora de tus recordatorios y de los nodos que dicen cuándo, con los avisos que les hayas puesto, y nada más. El permiso se guarda cifrado con tu usuario de Windows. Al desconectar, BRAIN II lo revoca; el calendario «BRAIN II» se queda en tu cuenta hasta que lo borres tú.
-- **Telegram**, solo si conectas un bot tuyo (su token sale de @BotFather):
-  - BRAIN II le pregunta a Telegram por los mensajes nuevos, y cada mensaje de texto de tu chat es un nodo.
-  - Solo vale el chat que le manda el código de seis cifras que enseña Ajustes al conectar; los demás se ignoran.
-  - Los audios se pasan a texto en el PC con Whisper, y el audio no se guarda.
-  - Las fotos y los archivos (hasta 20 MB, el límite de Telegram para los bots) se guardan con el nodo en `ideas/adjuntos/`.
-  - Cada nexo nuevo te llega al mismo chat, con su título y un resumen.
-  - Los mensajes entran con BRAIN II abierta. Con el PC apagado, Telegram los guarda unas 24 horas.
-  - El token se guarda cifrado con tu usuario de Windows.
-- Ninguno de estos datos se comparte con nadie más.
-- Si un archivo de datos no se puede leer, BRAIN II no escribe encima: lo aparta tal cual (`x.json.roto-fecha`) y te avisa al abrir. Una copia de BRAIN II más vieja que la última que abrió tus datos no los abre, y te pide instalar la última.
-- Lo borrado pasa 24 horas en la papelera antes de irse del todo. Una nota de voz que no se ha podido pasar a texto no se pierde: su audio queda adjunto a una nota.
+- **Claude**, if it's turned on in Settings. To sort, summarize and weave the network, Claude Code sends Anthropic the nodes it needs.
+- **Google Calendar**, only if you connect it. BRAIN II asks for the narrowest permission there is, `calendar.app.created`, which only lets it create calendars and touch the ones it created. It can't see your other calendars or anything else in your account. It uploads the text, day and time of your reminders and of the nodes that say when, with the alerts you've set, and nothing else. The permission is stored encrypted with your Windows user. When you disconnect, BRAIN II revokes it; the “BRAIN II” calendar stays in your account until you delete it.
+- **Telegram**, only if you connect a bot of your own (its token comes from @BotFather):
+  - BRAIN II asks Telegram for new messages, and every text message in your chat becomes a node.
+  - Only the chat that sends the six-digit code shown in Settings when connecting counts; any other is ignored.
+  - Audio messages are turned into text on your PC with Whisper, and the audio isn't kept.
+  - Photos and files (up to 20 MB, Telegram's limit for bots) are saved with the node in `ideas/adjuntos/`.
+  - Every new nexus is sent to the same chat, with its title and a summary.
+  - Messages come in while BRAIN II is open. With the PC off, Telegram keeps them for about 24 hours.
+  - The token is stored encrypted with your Windows user.
+- None of this data is shared with anyone else.
+- If a data file can't be read, BRAIN II doesn't write over it: it sets it aside as is (`x.json.roto-fecha`) and tells you when it opens. A copy of BRAIN II older than the last one that opened your data won't open it, and asks you to install the latest.
+- Anything you delete spends 24 hours in the trash before it's gone for good. A voice note that couldn't be turned into text isn't lost: its audio stays attached to a note.
 
-## Desarrollo
+## Development
 
-Electron 43, React 19 y TypeScript, compilado con electron-vite.
+Electron 43, React 19 and TypeScript, built with electron-vite.
 
 ```sh
 npm install
-npm run dev     # la app en modo desarrollo
-npm test        # las pruebas
-npm run dist    # el instalador de Windows, en release/
+npm run dev     # the app in development mode
+npm test        # the tests
+npm run textos  # strings still missing an English translation
+npm run dist    # the Windows installer, in release/
 ```
 
-La versión de Linux se compila en GitHub Actions (flujo **Linux**, lanzado a mano) y se publica en [i3SK87/brain-ii-linux](https://github.com/i3SK87/brain-ii-linux). Las versiones nuevas de Windows se publican como *releases* de este repositorio, y la app se actualiza sola desde ahí.
+The Linux version is built on GitHub Actions (the **Linux** workflow, run by hand) and published at [i3SK87/brain-ii-linux](https://github.com/i3SK87/brain-ii-linux). New Windows versions are published as *releases* of this repository, and the app updates itself from there.
 
-| Carpeta | Qué hay |
+The code, its comments and the data folders are in Spanish. Translations work gettext-style: the key is the Spanish text, `t('Nueva nota')`, and `src/shared/i18n/en/` holds the English.
+
+| Folder | What's in it |
 |---|---|
-| `src/main` | El proceso principal: datos, Claude Code, voz, Telegram, Google Calendar y actualizaciones |
-| `src/renderer` | La interfaz: la red, las tarjetas, el cuadro de apuntar y la píldora de grabar |
-| `src/shared` | Lo que comparten los dos: tipos, la colocación de la red y las fechas |
-| `test` | Las pruebas, sin Electron |
+| `src/main` | The main process: data, Claude Code, voice, Telegram, Google Calendar and updates |
+| `src/renderer` | The interface: the network, the cards, the jot-down box and the recording pill |
+| `src/shared` | What both share: types, the network layout, dates and languages (`i18n`) |
+| `test` | The tests, without Electron |
 
-## Créditos
+## Credits
 
-La calavera animada del centro es [Human skull - animation 02 bright](https://commons.wikimedia.org/wiki/File:Human_skull_-_animation_02_bright.gif), de Wikimedia Commons. Los datos de los polígonos son de BodyParts3D, © The Database Center for Life Science (DBCLS), y la animación es de Jahobr. Se publica con licencia [CC BY-SA 2.1 JP](https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en). Aquí va recortada y en gris, a 574 × 585 (`src/renderer/src/recursos/calavera.webp`), con la misma licencia.
+The animated skull in the middle is [Human skull - animation 02 bright](https://commons.wikimedia.org/wiki/File:Human_skull_-_animation_02_bright.gif), from Wikimedia Commons. The polygon data is from BodyParts3D, © The Database Center for Life Science (DBCLS), and the animation is by Jahobr. It's released under the [CC BY-SA 2.1 JP](https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en) license. Here it's cropped and grayscale, at 574 × 585 (`src/renderer/src/recursos/calavera.webp`), under the same license.
 
-La letra es [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (licencia OFL) y muchos de los iconos son de [Lucide](https://lucide.dev) (licencia ISC).
+The typeface is [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (OFL license) and many of the icons are from [Lucide](https://lucide.dev) (ISC license).

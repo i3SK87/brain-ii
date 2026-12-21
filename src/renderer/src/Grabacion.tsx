@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { MUESTREO, aWav, haySonido, vigilarSilencio, type EstadoVoz } from '@shared/voz'
 import { aTexto } from '@shared/atajos'
+import { t } from '@shared/i18n'
 
 interface EnCurso {
   pista: MediaStream
@@ -117,10 +118,10 @@ function minutos(ms: number): string {
 function errorDeMicro(e: unknown): string {
   const nombre = e instanceof DOMException ? e.name : ''
   if (nombre === 'NotAllowedError')
-    return navigator.userAgent.includes('Linux') ? 'El sistema no deja usar el micrófono: mira los ajustes de privacidad o de sonido.' : 'Windows no deja usar el micrófono: mira Configuración › Privacidad › Micrófono.'
-  if (nombre === 'NotFoundError') return 'No encuentro ningún micrófono.'
-  if (nombre === 'NotReadableError') return 'El micrófono lo está usando otro programa.'
-  return `No se ha podido grabar: ${e instanceof Error ? e.message : String(e)}`
+    return navigator.userAgent.includes('Linux') ? t('El sistema no deja usar el micrófono: mira los ajustes de privacidad o de sonido.') : t('Windows no deja usar el micrófono: mira Configuración › Privacidad › Micrófono.')
+  if (nombre === 'NotFoundError') return t('No encuentro ningún micrófono.')
+  if (nombre === 'NotReadableError') return t('El micrófono lo está usando otro programa.')
+  return t('No se ha podido grabar: {error}', { error: e instanceof Error ? e.message : String(e) })
 }
 
 /** La ventanita del centro de la pantalla: graba, cuenta el tiempo y dice por dónde va la nota. */
@@ -142,6 +143,11 @@ export function Grabacion(): React.JSX.Element | null {
   }
   const pararYa = useRef<(() => Promise<void>) | null>(null)
 
+  // El título de la ventana, en su idioma (el del HTML va en español).
+  useEffect(() => {
+    document.title = t('Nota de voz')
+  }, [])
+
   useEffect(() => {
     const parar = async (): Promise<void> => {
       const g = grabacion.current
@@ -150,7 +156,7 @@ export function Grabacion(): React.JSX.Element | null {
         // grabar se perdió), se dice (19/12): si no, la voz se quedaba en «grabando» hasta descartar.
         if (abriendo.current) pararAlEmpezar.current = true
         else if (tirar.current) tirar.current = false
-        else void window.brain.voz.fallo('No se estaba grabando.')
+        else void window.brain.voz.fallo(t('No se estaba grabando.'))
         return
       }
       grabacion.current = null
@@ -170,10 +176,10 @@ export function Grabacion(): React.JSX.Element | null {
       try {
         const audio = new Blob(g.trozos, { type: g.grabadora.mimeType })
         const muestras = await aMuestras(audio)
-        if (!haySonido([muestras])) return void window.brain.voz.fallo('No se ha oído nada. ¿Está bien el micrófono?')
+        if (!haySonido([muestras])) return void window.brain.voz.fallo(t('No se ha oído nada. ¿Está bien el micrófono?'))
         await window.brain.voz.enviar(new Uint8Array(await audio.arrayBuffer()), aWav([muestras]), muestras.length / MUESTREO)
       } catch (e) {
-        void window.brain.voz.fallo(`No se ha podido leer la grabación: ${e instanceof Error ? e.message : String(e)}`)
+        void window.brain.voz.fallo(t('No se ha podido leer la grabación: {error}', { error: e instanceof Error ? e.message : String(e) }))
       }
     }
 
@@ -244,34 +250,34 @@ export function Grabacion(): React.JSX.Element | null {
           <span className="rojo" aria-hidden="true" />
           <span className="tiempo">{minutos(ahora - estado.desde)}</span>
           <Ondas />
-          {descarga !== null && <span className="descarga" title="El modelo de voz se baja solo la primera vez">· modelo {descarga} %</span>}
-          <button type="button" className="descartar" title="Descartar: parar sin guardar nada" onClick={descartar}>
+          {descarga !== null && <span className="descarga" title={t('El modelo de voz se baja solo la primera vez')}>{t('· modelo {n} %', { n: descarga })}</span>}
+          <button type="button" className="descartar" title={t('Descartar: parar sin guardar nada')} onClick={descartar}>
             <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            Descartar
+            {t('Descartar')}
           </button>
-          <button type="button" className="parar" title="Parar y guardar la nota" onClick={() => void window.brain.voz.alternar()}>
-            Parar {atajo && <kbd>{atajo}</kbd>}
+          <button type="button" className="parar" title={t('Parar y guardar la nota')} onClick={() => void window.brain.voz.alternar()}>
+            {t('Parar')} {atajo && <kbd>{atajo}</kbd>}
           </button>
         </>
       )}
       {estado.fase === 'esperando' && (
         <>
           {carga}
-          <span className="que">{descarga !== null ? `Bajando el modelo de voz, solo esta vez: ${descarga} %` : 'Bajando el modelo de voz…'}</span>
+          <span className="que">{descarga !== null ? t('Bajando el modelo de voz, solo esta vez: {n} %', { n: descarga }) : t('Bajando el modelo de voz…')}</span>
         </>
       )}
       {estado.fase === 'transcribiendo' && (
         <>
           {carga}
-          <span className="que">Pasando a texto…</span>
+          <span className="que">{t('Pasando a texto…')}</span>
         </>
       )}
       {estado.fase === 'resumiendo' && (
         <>
           {carga}
-          <span className="que">Resumiendo…</span>
+          <span className="que">{t('Resumiendo…')}</span>
         </>
       )}
       {estado.fase === 'hecha' && (
@@ -290,7 +296,7 @@ export function Grabacion(): React.JSX.Element | null {
             {estado.mensaje}
           </span>
           <button type="button" className="parar" onClick={() => void window.brain.voz.cerrar()}>
-            Cerrar
+            {t('Cerrar')}
           </button>
         </>
       )}

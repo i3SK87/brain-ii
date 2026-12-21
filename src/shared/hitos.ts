@@ -4,6 +4,7 @@
  * marca Claude Code mientras trabaja, y BRAIN II solo los lee y los enseña.
  */
 import { conApartado, palabras, puntosDe } from './apartados'
+import { t } from './i18n'
 
 /** Cómo está una parte del desarrollo. Descartada: se decidió no hacerla; cuenta como resuelta. */
 export type EstadoHito = 'hecho' | 'pendiente' | 'descartado'
@@ -92,7 +93,7 @@ export function hitosAMarkdown(titulo: string, partes: string[]): string {
     '(«- [x] Parte — 17-12-2026»); si se decide no hacerla, con [-]. Si el plan cambia, añade o ajusta',
     'las partes aquí. BRAIN II lo lee y lo enseña en el menú del nexo.',
     '',
-    ...(partes.length > 0 ? partes.map((p) => `- [ ] ${p}`) : ['- [ ] Primera parte']),
+    ...(partes.length > 0 ? partes.map((p) => `- [ ] ${p}`) : [`- [ ] ${t('Primera parte')}`]),
     ''
   ].join('\n')
 }

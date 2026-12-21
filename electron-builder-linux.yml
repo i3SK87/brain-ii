@@ -26,8 +26,8 @@ linux:
       arch: [x64]
   icon: resources/icon.png
   category: Office
-  synopsis: Apunta ideas sueltas; se ordenan, se conectan y se vuelven planes.
-  description: Tu segundo cerebro. Apunta ideas sueltas y BRAIN II las ordena, las conecta y las convierte en planes con Claude Code.
+  synopsis: Jot down loose ideas; they get sorted, connected and turned into plans.
+  description: Your second brain. Jot down loose ideas and BRAIN II sorts them, connects them and turns them into plans with Claude Code.
   maintainer: i3SK87 <i3SK87@users.noreply.github.com>
   vendor: BRAIN II
 appImage:

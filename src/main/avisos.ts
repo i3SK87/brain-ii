@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs'
 import type { Almacen } from './almacen'
 import { cuandoEs, textoAlDia } from '@shared/recordatorios'
 import { avisoDeNovedades, type Novedad } from '@shared/novedades'
+import { t } from '@shared/i18n'
 
 const CADA = 30_000
 
@@ -36,7 +37,7 @@ export function iniciarAvisos(almacen: Almacen, icono: string, abrir: (id: strin
     for (const idea of almacen.porAvisar()) {
       const n = new Notification({
         title: 'BRAIN II',
-        body: (cuandoEs(idea) ? textoAlDia(idea.texto, new Date(cuandoEs(idea)!)) : idea.texto) || 'Nodo de voz',
+        body: (cuandoEs(idea) ? textoAlDia(idea.texto, new Date(cuandoEs(idea)!)) : idea.texto) || t('Nodo de voz'),
         ...(existsSync(icono) ? { icon: icono } : {})
       })
       vivas.add(n)

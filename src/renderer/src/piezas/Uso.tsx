@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ESFUERZOS, MODELOS, type Esfuerzo, type Modelo, type Tarea, type Uso, type Ventana } from '@shared/tipos'
+import { locale, t } from '@shared/i18n'
 
 /** Lo que lleva gastado la cuenta de Claude, al día: lo cuenta Claude Code en cada llamada de BRAIN II. */
 export function usarUso(): { uso: Uso | null; ahora: number } {
@@ -25,24 +26,26 @@ export function actual(v: Ventana | undefined, ahora: number): Ventana | null {
 }
 
 const pct = (v: Ventana): number => Math.round(v.uso * 100)
-const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
-const hora = (d: Date): string => `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`
+/** «42 %» (en inglés, «42%»). */
+const porcentaje = (v: Ventana): string => t('{n} %', { n: pct(v) })
+const dia = (d: Date): string => d.toLocaleDateString(locale(), { weekday: 'short' })
+const hora = (d: Date): string => d.toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })
 
 /** «se renueva a las 14:00», o con el día si no es hoy. */
 export function cuandoRenueva(v: Ventana, ahora: number): string {
-  if (!v.renueva) return 'renovada'
+  if (!v.renueva) return t('renovada')
   const d = new Date(v.renueva)
   const hoy = new Date(ahora)
   const mismoDia = d.toDateString() === hoy.toDateString()
-  return mismoDia ? `se renueva a las ${hora(d)}` : `se renueva el ${DIAS[d.getDay()]} ${d.getDate()} a las ${hora(d)}`
+  return mismoDia ? t('se renueva a las {hora}', { hora: hora(d) }) : t('se renueva el {dia} {n} a las {hora}', { dia: dia(d), n: d.getDate(), hora: hora(d) })
 }
 
 function haceCuanto(visto: number, ahora: number): string {
   const min = Math.floor((ahora - visto) / 60_000)
-  if (min < 1) return 'ahora mismo'
-  if (min < 60) return `hace ${min} min`
+  if (min < 1) return t('ahora mismo')
+  if (min < 60) return t('hace {n} min', { n: min })
   const h = Math.floor(min / 60)
-  return h < 24 ? `hace ${h} h` : `hace ${Math.floor(h / 24)} d`
+  return h < 24 ? t('hace {n} h', { n: h }) : t('hace {n} d', { n: Math.floor(h / 24) })
 }
 
 function Barra({ v }: { v: Ventana }): React.JSX.Element {
@@ -59,23 +62,27 @@ export function MedidorUso({ alAbrir }: { alAbrir: () => void }): React.JSX.Elem
   const cinco = actual(uso?.cincoHoras, ahora)
   const semana = actual(uso?.semanal, ahora)
   if (!uso || (!cinco && !semana)) return null
-  const titulo = [cinco && `Franja de 5 h: ${pct(cinco)} % · ${cuandoRenueva(cinco, ahora)}`, semana && `Semana: ${pct(semana)} % · ${cuandoRenueva(semana, ahora)}`, `Visto ${haceCuanto(uso.visto, ahora)}; cuenta todo tu uso de Claude`]
+  const titulo = [
+    cinco && t('Franja de 5 h: {pct} · {cuando}', { pct: porcentaje(cinco), cuando: cuandoRenueva(cinco, ahora) }),
+    semana && t('Semana: {pct} · {cuando}', { pct: porcentaje(semana), cuando: cuandoRenueva(semana, ahora) }),
+    t('Visto {cuando}; cuenta todo tu uso de Claude', { cuando: haceCuanto(uso.visto, ahora) })
+  ]
     .filter(Boolean)
     .join('\n')
   return (
-    <button type="button" className="medidor-uso" title={titulo} aria-label={`Uso de Claude. ${titulo}`} onClick={alAbrir}>
+    <button type="button" className="medidor-uso" title={titulo} aria-label={t('Uso de Claude. {titulo}', { titulo })} onClick={alAbrir}>
       {cinco && (
         <span className="franja">
           <span className="etiqueta">5 h</span>
           <Barra v={cinco} />
-          <span className={cinco.uso >= 0.8 ? 'cifra alto' : 'cifra'}>{pct(cinco)} %</span>
+          <span className={cinco.uso >= 0.8 ? 'cifra alto' : 'cifra'}>{porcentaje(cinco)}</span>
         </span>
       )}
       {semana && (
         <span className="franja">
-          <span className="etiqueta">sem</span>
+          <span className="etiqueta">{t('sem')}</span>
           <Barra v={semana} />
-          <span className={semana.uso >= 0.8 ? 'cifra alto' : 'cifra'}>{pct(semana)} %</span>
+          <span className={semana.uso >= 0.8 ? 'cifra alto' : 'cifra'}>{porcentaje(semana)}</span>
         </span>
       )}
     </button>
@@ -86,14 +93,14 @@ export function MedidorUso({ alAbrir }: { alAbrir: () => void }): React.JSX.Elem
 export function SeccionUso(): React.JSX.Element {
   const { uso, ahora } = usarUso()
   const filas: [string, Ventana | null][] = [
-    ['Franja de 5 horas', actual(uso?.cincoHoras, ahora)],
-    ['Esta semana', actual(uso?.semanal, ahora)]
+    [t('Franja de 5 horas'), actual(uso?.cincoHoras, ahora)],
+    [t('Esta semana'), actual(uso?.semanal, ahora)]
   ]
   return (
     <section>
-      <h3>Uso de Claude</h3>
+      <h3>{t('Uso de Claude')}</h3>
       {!uso ? (
-        <div className="nota">Sale en cuanto BRAIN II use a Claude.</div>
+        <div className="nota">{t('Sale en cuanto BRAIN II use a Claude.')}</div>
       ) : (
         <>
           {filas.map(
@@ -102,23 +109,23 @@ export function SeccionUso(): React.JSX.Element {
                 <div key={nombre} className="uso-fila">
                   <div className="fila">
                     <b>{nombre}</b>
-                    <span className={v.uso >= 0.8 ? 'cifra alto' : 'cifra'}>{pct(v)} %</span>
+                    <span className={v.uso >= 0.8 ? 'cifra alto' : 'cifra'}>{porcentaje(v)}</span>
                   </div>
                   <Barra v={v} />
                   <div className="nota">{cuandoRenueva(v, ahora)}</div>
                 </div>
               )
           )}
-          <div className="nota">Visto {haceCuanto(uso.visto, ahora)}. Cuenta todo tu uso de Claude, no solo BRAIN II.</div>
+          <div className="nota">{t('Visto {cuando}. Cuenta todo tu uso de Claude, no solo BRAIN II.', { cuando: haceCuanto(uso.visto, ahora) })}</div>
         </>
       )}
     </section>
   )
 }
 
-const TAREAS: { id: Tarea; nombre: string }[] = [
-  { id: 'ordenar', nombre: 'Ordenar' },
-  { id: 'pensar', nombre: 'Pensar' }
+const tareas = (): { id: Tarea; nombre: string }[] => [
+  { id: 'ordenar', nombre: t('Ordenar') },
+  { id: 'pensar', nombre: t('Pensar') }
 ]
 
 /** Qué modelo y qué esfuerzo usa cada cosa. Sin explicaciones (15/12): lo quiso compacto. */
@@ -144,24 +151,30 @@ export function SeccionModelos(): React.JSX.Element | null {
 
   return (
     <section>
-      <h3>Modelos</h3>
-      {TAREAS.map((t) => (
-        <div key={t.id} className="fila modelo-fila">
-          <label htmlFor={`modelo-${t.id}`}>
-            <b>{t.nombre}</b>
+      <h3>{t('Modelos')}</h3>
+      {tareas().map((tarea) => (
+        <div key={tarea.id} className="fila modelo-fila">
+          <label htmlFor={`modelo-${tarea.id}`}>
+            <b>{tarea.nombre}</b>
           </label>
           <span className="modelo-elegir">
-            <select id={`modelo-${t.id}`} className="elegir-modelo" title="Modelo" value={modelos[t.id]} onChange={(e) => poner(t.id, e.target.value as Modelo)}>
+            <select id={`modelo-${tarea.id}`} className="elegir-modelo" title={t('Modelo')} value={modelos[tarea.id]} onChange={(e) => poner(tarea.id, e.target.value as Modelo)}>
               {MODELOS.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.nombre}
                 </option>
               ))}
             </select>
-            <select aria-label={`Esfuerzo para ${t.nombre.toLowerCase()}`} className="elegir-modelo" title="Esfuerzo" value={esfuerzos[t.id]} onChange={(e) => ponerEsfuerzo(t.id, e.target.value as Esfuerzo)}>
+            <select
+              aria-label={t('Esfuerzo para {tarea}', { tarea: tarea.nombre.toLowerCase() })}
+              className="elegir-modelo"
+              title={t('Esfuerzo')}
+              value={esfuerzos[tarea.id]}
+              onChange={(e) => ponerEsfuerzo(tarea.id, e.target.value as Esfuerzo)}
+            >
               {ESFUERZOS.map((e) => (
                 <option key={e.id} value={e.id}>
-                  {e.nombre}
+                  {t(e.nombre)}
                 </option>
               ))}
             </select>

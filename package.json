@@ -1,7 +1,7 @@
 {
   "name": "brain-ii",
   "productName": "BRAIN II",
-  "version": "0.75.2",
+  "version": "0.76.0",
   "description": "Apunta una idea en un segundo y Claude la ordena en una red de nodos y nexos",
   "author": "okli2",
   "private": true,
@@ -15,6 +15,7 @@
     "pack": "npm run whisper && npm run build && electron-builder --win --dir --config electron-builder.yml",
     "whisper": "node scripts/whisper.mjs",
     "icono": "node scripts/icono.mjs",
+    "textos": "node scripts/textos.mjs",
     "dist:linux": "npm run build && electron-builder --linux --config electron-builder-linux.yml --publish never"
   },
   "devDependencies": {

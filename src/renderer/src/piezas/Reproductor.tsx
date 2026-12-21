@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { t } from '@shared/i18n'
 
 /** Las barras de la onda. */
 const BARRAS = 46
@@ -131,7 +132,7 @@ export function Reproductor({ id, duracion }: Props): React.JSX.Element {
   const oido = total > 0 ? (pos / total) * BARRAS : 0
   return (
     <div className="audio">
-      <button type="button" className="play" disabled={!picos} aria-label={sonando ? 'Pausar' : 'Escuchar'} title={sonando ? 'Pausar' : 'Escuchar'} onClick={alternar}>
+      <button type="button" className="play" disabled={!picos} aria-label={sonando ? t('Pausar') : t('Escuchar')} title={sonando ? t('Pausar') : t('Escuchar')} onClick={alternar}>
         {sonando ? (
           <svg width="10" height="11" viewBox="0 0 10 11" aria-hidden="true">
             <path d="M2 1v9M8 1v9" stroke="currentColor" strokeWidth="2.4" />

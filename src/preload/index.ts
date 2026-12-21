@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { EnPapelera, Esfuerzo, EstadoActualizacion, EstadoCalendario, EstadoClasificar, EstadoTelegram, Galaxia, Idea, Modelo, Propuesta, Sintesis, Tarea, Uso } from '@shared/tipos'
 import type { EstadoVoz } from '@shared/voz'
+import type { Idioma, IdiomaElegido } from '@shared/i18n'
+import { ponerIdioma, t } from '@shared/i18n'
 
 type CualAtajo = 'nota' | 'voz' | 'seguir'
 interface EstadoAtajo {
@@ -17,7 +19,7 @@ interface Sobre<T> {
 /** Desempaqueta la respuesta del proceso principal y convierte el fallo en una excepción normal. */
 async function llamar<T>(canal: string, ...args: unknown[]): Promise<T> {
   const r = (await ipcRenderer.invoke(canal, ...args)) as Sobre<T>
-  if (!r?.ok) throw new Error(r?.error ?? 'Error desconocido')
+  if (!r?.ok) throw new Error(r?.error ?? t('Error desconocido'))
   return r.data as T
 }
 
@@ -30,7 +32,20 @@ function escuchar<T>(canal: string, fn: (dato: T) => void): () => void {
   }
 }
 
+/** El idioma de la app, pedido al cargar la ventana (al cambiarlo, la ventana se recarga). */
+let idiomaActual: Idioma = 'es'
+try {
+  const v = ipcRenderer.sendSync('idioma:actual') as unknown
+  if (v === 'es' || v === 'en') idiomaActual = v
+} catch {
+  // Sin respuesta: en español, como siempre.
+}
+// Para los textos del propio puente («Error desconocido»).
+ponerIdioma(idiomaActual)
+
 const api = {
+  /** El idioma con el que pintar esta ventana. */
+  idioma: idiomaActual,
   /** La red de pensamientos: hilos entre notas, ideas propuestas y uniones. */
   red: {
     expandir: (id: string, ya: string[]) => llamar<Propuesta[]>('red:expandir', id, ya),
@@ -140,6 +155,9 @@ const api = {
     alParar: (fn: () => void) => escuchar('voz:parar', fn)
   },
   ajustes: {
+    /** El elegido («auto» sigue al sistema) y el que sale de él. Cambiarlo recarga las ventanas. */
+    idioma: () => llamar<{ elegido: IdiomaElegido; actual: Idioma }>('ajustes:idioma'),
+    ponerIdioma: (elegido: IdiomaElegido) => llamar<{ elegido: IdiomaElegido; actual: Idioma }>('ajustes:ponerIdioma', elegido),
     usarClaude: () => llamar<boolean>('ajustes:usarClaude'),
     /** Si ya se vio la bienvenida con el tutorial de Claude Code. */
     bienvenidaVista: () => llamar<boolean>('ajustes:bienvenidaVista'),

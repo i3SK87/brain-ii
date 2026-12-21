@@ -8,6 +8,7 @@ import { Contador } from './piezas/Contador'
 import { Reloj } from './piezas/Iconos'
 import { buscarAviso, diceHora, textoAvisoCorto } from '@shared/avisos'
 import { avisoDeCita, leerRecordatorio } from '@shared/recordatorios'
+import { idioma, t } from '@shared/i18n'
 
 /** Las sugerencias que caben a la vez bajo la etiqueta. */
 const VISIBLES = 3
@@ -48,6 +49,11 @@ export function Captura(): React.JSX.Element {
   /** El de guardar y apuntar otra (se cambia en Ajustes). */
   const [seguir, setSeguir] = useState(SEGUIR_POR_DEFECTO)
   const campo = useRef<HTMLTextAreaElement>(null)
+
+  // El título de la ventana, en su idioma (el del HTML va en español).
+  useEffect(() => {
+    document.title = t('Apuntar una idea')
+  }, [])
 
   useEffect(() => {
     const poner = (a: { acelerador: string; activo: boolean }): void => setAtajoVoz(a.activo ? aTexto(a.acelerador) : '')
@@ -231,17 +237,17 @@ export function Captura(): React.JSX.Element {
   return (
     <div className="cuadro">
       <label htmlFor="idea" className="sr">
-        Idea
+        {t('Idea')}
       </label>
       <textarea
         id="idea"
         ref={campo}
         autoFocus
         spellCheck
-        lang="es"
+        lang={idioma()}
         // La etiqueta no cuenta para el límite.
         maxLength={MAX_TEXTO + (etiqueta?.largo ?? 0)}
-        placeholder="Añade un concepto o una idea…"
+        placeholder={t('Añade un concepto o una idea…')}
         value={texto}
         aria-autocomplete="list"
         aria-controls="categorias"
@@ -252,7 +258,7 @@ export function Captura(): React.JSX.Element {
         onKeyDown={(e) => void tecla(e)}
       />
       {sugerencias.length > 0 && (
-        <ul id="categorias" className="categorias" role="listbox" aria-label="Categorías">
+        <ul id="categorias" className="categorias" role="listbox" aria-label={t('Categorías')}>
           {sugerencias.slice(desde, desde + VISIBLES).map((s, k) => {
             const i = desde + k
             return (
@@ -278,20 +284,20 @@ export function Captura(): React.JSX.Element {
         </ul>
       )}
       {recordatorio !== null && (
-        <div className="recordatorio" role="group" aria-label="Recordatorio">
+        <div className="recordatorio" role="group" aria-label={t('Recordatorio')}>
           <Reloj />
           <span className="que">
             {!evento
-              ? 'Recordatorio, sin fecha: irá a Recordatorios sin aviso'
+              ? t('Recordatorio, sin fecha: irá a Recordatorios sin aviso')
               : !avisoRecordatorio
-                ? `Recordatorio · ${textoAvisoCorto(evento)}: ya no da tiempo a avisar`
-                : `Recordatorio · ${textoAvisoCorto(evento)} · aviso ${textoAvisoCorto(avisoRecordatorio)}`}
+                ? t('Recordatorio · {cuando}: ya no da tiempo a avisar', { cuando: textoAvisoCorto(evento) })
+                : t('Recordatorio · {cuando} · aviso {aviso}', { cuando: textoAvisoCorto(evento), aviso: textoAvisoCorto(avisoRecordatorio) })}
           </span>
         </div>
       )}
       {/* El día que dice, en su línea, encima de los botones (18/12): en el pie no cabía entero. */}
       {aviso && recordatorio === null && (
-        <div className="recordatorio aviso-nota" title="Te avisará ese día">
+        <div className="recordatorio aviso-nota" title={t('Te avisará ese día')}>
           <Reloj />
           <span className="que">{textoAvisoCorto(aviso)}</span>
         </div>
@@ -305,7 +311,7 @@ export function Captura(): React.JSX.Element {
           lo escrito; a la derecha cerrar, guardar y apuntar otro, y guardar, el principal, al final. */}
       <div className="pie">
         <div className="estado">
-          <button type="button" className="voz" title={`Nodo de voz${atajoVoz ? ` (${atajoVoz})` : ''}`} aria-label="Grabar un nodo de voz" onClick={() => void grabar()}>
+          <button type="button" className="voz" title={atajoVoz ? t('Nodo de voz ({atajo})', { atajo: atajoVoz }) : t('Nodo de voz')} aria-label={t('Grabar un nodo de voz')} onClick={() => void grabar()}>
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
               <rect x="4.6" y="1" width="4.8" height="8" rx="2.4" stroke="currentColor" strokeWidth="1.2" fill="none" />
               <path d="M2.6 6.6a4.4 4.4 0 0 0 8.8 0M7 11v2" stroke="currentColor" strokeWidth="1.2" fill="none" strokeLinecap="round" />
@@ -314,7 +320,7 @@ export function Captura(): React.JSX.Element {
           </button>
           {guardada && !texto ? (
             <span className="guardada" role="status">
-              Guardado ✓
+              {t('Guardado ✓')}
             </span>
           ) : (
             <Contador largo={largo} />
@@ -325,21 +331,21 @@ export function Captura(): React.JSX.Element {
           <button
             type="button"
             className={descartar ? 'cerrar descartar' : 'cerrar'}
-            title={descartar ? 'Descartar lo escrito (Esc)' : 'Cerrar sin guardar (Esc)'}
+            title={descartar ? t('Descartar lo escrito (Esc)') : t('Cerrar sin guardar (Esc)')}
             onClick={() => void cerrar()}
           >
-            {descartar ? '¿Descartar?' : 'Cerrar'} <kbd>Esc</kbd>
+            {descartar ? t('¿Descartar?') : t('Cerrar')} <kbd>Esc</kbd>
           </button>
           {descartar && (
             <span className="solo-lector" role="status">
-              Pulsa Esc otra vez para descartar lo escrito
+              {t('Pulsa Esc otra vez para descartar lo escrito')}
             </span>
           )}
-          <button type="button" className="seguir" disabled={!texto.trim()} title="Guardar y dejar el cuadro abierto para apuntar otro" onMouseDown={(e) => e.preventDefault()} onClick={() => void guardar(true)}>
-            Guardar y otro <kbd>{aTexto(seguir).replace('Enter', '↵')}</kbd>
+          <button type="button" className="seguir" disabled={!texto.trim()} title={t('Guardar y dejar el cuadro abierto para apuntar otro')} onMouseDown={(e) => e.preventDefault()} onClick={() => void guardar(true)}>
+            {t('Guardar y otro')} <kbd>{aTexto(seguir).replace('Enter', '↵')}</kbd>
           </button>
-          <button type="button" className="guardar" disabled={!texto.trim()} title="Guardar (Ctrl+Enter)" onClick={() => void guardar()}>
-            Guardar <kbd>Ctrl+↵</kbd>
+          <button type="button" className="guardar" disabled={!texto.trim()} title={t('Guardar (Ctrl+Enter)')} onClick={() => void guardar()}>
+            {t('Guardar')} <kbd>Ctrl+↵</kbd>
           </button>
         </div>
       </div>

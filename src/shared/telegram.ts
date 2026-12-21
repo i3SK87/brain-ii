@@ -1,6 +1,7 @@
 /** Lo de Telegram que no necesita Electron (y se puede probar). */
 import { leerRecordatorio } from './recordatorios'
 import { leerEtiqueta } from './temas'
+import { t } from './i18n'
 
 /**
  * Separa lo que cuenta para los 140 de lo que va delante: «#Tema/Sub# » o
@@ -23,7 +24,7 @@ function sinMarcas(p: string): string {
     .trim()
 }
 
-const recortar = (t: string, n: number): string => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t)
+const recortar = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s)
 
 /**
  * El mensaje de un nexo nuevo para Telegram: el título, el primer párrafo de
@@ -34,9 +35,12 @@ export function mensajeNexo(n: { titulo: string; texto: string; nodos: number; d
   const etiqueta = (p: string): string => (/^\*\*([^*]+)\*\*/.exec(p)?.[1] ?? '').replace(/[.:]\s*$/, '').trim().toLocaleLowerCase('es-ES')
   const resumen = parrafos.find((p) => !['por decidir', 'siguiente paso'].includes(etiqueta(p)))
   const siguiente = parrafos.find((p) => etiqueta(p) === 'siguiente paso')
-  const lineas = [`${n.deNexos ? 'Supernexo' : 'Nexo nuevo'}: ${n.titulo}`, `Junta ${n.nodos} ${n.deNexos ? 'nexos' : 'nodos'}${n.app ? ' · se puede desarrollar' : ''}`]
+  const lineas = [
+    n.deNexos ? t('Supernexo: {titulo}', { titulo: n.titulo }) : t('Nexo nuevo: {titulo}', { titulo: n.titulo }),
+    `${n.deNexos ? t('Junta {n} nexos', { n: n.nodos }) : t('Junta {n} nodos', { n: n.nodos })}${n.app ? ` · ${t('se puede desarrollar')}` : ''}`
+  ]
   if (resumen) lineas.push('', recortar(sinMarcas(resumen), 600))
-  if (siguiente) lineas.push('', `Siguiente paso: ${recortar(sinMarcas(siguiente), 300)}`)
+  if (siguiente) lineas.push('', t('Siguiente paso: {texto}', { texto: recortar(sinMarcas(siguiente), 300) }))
   return lineas.join('\n')
 }
 

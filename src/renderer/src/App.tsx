@@ -55,6 +55,7 @@ import { AGUJAS_RELOJ, ARCO_CANDADO, CUERPO_CANDADO, DORADO_FIJADA, ESFERA_RELOJ
 import { Tarjeta, type NodoDeGrupo } from './piezas/Tarjeta'
 import calavera from './recursos/calavera.webp'
 import { activarSonido, sonar } from './sonido'
+import { locale, t, tn } from '@shared/i18n'
 
 const POLVO = crearPolvo()
 
@@ -297,7 +298,7 @@ function cuentaAvisos(clas: EstadoClasificar, vistos: number): string | undefine
 }
 
 function textoEstado(clas: EstadoClasificar): string {
-  if (clas.fase === 'clasificando') return clas.que ?? 'Clasificando'
+  if (clas.fase === 'clasificando') return clas.que ?? t('Clasificando')
   if (clas.fase === 'error') return clas.mensaje
   return clas.aviso ?? ''
 }
@@ -343,12 +344,16 @@ function cuentaAlBorrar(suyas: Idea[]): { solo: number; compartidas: number; blo
   return { solo, compartidas: libres.length - solo, bloqueadas: suyas.length - libres.length }
 }
 
-function vanAPapelera(n: number): string {
-  return n === 0 ? 'Ningún nodo va a la papelera' : `${n} ${n === 1 ? 'nodo va' : 'nodos van'} a la papelera`
+/** La pregunta del botón de borrar, con lo que va a la papelera. */
+function seguroAPapelera(n: number): string {
+  return n === 0 ? t('¿Seguro? Ningún nodo va a la papelera') : tn(n, '¿Seguro? {n} nodo va a la papelera', '¿Seguro? {n} nodos van a la papelera')
 }
 
-function seSalvan(n: number): string {
-  return n === 1 ? 'Se salva 1 nodo bloqueado' : `Se salvan ${n} nodos bloqueados`
+/** Lo que se dice de los que se salvan por bloqueados: `rama`, al borrar una subcategoría; si no, una categoría. */
+function seSalvan(n: number, tema: string, rama: boolean): string {
+  return rama
+    ? tn(n, 'Se salva {n} nodo bloqueado: se quedan en {tema}, sin subcategoría.', 'Se salvan {n} nodos bloqueados: se quedan en {tema}, sin subcategoría.', { tema })
+    : tn(n, 'Se salva {n} nodo bloqueado: {tema} sigue solo con él.', 'Se salvan {n} nodos bloqueados: {tema} sigue solo con ellos.', { tema })
 }
 
 export function App(): React.JSX.Element {
@@ -1204,7 +1209,7 @@ export function App(): React.JSX.Element {
    * la siguiente de su tema, si queda alguna.
    */
   const borrarIdea = async (id: string): Promise<void> => {
-    if (galaxia.ideas.find((i) => i.id === id)?.bloqueada) throw new Error('Este nodo está bloqueado: desbloquéalo para borrarlo.')
+    if (galaxia.ideas.find((i) => i.id === id)?.bloqueada) throw new Error(t('Este nodo está bloqueado: desbloquéalo para borrarlo.'))
     sonar('borrar')
     // Solo si se borra el que se lee, la tarjeta pasa al siguiente (19/12: borrar otro con el clic derecho la movía).
     if (id === sel) {
@@ -1669,7 +1674,7 @@ export function App(): React.JSX.Element {
       galaxia.ideas
         .filter((i) => i.temas.includes(foco) && !nexoDeNota.has(i.id) && filtro(i.id))
         .sort((a, b) => -ordenPorFecha(a, b))
-        .map((i) => ({ id: i.id, texto: galaxia.titulos?.[i.id] ?? (i.texto || 'Nodo de voz'), hecha: !!i.hecha, completo: i.texto, fecha: i.fecha }))
+        .map((i) => ({ id: i.id, texto: galaxia.titulos?.[i.id] ?? (i.texto || t('Nodo de voz')), hecha: !!i.hecha, completo: i.texto, fecha: i.fecha }))
     if (subfoco?.tipo === 'rama') {
       const rama = esc.ramas.find((r) => r.id === subfoco.id)
       return { nombre: rama?.nombre ?? tema.nombre, color: tema.color, nodos: nodosDe((id) => enRama.get(id) === subfoco.id), secciones: [], padre: { id: tema.id, nombre: tema.nombre } }
@@ -1678,7 +1683,7 @@ export function App(): React.JSX.Element {
       .filter((r) => r.tema === foco)
       .map((r) => ({ id: r.id, nombre: r.nombre, nodos: nodosDe((id) => enRama.get(id) === r.id) }))
       .filter((x) => x.nodos.length > 0)
-      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, locale()))
     const conRama = new Set(secciones.map((x) => x.id))
     return { nombre: tema.nombre, color: tema.color, nodos: nodosDe((id) => !conRama.has(enRama.get(id) ?? '')), secciones }
   })()
@@ -1990,7 +1995,7 @@ export function App(): React.JSX.Element {
         viewBox={`0 0 ${ANCHO} ${ALTO}`}
         preserveAspectRatio="xMidYMid meet"
         role="group"
-        aria-label="Red de nodos"
+        aria-label={t('Red de nodos')}
         onPointerMove={alMover}
         onPointerDown={alPulsar}
         onPointerUp={alSoltar}
@@ -2037,7 +2042,7 @@ export function App(): React.JSX.Element {
           className="pinchable"
           role="button"
           tabIndex={0}
-          aria-label="Encuadrar toda la red"
+          aria-label={t('Encuadrar toda la red')}
           onClick={encuadrar}
           onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && encuadrar()}
           transform={`translate(${esc.sol.x.toFixed(1)} ${esc.sol.y.toFixed(1)}) scale(${esc.solEscala.toFixed(3)})`}
@@ -2069,7 +2074,7 @@ export function App(): React.JSX.Element {
             className="pinchable"
             role="button"
             tabIndex={0}
-            aria-label={estaDentro(r.tema, r.id) ? `Salir de ${r.nombre}` : `Acercar a ${r.nombre}`}
+            aria-label={estaDentro(r.tema, r.id) ? t('Salir de {nombre}', { nombre: r.nombre }) : t('Acercar a {nombre}', { nombre: r.nombre })}
             data-nodo={`tema:${r.tema}`}
             onClick={() => pulsarRama(r.tema, r.id)}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarRama(r.tema, r.id)}
@@ -2132,7 +2137,7 @@ export function App(): React.JSX.Element {
             className="pinchable"
             role="button"
             tabIndex={0}
-            aria-label={foco === x.id ? 'Volver a toda la red' : `Acercar a ${x.nombre}`}
+            aria-label={foco === x.id ? t('Volver a toda la red') : t('Acercar a {nombre}', { nombre: x.nombre })}
             aria-haspopup="menu"
             data-nodo={`tema:${x.id}`}
             onClick={() => pulsarTema(x.id)}
@@ -2167,7 +2172,7 @@ export function App(): React.JSX.Element {
             data-nodo={n.id}
             role="button"
             tabIndex={0}
-            aria-label={textoDeNodo.get(n.id) || 'Nodo de voz'}
+            aria-label={textoDeNodo.get(n.id) || t('Nodo de voz')}
             transform={`translate(${n.x.toFixed(1)} ${n.y.toFixed(1)}) scale(${lupa.toFixed(3)})`}
             onClick={() => pulsarNota(n.id)}
             onContextMenu={(e) => abrirMenuCosa(e, 'nodo', n.id, () => acercarANodo(n.id))}
@@ -2217,7 +2222,7 @@ export function App(): React.JSX.Element {
             className="pinchable simbolito"
             role="button"
             tabIndex={0}
-            aria-label={estaDentro(m.tema, m.rama) ? `Salir de ${m.nombre}` : `Acercar a ${m.nombre}`}
+            aria-label={estaDentro(m.tema, m.rama) ? t('Salir de {nombre}', { nombre: m.nombre }) : t('Acercar a {nombre}', { nombre: m.nombre })}
             aria-haspopup="menu"
             data-nodo={`tema:${m.tema}`}
             onClick={(e) => {
@@ -2357,7 +2362,7 @@ export function App(): React.JSX.Element {
             data-nodo={s.id}
             role="button"
             tabIndex={0}
-            aria-label={s.guarda > 0 ? `Supernexo: ${s.titulo}, ${s.guarda} nexos dentro` : `Supernexo: ${s.titulo}`}
+            aria-label={s.guarda > 0 ? tn(s.guarda, 'Supernexo: {titulo}, {n} nexo dentro', 'Supernexo: {titulo}, {n} nexos dentro', { titulo: s.titulo }) : t('Supernexo: {titulo}', { titulo: s.titulo })}
             onClick={() => pulsarHex(s.id, s, notasDeCumbre(s.id), s.marco)}
             onContextMenu={(e) => abrirMenuCosa(e, 'hex', s.id, () => pulsarHex(s.id, s, notasDeCumbre(s.id), s.marco))}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarHex(s.id, s, notasDeCumbre(s.id), s.marco)}
@@ -2448,7 +2453,7 @@ export function App(): React.JSX.Element {
                 data-nodo={s.id}
                 role="button"
                 tabIndex={0}
-                aria-label={s.guarda > 0 ? `Nexo: ${s.titulo}, ${s.guarda} ${s.guarda === 1 ? 'nodo' : 'nodos'} dentro` : `Nexo: ${s.titulo}`}
+                aria-label={s.guarda > 0 ? tn(s.guarda, 'Nexo: {titulo}, {n} nodo dentro', 'Nexo: {titulo}, {n} nodos dentro', { titulo: s.titulo }) : t('Nexo: {titulo}', { titulo: s.titulo })}
                 onClick={() => pulsarHex(s.id, s, s.notas, s.marco)}
                 onContextMenu={(e) => abrirMenuCosa(e, 'hex', s.id, () => pulsarHex(s.id, s, s.notas, s.marco))}
                 onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pulsarHex(s.id, s, s.notas, s.marco)}
@@ -2565,8 +2570,8 @@ export function App(): React.JSX.Element {
                   <span className="tema-foco">{ramaFoco.nombre.toLocaleUpperCase('es-ES')}</span>
                 </>
               )}
-              <button type="button" className="enlace" title="Toda la red" onClick={() => enfocar(null)}>
-                ←<span className="largo"> Toda la red</span>
+              <button type="button" className="enlace" title={t('Toda la red')} onClick={() => enfocar(null)}>
+                ←<span className="largo"> {t('Toda la red')}</span>
               </button>
             </>
           )}
@@ -2610,8 +2615,8 @@ export function App(): React.JSX.Element {
           <button
             type="button"
             className={modo === 'lista' ? 'rueda abierta' : 'rueda'}
-            title={modo === 'lista' ? 'Ver la red' : 'Ver la lista'}
-            aria-label={modo === 'lista' ? 'Ver la red' : 'Ver como lista'}
+            title={modo === 'lista' ? t('Ver la red') : t('Ver la lista')}
+            aria-label={modo === 'lista' ? t('Ver la red') : t('Ver como lista')}
             aria-pressed={modo === 'lista'}
             onClick={() => setModo((v) => (v === 'lista' ? 'galaxia' : 'lista'))}
           >
@@ -2636,8 +2641,8 @@ export function App(): React.JSX.Element {
           <button
             type="button"
             className={verHistorial ? 'rueda boton-historial abierta' : 'rueda boton-historial'}
-            title={verHistorial ? 'Ocultar el historial' : 'Historial'}
-            aria-label="Historial"
+            title={verHistorial ? t('Ocultar el historial') : t('Historial')}
+            aria-label={t('Historial')}
             aria-expanded={verHistorial}
             onClick={() => (verHistorial ? cerrarHistorial() : setHistorial(true))}
           >
@@ -2648,8 +2653,8 @@ export function App(): React.JSX.Element {
           <button
             type="button"
             className={papelera ? 'rueda boton-papelera abierta' : 'rueda boton-papelera'}
-            title="Papelera"
-            aria-label="Papelera"
+            title={t('Papelera')}
+            aria-label={t('Papelera')}
             aria-expanded={papelera}
             onClick={() => {
               setAjustes(false)
@@ -2664,8 +2669,8 @@ export function App(): React.JSX.Element {
           <button
             type="button"
             className={manual ? 'rueda boton-manual abierta' : 'rueda boton-manual'}
-            title="Cómo funciona"
-            aria-label="Cómo funciona BRAIN II"
+            title={t('Cómo funciona')}
+            aria-label={t('Cómo funciona BRAIN II')}
             aria-expanded={manual}
             onClick={() => {
               setAjustes(false)
@@ -2679,7 +2684,7 @@ export function App(): React.JSX.Element {
               <circle cx="8" cy="4.9" r=".85" fill="currentColor" />
             </svg>
           </button>
-          <button type="button" className={ajustes ? 'rueda abierta' : 'rueda'} title="Ajustes" aria-label="Ajustes" aria-expanded={ajustes} onClick={() => {
+          <button type="button" className={ajustes ? 'rueda abierta' : 'rueda'} title={t('Ajustes')} aria-label={t('Ajustes')} aria-expanded={ajustes} onClick={() => {
               setPapelera(false)
               setManual(false)
               setAjustes((a) => !a)
@@ -2743,12 +2748,12 @@ export function App(): React.JSX.Element {
             const idea = tipo === 'nodo' ? galaxia.ideas.find((i) => i.id === menuTema.id) : undefined
             const union = tipo === 'hex' ? galaxia.sintesis?.find((x) => x.id === menuTema.id) : undefined
             if (!idea && !union) return null
-            const titulo = idea ? (galaxia.titulos?.[idea.id] ?? (idea.texto || 'Nodo de voz')) : union!.titulo
+            const titulo = idea ? (galaxia.titulos?.[idea.id] ?? (idea.texto || t('Nodo de voz'))) : union!.titulo
             const color = idea ? (galaxia.temas.find((t) => t.id === idea.temas[0])?.color ?? '#b8b8c0') : ORO
             const dentro = idea ? sel === idea.id : abierta === union!.id
             const borrar = async (): Promise<void> => {
               // Lo bloqueado se dice en el menú; lo demás lo cierra y se despide en la red.
-              if (idea?.bloqueada || union?.bloqueada) return setErrorMenu(idea ? 'Este nodo está bloqueado: desbloquéalo para borrarlo.' : 'Este nexo está bloqueado: desbloquéalo para borrarlo.')
+              if (idea?.bloqueada || union?.bloqueada) return setErrorMenu(idea ? t('Este nodo está bloqueado: desbloquéalo para borrarlo.') : t('Este nexo está bloqueado: desbloquéalo para borrarlo.'))
               setMenuTema(null)
               try {
                 if (idea) await borrarIdea(idea.id)
@@ -2762,7 +2767,7 @@ export function App(): React.JSX.Element {
               }
             }
             return (
-              <div className="menu-tema" ref={menu} role="menu" aria-label={idea ? `Nodo ${titulo}` : `Nexo ${titulo}`} style={{ left: menuTema.x, top: menuTema.y }}>
+              <div className="menu-tema" ref={menu} role="menu" aria-label={idea ? t('Nodo {titulo}', { titulo }) : t('Nexo {titulo}', { titulo })} style={{ left: menuTema.x, top: menuTema.y }}>
                 <div className="menu-titulo" style={{ color }}>
                   {acortar(titulo, 30).toLocaleUpperCase('es-ES')}
                 </div>
@@ -2777,7 +2782,7 @@ export function App(): React.JSX.Element {
                       else abrir()
                     }}
                   >
-                    {dentro ? 'Alejar' : 'Acercar'}
+                    {dentro ? t('Alejar') : t('Acercar')}
                   </button>
                 )}
                 {idea && !menuTema.confirmar && (
@@ -2793,17 +2798,17 @@ export function App(): React.JSX.Element {
                       }
                     }}
                   >
-                    {idea.bloqueada ? 'Desbloquear' : 'Bloquear'}
+                    {idea.bloqueada ? t('Desbloquear') : t('Bloquear')}
                   </button>
                 )}
                 {/* Hecho y de un nexo con el desarrollo concluido (20/12, él): no se borra. */}
                 {idea?.hecha && (galaxia.sintesis ?? []).some((s) => !s.uniones && !!s.proyecto?.terminado && s.de.includes(idea.id)) ? (
-                  <button type="button" role="menuitem" disabled title="Su nexo está concluido">
-                    Nexo concluido: no se borra
+                  <button type="button" role="menuitem" disabled title={t('Su nexo está concluido')}>
+                    {t('Nexo concluido: no se borra')}
                   </button>
                 ) : idea?.bloqueada ? (
-                  <button type="button" role="menuitem" disabled title="Desbloquéalo para poder borrarlo">
-                    Bloqueado: no se borra
+                  <button type="button" role="menuitem" disabled title={t('Desbloquéalo para poder borrarlo')}>
+                    {t('Bloqueado: no se borra')}
                   </button>
                 ) : (
                   <button
@@ -2813,7 +2818,7 @@ export function App(): React.JSX.Element {
                     className={menuTema.confirmar ? 'peligro' : undefined}
                     onClick={() => (menuTema.confirmar ? void borrar() : setMenuTema({ ...menuTema, confirmar: true }))}
                   >
-                    {menuTema.confirmar ? '¿Seguro? Va a la papelera' : idea ? 'Borrar nodo' : 'Borrar nexo'}
+                    {menuTema.confirmar ? t('¿Seguro? Va a la papelera') : idea ? t('Borrar nodo') : t('Borrar nexo')}
                   </button>
                 )}
                 {errorMenu && <div className="menu-nota aviso">{errorMenu}</div>}
@@ -2826,9 +2831,9 @@ export function App(): React.JSX.Element {
             const rama = esc.ramas.find((r) => r.id === menuTema.rama)
             if (!rama) return null
             return (
-              <div className="menu-tema" ref={menu} role="menu" aria-label={`Rama ${rama.nombre}`} style={{ left: menuTema.x, top: menuTema.y }}>
+              <div className="menu-tema" ref={menu} role="menu" aria-label={t('Rama {nombre}', { nombre: rama.nombre })} style={{ left: menuTema.x, top: menuTema.y }}>
                 <div className="menu-titulo" style={{ color: tema.color }}>
-                  {rama.nombre.toLocaleUpperCase('es-ES')} <span className="menu-de">· en {tema.nombre}</span>
+                  {rama.nombre.toLocaleUpperCase('es-ES')} <span className="menu-de">{t('· en {tema}', { tema: tema.nombre })}</span>
                 </div>
                 {!menuTema.confirmar && (
                   <button
@@ -2840,7 +2845,7 @@ export function App(): React.JSX.Element {
                       pulsarRama(tema.id, rama.id)
                     }}
                   >
-                    {estaDentro(tema.id, rama.id) ? 'Alejar' : 'Acercar'}
+                    {estaDentro(tema.id, rama.id) ? t('Alejar') : t('Acercar')}
                   </button>
                 )}
                 {!menuTema.confirmar && <div className="menu-raya" role="separator" />}
@@ -2848,10 +2853,10 @@ export function App(): React.JSX.Element {
                   <button
                     type="button"
                     role="menuitem"
-                    title={rama.sub ? `Sus nodos se quedan en ${tema.nombre}, sin esta subcategoría` : `Sus nodos vuelven al centro de ${tema.nombre}`}
+                    title={rama.sub ? t('Sus nodos se quedan en {tema}, sin esta subcategoría', { tema: tema.nombre }) : t('Sus nodos vuelven al centro de {tema}', { tema: tema.nombre })}
                     onClick={() => void borrarSubtema(tema.id, rama)}
                   >
-                    {rama.sub ? 'Quitar subcategoría' : `Devolver a ${tema.nombre}`}
+                    {rama.sub ? t('Quitar subcategoría') : t('Devolver a {tema}', { tema: tema.nombre })}
                   </button>
                 )}
                 {/* Borrar con sus nodos (19/12, él): los que se ven en esta rama, sean de la subcategoría que sean; los de sus nexos se quedan. */}
@@ -2867,17 +2872,17 @@ export function App(): React.JSX.Element {
                           role="menuitem"
                           autoFocus={menuTema.confirmar}
                           className="peligro"
-                          title={menuTema.confirmar ? undefined : 'Los nodos de esta rama van a la papelera (24 h); los de sus nexos se quedan'}
+                          title={menuTema.confirmar ? undefined : t('Los nodos de esta rama van a la papelera (24 h); los de sus nexos se quedan')}
                           onClick={() => (menuTema.confirmar ? void borrarNodosDeRama(tema.id, sub, suyas.map((i) => i.id)) : setMenuTema({ ...menuTema, confirmar: true }))}
                         >
-                          {menuTema.confirmar ? `¿Seguro? ${vanAPapelera(solo)}` : 'Borrar con sus nodos'}
+                          {menuTema.confirmar ? seguroAPapelera(solo) : t('Borrar con sus nodos')}
                         </button>
                         {menuTema.confirmar && compartidas > 0 && (
                           <div className="menu-nota">
-                            {compartidas === 1 ? 'Un nodo que también está en otra categoría se queda en esa.' : `${compartidas} nodos que también están en otra categoría se quedan en esa.`}
+                            {tn(compartidas, 'Un nodo que también está en otra categoría se queda en esa.', '{n} nodos que también están en otra categoría se quedan en esa.')}
                           </div>
                         )}
-                        {menuTema.confirmar && bloqueadas > 0 && <div className="menu-nota salvadas">{`${seSalvan(bloqueadas)}: se quedan en ${tema.nombre}, sin subcategoría.`}</div>}
+                        {menuTema.confirmar && bloqueadas > 0 && <div className="menu-nota salvadas">{seSalvan(bloqueadas, tema.nombre, true)}</div>}
                       </>
                     )
                   })()}
@@ -2887,7 +2892,7 @@ export function App(): React.JSX.Element {
           }
           const { solo, compartidas, bloqueadas } = cuentaAlBorrar(galaxia.ideas.filter((i) => i.temas.includes(tema.id)))
           return (
-            <div className="menu-tema" ref={menu} role="menu" aria-label={`Categoría ${tema.nombre}`} style={{ left: menuTema.x, top: menuTema.y }}>
+            <div className="menu-tema" ref={menu} role="menu" aria-label={t('Categoría {nombre}', { nombre: tema.nombre })} style={{ left: menuTema.x, top: menuTema.y }}>
               <div className="menu-titulo" style={{ color: tema.color }}>
                 {tema.nombre.toLocaleUpperCase('es-ES')}
               </div>
@@ -2901,7 +2906,7 @@ export function App(): React.JSX.Element {
                     pulsarTema(tema.id)
                   }}
                 >
-                  {estaDentro(tema.id) ? 'Alejar' : 'Acercar'}
+                  {estaDentro(tema.id) ? t('Alejar') : t('Acercar')}
                 </button>
               )}
               <button
@@ -2911,14 +2916,14 @@ export function App(): React.JSX.Element {
                 className={menuTema.confirmar ? 'peligro' : undefined}
                 onClick={() => (menuTema.confirmar ? void borrarTema(tema.id) : setMenuTema({ ...menuTema, confirmar: true }))}
               >
-                {menuTema.confirmar ? `¿Seguro? ${vanAPapelera(solo)}` : 'Borrar categoría'}
+                {menuTema.confirmar ? seguroAPapelera(solo) : t('Borrar categoría')}
               </button>
               {menuTema.confirmar && compartidas > 0 && (
                 <div className="menu-nota">
-                  {compartidas === 1 ? 'Un nodo que también está en otra categoría se queda en esa.' : `${compartidas} nodos que también están en otra categoría se quedan en esa.`}
+                  {tn(compartidas, 'Un nodo que también está en otra categoría se queda en esa.', '{n} nodos que también están en otra categoría se quedan en esa.')}
                 </div>
               )}
-              {menuTema.confirmar && bloqueadas > 0 && <div className="menu-nota salvadas">{`${seSalvan(bloqueadas)}: ${tema.nombre} sigue solo con ${bloqueadas === 1 ? 'él' : 'ellos'}.`}</div>}
+              {menuTema.confirmar && bloqueadas > 0 && <div className="menu-nota salvadas">{seSalvan(bloqueadas, tema.nombre, false)}</div>}
               {errorMenu && <div className="menu-nota aviso">{errorMenu}</div>}
             </div>
           )
@@ -2930,17 +2935,17 @@ export function App(): React.JSX.Element {
           <MiniAviso
             tipo="nexo"
             icono={<IconoAviso tipo="nexo" />}
-            rotulo={galaxia.descartadas === 1 ? 'Nexo borrado' : 'Nexos borrados'}
-            titulo={galaxia.descartadas === 1 ? '¿Crear otro nexo?' : '¿Crear otros nexos?'}
+            rotulo={galaxia.descartadas === 1 ? t('Nexo borrado') : t('Nexos borrados')}
+            titulo={galaxia.descartadas === 1 ? t('¿Crear otro nexo?') : t('¿Crear otros nexos?')}
             extra={galaxia.descartadas === 1 ? undefined : String(galaxia.descartadas)}
-            pista="Otro nexo con los nodos que quedan, sin repetir los borrados"
+            pista={t('Otro nexo con los nodos que quedan, sin repetir los borrados')}
           >
             <div className="aviso-botones">
               <button type="button" className="accion" onClick={() => window.brain.red.noPensarOtras().catch((e: unknown) => setClas({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))}>
-                No
+                {t('No')}
               </button>
               <button type="button" className="accion principal" onClick={() => window.brain.red.pensarOtras().catch((e: unknown) => setClas({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) }))}>
-                Crear
+                {t('Crear')}
               </button>
             </div>
           </MiniAviso>
@@ -2951,7 +2956,7 @@ export function App(): React.JSX.Element {
             setInicioTutorial('claude')
             setBienvenida(true)
           }}>
-            Sin Claude Code la red no crece · Instalarlo
+            {t('Sin Claude Code la red no crece · Instalarlo')}
           </button>
         ) : usarClaude && textoEstado(clas) ? (
           <Actividad clas={clas} cuenta={cuentaAvisos(clas, avisosVistos.current)} />
@@ -2978,28 +2983,28 @@ export function App(): React.JSX.Element {
           }}
         />}
 
-      <div className="zoom" role="group" aria-label="Zoom" hidden={modo === 'lista'}>
+      <div className="zoom" role="group" aria-label={t('Zoom')} hidden={modo === 'lista'}>
         {/* Atrás y adelante por los sitios visitados (16/12). Ocultos de momento (16/12: «no quiero estos
             controles aquí»); siguen Alt+← → y los botones laterales del ratón. */}
-        <div className="historial" role="group" aria-label="Historial" hidden>
-          <button type="button" title="Atrás (Alt+←)" aria-label="Atrás" disabled={!puedeAtras} onClick={() => irPorHistorial(-1)}>
+        <div className="historial" role="group" aria-label={t('Historial')} hidden>
+          <button type="button" title={t('Atrás (Alt+←)')} aria-label={t('Atrás')} disabled={!puedeAtras} onClick={() => irPorHistorial(-1)}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 18l-6-6 6-6" />
             </svg>
           </button>
-          <button type="button" title="Adelante (Alt+→)" aria-label="Adelante" disabled={!puedeAdelante} onClick={() => irPorHistorial(1)}>
+          <button type="button" title={t('Adelante (Alt+→)')} aria-label={t('Adelante')} disabled={!puedeAdelante} onClick={() => irPorHistorial(1)}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M9 18l6-6-6-6" />
             </svg>
           </button>
         </div>
-        <button type="button" title="Acercar (+)" aria-label="Acercar" onClick={() => zoom(PASO_ZOOM)}>
+        <button type="button" title={t('Acercar (+)')} aria-label={t('Acercar')} onClick={() => zoom(PASO_ZOOM)}>
           +
         </button>
-        <button type="button" title="Alejar un nivel (−)" aria-label="Alejar un nivel" onClick={alejar}>
+        <button type="button" title={t('Alejar un nivel (−)')} aria-label={t('Alejar un nivel')} onClick={alejar}>
           −
         </button>
-        <button type="button" title="Encuadrar (0)" aria-label="Encuadrar" onClick={encuadrar}>
+        <button type="button" title={t('Encuadrar (0)')} aria-label={t('Encuadrar')} onClick={encuadrar}>
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
             <path d="M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9" stroke="currentColor" fill="none" strokeWidth="1.3" />
           </svg>
@@ -3007,8 +3012,8 @@ export function App(): React.JSX.Element {
         <button
           type="button"
           className={entreNexos ? 'lineas-nexos' : 'lineas-nexos apagado'}
-          title={entreNexos ? 'Ocultar hilos y líneas de los nexos' : 'Ver hilos y líneas de los nexos'}
-          aria-label="Hilos y líneas de los nexos"
+          title={entreNexos ? t('Ocultar hilos y líneas de los nexos') : t('Ver hilos y líneas de los nexos')}
+          aria-label={t('Hilos y líneas de los nexos')}
           aria-pressed={entreNexos}
           onClick={cambiarEntreNexos}
         >
@@ -3020,7 +3025,7 @@ export function App(): React.JSX.Element {
         </button>
       </div>
 
-      <Atajo cual="nota" nombre="Nuevo nodo" para="Apuntar un nodo" alPulsar={() => void window.brain.captura.abrir()} />
+      <Atajo cual="nota" nombre={t('Nuevo nodo')} para={t('Apuntar un nodo')} alPulsar={() => void window.brain.captura.abrir()} />
 
       {sintesisAbierta && (
         <PanelSintesis

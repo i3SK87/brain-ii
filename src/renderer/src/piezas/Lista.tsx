@@ -5,6 +5,7 @@ import { nexoHecho } from '@shared/vista'
 import { piezasDe, todoAcabado } from '@shared/red'
 import { Reloj, Chincheta } from './Iconos'
 import { Hexagono } from './Hexagono'
+import { locale, t, tn } from '@shared/i18n'
 
 function enFrase(nombre: string): string {
   // Con sus mayúsculas tal como se escribieron (16/12: «respeta las mayúsculas de los nombres»): solo la primera, en mayúscula.
@@ -22,15 +23,16 @@ function nombreDia(iso: string, ahora = new Date()): string {
   const d = new Date(iso)
   const dia = (x: Date): number => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
   const dias = Math.round((dia(ahora) - dia(d)) / 86_400_000)
-  if (dias === 0) return 'Hoy'
-  if (dias === 1) return 'Ayer'
-  const semana = d.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '')
-  const mes = d.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '')
-  return `${semana} ${d.getDate()} ${mes}${d.getFullYear() === ahora.getFullYear() ? '' : ` ${d.getFullYear()}`}`
+  if (dias === 0) return t('Hoy')
+  if (dias === 1) return t('Ayer')
+  const semana = d.toLocaleDateString(locale(), { weekday: 'short' }).replace('.', '')
+  const mes = d.toLocaleDateString(locale(), { month: 'short' }).replace('.', '')
+  const fecha = t('{semana} {dia} {mes}', { semana, dia: d.getDate(), mes })
+  return d.getFullYear() === ahora.getFullYear() ? fecha : t('{fecha} {año}', { fecha, año: d.getFullYear() })
 }
 
 function hora(iso: string): string {
-  return new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
 }
 
 interface Props {
@@ -72,9 +74,9 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
     const fuera = galaxia.temas
       .map((t) => ({ id: t.id, nombre: enFrase(t.nombre), color: t.color, ideas: galaxia.ideas.filter((i) => i.temas.includes(t.id) && coincide(i)).sort(orden) }))
       .filter((c) => c.ideas.length > 0)
-      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, locale()))
     const sueltas = galaxia.ideas.filter((i) => !i.temas.some((id) => temas.has(id)) && coincide(i)).sort(orden)
-    if (sueltas.length > 0) fuera.push({ id: SIN, nombre: 'Sin clasificar', color: '#5d5d66', ideas: sueltas })
+    if (sueltas.length > 0) fuera.push({ id: SIN, nombre: t('Sin clasificar'), color: '#5d5d66', ideas: sueltas })
     return fuera
   }, [galaxia, consulta, temas])
 
@@ -94,12 +96,12 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
     })
 
   return (
-    <div className="lista" role="region" aria-label="Categorías y nexos">
+    <div className="lista" role="region" aria-label={t('Categorías y nexos')}>
       <div className="lista-dentro">
-        {categorias.length === 0 && uniones.length === 0 && <p className="nada">{buscando ? `Nada con «${consulta.trim()}»` : 'Aún no hay nodos.'}</p>}
+        {categorias.length === 0 && uniones.length === 0 && <p className="nada">{buscando ? t('Nada con «{consulta}»', { consulta: consulta.trim() }) : t('Aún no hay nodos.')}</p>}
         {categorias.length > 0 && (
           <section>
-            <h2>Categorías</h2>
+            <h2>{t('Categorías')}</h2>
             <ul>
               {categorias.map((c) => {
                 const desplegada = buscando || abiertas.has(c.id)
@@ -127,30 +129,30 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
                               <button type="button" className={[sel === i.id ? 'elegida' : '', i.hecha ? 'hecha' : ''].join(' ').trim() || undefined} onClick={() => alElegir(i.id)}>
                                 <i className="punto" style={{ background: suyos[0]?.color ?? '#5d5d66' }} />
                                 <span className="cuerpo">
-                                  <span className={i.texto ? 'texto' : 'texto vacio'}>{i.texto || `Nodo de voz · ${minutos(i.duracion ?? 0)}`}</span>
+                                  <span className={i.texto ? 'texto' : 'texto vacio'}>{i.texto || t('Nodo de voz · {duracion}', { duracion: minutos(i.duracion ?? 0) })}</span>
                                   <span className="meta">
                                     {nombreDia(i.fecha)} · {hora(i.fecha)}
-                                    {otras.length > 0 ? ` · también en ${otras.map((t) => enFrase(t.nombre)).join(', ')}` : ''}
+                                    {otras.length > 0 ? ` · ${t('también en {lista}', { lista: otras.map((x) => enFrase(x.nombre)).join(', ') })}` : ''}
                                   </span>
                                 </span>
                                 <span className="marcas">
                                   {i.audio && (
-                                    <svg width="12" height="11" viewBox="0 0 12 11" aria-label="Nodo de voz">
+                                    <svg width="12" height="11" viewBox="0 0 12 11" aria-label={t('Nodo de voz')}>
                                       <path d="M1 5.5h0M3.5 3v5M6 1v9M8.5 3.5v4M11 5v1" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
                                     </svg>
                                   )}
                                   {pendienteAviso && (
-                                    <span aria-label="Con aviso" title="Con aviso">
+                                    <span aria-label={t('Con aviso')} title={t('Con aviso')}>
                                       <Reloj />
                                     </span>
                                   )}
                                   {i.fijada && (
-                                    <span className="estrella" aria-label="Fijado">
+                                    <span className="estrella" aria-label={t('Fijado')}>
                                       <Chincheta llena tam={12} />
                                     </span>
                                   )}
                                   {i.hecha && (
-                                    <svg className="check" width="11" height="11" viewBox="0 0 11 11" aria-label="Hecho">
+                                    <svg className="check" width="11" height="11" viewBox="0 0 11 11" aria-label={t('Hecho')}>
                                       <path d="M2 5.7 4.3 8 9 3.2" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
                                     </svg>
                                   )}
@@ -169,7 +171,7 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
         )}
         {uniones.length > 0 && (
           <section>
-            <h2>Nexos</h2>
+            <h2>{t('Nexos')}</h2>
             <ul>
               {uniones.map((s) => (
                 <li key={s.id}>
@@ -180,8 +182,12 @@ export function Lista({ galaxia, consulta, sel, abierta, alElegir, alElegirUnion
                     <span className="cuerpo">
                       <span className="texto">{s.titulo}</span>
                       <span className="meta">
-                        {s.uniones ? `junta ${piezasDe(s).length} nexos${s.espera?.length ? `, ${s.espera.length} en espera` : ''}` : `${s.de.length} nodos`}
-                        {s.proyecto?.terminado || nexoHecho(s, galaxia.ideas) || todoAcabado(s, galaxia) ? ' · hecho' : s.proyecto ? ' · en desarrollo' : s.app ? ' · se puede desarrollar' : ''}
+                        {s.uniones
+                          ? s.espera?.length
+                            ? t('junta {n} nexos, {m} en espera', { n: piezasDe(s).length, m: s.espera.length })
+                            : t('junta {n} nexos', { n: piezasDe(s).length })
+                          : tn(s.de.length, '{n} nodo', '{n} nodos')}
+                        {s.proyecto?.terminado || nexoHecho(s, galaxia.ideas) || todoAcabado(s, galaxia) ? ` · ${t('hecho')}` : s.proyecto ? ` · ${t('en desarrollo')}` : s.app ? ` · ${t('se puede desarrollar')}` : ''}
                       </span>
                     </span>
                   </button>

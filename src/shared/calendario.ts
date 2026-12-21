@@ -1,5 +1,6 @@
 import type { Idea, Sintesis } from './tipos'
 import { textoAlDia } from './recordatorios'
+import { t } from './i18n'
 
 /**
  * El texto de un nodo como se lee el día del evento (19/12): «Dentista hoy a las 10». Llega dicho desde hoy
@@ -76,8 +77,8 @@ export function minutosDeAviso(idea: Pick<Idea, 'evento' | 'aviso' | 'avisoLuego
 
 export function eventoDeRecordatorio(idea: Idea, zona: string): EventoDeCalendario {
   const inicio = new Date(idea.evento ?? idea.aviso!)
-  const summary = textoElDia(idea, inicio) || 'Recordatorio'
-  const description = `${idea.evento ? 'Recordatorio' : 'Nodo'} de BRAIN II.\n\nLo pone BRAIN II: si lo borras o lo marcas como hecho, el evento se va solo.`
+  const summary = textoElDia(idea, inicio) || t('Recordatorio')
+  const description = `${idea.evento ? t('Recordatorio de BRAIN II.') : t('Nodo de BRAIN II.')}\n\n${t('Lo pone BRAIN II: si lo borras o lo marcas como hecho, el evento se va solo.')}`
   const fin = new Date(inicio.getTime() + DURACION_MIN * 60_000)
   const minutos = minutosDeAviso(idea)
   return {
@@ -103,10 +104,10 @@ export type NexoDeCalendario = Pick<Sintesis, 'id' | 'titulo' | 'de'>
  * sábado» sobraban). Los avisos son los de todos, sin repetir.
  */
 export function eventoDeNexo(nexo: NexoDeCalendario, nodos: readonly Idea[], zona: string): EventoDeCalendario {
-  const summary = nexo.titulo.trim() || 'Nexo'
+  const summary = nexo.titulo.trim() || t('Nexo')
   const inicio = new Date(nodos[0].evento ?? nodos[0].aviso!)
-  const lista = nodos.map((n) => `• ${textoElDia(n, inicio) || 'Recordatorio'}`).join('\n')
-  const description = `Nexo de BRAIN II.\n\n${lista}\n\nLo pone BRAIN II: si los borras o los marcas como hechos, el evento se va solo.`
+  const lista = nodos.map((n) => `• ${textoElDia(n, inicio) || t('Recordatorio')}`).join('\n')
+  const description = `${t('Nexo de BRAIN II.')}\n\n${lista}\n\n${t('Lo pone BRAIN II: si los borras o los marcas como hechos, el evento se va solo.')}`
   const fin = new Date(inicio.getTime() + DURACION_MIN * 60_000)
   const minutos = [...new Set(nodos.flatMap((n) => minutosDeAviso(n)))].sort((a, b) => b - a)
   return {

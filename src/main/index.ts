@@ -17,6 +17,8 @@ import { arrancarConElSistema } from './arranque'
 import { permisoConcedido } from './permisos'
 import { rotosApartados } from './rotos'
 import { ARCHIVO_VERSION, esMasVieja } from '@shared/version'
+import { aplicarIdioma, registrarIdioma } from './idioma'
+import { locale, t } from '@shared/i18n'
 
 /**
  * Una copia de BRAIN II más vieja que la que abrió los datos por última vez no los abre (18/12):
@@ -37,9 +39,9 @@ function versionDeLosDatos(datos: string): boolean {
     const r = dialog.showMessageBoxSync({
       type: 'warning',
       title: 'BRAIN II',
-      message: `Esta copia de BRAIN II (${esta}) es más vieja que la que abrió tus datos la última vez (${ultima}).`,
-      detail: 'Para no estropearlos, no se abre. Instala la última versión y ábrela otra vez.',
-      buttons: ['Descargar la última', 'Salir'],
+      message: t('Esta copia de BRAIN II ({esta}) es más vieja que la que abrió tus datos la última vez ({ultima}).', { esta, ultima }),
+      detail: t('Para no estropearlos, no se abre. Instala la última versión y ábrela otra vez.'),
+      buttons: [t('Descargar la última'), t('Salir')],
       defaultId: 0,
       cancelId: 1
     })
@@ -142,14 +144,14 @@ function mostrar(): void {
 function menuBandeja(): void {
   if (!bandeja) return
   const { acelerador, activo } = atajoNota.estado()
-  bandeja.setToolTip(activo ? `${NOMBRE} · ${aTexto(acelerador)} para apuntar` : NOMBRE)
+  bandeja.setToolTip(activo ? t('{nombre} · {atajo} para apuntar', { nombre: NOMBRE, atajo: aTexto(acelerador) }) : NOMBRE)
   bandeja.setContextMenu(
     Menu.buildFromTemplate([
-      { label: activo ? `Apuntar una idea\t${aTexto(acelerador)}` : 'Apuntar una idea', click: mostrarCaptura },
-      { label: `Abrir ${NOMBRE}`, click: mostrar },
+      { label: activo ? `${t('Apuntar una idea')}\t${aTexto(acelerador)}` : t('Apuntar una idea'), click: mostrarCaptura },
+      { label: t('Abrir {nombre}', { nombre: NOMBRE }), click: mostrar },
       { type: 'separator' },
       {
-        label: 'Salir',
+        label: t('Salir'),
         click: () => {
           saliendo = true
           app.quit()
@@ -177,9 +179,11 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     if (process.platform === 'win32') app.setAppUserModelId('com.brainii.desktop')
     const datos = app.getPath('userData')
+    // Los ajustes, lo primero: el idioma tiene que estar puesto antes de cualquier diálogo, ventana o aviso.
+    const ajustes = new AlmacenAjustes(datos)
+    aplicarIdioma(ajustes.get().idioma)
     if (!versionDeLosDatos(datos)) return app.exit(0)
     const almacen = new Almacen(datos)
-    const ajustes = new AlmacenAjustes(datos)
     // Una carpeta vacía para que Claude Code no cargue instrucciones de ningún proyecto.
     const carpetaClaude = join(datos, 'claude')
     const trasGuardar = registrarIpc(almacen, ajustes, carpetaClaude, menuBandeja, () => {
@@ -187,6 +191,7 @@ if (!app.requestSingleInstanceLock()) {
       porAbrir = null
       return id
     })
+    registrarIdioma(ajustes, menuBandeja)
     // El micrófono (solo audio) y escribir en el portapapeles (los botones de Copiar),
     // solo para las páginas propias (todas son locales). Lo demás, no.
     session.defaultSession.setPermissionRequestHandler((_wc, permiso, responder, detalles) => {
@@ -208,8 +213,8 @@ if (!app.requestSingleInstanceLock()) {
       },
       rescatar: (audio) => {
         const ahora = new Date()
-        const hora = ahora.toLocaleString('es-ES', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
-        const idea = almacen.adjuntar(almacen.guardar(`Nota de voz sin pasar a texto (${hora})`, ahora).id, 'nota-de-voz.webm', audio)
+        const hora = ahora.toLocaleString(locale(), { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
+        const idea = almacen.adjuntar(almacen.guardar(t('Nota de voz sin pasar a texto ({hora})', { hora }), ahora).id, t('nota-de-voz.webm'), audio)
         for (const v of BrowserWindow.getAllWindows()) if (!v.isDestroyed()) v.webContents.send('galaxia:cambio')
         trasGuardar()
         return idea
@@ -248,9 +253,9 @@ if (!app.requestSingleInstanceLock()) {
         .showMessageBox({
           type: 'warning',
           title: 'BRAIN II',
-          message: rotos.length === 1 ? `No se ha podido leer ${rotos[0].archivo}.` : `No se han podido leer ${rotos.length} archivos de datos.`,
-          detail: `Para no escribir encima, se ha apartado tal cual: ${rotos.map((r) => `${r.archivo} → ${r.copia}`).join(', ')}. Lo que tenía está ahí; BRAIN II sigue sin ello.`,
-          buttons: ['Vale', 'Ver la carpeta'],
+          message: rotos.length === 1 ? t('No se ha podido leer {archivo}.', { archivo: rotos[0].archivo }) : t('No se han podido leer {n} archivos de datos.', { n: rotos.length }),
+          detail: t('Para no escribir encima, se ha apartado tal cual: {lista}. Lo que tenía está ahí; BRAIN II sigue sin ello.', { lista: rotos.map((r) => `${r.archivo} → ${r.copia}`).join(', ') }),
+          buttons: [t('Vale'), t('Ver la carpeta')],
           defaultId: 0
         })
         .then((r) => r.response === 1 && void shell.openPath(datos))
@@ -259,7 +264,7 @@ if (!app.requestSingleInstanceLock()) {
       // Arrancada en la bandeja, el botón de la ventana no se ve: una notificación lo dice.
       (version) => {
         if (!Notification.isSupported() || (ventana && !ventana.isDestroyed() && ventana.isVisible())) return
-        const n = new Notification({ title: 'BRAIN II', body: `Versión ${version} disponible. Pulsa para actualizar.`, ...(existsSync(rutaIcono) ? { icon: rutaIcono } : {}) })
+        const n = new Notification({ title: 'BRAIN II', body: t('Versión {version} disponible. Pulsa para actualizar.', { version }), ...(existsSync(rutaIcono) ? { icon: rutaIcono } : {}) })
         avisoVersion = n
         n.on('click', () => mostrar())
         n.on('close', () => (avisoVersion = avisoVersion === n ? null : avisoVersion))

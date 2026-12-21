@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { t } from '@shared/i18n'
 
 /**
  * Si algo falla al pintar (unos datos raros en disco, un fallo nuestro), un aviso con «Recargar» en vez
@@ -19,11 +20,11 @@ export class SiFalla extends Component<{ children: ReactNode }, { error: string 
     if (this.state.error === null) return this.props.children
     return (
       <div className="si-falla" role="alert">
-        <h2>Algo ha fallado al enseñar la red</h2>
-        <p>Tus notas están bien: no se ha tocado nada.</p>
+        <h2>{t('Algo ha fallado al enseñar la red')}</h2>
+        <p>{t('Tus notas están bien: no se ha tocado nada.')}</p>
         <p className="detalle">{this.state.error}</p>
         <button type="button" onClick={() => location.reload()}>
-          Recargar
+          {t('Recargar')}
         </button>
       </div>
     )

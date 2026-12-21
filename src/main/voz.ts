@@ -21,6 +21,7 @@ import { join } from 'node:path'
 import { MUESTREO, aWav, limpiarTranscripcion, partirEnNotas, recortarNota, type EstadoVoz } from '@shared/voz'
 import { buscarAviso, diceHora, textoAvisoCorto } from '@shared/avisos'
 import { DICE_HORA, avisoDeCita, leerRecordatorio } from '@shared/recordatorios'
+import { idioma, t, tn } from '@shared/i18n'
 import type { Idea } from '@shared/tipos'
 import { AtajoGlobal } from './atajo'
 import { resumirEnNodos, resumirVoz } from './resumir'
@@ -112,7 +113,7 @@ export function crearVoz(cargar: (v: BrowserWindow, pagina: 'grabacion') => void
     alwaysOnTop: true,
     hasShadow: false,
     focusable: true,
-    title: 'Nodo de voz',
+    title: t('Nodo de voz'),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -180,7 +181,7 @@ export function cerrarAviso(): void {
 
 /** El modelo en disco: si no está, lo baja (una sola descarga aunque se pida varias veces). */
 export function prepararModelo(): Promise<string> {
-  if (!opciones) return Promise.reject(new Error('La voz no está lista.'))
+  if (!opciones) return Promise.reject(new Error(t('La voz no está lista.')))
   const carpeta = join(opciones.raiz, 'whisper')
   const ruta = join(carpeta, MODELO_VOZ.archivo)
   if (existsSync(ruta) && statSync(ruta).size === MODELO_VOZ.bytes) return Promise.resolve(ruta)
@@ -200,13 +201,13 @@ async function bajarModelo(carpeta: string, ruta: string): Promise<string> {
   let parada: ReturnType<typeof setTimeout> | undefined
   const vigilar = (): void => {
     clearTimeout(parada)
-    parada = setTimeout(() => corte.abort(new Error('la descarga se ha parado')), 60_000)
+    parada = setTimeout(() => corte.abort(new Error(t('la descarga se ha parado'))), 60_000)
   }
   vigilar()
   let archivo: ReturnType<typeof createWriteStream> | undefined
   try {
     const r = await net.fetch(MODELO_VOZ.url, { signal: corte.signal })
-    if (!r.ok || !r.body) throw new Error(`código ${r.status}`)
+    if (!r.ok || !r.body) throw new Error(t('código {codigo}', { codigo: r.status }))
     const total = Number(r.headers.get('content-length')) || MODELO_VOZ.bytes
     const hash = createHash('sha256')
     archivo = createWriteStream(parte)
@@ -224,7 +225,7 @@ async function bajarModelo(carpeta: string, ruta: string): Promise<string> {
       llevados += value.length
       if (!escrito.write(value))
         await new Promise<void>((ok, mal) => {
-          const cortado = (): void => mal(corte.signal.reason instanceof Error ? corte.signal.reason : new Error('descarga cortada'))
+          const cortado = (): void => mal(corte.signal.reason instanceof Error ? corte.signal.reason : new Error(t('descarga cortada')))
           if (corte.signal.aborted) return cortado()
           corte.signal.addEventListener('abort', cortado, { once: true })
           escrito.once('drain', () => {
@@ -236,7 +237,7 @@ async function bajarModelo(carpeta: string, ruta: string): Promise<string> {
       if (pct !== ultimo) enviar('voz:descarga', (ultimo = pct))
     }
     await new Promise<void>((ok, mal) => escrito.end((e?: Error | null) => (e ? mal(e) : ok())))
-    if (hash.digest('hex') !== MODELO_VOZ.sha256) throw new Error('el archivo ha llegado dañado')
+    if (hash.digest('hex') !== MODELO_VOZ.sha256) throw new Error(t('el archivo ha llegado dañado'))
     renameSync(parte, ruta)
     enviar('voz:descarga', null)
     return ruta
@@ -245,7 +246,7 @@ async function bajarModelo(carpeta: string, ruta: string): Promise<string> {
     if (archivo && !archivo.closed) await new Promise<void>((ok) => archivo!.destroy().once('close', () => ok()))
     rmSync(parte, { force: true })
     enviar('voz:descarga', null)
-    throw new Error(`No se ha podido bajar el modelo de voz: ${e instanceof Error ? e.message : String(e)}`)
+    throw new Error(t('No se ha podido bajar el modelo de voz: {error}', { error: e instanceof Error ? e.message : String(e) }))
   } finally {
     clearTimeout(parada)
   }
@@ -286,11 +287,12 @@ export async function audioAWav(audio: Uint8Array): Promise<Uint8Array> {
 
 /** Pasa a texto un WAV con Whisper, en el equipo. */
 export function transcribir(wav: Uint8Array, modelo: string, exe = join(carpetaWhisper(), process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli')): Promise<string> {
-  if (!existsSync(exe)) return Promise.reject(new Error('Falta Whisper: reinstala BRAIN II.'))
+  if (!existsSync(exe)) return Promise.reject(new Error(t('Falta Whisper: reinstala BRAIN II.')))
   const tmp = join(tmpdir(), `brain-ii-voz-${randomBytes(4).toString('hex')}.wav`)
   writeFileSync(tmp, wav)
   const hilos = String(Math.max(1, Math.min(16, availableParallelism())))
-  const args = ['-m', modelo, '-f', tmp, '-l', 'es', '-t', hilos, '-nt', '-np', '--prompt', 'BRAIN II, Claude.']
+  // Whisper escucha en el idioma de la app (21/12/2026; antes, siempre en español).
+  const args = ['-m', modelo, '-f', tmp, '-l', idioma(), '-t', hilos, '-nt', '-np', '--prompt', 'BRAIN II, Claude.']
   // Si se cuelga (modelo dañado, poca memoria), no se espera para siempre: tres veces lo que dura el audio, y un minuto.
   const limite = 60_000 + 3 * Math.round((wav.length / (MUESTREO * 2)) * 1000)
   let reloj: NodeJS.Timeout | undefined
@@ -300,17 +302,17 @@ export function transcribir(wav: Uint8Array, modelo: string, exe = join(carpetaW
     whispers.add(hijo)
     reloj = setTimeout(() => {
       hijo?.kill()
-      reject(new Error('Whisper tarda demasiado: se ha parado.'))
+      reject(new Error(t('Whisper tarda demasiado: se ha parado.')))
     }, limite)
     let out = ''
     let err = ''
     hijo.stdout!.setEncoding('utf8').on('data', (d: string) => (out += d))
     hijo.stderr!.setEncoding('utf8').on('data', (d: string) => (err += d))
-    hijo.on('error', (e) => reject(new Error(`No se ha podido abrir Whisper: ${e.message}`)))
+    hijo.on('error', (e) => reject(new Error(t('No se ha podido abrir Whisper: {error}', { error: e.message }))))
     hijo.on('close', (codigo) => {
       if (codigo === 0) return resolve(limpiarTranscripcion(out))
       console.error('[voz] whisper', codigo, err.slice(-2000))
-      reject(new Error('Whisper no ha podido pasar el audio a texto.'))
+      reject(new Error(t('Whisper no ha podido pasar el audio a texto.')))
     })
   }).finally(() => {
     clearTimeout(reloj)
@@ -343,9 +345,9 @@ export async function recibirAudio(audio: Uint8Array, wav: Uint8Array, _duracion
       console.error('[voz] sin pasar a texto; se guarda el audio', e)
       rescatar(audio)
       // Cortos en la píldora (20/12, él: «salen en el centro con el texto muy largo»): lo dicho, en su nodo.
-      return poner({ fase: 'hecha', nota: 'Sin pasar a texto: el audio, en una nota' })
+      return poner({ fase: 'hecha', nota: t('Sin pasar a texto: el audio, en una nota') })
     }
-    if (!texto) throw new Error('No se ha oído nada.')
+    if (!texto) throw new Error(t('No se ha oído nada.'))
     // «Recordatorio, …»: se guarda lo de detrás y avisa solo, una hora antes (a las 9:00 si no dice la hora). Sin decirlo (17/12): si es una
     // cita («tengo dentista el 30 a las 7»), también; lo dice Claude al resumir o, sin Claude, que diga la hora.
     const recordatorio = leerRecordatorio(texto)
@@ -372,7 +374,7 @@ export async function recibirAudio(audio: Uint8Array, wav: Uint8Array, _duracion
           const evento = n.cita ? buscarAviso(n.nota, grabado) : null
           guardar(n.nota, grabado, evento ? { evento, conHora: diceHora(n.nota) } : undefined, ultimo)
         })
-        return poner({ fase: 'hecha', nota: `Guardado · ${nodos.length} nodos` })
+        return poner({ fase: 'hecha', nota: tn(nodos.length, 'Guardado · {n} nodo', 'Guardado · {n} nodos') })
       }
       nota = nodos[0].nota
       cita = nodos[0].cita
@@ -390,13 +392,13 @@ export async function recibirAudio(audio: Uint8Array, wav: Uint8Array, _duracion
     const cuando = recordatorio !== null || cita ? (deDicho ?? buscarAviso(nota, grabado)) : null
     if (recordatorio === null && !cuando) {
       guardar(nota, grabado)
-      return poner({ fase: 'hecha', nota: 'Guardado como nodo' })
+      return poner({ fase: 'hecha', nota: t('Guardado como nodo') })
     }
     const evento = cuando
     const conHora = diceHora(deDicho ? dicho : nota)
     guardar(nota, grabado, { evento, conHora })
     const aviso = evento ? avisoDeCita(evento, conHora) : null
-    poner({ fase: 'hecha', nota: aviso ? `Recordatorio · aviso ${textoAvisoCorto(aviso)}` : evento ? 'Recordatorio · sin aviso, ya no da tiempo' : 'En Recordatorios' })
+    poner({ fase: 'hecha', nota: aviso ? t('Recordatorio · aviso {cuando}', { cuando: textoAvisoCorto(aviso) }) : evento ? t('Recordatorio · sin aviso, ya no da tiempo') : t('En Recordatorios') })
   } catch (e) {
     poner({ fase: 'error', mensaje: e instanceof Error ? e.message : String(e) })
   }

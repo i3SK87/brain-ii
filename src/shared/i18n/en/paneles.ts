@@ -1,0 +1,271 @@
+/** Inglés: los textos de esta parte. La clave es el español tal cual sale en el código. */
+const textos: Record<string, string> = {
+  // Manual.tsx
+  'Una nota escrita se convierte en un nodo': 'A written note becomes a node',
+  'Dentista el 30 a las 7': 'Dentist on the 30th at 7',
+  'escrita · por voz · Telegram': 'typed · voice · Telegram',
+  'Dentista el 30…': 'Dentist on the 30th…',
+  'La calavera en el centro, las categorías alrededor y una subcategoría como rama': 'The skull in the center, the categories around it and a subcategory as a branch',
+  TRABAJO: 'WORK',
+  Clientes: 'Clients',
+  CASA: 'HOME',
+  'Cuatro nodos unidos por líneas doradas punteadas a un hexágono: un nexo': 'Four nodes joined to a hexagon by dotted golden lines: a nexus',
+  'SÁBADO EN BARCELONA': 'SATURDAY IN BARCELONA',
+  'Tres nexos, piezas de un mismo todo, y el supernexo que los junta': 'Three nexuses, pieces of one whole, and the supernexus that brings them together',
+  'SUS NEXOS': 'ITS NEXUSES',
+  SUPERNEXO: 'SUPERNEXUS',
+  'Un nexo con la marca de app, el anillo de desarrollo y un arco de avance, y la terminal de Claude Code':
+    'A nexus with the app mark, the development ring and a progress arc, and the Claude Code terminal',
+  '3 de 5 partes hechas': '3 of 5 parts done',
+  '> plan.md, hitos': '> plan.md, goals',
+  'Recta, fina y de color: un nodo y su categoría.': 'Straight, thin and colored: a node and its category.',
+  '**Discontinua blanca**: un hilo. Claude ve que esos dos nodos tienen que ver.': '**Dashed white**: a thread. Claude sees that those two nodes are related.',
+  'Punteada dorada: de un nexo a sus nodos (o a sus nexos).': 'Dotted golden: from a nexus to its nodes (or to its nexuses).',
+  'Dorada continua: dos nexos que tienen que ver entre sí.': 'Solid golden: two nexuses that are related to each other.',
+  'Círculos discontinuos junto a un nodo: las ideas que le has pedido a Claude y aún esperan.': 'Dashed circles next to a node: the ideas you asked Claude for that are still waiting.',
+  'El óvalo discontinuo de fuera: el borde de la red.': 'The dashed oval around the outside: the edge of the network.',
+  Apuntar: 'Jotting down',
+  '«Nuevo nodo», abajo a la izquierda, abre el cuadro para apuntar; su atajo funciona desde cualquier programa.':
+    '“New node”, bottom left, opens the box to jot things down; its shortcut works from any program.',
+  '«Guardar y otro» deja el cuadro abierto: lo que apuntes así va a la red todo junto al cerrarlo.':
+    '“Save and next” keeps the box open: everything you jot down that way goes to the network together when you close it.',
+  'Los nodos de voz tienen su atajo en Ajustes y paran solos tras 3 segundos de silencio. Si en un audio dices varias cosas, sale un nodo por cada una.':
+    'Voice nodes have their own shortcut in Settings and stop on their own after 3 seconds of silence. If you say several things in one recording, you get a node for each.',
+  'Empieza con «#Tema#» o «#Tema/Subtema#» para elegir tú su categoría.': 'Start with “#Topic#” or “#Topic/Subtopic#” to pick its category yourself.',
+  'Una cita con su día («dentista el 30 a las 7») va sola a Recordatorios y te avisa una hora antes (a las 9:00 si no dice la hora).':
+    'An appointment with its day (“dentist the 30th at 7”) goes to Reminders on its own and alerts you an hour before (at 9:00 AM if it has no time).',
+  'Con Google Calendar, en Ajustes, también te avisa el móvil.': 'With Google Calendar, in Settings, your phone alerts you too.',
+  Moverse: 'Getting around',
+  'Rueda para el zoom y arrastrar para moverte. La calavera o la tecla 0 encuadran toda la red.':
+    'Scroll to zoom and drag to move around. The skull or the 0 key fits the whole network in view.',
+  'Ctrl+F busca nodos y categorías.': 'Ctrl+F searches nodes and categories.',
+  'Con un nodo abierto, ← y → pasan por los demás de su grupo: los de su categoría, su subcategoría o su nexo.':
+    'With a node open, ← and → step through the rest of its group: the ones in its category, subcategory or nexus.',
+  'Alt+← y Alt+→ vuelven al nodo o nexo de antes.': 'Alt+← and Alt+→ go back and forward through the nodes and nexuses you opened.',
+  'Ordenar||organizar': 'Organizing',
+  'La etiqueta de abajo de un nodo cambia su categoría.': 'The label under a node changes its category.',
+  'La chincheta fija un nodo, un nexo o un supernexo: lleva un anillo dorado, brilla más y sale el primero en la lista y al pasar de uno a otro.':
+    'The pin pins a node, nexus or supernexus: it gets a golden ring, shines brighter and comes first in the list and when stepping from one to the next.',
+  'El candado bloquea un nodo, un nexo o un supernexo: no se borra de ninguna manera hasta que lo desbloqueas.':
+    'The lock locks a node, nexus or supernexus: it can’t be deleted in any way until you unlock it.',
+  'Las marcas de un nodo: un reloj si tiene un aviso por saltar, un candado si está bloqueado y un ✓ si está hecho.':
+    'A node’s marks: a clock if it has an alert still to go off, a lock if it’s locked and a ✓ if it’s done.',
+  'Las de un nexo o un supernexo: el anillo dorado si está fijado, el candado si está bloqueado y una ✓ dorada si está concluido.':
+    'A nexus’s or supernexus’s: the golden ring if it’s pinned, the lock if it’s locked and a golden ✓ if it’s wrapped up.',
+  'El botón de plegar de arriba del panel grande lo recoge hasta su título y cierra también la tarjeta de su lado.':
+    'The collapse button at the top of the large panel shrinks it down to its title and also closes the card beside it.',
+  'La tarjeta de un nodo también se pliega con el botón de arriba: baja hasta quedarse en su título, y la de su lado se cierra. Plegada o no, sigue así al pasar a otros nodos.':
+    'A node’s card also collapses with the button at the top: it drops down to just its title, and the card beside it closes. Collapsed or not, it stays that way as you move to other nodes.',
+  'Borrar un nodo desde su tarjeta pide «¿Seguro?»: hay que pulsarlo dos veces.': 'Deleting a node from its card asks “Sure?”: you have to click it twice.',
+  'Clic derecho en una categoría, un nodo o un nexo para acercarte o borrarlo.': 'Right-click a category, node or nexus to zoom in on it or delete it.',
+  'Lo borrado pasa 24 h en la papelera, arriba a la derecha.': 'Deleted items stay 24 h in the trash, top right.',
+  'Los recordatorios se marcan como hechos al día siguiente.': 'Reminders are marked as done the next day.',
+  'Con Claude': 'With Claude',
+  'Mientras Claude trabaja, lo que hace sale arriba a la izquierda, bajo el logo.': 'While Claude works, what it’s doing shows at the top left, under the logo.',
+  'La chispa naranja de arriba de un nodo le pide ideas a Claude para él, y gira mientras piensa. Solo cuando lo pulsas: si editas el nodo, las que tuviera se quitan y las vuelves a pedir tú.':
+    'The orange spark at the top of a node asks Claude for ideas for it, and spins while it thinks. Only when you click it: if you edit the node, any ideas it had are removed and you ask for new ones yourself.',
+  'El texto de un nexo lo escribe Claude: si sus nodos cambian, pulsa la flecha naranja de arriba para que lo reescriba. Concluido, ya no se reescribe.':
+    'Claude writes a nexus’s text: if its nodes change, click the orange arrow at the top to have it rewritten. Once it’s wrapped up, it isn’t rewritten anymore.',
+  'Si hay algo que tengas que decidir tú, sale en «Por decidir»: dices «Sí» o «No», o pulsas «Cambiar» y lo escribes a tu manera.':
+    'If there’s something only you can decide, it shows up under “To decide”: you say “Yes” or “No”, or click “Change” and write it your way.',
+  'Un nexo guarda dentro de su hexágono los nodos completos, los que marcas como hechos o los que completa su desarrollo. Los demás siguen en la red, unidos a él por su línea. Te avisa cuando absorbe alguno, y los lees uno a uno en la tarjeta de su lado.':
+    'A nexus keeps its complete nodes inside its hexagon: the ones you mark as done or the ones its development completes. The rest stay in the network, linked to it by their line. It tells you when it absorbs one, and you can read them one by one in the card beside it.',
+  'Un supernexo absorbe sus nexos en cuanto están concluidos. Sus nexos se leen uno a uno en la tarjeta de su lado, «Dentro», y el icono de abrir lleva cada uno al panel grande.':
+    'A supernexus absorbs its nexuses as soon as they’re wrapped up. You read them one by one in the card beside it, “Inside”, and the open icon takes each one to the large panel.',
+  'Un nexo sin concluir no entra en su supernexo: espera fuera, sigue recibiendo nodos y entra solo cuando lo concluyes. En su tarjeta lo marca un hexágono hueco delante del nombre del supernexo.':
+    'A nexus that isn’t wrapped up doesn’t go into its supernexus: it waits outside, keeps receiving nodes and only goes in when you wrap it up. On its card, a hollow hexagon before the supernexus name shows it.',
+  'Si un nexo no te convence, bórralo: arriba a la izquierda te pregunta si quieres crear otro con esos nodos. «No» no te lo vuelve a preguntar por ese nexo.':
+    'If you don’t like a nexus, delete it: at the top left it asks whether you want to create another one with those nodes. “No” won’t ask you again about that nexus.',
+  'Un nexo con «</>» es una app: DESARROLLAR la programa con Claude Code. Si ya la tienes hecha, «Concluir», a su lado, la da por terminada sin pasar por Claude Code.':
+    'A nexus with “</>” is an app: DEVELOP builds it with Claude Code. If you’ve already built it, “Wrap up”, next to it, marks it as finished without going through Claude Code.',
+  'Cómo funciona BRAIN II': 'How BRAIN II works',
+  'CÓMO FUNCIONA': 'HOW IT WORKS',
+  'Cerrar el manual': 'Close the guide',
+  'Qué es cada cosa': 'What’s what',
+  'Cómo se hace': 'How-to',
+  'Un nodo': 'A node',
+  'Cada cosa que apuntas es un **nodo**: un punto con el color de su categoría. Lo creas escribiendo, por voz o desde Telegram, y Claude lo coloca solo.':
+    'Everything you jot down is a **node**: a dot in its category’s color. You create it by typing, by voice or from Telegram, and Claude places it on its own.',
+  'Categorías y subcategorías': 'Categories and subcategories',
+  'Claude pone cada nodo en una **categoría**. Las categorías salen de la calavera del centro, cada una con su color. Cuando dentro de una categoría hay dos o más líneas de pensamiento que no se tocan (nodos unidos entre sí por hilos), cada una sale como una **subcategoría**: una rama con sus propios nodos. Pulsa una para entrar en ella.':
+    'Claude puts each node in a **category**. Categories branch out from the skull in the center, each with its own color. When a category holds two or more lines of thought that never touch (nodes joined to each other by threads), each one appears as a **subcategory**: a branch with its own nodes. Click one to go into it.',
+  'Las líneas': 'The lines',
+  'Un nexo': 'A nexus',
+  'Cuando varios nodos tienen que ver, Claude los junta en un **nexo**: un hexágono dorado con lo que sale de ellos (un plan, un proyecto, una idea más grande). Se forman solos mientras la red crece; un nodo está en un solo nexo. Ábrelo para leer su plan, escrito de seguido, y si hay algo que tengas que decidir tú, sale en «Por decidir». Sus nodos entran en el hexágono cuando están completos, y la cifra dice cuántos guarda.':
+    'When several nodes are related, Claude brings them together in a **nexus**: a golden hexagon with what comes out of them (a plan, a project, a bigger idea). Nexuses form on their own as the network grows; a node belongs to just one. Open it to read its plan, written as running text, and if there’s something only you can decide, it shows up under “To decide”. Its nodes go into the hexagon once they’re complete, and the number tells you how many it holds.',
+  'Un supernexo': 'A supernexus',
+  'Si dos nexos tienen que ver, una línea dorada los une. Y cuando tres o más son piezas de un mismo todo, sale un **supernexo** que lo describe. Absorbe a sus nexos como un nexo a sus nodos: primero cada uno recoge los suyos y luego él los recoge a todos; al soltarlos, salen de él. No se desarrolla: lo que se desarrolla son sus piezas. Solo entran en él las que ya están concluidas; las demás cuelgan de él **en espera**, a la vista y recibiendo nodos, y se fusionan solas (con un aviso arriba) cuando las concluyes. Si reanudas una, vuelve a esperar.':
+    'If two nexuses are related, a golden line joins them. And when three or more are pieces of one whole, a **supernexus** appears to describe it. It absorbs its nexuses the way a nexus absorbs its nodes: first each one gathers its own, then it gathers them all; when it lets them go, they come back out. It isn’t developed itself: what gets developed are its pieces. Only the ones already wrapped up go inside; the rest hang off it, **waiting**, in view and still receiving nodes, and merge in on their own (with a notice at the top) when you wrap them up. If you reopen one, it goes back to waiting.',
+  Desarrollar: 'Develop',
+  'Un nexo con **</>** es algo que se puede programar. **DESARROLLAR** le crea una carpeta con su plan y abre Claude Code en ella. Mientras dura, el hexágono lleva un anillo discontinuo y un arco que se llena con las partes hechas del «Orden». Lo que Claude Code programa se marca como hecho en el mapa. Cuando está todo, te propone darlo por concluido. Si ya está hecho, «Concluir» lo da por terminado sin desarrollarlo.':
+    'A nexus with **</>** is something that can be coded. **DEVELOP** creates a folder for it with its plan and opens Claude Code there. While it’s in development, the hexagon wears a dashed ring and an arc that fills up with the done parts of “Steps”. Whatever Claude Code builds is marked as done on the map. When it’s all done, it offers to wrap it up. If it’s already done, “Wrap up” marks it as finished without developing it.',
+
+  // Desarrollar.tsx
+  DESARROLLAR: 'DEVELOP',
+  '«{titulo}»': '“{titulo}”',
+  'CARPETA NUEVA': 'NEW FOLDER',
+  'CLAUDE CODE RECIBE': 'CLAUDE CODE GETS',
+  'El plan del nexo: su orden y lo que falta por decidir.': 'The nexus plan: its steps and what’s still to be decided.',
+  'El nodo del que sale, con sus hilos.': 'The node it comes from, with its threads.',
+  'Los {n} nodos de los que sale, con sus hilos.': 'The {n} nodes it comes from, with their threads.',
+  'Que trabaje en español, pregunte antes de decidir y no publique nada.': 'To work in English, ask before deciding and publish nothing.',
+  '**Lo primero que hará:** preguntarte lo que falta por decidir. No programa hasta que contestes.':
+    '**The first thing it will do:** ask you what’s still to be decided. It won’t write any code until you answer.',
+  Cancelar: 'Cancel',
+  'Abriendo…': 'Opening…',
+  Empezar: 'Start',
+
+  // Actualizacion.tsx
+  'Actualizar a la {version}': 'Update to {version}',
+  'Bajando {porcentaje} %': 'Downloading {porcentaje}%',
+  'Reiniciar con la {version}': 'Restart with {version}',
+  'Reintentar la actualización': 'Retry the update',
+
+  // Uso.tsx (los niveles de esfuerzo, «Bajo»…«Máximo», están en interfaz)
+  '{n} %': '{n}%',
+  renovada: 'reset',
+  'se renueva a las {hora}': 'resets at {hora}',
+  'se renueva el {dia} {n} a las {hora}': 'resets {dia} {n} at {hora}',
+  'ahora mismo': 'just now',
+  'hace {n} min': '{n} min ago',
+  'hace {n} h': '{n} h ago',
+  'hace {n} d': '{n} d ago',
+  'Franja de 5 h: {pct} · {cuando}': '5-hour window: {pct} · {cuando}',
+  'Semana: {pct} · {cuando}': 'Week: {pct} · {cuando}',
+  'Visto {cuando}; cuenta todo tu uso de Claude': 'Checked {cuando}; counts all your Claude usage',
+  'Uso de Claude. {titulo}': 'Claude usage. {titulo}',
+  sem: 'wk',
+  'Franja de 5 horas': '5-hour window',
+  'Esta semana': 'This week',
+  'Uso de Claude': 'Claude usage',
+  'Sale en cuanto BRAIN II use a Claude.': 'Shows up once BRAIN II uses Claude.',
+  'Visto {cuando}. Cuenta todo tu uso de Claude, no solo BRAIN II.': 'Checked {cuando}. Counts all your Claude usage, not just BRAIN II.',
+  Ordenar: 'Sorting',
+  Pensar: 'Thinking',
+  Modelos: 'Models',
+  Modelo: 'Model',
+  'Esfuerzo para {tarea}': 'Effort for {tarea}',
+  Esfuerzo: 'Effort',
+
+  // Ajustes.tsx
+  'Recordatorios en el móvil': 'Reminders on your phone',
+  Conectar: 'Connect',
+  'Pasa los recordatorios a un calendario «BRAIN II» de tu Google: el móvil avisa aunque el PC esté apagado.':
+    'Copies your reminders to a “BRAIN II” calendar in your Google account: your phone alerts you even when the PC is off.',
+  'Esperando el permiso en el navegador…': 'Waiting for permission in the browser…',
+  'Enlace copiado': 'Link copied',
+  'Copiar el enlace': 'Copy link',
+  'Conectado · poniéndolo al día…': 'Connected · syncing…',
+  'Conectado · {n} aviso por venir': 'Connected · {n} upcoming alert',
+  'Conectado · {n} avisos por venir': 'Connected · {n} upcoming alerts',
+  'No se ha podido copiar': 'Couldn’t copy',
+  Reintentar: 'Retry',
+  '{n} por acortar': '{n} to shorten',
+  Desconectar: 'Disconnect',
+  'Token del bot': 'Bot token',
+  'Token del bot de Telegram': 'Telegram bot token',
+  'Conectando…': 'Connecting…',
+  'Escribe nodos desde el móvil. Crea un bot con @BotFather en Telegram y pega aquí su token.':
+    'Write nodes from your phone. Create a bot with @BotFather in Telegram and paste its token here.',
+  'Mándale a @{bot} este código:': 'Send @{bot} this code:',
+  'Solo quedará vinculado el chat que mande el código; los demás se ignoran.': 'Only the chat that sends the code gets linked; any others are ignored.',
+  'Conectado · @{bot} con {chat}': 'Connected · @{bot} with {chat}',
+  'Conectado · @{bot}': 'Connected · @{bot}',
+  'Cada mensaje es un nodo. Si pasa de 140 caracteres, Claude lo acorta.': 'Each message is a node. If it’s over 140 characters, Claude shortens it.',
+  '@{bot} sin conexión': '@{bot} offline',
+  'Pulsa el atajo nuevo; Esc cancela': 'Press the new shortcut; Esc cancels',
+  'Cambiar el atajo de {nombre}: {atajo}': 'Change the {nombre} shortcut: {atajo}',
+  'Pulsa el atajo…': 'Press the shortcut…',
+  'Esc cancela': 'Esc cancels',
+  Cambiar: 'Change',
+  'Lo tiene otro programa: cámbialo.': 'Another program is using it: change it.',
+  'Mirando Claude Code…': 'Checking for Claude Code…',
+  'No encuentro Claude Code en este equipo': 'Can’t find Claude Code on this computer',
+  'Claude Code sin sesión: falta entrar con tu cuenta': 'Claude Code not signed in: sign in with your account',
+  'Claude Code encontrado · sesión iniciada': 'Claude Code found · signed in',
+  Ajustes: 'Settings',
+  AJUSTES: 'SETTINGS',
+  'Cerrar los ajustes': 'Close settings',
+  'Usar Claude': 'Use Claude',
+  'Avisar de lo nuevo en la red': 'Notify me of what’s new in the network',
+  'Nexos nuevos y los que se pueden desarrollar': 'New nexuses and the ones that can be developed',
+  'Cómo instalarlo': 'How to install it',
+  'Clasifica los nodos, resume los de voz y teje la red: hilos, ideas y nexos. Tus nodos se mandan a Anthropic para eso.':
+    'Sorts your nodes, summarizes voice ones and weaves the network: threads, ideas and nexuses. Your nodes are sent to Anthropic for this.',
+  'Sin conexión: ningún nodo sale del ordenador': 'Offline: no node leaves this computer',
+  'Categorías a mano, con #Tema# o desde el chip. La voz se pasa a texto en el PC, sin resumir.':
+    'Categories by hand, with #Topic# or from the chip. Voice is transcribed on the PC, without summarizing.',
+  Atajos: 'Shortcuts',
+  'Nuevo nodo': 'New node',
+  'Nodo de voz': 'Voice node',
+  'Guardar y seguir': 'Save and continue',
+  Sonido: 'Sound',
+  'Sonidos de botones y zoom': 'Button and zoom sounds',
+  Idioma: 'Language',
+  'Idioma de la app': 'App language',
+  Automático: 'Automatic',
+  Nodos: 'Nodes',
+  'Guardados en este ordenador': 'Saved on this computer',
+  'Abrir la carpeta': 'Open folder',
+  'Ocultar los hechos': 'Hide done nodes',
+
+  // Bienvenida.tsx
+  Copiada: 'Copied',
+  Copiar: 'Copy',
+  Hecho: 'Done',
+  'Paso {n}': 'Step {n}',
+  Siguiente: 'Next',
+  'Saltar y empezar': 'Skip and start',
+  Saltar: 'Skip',
+  'Google Calendar, conectado': 'Google Calendar, connected',
+  'Los avisos, también en el móvil': 'Alerts on your phone, too',
+  'Opcional. BRAIN II copia tus recordatorios a un calendario «BRAIN II» de tu **Google Calendar**, y el móvil te avisa aunque el PC esté apagado. Solo puede tocar ese calendario: los tuyos no los ve.':
+    'Optional. BRAIN II copies your reminders to a “BRAIN II” calendar in your **Google Calendar**, and your phone alerts you even when the PC is off. It can only touch that calendar: it can’t see yours.',
+  'Conecta tu cuenta de Google': 'Connect your Google account',
+  'Conectar con Google': 'Connect with Google',
+  'Conectado.': 'Connected.',
+  'Dale permiso': 'Give it permission',
+  'En el navegador, elige tu cuenta y pulsa «Continuar». Si Google avisa de que la aplicación no está verificada, entra en «Configuración avanzada» y sigue.':
+    'In the browser, choose your account and click “Continue”. If Google warns that the app isn’t verified, open “Advanced” and go on.',
+  'Listo: un aviso por venir en tu calendario.': 'All set: one upcoming alert in your calendar.',
+  'Listo: {n} avisos por venir en tu calendario.': 'All set: {n} upcoming alerts in your calendar.',
+  'Cada paso se marca solo al hacerlo. Se puede conectar más tarde en Ajustes.': 'Each step checks itself off as you do it. You can connect later in Settings.',
+  'Telegram, conectado': 'Telegram, connected',
+  'Nodos desde el móvil': 'Nodes from your phone',
+  'Opcional. Con un bot tuyo de **Telegram**, cada mensaje que le mandes es un nodo; también los audios, las fotos y los archivos. Llegan mientras BRAIN II esté abierta.':
+    'Optional. With your own **Telegram** bot, every message you send it becomes a node, including audio, photos and files. They arrive while BRAIN II is open.',
+  'Crea tu bot': 'Create your bot',
+  'En Telegram, escribe a @BotFather, mándale {orden} y elige un nombre y un usuario que acabe en «bot».':
+    'In Telegram, message @BotFather, send it {orden} and choose a name and a username ending in “bot”.',
+  'Abrir @BotFather': 'Open @BotFather',
+  'Pega aquí su token': 'Paste its token here',
+  'BotFather te contesta con un token, algo como «123456789:AAH…».': 'BotFather replies with a token, something like “123456789:AAH…”.',
+  Escríbele: 'Message it',
+  'Mándale cualquier mensaje a @{bot}: solo valdrá el chat que le escriba primero.': 'Send @{bot} any message: only the first chat to write to it will count.',
+  'Mándale cualquier mensaje: solo valdrá el chat que le escriba primero.': 'Send it any message: only the first chat to write to it will count.',
+  'Abrir @{bot}': 'Open @{bot}',
+  'Listo: lo que le escribas a tu bot llegará como nodo.': 'All set: whatever you write to your bot will arrive as a node.',
+  'Paso {n} de {total}': 'Step {n} of {total}',
+  'Todo listo': 'All set',
+  'Para que tu red piense sola': 'So your network thinks on its own',
+  'BRAIN II ya funciona así. Para que la red crezca sola necesita **Claude Code**, el Claude de la terminal (Claude Desktop no vale).':
+    'BRAIN II already works as it is. For the network to grow on its own, it needs **Claude Code**, the terminal Claude (Claude Desktop won’t do).',
+  'Una cuenta de pago de Claude': 'A paid Claude account',
+  'Pro, Max, Team o Enterprise: el plan gratis no incluye Claude Code.': 'Pro, Max, Team or Enterprise: the free plan doesn’t include Claude Code.',
+  'Ver los planes': 'See plans',
+  'Instala Claude Code': 'Install Claude Code',
+  'Abre una terminal y pega esta línea:': 'Open a terminal and paste this line:',
+  'Abre PowerShell (pulsa Inicio y escribe «PowerShell») y pega esta línea:': 'Open PowerShell (press Start and type “PowerShell”) and paste this line:',
+  'Sin sudo. Si luego no encuentra «claude», abre otra terminal.': 'No sudo. If “claude” isn’t found afterwards, open a new terminal.',
+  'Tarda un poco: espera a que vuelva el cursor.': 'It takes a moment: wait for the cursor to come back.',
+  'Entra con tu cuenta': 'Sign in with your account',
+  'Abre otra terminal y escribe:': 'Open a new terminal and type:',
+  'Cierra PowerShell, abre otra y escribe:': 'Close PowerShell, open a new one and type:',
+  'Se abre el navegador para entrar. Luego puedes cerrar la terminal.': 'Your browser opens so you can sign in. Then you can close the terminal.',
+  'Claude Code listo: tu red ya puede crecer sola.': 'Claude Code ready: your network can now grow on its own.',
+  'Cada paso se marca solo al hacerlo. ¿Algo falla?': 'Each step checks itself off as you do it. Something wrong?',
+  'Guía oficial de instalación': 'Official install guide',
+  'Usarla sin Claude': 'Use it without Claude'
+}
+
+export default textos

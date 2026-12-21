@@ -11,6 +11,7 @@ import { BrowserWindow, globalShortcut, screen } from 'electron'
 import { AtajoGlobal } from './atajo'
 import { join } from 'node:path'
 import { hayMenuAbierto, menuDeTexto } from './ortografia'
+import { t } from '@shared/i18n'
 
 const ANCHO = 700
 const ALTO = 280
@@ -53,7 +54,7 @@ export function crearCaptura(cargar: (v: BrowserWindow, pagina: 'captura') => vo
     skipTaskbar: true,
     alwaysOnTop: true,
     hasShadow: false,
-    title: 'Nuevo nodo',
+    title: t('Nuevo nodo'),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
