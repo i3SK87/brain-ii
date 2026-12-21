@@ -27,7 +27,7 @@ Everything stays on your computer. There is no BRAIN II server or account.
 
 - **Jot things down without leaving what you're doing.** <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> opens the box from any program, even with the app hidden in the tray. Each idea fits in 140 characters, like a tweet.
 - **Voice notes.** <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> records, Whisper turns it into text on your computer and Claude sums it up. If you say several things, you get one node for each.
-- **A network that sorts itself.** Ideas are grouped into categories and subcategories, linked by threads and, when there's enough to go on, they form nexuses and supernexuses.
+- **A network that sorts itself.** Ideas are grouped into categories and subcategories, linked by threads and, when there's enough to go on, they form nexuses and supernexuses. The eye next to search hides categories, to see only your work ideas, say, without splitting the network.
 - **Ideas from Claude when you ask for them.** A node's orange spark asks for three ideas to keep pulling on it. You pick the ones you want and they join the network.
 - **From idea to code.** A nexus marked `</>` is an app: **Develop** sets up a folder with its plan and opens Claude Code in it. BRAIN II follows its progress and marks what's already built.
 - **Reminders.** “Dentist on the 30th at 7” becomes a reminder that alerts you an hour before. With Google Calendar, the alert reaches your phone too.

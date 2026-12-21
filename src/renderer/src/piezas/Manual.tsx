@@ -292,7 +292,8 @@ const como = (): Array<{ titulo: string; cosas: string[] }> => [
       t('Rueda para el zoom y arrastrar para moverte. La calavera o la tecla 0 encuadran toda la red.'),
       t('Ctrl+F busca nodos y categorías.'),
       t('Con un nodo abierto, ← y → pasan por los demás de su grupo: los de su categoría, su subcategoría o su nexo.'),
-      t('Alt+← y Alt+→ vuelven al nodo o nexo de antes.')
+      t('Alt+← y Alt+→ vuelven al nodo o nexo de antes.'),
+      t('El ojo, junto al buscador, oculta categorías para ver solo unas. Lo oculto sigue vivo: Claude lo ordena y lo une igual.')
     ]
   },
   {

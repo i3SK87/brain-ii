@@ -190,6 +190,7 @@ const textos: Record<string, string> = {
   'VER EN LA RED': 'SHOW IN THE NETWORK',
   'Ver todas': 'Show all',
   'Ocultar todas': 'Hide all',
+  'El ojo, junto al buscador, oculta categorías para ver solo unas. Lo oculto sigue vivo: Claude lo ordena y lo une igual.': 'The eye, next to search, hides categories so you see only some. Hidden things stay alive: Claude still sorts and links them.',
   'Desmarca una categoría para ocultarla. Lo oculto sigue vivo: Claude lo ordena y lo une igual.': 'Untick a category to hide it. Hidden things stay alive: Claude still sorts and links them.',
   'Guardado en {tema}, que tienes oculta': 'Saved in {tema}, which you have hidden'
 }
