@@ -282,7 +282,10 @@ export function registrarIpc(
       if (!s || notas.length < 2) continue
       if (!encendido()) break
       try {
+        const sitio = almacen.sitioDe(notas.map((i) => i.id))
         const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(r.de), ...loSuyo(s) })
+        // Alguno ha entrado en otro nexo mientras Claude escribía (21/12): la vuelta siguiente lo mira con lo de ahora.
+        if (almacen.sitioDe(notas.map((i) => i.id)) !== sitio) continue
         // Rehecha sola, también con su título nuevo (19/12, él: «si hay cambios se reconfigura»).
         // Con su marca de antes (o ninguna): si se edita un nodo suyo mientras Claude escribe, sigue desfasado (19/12).
         const nueva = almacen.rehacerSintesis(s.id, hecho.titulo, hecho.texto, notas.map((i) => i.id), hecho.app, s.desfasada ?? '', s)
@@ -298,9 +301,11 @@ export function registrarIpc(
       if (notas.length < MIN_GRUPO) continue
       if (!encendido()) break
       try {
+        const sitio = almacen.sitioDe(notas.map((i) => i.id))
         const hecho = await unir(notas.map((i) => comoNota(i, g)), carpetaClaude, { rechazadas: almacen.rechazadasPara(c.de) })
         // Editado alguno mientras Claude escribía (19/12): no nace con el texto de antes; la vuelta siguiente lo hace.
-        if (notas.some((i) => textoAhora(i.id) !== i.texto)) continue
+        // Lo mismo si alguno ha entrado en otro nexo (21/12): si no, se quedaría en dos.
+        if (notas.some((i) => textoAhora(i.id) !== i.texto) || almacen.sitioDe(notas.map((i) => i.id)) !== sitio) continue
         const nueva = almacen.crearSintesis(hecho.titulo, hecho.texto, notas.map((i) => i.id), new Date(), true, hecho.app)
         novedades.push({ tipo: 'union', id: nueva.id, titulo: nueva.titulo, app: hecho.app === true })
         mandarTelegram(mensajeNexo({ titulo: nueva.titulo, texto: hecho.texto, nodos: notas.length, app: hecho.app === true }))
@@ -661,9 +666,12 @@ export function registrarIpc(
       const notas = de.map((id) => ahora.ideas.find((i) => i.id === id)).filter((i): i is Idea => !!i && !!i.texto.trim())
       if (notas.length < 2) continue
       try {
+        const sitio = almacen.sitioDe(notas.map((i) => i.id))
         const hecho = await unir(notas.map((i) => comoNota(i, ahora)), carpetaClaude, { rechazadas: almacen.rechazadasPara(de), ...(nexo ? loSuyo(nexo) : {}) })
         // Editado alguno mientras Claude escribía (19/12): no se queda con el texto de antes; se mira otra vez.
         if (!nexo && notas.some((i) => textoAhora(i.id) !== i.texto)) throw new Error('Un nodo ha cambiado mientras Claude escribía el nexo.')
+        // Alguno ha entrado en otro nexo entretanto (21/12): uno concluido no lo suelta, y se quedaría en dos.
+        if (almacen.sitioDe(notas.map((i) => i.id)) !== sitio) throw new Error('Un nodo ha cambiado de nexo mientras Claude escribía el nexo.')
         // Primero el nexo nuevo o ampliado y luego sacar sus nodos de donde estaban (19/12): si lo primero falla
         // (el nexo ha cambiado mientras), los nodos se quedan donde estaban en vez de quedarse sueltos.
         if (nexo) {

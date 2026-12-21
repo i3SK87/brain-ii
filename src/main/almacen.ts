@@ -1620,6 +1620,17 @@ export class Almacen {
     }
   }
 
+  /**
+   * En qué nexo está cada uno de estos nodos, o en ninguno (21/12). Se mira antes y después de preguntarle a
+   * Claude: si alguno ha entrado entretanto en otro nexo (al darlo por hecho, recogido por uno concluido), lo
+   * que conteste no se usa; si no, el nodo se quedaría en dos nexos.
+   */
+  sitioDe(ids: string[]): string {
+    const suNexo = new Map<string, string>()
+    for (const s of this.sintesis.values()) if (!s.uniones) for (const id of s.de) suNexo.set(id, s.id)
+    return JSON.stringify(ids.map((id) => suNexo.get(id) ?? ''))
+  }
+
   /** Las fusiones por avisar, y se vacían. */
   sacarFusiones(): { nexo: string; supernexo: string }[] {
     return this.fusiones.splice(0)
