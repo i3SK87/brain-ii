@@ -1,5 +1,5 @@
 import type { Galaxia } from '../src/shared/tipos'
-import { conHuecosVacios, conLosQueSeVan, nodosQueSeFueron, esEnlaceWeb, nexoHecho, nexosEnFila, nexosQueSeFueron, sinCategorias, sinHechas, trozosConEnlaces } from '../src/shared/vista'
+import { conAbsorbidosEnSuSitio, conHuecosVacios, recienAbsorbidos, conLosQueSeVan, nodosQueSeFueron, esEnlaceWeb, nexoHecho, nexosEnFila, nexosQueSeFueron, sinCategorias, sinHechas, trozosConEnlaces } from '../src/shared/vista'
 import { casaDeNexo, escena } from '../src/shared/galaxia'
 import { cierto, igual, prueba } from './ayudas'
 
@@ -96,6 +96,51 @@ export async function pruebasOcultarYEnlaces(): Promise<void> {
       const [a, b] = [sitio(antes), sitio(v)]
       igual([Math.round(b.x), Math.round(b.y)], [Math.round(a.x), Math.round(a.y)], 'el nexo, donde estaba')
       igual(conHuecosVacios({ ...ahora, temas: [] }, new Map(), new Map(idos.map((x) => [x.idea.id, x]))).ideas.length, 5, 'sin su categoría, no ocupan nada')
+    })
+    await prueba('al absorber, nada pierde su sitio: ni el nexo ni lo de su categoría (22/12)', () => {
+      const f = (d: number): string => `2026-12-0${d}T10:00:00.000Z`
+      const ideas = ['p', 'q', 'r', 's', 't', 'u', 'v'].map((id, k) => ({ id, texto: id, fecha: f(1 + (k % 3)), temas: ['casa'], subtemas: {} }))
+      const antes: Galaxia = { ...g, ideas, hilos: [{ a: 'p', b: 't', motivo: 'x' }], sintesis: [{ id: 'nx', titulo: 'Nexo', texto: '', fecha: f(5), de: ['t', 'u'], plegada: true }] }
+      const reloj = { t: 0, giro: 0, fases: {}, abiertos: {} }
+      const esc = (x: Galaxia) => escena({ galaxia: x, reloj, foco: null, camara: { x: 0, y: 0, z: 1 }, llegadas: {} })
+      // Concluido: sus nodos, hechos, entran en él.
+      const ahora: Galaxia = { ...antes, ideas: ideas.map((i) => (i.id === 't' || i.id === 'u' ? { ...i, hecha: true } : i)) }
+      const abs = recienAbsorbidos(antes, ahora)
+      igual([...abs.ideas], [['t', false], ['u', false]])
+      igual(abs.mayores, [])
+      const v = conAbsorbidosEnSuSitio(ahora, abs.ideas, new Map())
+      const [a, b] = [esc(antes), esc(v)]
+      const nx = (e: ReturnType<typeof esc>) => e.huecos.find((h) => h.id === 'nx')
+      igual([Math.round(nx(b)!.x), Math.round(nx(b)!.y)], [Math.round(nx(a)!.x), Math.round(nx(a)!.y)], 'el nexo, en su hueco')
+      for (const id of ['p', 'q', 'r', 's', 'v']) {
+        const [x, y] = [a.ideas.find((n) => n.id === id)!, b.ideas.find((n) => n.id === id)!]
+        igual([Math.round(y.x), Math.round(y.y)], [Math.round(x.x), Math.round(x.y)], `${id}, donde estaba`)
+      }
+      cierto(!nx(esc(ahora)), 'sin guardar su sitio, el nexo se iría de su hueco')
+      igual(ahora.ideas.find((i) => i.id === 't')!.hecha, true, 'la red de verdad no se toca')
+      igual(recienAbsorbidos(ahora, ahora).ideas.size, 0, 'lo ya absorbido no cuenta otra vez')
+      igual(conAbsorbidosEnSuSitio(ahora, new Map(), new Map()), ahora, 'sin nada absorbido, tal cual')
+    })
+    await prueba('al absorber un supernexo uno de sus nexos, sus huecos siguen donde estaban (22/12)', () => {
+      const f = (d: number): string => `2026-12-0${d}T10:00:00.000Z`
+      const ideas = ['p', 'q', 'r', 's', 't', 'u'].map((id, k) => ({ id, texto: id, fecha: f(1 + (k % 3)), temas: ['casa'], subtemas: {} }))
+      const nexo = (id: string, de: string[], d: number) => ({ id, titulo: id, texto: '', fecha: f(d), de, plegada: true })
+      const antes: Galaxia = { ...g, ideas, sintesis: [nexo('n1', ['p', 'q'], 4), nexo('n2', ['r', 's'], 5), { id: 'sup', titulo: 'Sup', texto: '', fecha: f(6), de: [], uniones: [], espera: ['n1', 'n2'] }] }
+      const reloj = { t: 0, giro: 0, fases: {}, abiertos: {} }
+      const huecos = (x: Galaxia) => new Map(escena({ galaxia: x, reloj, foco: null, camara: { x: 0, y: 0, z: 1 }, llegadas: {} }).huecos.map((h) => [h.id, [Math.round(h.x), Math.round(h.y)]]))
+      const ahora: Galaxia = {
+        ...antes,
+        ideas: ideas.map((i) => (i.id === 'p' || i.id === 'q' ? { ...i, hecha: true } : i)),
+        sintesis: [nexo('n1', ['p', 'q'], 4), nexo('n2', ['r', 's'], 5), { id: 'sup', titulo: 'Sup', texto: '', fecha: f(6), de: ['p', 'q'], uniones: ['n1'], espera: ['n2'], plegada: true }]
+      }
+      const abs = recienAbsorbidos(antes, ahora)
+      igual([...abs.ideas.keys()], ['p', 'q'])
+      igual(abs.mayores.map((m) => [m.id, m.uniones]), [['sup', []]])
+      const v = conAbsorbidosEnSuSitio(ahora, abs.ideas, new Map(abs.mayores.map((m) => [m.id, m])))
+      const [a, b] = [huecos(antes), huecos(v)]
+      for (const id of ['n1', 'n2', 'sup']) igual(b.get(id), a.get(id), `${id}, en su hueco`)
+      cierto(!huecos(ahora).has('n1'), 'sin guardar su sitio, el absorbido dejaría su hueco y se movería lo demás')
+      igual(ahora.sintesis!.find((s) => s.id === 'sup')!.uniones, ['n1'], 'la red de verdad no se toca')
     })
     await prueba('ocultar las hechas quita también los temas y subtemas que se quedan vacíos', () => {
       const v = sinHechas(g)

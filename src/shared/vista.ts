@@ -3,6 +3,7 @@
  * el texto de una nota partido en trozos de texto y enlaces.
  */
 import type { EnlaceUnion, Galaxia, Hilo, Idea, Sintesis } from './tipos'
+import { nexosPlegados } from './galaxia'
 
 /**
  * La galaxia sin las notas hechas. Un tema o subtema que se queda sin notas
@@ -168,6 +169,57 @@ export function conHuecosVacios(g: Galaxia, vacios: ReadonlyMap<string, Sintesis
     hilos: [...(g.hilos ?? []), ...hilos],
     sintesis: [...(g.sintesis ?? []), ...huecos],
     ...(g.molde ? { molde: conHuecosVacios(g.molde, vacios, nodos) } : {})
+  }
+}
+
+/**
+ * Lo que acaba de absorber un nexo, o un supernexo con su nexo (22/12, él: al absorber, que lo de alrededor no
+ * pierda su sitio, como al borrar): de cada nodo, si estaba hecho antes; y cada supernexo, como estaba.
+ */
+export interface Absorbidos {
+  ideas: Map<string, boolean>
+  mayores: Sintesis[]
+}
+
+/** Los nodos que estaban en la red y ahora van dentro de un nexo (plegados, o con su nexo en su supernexo). */
+export function recienAbsorbidos(antes: Galaxia, ahora: Galaxia): Absorbidos {
+  const ya = new Set(nexosPlegados(antes).flatMap((n) => n.notas))
+  const deAntes = new Map(antes.ideas.map((i) => [i.id, i]))
+  const nexosAntes = new Map((antes.sintesis ?? []).map((s) => [s.id, s]))
+  const ideas = new Map<string, boolean>()
+  const mayores = new Map<string, Sintesis>()
+  for (const n of nexosPlegados(ahora)) {
+    const nuevas = n.notas.filter((id) => !ya.has(id) && (deAntes.get(id)?.temas.length ?? 0) > 0)
+    if (nuevas.length === 0) continue
+    for (const id of nuevas) ideas.set(id, !!deAntes.get(id)!.hecha)
+    for (const m of (ahora.sintesis ?? []).filter((x) => x.uniones?.includes(n.id))) {
+      const viejo = nexosAntes.get(m.id)
+      if (viejo) mayores.set(m.id, viejo)
+    }
+  }
+  return { ideas, mayores: [...mayores.values()] }
+}
+
+/**
+ * La red para colocarla con lo recién absorbido aún en su sitio (22/12): sus nodos, como estaban (fuera de
+ * su nexo) y cada supernexo con las piezas de antes. Solo para colocar: se pinta lo de verdad.
+ */
+export function conAbsorbidosEnSuSitio(g: Galaxia, ideas: ReadonlyMap<string, boolean>, mayores: ReadonlyMap<string, Sintesis>): Galaxia {
+  if (ideas.size === 0) return g
+  const dentro = new Set(nexosPlegados(g).flatMap((n) => n.notas))
+  if (![...ideas.keys()].some((id) => dentro.has(id)) && !g.molde) return g
+  const sintesis = (g.sintesis ?? []).map((s) => {
+    const viejo = mayores.get(s.id)
+    if (!viejo || !s.uniones) return s
+    // Solo las piezas que siguen (con categorías ocultas, las que se ven).
+    const piezas = new Set([...s.uniones, ...(s.espera ?? [])])
+    return { ...s, plegada: viejo.plegada, uniones: (viejo.uniones ?? []).filter((u) => piezas.has(u)), espera: viejo.espera?.filter((u) => piezas.has(u)) }
+  })
+  return {
+    ...g,
+    ideas: g.ideas.map((i) => (dentro.has(i.id) && ideas.has(i.id) ? { ...i, hecha: ideas.get(i.id) } : i)),
+    sintesis,
+    ...(g.molde ? { molde: conAbsorbidosEnSuSitio(g.molde, ideas, mayores) } : {})
   }
 }
 
