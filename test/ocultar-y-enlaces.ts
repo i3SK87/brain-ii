@@ -1,5 +1,6 @@
 import type { Galaxia } from '../src/shared/tipos'
-import { conLosQueSeVan, esEnlaceWeb, nexoHecho, nexosEnFila, nexosQueSeFueron, sinCategorias, sinHechas, trozosConEnlaces } from '../src/shared/vista'
+import { conHuecosVacios, conLosQueSeVan, esEnlaceWeb, nexoHecho, nexosEnFila, nexosQueSeFueron, sinCategorias, sinHechas, trozosConEnlaces } from '../src/shared/vista'
+import { casaDeNexo, escena } from '../src/shared/galaxia'
 import { cierto, igual, prueba } from './ayudas'
 
 export async function pruebasOcultarYEnlaces(): Promise<void> {
@@ -60,6 +61,25 @@ export async function pruebasOcultarYEnlaces(): Promise<void> {
       igual(v.enlaces!.map((e) => `${e.a}|${e.b}`), ['corto|sigue'], 'y su línea dorada a lo que sigue')
       igual(conLosQueSeVan(ahora, new Map()), ahora, 'sin ninguno, la red tal cual')
       igual(conLosQueSeVan(antes, new Map(idos.map((x) => [x.s.id, x]))).sintesis!.length, 4, 'si vuelve a estar, no se repite')
+    })
+    await prueba('el sitio de un nexo que se ha ido se queda vacío: lo de alrededor no se mueve (22/12)', () => {
+      const f = (d: number): string => `2026-12-0${d}T10:00:00.000Z`
+      const n = (id: string, d: number, de: string[]) => ({ id, titulo: id, texto: '', fecha: f(d), de })
+      const ideas = ['p', 'q', 'r', 's', 't', 'u'].map((id) => ({ id, texto: id, fecha: f(1), temas: ['casa'], subtemas: {} }))
+      const antes: Galaxia = { ...g, ideas, sintesis: [n('uno', 2, ['p', 'q']), n('dos', 3, ['r', 's']), n('tres', 4, ['t', 'u'])] }
+      const reloj = { t: 0, giro: 0, fases: {}, abiertos: {} }
+      const sitio = (x: Galaxia, id: string) => escena({ galaxia: x, reloj, foco: null, camara: { x: 0, y: 0, z: 1 }, llegadas: {} }).huecos.find((h) => h.id === id)
+      igual(casaDeNexo(antes, 'dos'), 'casa')
+      const ahora: Galaxia = { ...antes, sintesis: [antes.sintesis![0], antes.sintesis![2]] }
+      const vacios = new Map([['dos', { ...antes.sintesis![1], vacio: 'casa' }]])
+      const v = conHuecosVacios(ahora, vacios)
+      igual(v.sintesis!.map((s) => [s.id, s.de]), [['uno', ['p', 'q']], ['tres', ['t', 'u']], ['dos', []]], 'el vacío, sin nodos')
+      const t0 = sitio(antes, 'tres')!
+      const t1 = sitio(v, 'tres')!
+      igual([Math.round(t1.x), Math.round(t1.y)], [Math.round(t0.x), Math.round(t0.y)], 'el de al lado sigue en su sitio')
+      cierto(sitio(ahora, 'tres')!.x !== t0.x || sitio(ahora, 'tres')!.y !== t0.y, 'sin el vacío, se habría movido')
+      igual(conHuecosVacios(ahora, new Map()), ahora, 'sin vacíos, tal cual')
+      igual(conHuecosVacios({ ...ahora, temas: [] }, vacios).sintesis!.length, 2, 'sin su categoría, no ocupa nada')
     })
     await prueba('ocultar las hechas quita también los temas y subtemas que se quedan vacíos', () => {
       const v = sinHechas(g)

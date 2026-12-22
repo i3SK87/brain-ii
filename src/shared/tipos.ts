@@ -74,6 +74,11 @@ export interface Hilo {
 /** Varias notas unidas por Claude en algo mayor: un plan, un proyecto o una idea desarrollada. */
 export interface Sintesis {
   id: string
+  /**
+   * Solo vista (22/12): un nexo que la red ha quitado y cuyo sitio se queda vacío en esta categoría, para que lo
+   * de alrededor no se mueva. No se pinta: solo ocupa su hueco al colocar la red.
+   */
+  vacio?: string
   /** Líneas de la cabecera que esta versión no conoce (las escribió una más nueva): se reescriben tal cual (18/12). */
   ajenas?: string[]
   titulo: string

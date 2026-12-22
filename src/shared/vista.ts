@@ -141,6 +141,21 @@ export function nexosEnFila(g: Galaxia, foco: string | null): Array<{ id: string
     .map(({ s, tema }) => ({ id: s.id, tema }))
 }
 
+/**
+ * La red para colocarla, con el sitio de los nexos que se han ido aún ocupado (22/12, él: «que los elementos de
+ * alrededor no pierdan su sitio, como cuando los ocultamos»): huecos vacíos, sin nodos, que no se pintan.
+ */
+export function conHuecosVacios(g: Galaxia, vacios: ReadonlyMap<string, Sintesis>): Galaxia {
+  if (vacios.size === 0) return g
+  const ya = new Set((g.sintesis ?? []).map((s) => s.id))
+  const temas = new Set(g.temas.map((t) => t.id))
+  const nuevos = [...vacios.values()].filter((s) => !ya.has(s.id) && !!s.vacio && temas.has(s.vacio))
+  if (nuevos.length === 0 && !g.molde) return g
+  const nexos = new Set([...ya, ...nuevos.map((s) => s.id)])
+  const huecos = nuevos.map((s): Sintesis => ({ ...s, de: [], plegada: false, espera: undefined, ...(s.uniones ? { uniones: s.uniones.filter((u) => nexos.has(u)) } : {}) }))
+  return { ...g, sintesis: [...(g.sintesis ?? []), ...huecos], ...(g.molde ? { molde: conHuecosVacios(g.molde, vacios) } : {}) }
+}
+
 /** Un nexo que la red ha quitado sola, mientras se despide: él y sus líneas doradas tal y como estaban. */
 export interface NexoQueSeVa {
   s: Sintesis

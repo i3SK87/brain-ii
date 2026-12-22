@@ -588,7 +588,7 @@ export function nexosConHueco(galaxia: Galaxia): NexoConHueco[] {
     const fuera: NexoConHueco[] = []
     const casaNexo = new Map<string, string>()
     for (const s of (galaxia.sintesis ?? []).filter((x) => !x.uniones).sort(porFecha)) {
-      const casa = plegado.get(s.id)?.casa ?? casaDe(s.de)
+      const casa = plegado.get(s.id)?.casa ?? s.vacio ?? casaDe(s.de)
       if (!casa) continue
       casaNexo.set(s.id, casa)
       if (!plegado.has(s.id) && !absorbido.has(s.id)) fuera.push({ id: s.id, casa, mayor: false, piezas: [], dentro: [] })
@@ -601,7 +601,7 @@ export function nexosConHueco(galaxia: Galaxia): NexoConHueco[] {
         const c = casaNexo.get(u)
         if (c) cuenta.set(c, (cuenta.get(c) ?? 0) + 1)
       }
-      const casa = [...cuenta].sort((a, b) => b[1] - a[1] || orden.get(a[0])! - orden.get(b[0])!)[0]?.[0]
+      const casa = m.vacio ?? [...cuenta].sort((a, b) => b[1] - a[1] || orden.get(a[0])! - orden.get(b[0])!)[0]?.[0]
       if (!casa) continue
       const dentro = m.plegada ? m.uniones!.map((u) => plegado.get(u)).filter((n): n is NexoPlegado => !!n) : []
       // Plegado, sus hijos en espera siguen fuera, a la vista.
@@ -609,6 +609,14 @@ export function nexosConHueco(galaxia: Galaxia): NexoConHueco[] {
     }
     return fuera
   })
+}
+
+/** La categoría en la que tiene su sitio un nexo (el suyo, no el de dentro de su nexo mayor), si lo tiene. */
+export function casaDeNexo(galaxia: Galaxia, id: string): string | undefined {
+  const hueco = nexosConHueco(galaxia).find((h) => h.id === id)
+  if (hueco) return hueco.casa
+  const dentro = new Set(nexosConHueco(galaxia).flatMap((h) => h.dentro.map((n) => n.id)))
+  return dentro.has(id) ? undefined : nexosPlegados(galaxia).find((n) => n.id === id)?.casa
 }
 
 /** Lo que ocupa en el plano un nexo con sus nodos plegados: el sitio de su hexágono y su número. */

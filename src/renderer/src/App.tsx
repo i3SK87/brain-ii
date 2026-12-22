@@ -36,6 +36,7 @@ import {
   type Reloj,
   ordenPorFecha,
   nexosPlegados,
+  casaDeNexo,
 } from '@shared/galaxia'
 import { Actualizacion } from './piezas/Actualizacion'
 import { Ajustes } from './piezas/Ajustes'
@@ -46,7 +47,7 @@ import { Manual } from './piezas/Manual'
 import { Bienvenida, type EstadoClaude, type PasoTutorial } from './piezas/Bienvenida'
 import { MedidorUso } from './piezas/Uso'
 import { Lista } from './piezas/Lista'
-import { conLosQueSeVan, nexoHecho, nexosQueSeFueron, sinCategorias, sinHechas, type NexoQueSeVa } from '@shared/vista'
+import { conHuecosVacios, conLosQueSeVan, nexoHecho, nexosQueSeFueron, sinCategorias, sinHechas, type NexoQueSeVa } from '@shared/vista'
 import { Mostrar } from './piezas/Mostrar'
 import { avanceDelOrden } from '@shared/hitos'
 import { Atajo } from './piezas/Atajo'
@@ -158,6 +159,8 @@ const PARPADEO = 0.55
 const TIRITA = 0.45
 /** Lo que vuelan los trozos del petardazo. */
 const PETARDO = 1.5
+/** El nexo que quita la red sola, más despacio que al borrarlo (22/12, él: «pasa demasiado rápido»). */
+const LENTO_SOLO = 2.2
 
 /** Una mota o un trozo de lo que se deshace, relativo a su centro. */
 interface Mota {
@@ -190,6 +193,8 @@ interface Despedida {
   hecho: boolean
   /** Sin petardazo (21/12, al ocultar categorías): se desconecta y se apaga, nada más. */
   calma?: boolean
+  /** Cuántas veces más despacio que al borrar (22/12, él: el nexo que quita la red «pasa demasiado rápido»). */
+  lento: number
 }
 
 /** Ruido fijo para el parpadeo: el mismo en cada fotograma para la misma línea y el mismo instante. */
@@ -206,10 +211,10 @@ const parpadeo = (u: number, dura: number, semilla: number): number => {
   return ruido(semilla, j) > umbral ? 0.55 + 0.45 * ruido(semilla + 7.3, j) : 0.04
 }
 /** Entre línea y línea: más deprisa cuantas más tiene. */
-const pasoDe = (d: Despedida): number => Math.min(0.32, Math.max(0.12, 1.6 / Math.max(1, d.lineas.size)))
+const pasoDe = (d: Despedida): number => Math.min(0.32, Math.max(0.12, 1.6 / Math.max(1, d.lineas.size))) * d.lento
 /** Cuándo se queda sin líneas y cuándo empieza a deshacerse. */
-const sinLineas = (d: Despedida): number => d.t0 + (d.lineas.size ? (d.lineas.size - 1) * pasoDe(d) + PARPADEO : 0)
-const seDeshace = (d: Despedida): number => sinLineas(d) + TIRITA
+const sinLineas = (d: Despedida): number => d.t0 + (d.lineas.size ? (d.lineas.size - 1) * pasoDe(d) + PARPADEO * d.lento : 0)
+const seDeshace = (d: Despedida): number => sinLineas(d) + TIRITA * d.lento
 /** Cuándo ya no se ve el elemento (se puede borrar de verdad) y cuándo acaba todo. */
 const yaNoSeVe = (d: Despedida): number => seDeshace(d) + 0.05
 // Al ocultar, lo apagado sigue apagado hasta que su categoría entera se quita (y deja de pintarse).
@@ -231,7 +236,7 @@ const conectada = (c: Conexion): number => c.t0 + TIRITA + c.lineas.size * pasoC
 
 /** Cuánto se ve el elemento: entero, parpadeando o apagándose. */
 function vidaDe(d: Despedida, t: number): number {
-  const u = t - sinLineas(d)
+  const u = (t - sinLineas(d)) / d.lento
   if (u < 0) return 1
   return u < TIRITA ? Math.max(0.15, parpadeo(u, TIRITA * 1.6, 99)) : 0
 }
@@ -407,11 +412,21 @@ export function App(): React.JSX.Element {
   const vistaId = useRef<string | null>(null)
   const pintarRef = useRef<() => void>(() => undefined)
   const enfocarRef = useRef<(id: string | null) => void>(() => undefined)
-  const despedirRef = useRef<(ids: string[], escalon?: number, calma?: boolean, retraso?: number) => Promise<void>>(() => Promise.resolve())
+  const despedirRef = useRef<(ids: string[], escalon?: number, calma?: boolean, retraso?: number, lento?: number) => Promise<void>>(() => Promise.resolve())
   /** La última vez que se cambiaron las ocultas: lo que se despide de antes no pisa a lo nuevo. */
   const vezOcultas = useRef(0)
   /** Los nexos que la red ha quitado sola (22/12): siguen a la vista hasta que revientan. */
-  const seVanSolos = useRef(new Map<string, NexoQueSeVa>())
+  const seVanSolos = useRef(new Map<string, NexoQueSeVa & { casa?: string }>())
+  /** Y, ya reventados, su sitio vacío (22/12): lo de alrededor no se mueve hasta que nace otro nexo. */
+  const huecosVacios = useRef(new Map<string, Sintesis>())
+  const conVacios = useRef(new WeakMap<Galaxia, Galaxia>())
+  /** La red para colocarla: con los huecos vacíos de los nexos que se han ido. */
+  const disp = (g: Galaxia): Galaxia => {
+    if (huecosVacios.current.size === 0) return g
+    let h = conVacios.current.get(g)
+    if (!h) conVacios.current.set(g, (h = conHuecosVacios(g, huecosVacios.current)))
+    return h
+  }
   /** Lo que se ha despedido a mano antes de borrarlo, y cuándo (performance.now()): eso no se despide dos veces. */
   const despedidosAMano = useRef(new Map<string, number>())
   /** La subcategoría en la que se está, para seguirla si cambia de id. */
@@ -682,13 +697,24 @@ export function App(): React.JSX.Element {
         for (const [id, t0] of despedidosAMano.current) if (ahora - t0 > 60000) despedidosAMano.current.delete(id)
         const idos = antes ? nexosQueSeFueron(antes, g, new Set(despedidosAMano.current.keys())) : []
         for (const id of despedidosAMano.current.keys()) if (!(g.sintesis ?? []).some((s) => s.id === id)) despedidosAMano.current.delete(id)
-        for (const x of idos) seVanSolos.current.set(x.s.id, x)
+        for (const x of idos) seVanSolos.current.set(x.s.id, { ...x, casa: casaDeNexo(antes!, x.s.id) })
+        // Nace un nexo (o vuelve uno): la red se recoloca entera, y los sitios vacíos se olvidan.
+        const habia = new Set((antes?.sintesis ?? []).map((s) => s.id))
+        if (huecosVacios.current.size > 0 && (g.sintesis ?? []).some((s) => !habia.has(s.id))) {
+          huecosVacios.current.clear()
+          conVacios.current = new WeakMap()
+        }
         cruda.current = g
         pintar()
         if (idos.length > 0) {
           const ids = idos.map((x) => x.s.id)
-          void despedirRef.current(ids).then(() => {
-            for (const id of ids) seVanSolos.current.delete(id)
+          void despedirRef.current(ids, 0.14, false, 0, LENTO_SOLO).then(() => {
+            for (const id of ids) {
+              const x = seVanSolos.current.get(id)
+              if (x?.casa && !(cruda.current?.sintesis ?? []).some((s) => s.id === id)) huecosVacios.current.set(id, { ...x.s, vacio: x.casa })
+              seVanSolos.current.delete(id)
+            }
+            conVacios.current = new WeakMap()
             pintar()
           })
         }
@@ -1003,7 +1029,7 @@ export function App(): React.JSX.Element {
   const buscadas = useMemo(() => coincidencias(galaxia, consulta), [galaxia, consulta])
   // Dentro de un hexágono, solo brillan sus notas (como al buscar).
   const resaltar = subfoco?.tipo === 'hex' ? new Set(subfoco.notas) : (tandaVista?.ids ?? buscadas)
-  const esc = escena({ galaxia, reloj: reloj.current, foco: subfoco?.tipo === 'hex' ? null : foco, focoRama: subfoco?.tipo === 'rama' ? subfoco.id : null, camara: camara.current, llegadas: llegadas.current, resaltar, zoomRelativo: zoomDeAire(), sujetas: sujetas.current, transicion: transicion.current })
+  const esc = escena({ galaxia: disp(galaxia), reloj: reloj.current, foco: subfoco?.tipo === 'hex' ? null : foco, focoRama: subfoco?.tipo === 'rama' ? subfoco.id : null, camara: camara.current, llegadas: llegadas.current, resaltar, zoomRelativo: zoomDeAire(), sujetas: sujetas.current, transicion: transicion.current })
   if (transicion.current && reloj.current.t > transicion.current.t0 + transicion.current.dura) transicion.current = null
   ultimaEscena.current = esc
   if (apagando.current.size) {
@@ -1057,7 +1083,7 @@ export function App(): React.JSX.Element {
         k = d.lineas.size
         d.lineas.set(clave, k)
       }
-      l = Math.min(l, parpadeo(reloj.current.t - (d.t0 + k * pasoDe(d)), PARPADEO, k + d.t0 * 3.1))
+      l = Math.min(l, parpadeo((reloj.current.t - (d.t0 + k * pasoDe(d))) / d.lento, PARPADEO, k + d.t0 * 3.1))
     }
     return l
   }
@@ -1400,7 +1426,7 @@ export function App(): React.JSX.Element {
   /** Cuánto acercarse al entrar en un tema: que llene la pantalla, con sus notas y sus ramas. */
   const zoomParaEntrar = (id: string): number => {
     const g = estado.current.galaxia
-    const e = escena({ galaxia: g, reloj: { ...reloj.current, abiertos: {} }, foco: id, camara: { x: CX, y: CY, z: 1 }, llegadas: {} })
+    const e = escena({ galaxia: disp(g), reloj: { ...reloj.current, abiertos: {} }, foco: id, camara: { x: CX, y: CY, z: 1 }, llegadas: {} })
     const t = e.temas.find((x) => x.id === id)
     if (!t) return ZOOM_ENTRAR
     const suyas = e.ideas.filter((n) => n.temas.length === 1 && n.temas[0] === id)
@@ -1445,7 +1471,7 @@ export function App(): React.JSX.Element {
   const enfocarRama = useCallback(
     (temaId: string, ramaId: string) => {
       const g = estado.current.galaxia
-      const e = escena({ galaxia: g, reloj: { ...reloj.current, abiertos: {} }, foco: temaId, camara: { x: CX, y: CY, z: 1 }, llegadas: {}, zoomRelativo: ZOOM_ENTRAR })
+      const e = escena({ galaxia: disp(g), reloj: { ...reloj.current, abiertos: {} }, foco: temaId, camara: { x: CX, y: CY, z: 1 }, llegadas: {}, zoomRelativo: ZOOM_ENTRAR })
       const r = e.ramas.find((x) => x.id === ramaId)
       if (!r) return enfocar(temaId)
       const z = zoomQueLlena(r, [{ x: r.x, y: r.y, r: r.radio }, ...e.ideas.filter((n) => n.rama === ramaId)])
@@ -1466,7 +1492,7 @@ export function App(): React.JSX.Element {
     const panel = window.innerWidth >= 760 ? 468 / escala : 0
     const libre = ANCHO - panel
     const fijos = [sitio, ...extra].map((p) => sinCamara(p, camara.current))
-    const e = escena({ galaxia: g, reloj: { ...reloj.current, abiertos: {} }, foco: null, camara: { x: CX, y: CY, z: 1 }, llegadas: {} })
+    const e = escena({ galaxia: disp(g), reloj: { ...reloj.current, abiertos: {} }, foco: null, camara: { x: CX, y: CY, z: 1 }, llegadas: {} })
     const pts = [...fijos, ...e.ideas.filter((n) => notas.includes(n.id)).map((n) => ({ x: n.x, y: n.y }))]
     const xs = pts.map((p) => p.x)
     const ys = pts.map((p) => p.y)
@@ -1943,7 +1969,7 @@ export function App(): React.JSX.Element {
     const idea = galaxia.ideas.find((i) => i.id === id)
     const tema = idea && temaDeNavegacion(idea, foco)
     if (!tema) return elegirIdea(id)
-    const e = escena({ galaxia, reloj: { ...reloj.current, abiertos: {} }, foco: tema, camara: { x: CX, y: CY, z: 1 }, llegadas: {}, zoomRelativo: ZOOM_ENTRAR })
+    const e = escena({ galaxia: disp(galaxia), reloj: { ...reloj.current, abiertos: {} }, foco: tema, camara: { x: CX, y: CY, z: 1 }, llegadas: {}, zoomRelativo: ZOOM_ENTRAR })
     const rama = e.ideas.find((n) => n.id === id)?.rama
     setSel(id)
     if (rama) enfocarRama(tema, rama)
@@ -2100,7 +2126,7 @@ export function App(): React.JSX.Element {
    * Se resuelve cuando ya no se ven, para borrarlos entonces. Lo que no está a la vista (o con la red quieta
    * o en la lista) no espera. Lo que sigue por bloqueado no se despide.
    */
-  const despedir = (ids: string[], escalon = 0.14, calma = false, retraso = 0): Promise<void> => {
+  const despedir = (ids: string[], escalon = 0.14, calma = false, retraso = 0, lento = 1): Promise<void> => {
     if (!calma) for (const id of ids) despedidosAMano.current.set(id, performance.now())
     if (quieto.current || estado.current.modo === 'lista') return Promise.resolve()
     const t = reloj.current.t
@@ -2113,9 +2139,9 @@ export function App(): React.JSX.Element {
       if (!sitio || despedidas.current.some((d) => d.id === id) || (!calma && galaxia.sintesis?.some((x) => x.id === id && x.bloqueada))) return []
       return [
         new Promise<void>((listo) => {
-          despedidas.current.push({ id, ...sitio, t0: turnos[k], lineas: new Map(), motas: null, listo, hecho: false, calma })
+          despedidas.current.push({ id, ...sitio, t0: turnos[k], lineas: new Map(), motas: null, listo, hecho: false, calma, lento })
           // Por si la red deja de pintarse (la ventana escondida): que el borrado no se quede esperando.
-          setTimeout(listo, 9000 + (turnos[k] - t) * 1000)
+          setTimeout(listo, 9000 * lento + (turnos[k] - t) * 1000)
         })
       ]
     })
@@ -2768,7 +2794,7 @@ export function App(): React.JSX.Element {
               setAbierta(null)
               setDespejada(false)
               // Una subcategoría, a ella (19/12: iba solo a su categoría).
-              const rama = sub ? escena({ galaxia, reloj: { ...reloj.current, abiertos: {} }, foco: id, camara: { x: CX, y: CY, z: 1 }, llegadas: {}, zoomRelativo: ZOOM_ENTRAR }).ramas.find((r) => r.sub === sub) : undefined
+              const rama = sub ? escena({ galaxia: disp(galaxia), reloj: { ...reloj.current, abiertos: {} }, foco: id, camara: { x: CX, y: CY, z: 1 }, llegadas: {}, zoomRelativo: ZOOM_ENTRAR }).ramas.find((r) => r.sub === sub) : undefined
               if (rama) enfocarRama(id, rama.id)
               else enfocar(id)
             }}
@@ -3281,7 +3307,7 @@ export function App(): React.JSX.Element {
           // busca en la escena de su categoría, como al entrar en ella.
           alIrSubDelNodo={(t, nodo) => {
             const g = estado.current.galaxia
-            const e = escena({ galaxia: g, reloj: { ...reloj.current, abiertos: {} }, foco: t, camara: { x: CX, y: CY, z: 1 }, llegadas: {}, zoomRelativo: ZOOM_ENTRAR })
+            const e = escena({ galaxia: disp(g), reloj: { ...reloj.current, abiertos: {} }, foco: t, camara: { x: CX, y: CY, z: 1 }, llegadas: {}, zoomRelativo: ZOOM_ENTRAR })
             const r = e.ideas.find((n) => n.id === nodo)?.rama
             setSel(null)
             setDespejada(false)
