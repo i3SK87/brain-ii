@@ -104,13 +104,15 @@ const textos: Record<string, string> = {
   DESARROLLAR: 'DEVELOP',
   '«{titulo}»': '“{titulo}”',
   'CARPETA NUEVA': 'NEW FOLDER',
+  'APP QUE MEJORA': 'APP IT IMPROVES',
+  'Vacía si es algo nuevo': 'Empty if it’s something new',
   'CLAUDE CODE RECIBE': 'CLAUDE CODE GETS',
   'El plan del nexo: su orden y lo que falta por decidir.': 'The nexus plan: its steps and what’s still to be decided.',
   'El nodo del que sale, con sus hilos.': 'The node it comes from, with its threads.',
   'Los {n} nodos de los que sale, con sus hilos.': 'The {n} nodes it comes from, with their threads.',
   'Que trabaje en español, pregunte antes de decidir y no publique nada.': 'To work in English, ask before deciding and publish nothing.',
-  '**Lo primero que hará:** preguntarte lo que falta por decidir. No programa hasta que contestes.':
-    '**The first thing it will do:** ask you what’s still to be decided. It won’t write any code until you answer.',
+  '**Lo primero que hará:** escribir una ficha corta de lo que va a construir y preguntarte lo que falte. No programa hasta que la apruebes.':
+    '**The first thing it will do:** write a short brief of what it’s going to build and ask you about anything missing. It won’t write any code until you approve it.',
   Cancelar: 'Cancel',
   'Abriendo…': 'Opening…',
   Empezar: 'Start',

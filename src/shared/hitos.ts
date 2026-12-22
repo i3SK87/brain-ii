@@ -19,10 +19,7 @@ export interface Hito {
 /** El archivo, dentro de la carpeta `brain-ii` del proyecto. BRAIN II lo crea si falta y nunca lo pisa. */
 export const ARCHIVO_HITOS = 'hitos.md'
 
-/** Lo más largo que puede ser un hito. */
-const MAX_HITO = 90
-
-/** «Entrada y salida seguras: sacar un nodo…» → «Entrada y salida seguras»; «1. Revisar…» → «Revisar…». */
+/** «Entrada y salida seguras: sacar un nodo…» → «Entrada y salida seguras»; «1. Revisar…» → «Revisar…». Sin tope de largo (22/12): se quedaban a media frase. */
 function nombreDeHito(linea: string): string {
   let t = linea
     .replace(/^\s*(?:[-*]\s*)?(?:\d+[.)]\s*)?/, '')
@@ -34,8 +31,7 @@ function nombreDeHito(linea: string): string {
     const punto = t.search(/\.\s/)
     if (punto > 0) t = t.slice(0, punto)
   }
-  t = t.replace(/[.\s]+$/, '').trim()
-  return t.length > MAX_HITO ? t.slice(0, MAX_HITO).replace(/\s+\S*$/, '') : t
+  return t.replace(/[.\s]+$/, '').trim()
 }
 
 /** Las partes del «Orden» de un plan: su lista, o sus frases si es un párrafo. Sin «Orden», ninguna. */
@@ -213,4 +209,31 @@ export function hechasAMarkdown(titulo: string): string {
     'como hecha. No borres líneas: si él la desmarca en BRAIN II, se queda desmarcada.',
     ''
   ].join('\n')
+}
+
+/**
+ * Lo que se decide al desarrollar (22/12): se apuntaba en `plan.md`, que BRAIN II reescribe cada vez que se
+ * abre el proyecto, y se perdía. Este archivo es de Claude Code: BRAIN II lo crea si falta y nunca lo pisa.
+ */
+export const ARCHIVO_DECISIONES = 'decisiones.md'
+
+/** El `decisiones.md` de un proyecto, con cómo se usa y lo rescatado de su plan, si lo hay. */
+export function decisionesAMarkdown(titulo: string, decisiones: string[] = []): string {
+  return [
+    `# Decisiones de «${titulo}»`,
+    '',
+    'Lo que se decide al desarrollar. Claude Code: apunta aquí cada decisión, una por línea y con la fecha al',
+    'final («- El borde es dorado — 17-12-2026»), y no en `plan.md`, que BRAIN II reescribe. Si una cambia,',
+    'corrige su línea. Si algo del plan dice otra cosa, manda lo de aquí.',
+    '',
+    ...decisiones.map((d) => `- ${d}`),
+    ...(decisiones.length > 0 ? [''] : [])
+  ].join('\n')
+}
+
+/** Las decisiones apuntadas en el plan de antes que no están en el nuevo: las que se perderían al reescribirlo. */
+export function decisionesPerdidas(planAntes: string, planNuevo: string): string[] {
+  const de = (plan: string): string[] => [...new Set(['Decidido', t('Decidido')])].flatMap((e) => puntosDe(plan, e))
+  const nuevas = new Set(de(planNuevo))
+  return de(planAntes).filter((d) => !nuevas.has(d))
 }

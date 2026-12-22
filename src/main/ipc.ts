@@ -20,7 +20,7 @@ import type { AtajoGlobal } from './atajo'
 import type { EstadoClasificar, Galaxia, Idea, Sintesis } from '@shared/tipos'
 import { LOTE_PORQUES, LOTE_RESUMENES, MAX_CONTEXTO_HILOS, buscarHilos, nexoParaPorques, repasarPorques, resumir, comoNota, corregir, expandir, mirarAbsorber, mirarApps, mirarRamas, relacionarUniones, revisarHilos, titular, unir, unirUniones, buscarTodos, type Pieza, type NexoParaTodos } from './red'
 import { juntar } from './resumir'
-import { abrirClaude, archivosDelProyecto, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
+import { abrirClaude, appPropuesta, archivosDelProyecto, carpetaDeApp, carpetaPropuesta, prepararProyecto, type NotaDelProyecto } from './desarrollar'
 import { ordenPorFecha } from '@shared/galaxia'
 import { MIN_GRUPO, MIN_TODO, avisoNodosNuevos, hilosDe, piezasDe, planCumbres, planUniones, planVacio } from '@shared/red'
 import { alRepasar, cerrarRepaso } from './repaso'
@@ -1266,7 +1266,7 @@ export function registrarIpc(
           .map((h) => ({ con: nombre(h.a === i.id ? h.b : h.a), motivo: h.motivo }))
       }))
   }
-  const archivosDe = (s: Sintesis): ReturnType<typeof archivosDelProyecto> => archivosDelProyecto(s.titulo, s.texto, notasDelProyecto(s))
+  const archivosDe = (s: Sintesis, app: string | null = null): ReturnType<typeof archivosDelProyecto> => archivosDelProyecto(s.titulo, s.texto, notasDelProyecto(s), app)
   /** Si Claude Code ya tuvo una conversación en esa carpeta (las guarda en `~/.claude/projects/<ruta con guiones>`). */
   const haySesion = (carpeta: string): boolean => {
     const dir = join(homedir(), '.claude', 'projects', carpeta.replace(/[^a-zA-Z0-9]/g, '-'))
@@ -1318,12 +1318,15 @@ export function registrarIpc(
     if (estado.fase === 'quieto') poner({ fase: 'quieto', aviso: dicho })
     else avisosSueltos.push(dicho)
   })
-  manejar('red:carpetaProyecto', (id: string) => carpetaPropuesta(unionDe(id).titulo))
-  manejar('red:desarrollar', async (id: string, carpeta: string) => {
+  manejar('red:carpetaProyecto', (id: string) => {
+    const s = unionDe(id)
+    return { carpeta: carpetaPropuesta(s.titulo), app: appPropuesta(notasDelProyecto(s).map((n) => n.tema)) }
+  })
+  manejar('red:desarrollar', async (id: string, carpeta: string, app: string) => {
     conClaude()
     const s = unionDe(id)
     if (s.proyecto) throw new Error(t('Este nexo ya tiene proyecto.'))
-    const ruta = prepararProyecto(String(carpeta ?? ''), archivosDe(s), true)
+    const ruta = prepararProyecto(String(carpeta ?? ''), archivosDe(s, carpetaDeApp(String(app ?? ''), String(carpeta ?? ''))), true)
     almacen.ponerProyecto(s.id, ruta)
     almacen.sincronizarHitos()
     cambio()

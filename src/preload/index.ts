@@ -59,8 +59,8 @@ const api = {
     borrarSintesis: (id: string) => llamar<void>('red:borrarSintesis', id),
     pensarOtras: () => llamar<void>('red:pensarOtras'),
     noPensarOtras: () => llamar<void>('red:noPensarOtras'),
-    carpetaProyecto: (id: string) => llamar<string>('red:carpetaProyecto', id),
-    desarrollar: (id: string, carpeta: string) => llamar<void>('red:desarrollar', id, carpeta),
+    carpetaProyecto: (id: string) => llamar<{ carpeta: string; app: string }>('red:carpetaProyecto', id),
+    desarrollar: (id: string, carpeta: string, app: string) => llamar<void>('red:desarrollar', id, carpeta, app),
     abrirProyecto: (id: string) => llamar<void>('red:abrirProyecto', id),
     /** «Ahora no» al aviso de absorber sus nodos. */
     noAbsorber: (id: string) => llamar<void>('red:noAbsorber', id),

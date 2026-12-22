@@ -16,12 +16,12 @@ import { argumentosClaude, leerUso, modeloPara, ponerModelos } from '../src/main
 import { errorLegible, leerSalida } from '../src/main/clasificar'
 import { escritorioDeArranque } from '../src/main/escritorio'
 import { terminalesLinux } from '../src/main/desarrollar'
-import { PRIMER_ENCARGO, abrirClaude, archivosDelProyecto, argumentosTerminal, carpetaPropuesta, nombreDeCarpeta, prepararProyecto } from '../src/main/desarrollar'
+import { PRIMER_ENCARGO, abrirClaude, appPropuesta, archivosDelProyecto, argumentosTerminal, carpetaDeApp, carpetaPropuesta, nombreDeCarpeta, prepararProyecto } from '../src/main/desarrollar'
 import { rematar, sintesisAArchivo, sintesisDeArchivo, soloCorrige } from '../src/main/almacen'
 import { sucesos, tandas } from '../src/shared/historial'
 import { ACEPTADA, conLoSuyo, lineaDecidida, mismaPregunta, puntosDe } from '../src/shared/apartados'
 import { leerHechas } from '../src/shared/hitos'
-import { avanceDelOrden, conOrden, cuentaHitos, hitosAMarkdown, hitosAlDia, hitosDelPlan, hitosEnOrden, hitosSueltos, leerHitos, puntosDelOrden } from '../src/shared/hitos'
+import { avanceDelOrden, decisionesPerdidas, conOrden, cuentaHitos, hitosAMarkdown, hitosAlDia, hitosDelPlan, hitosEnOrden, hitosSueltos, leerHitos, puntosDelOrden } from '../src/shared/hitos'
 import { corregir, interpretarCorregir, promptCorregir } from '../src/main/red'
 import { cambiosPendientes, eventoDeRecordatorio, eventosDeseados, idDeEvento, minutosDeAviso } from '../src/shared/calendario'
 import { carpeta, cierto, igual, lanza, prueba } from './ayudas'
@@ -392,7 +392,7 @@ export async function pruebasRed(): Promise<void> {
     const archivos = archivosDelProyecto('Diario de cafés', '**Orden.** Ficha.', [{ texto: 'Apuntar cafés', tema: 'Café', hilos: [{ con: 'Puntuar acidez', motivo: 'la ficha' }] }])
     cierto(archivos.claude.includes('español de España') && archivos.claude.includes('No crees repositorios') && archivos.claude.includes('brain-ii/plan.md'), 'faltan reglas en CLAUDE.md')
     igual(archivos.notas, '# Notas de «Diario de cafés»\n\n- Apuntar cafés _(Café)_\n  - unida a «Puntuar acidez»: la ficha\n')
-    igual(archivos.plan, '# Diario de cafés\n\n**Orden.** Ficha.\n')
+    cierto(archivos.plan.startsWith('# Diario de cafés\n\n> ') && archivos.plan.includes('decisiones.md') && archivos.plan.endsWith('\n\n**Orden.** Ficha.\n'), 'el plan, con el aviso de dónde van las decisiones')
     const dir = join(raiz, 'diario-de-cafes')
     lanza(() => prepararProyecto('Projects\\relativa', archivos, true), /ruta entera/)
     igual(prepararProyecto(dir, archivos, true), dir)
@@ -402,6 +402,14 @@ export async function pruebasRed(): Promise<void> {
     prepararProyecto(dir, { ...archivos, plan: 'nuevo' }, false)
     igual([readFileSync(join(dir, 'CLAUDE.md'), 'utf8'), readFileSync(join(dir, 'brain-ii', 'plan.md'), 'utf8')], ['mío', 'nuevo'], 'al abrir: el plan al día y su CLAUDE.md intacto')
     lanza(() => prepararProyecto(join(raiz, 'no-esta'), archivos, false), /ya no está/)
+    // Dónde se programa (22/12): en la app que ya existe, si su categoría se llama como ella; si no, en la carpeta nueva.
+    igual(appPropuesta(['BRAIN II', 'Café', 'BRAIN II', undefined], raiz, (r) => r === join(raiz, 'brain-ii')), join(raiz, 'brain-ii'))
+    igual([appPropuesta(['Café'], raiz, () => false), appPropuesta([undefined], raiz, () => true)], ['', ''], 'sin carpeta o sin categoría, es algo nuevo')
+    igual([carpetaDeApp(' ', dir), carpetaDeApp(dir, join(raiz, 'nueva'))], [null, dir])
+    lanza(() => carpetaDeApp(join(raiz, 'no-esta'), dir), /No encuentro la carpeta de la app/)
+    lanza(() => carpetaDeApp(dir, dir), /no puede ser la de la app/)
+    cierto(archivos.claude.includes('Es algo nuevo') && archivosDelProyecto('X', 'x', [], dir).claude.includes(`Su código está en \`${dir}\``), 'el CLAUDE.md dice dónde se programa')
+    cierto(archivos.claude.includes('escribe `brain-ii/ficha.md`') && PRIMER_ENCARGO.includes('brain-ii/ficha.md') && archivos.claude.includes('en qué parte del «Orden» se hace cada cosa'), 'primero, la ficha, con cada cosa en su parte')
     // El terminal: Windows Terminal en la carpeta; si no está, Claude Code en su propia consola.
     cierto(!PRIMER_ENCARGO.includes(';'), 'un «;» partiría la orden de Windows Terminal')
     igual(argumentosTerminal(dir, 'C:\\claude.exe', true), ['-w', 'new', '-d', dir, 'C:\\claude.exe', PRIMER_ENCARGO])
@@ -430,6 +438,8 @@ export async function pruebasRed(): Promise<void> {
     igual(hitosDelPlan(plan), ['Entrada y salida seguras', 'Mover nodos de un nexo a otro conservando memoria y enlaces', 'Fusión de dos nexos solo si antes se propone', 'Navegación'])
     igual(hitosDelPlan('**Orden.** Marca las tiendas. Ordénalas por camino.\n\n**Por decidir.**\n- ¿Algo?'), ['Marca las tiendas', 'Ordénalas por camino'], 'un «Orden» en párrafo: sus frases')
     igual(hitosDelPlan('**Qué es.** Algo.'), [], 'sin «Orden», ninguno')
+    const largo = 'Separar los audios largos en varios nodos por cambio de tema o por pausas, no por minutos ni por el número de palabras'
+    igual(hitosDelPlan(`**Orden.**\n- ${largo}.`), [largo], 'uno largo, entero (22/12)')
     const md = hitosAMarkdown('Nexo', ['Uno', 'Dos'])
     cierto(md.includes('- [ ] Uno\n- [ ] Dos') && md.includes('[x]'), 'el archivo nuevo, sin marcar y con cómo marcarlo')
     igual(leerHitos(md).map((h) => h.estado), ['pendiente', 'pendiente'])
@@ -508,6 +518,20 @@ export async function pruebasRed(): Promise<void> {
     prepararProyecto(otro, archivos, false)
     igual(readFileSync(join(otro, 'brain-ii', 'hitos.md'), 'utf8'), '- [x] Mío', 'al abrir, hitos.md no se pisa')
     cierto(existsSync(join(otro, 'brain-ii', 'hechas.md')) && archivos.claude.includes('brain-ii/hechas.md'), 'hechas.md y su regla')
+    // Las decisiones (22/12): en su archivo, que nunca se pisa; las que ya estaban en el plan, rescatadas una vez.
+    const rutaDec = join(otro, 'brain-ii', 'decisiones.md')
+    const rutaPlan = join(otro, 'brain-ii', 'plan.md')
+    cierto(existsSync(rutaDec) && archivos.claude.includes('brain-ii/decisiones.md'), 'decisiones.md y su regla')
+    writeFileSync(rutaDec, '- Mía')
+    prepararProyecto(otro, archivos, false)
+    igual(readFileSync(rutaDec, 'utf8'), '- Mía', 'al abrir, decisiones.md no se pisa')
+    rmSync(rutaDec)
+    writeFileSync(rutaPlan, '# X\r\n\r\n**Decidido.**\r\n- De la app.\r\n- El borde es dorado (19-12-2026).\r\n')
+    prepararProyecto(otro, archivosDelProyecto('X', '**Qué es.** Algo.\n\n**Decidido.**\n- De la app.', []), false)
+    const rescatadas = readFileSync(rutaDec, 'utf8')
+    cierto(rescatadas.includes('\n- El borde es dorado (19-12-2026).\n') && !rescatadas.includes('De la app'), 'un proyecto de antes: lo decidido en su plan pasa a decisiones.md')
+    cierto(!readFileSync(rutaPlan, 'utf8').includes('dorado'), 'y el plan se pone al día')
+    igual(decisionesPerdidas('**Qué es.** Algo.', ''), [], 'sin decisiones, nada que rescatar')
     cierto(archivosDelProyecto('X', plan, [{ id: '20261217-110120-29ae', texto: 'Hitos', hilos: [] }]).notas.includes('`20261217-110120-29ae`'), 'notas.md lleva el id de cada nota')
     // Las notas que Claude Code deja hechas: BRAIN II las marca una vez; desmarcadas a mano, se quedan así.
     igual(leerHechas('# Notas\n- 20261217-110120-29ae — Hitos\n- 20261217-110120-29ae otra vez\n20261216-090324-017e'), ['20261217-110120-29ae', '20261216-090324-017e'])

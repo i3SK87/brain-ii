@@ -23,6 +23,8 @@ interface Props {
  */
 export function Desarrollar({ sintesis, alCerrar }: Props): React.JSX.Element {
   const [carpeta, setCarpeta] = useState('')
+  // La app que mejora (22/12), si ya existe: Claude Code programa en ella. Vacía, es algo nuevo.
+  const [app, setApp] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [empezando, setEmpezando] = useState(false)
   // Esc cierra este cuadro y nada más, esté donde esté el foco (19/12: tras un clic en el texto, cerraba el
@@ -45,7 +47,8 @@ export function Desarrollar({ sintesis, alCerrar }: Props): React.JSX.Element {
   useEffect(() => {
     window.brain.red.carpetaProyecto(sintesis.id).then(
       (c) => {
-        setCarpeta(c)
+        setCarpeta(c.carpeta)
+        setApp(c.app)
         requestAnimationFrame(() => campo.current?.focus())
       },
       (e: unknown) => setError(e instanceof Error ? e.message : String(e))
@@ -56,7 +59,7 @@ export function Desarrollar({ sintesis, alCerrar }: Props): React.JSX.Element {
     setError(null)
     setEmpezando(true)
     try {
-      await window.brain.red.desarrollar(sintesis.id, carpeta)
+      await window.brain.red.desarrollar(sintesis.id, carpeta, app)
       alCerrar()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -91,6 +94,19 @@ export function Desarrollar({ sintesis, alCerrar }: Props): React.JSX.Element {
             }}
           />
         </div>
+        <div className="campo">
+          <label htmlFor="carpeta-app">{t('APP QUE MEJORA')}</label>
+          <input
+            id="carpeta-app"
+            value={app}
+            spellCheck={false}
+            placeholder={t('Vacía si es algo nuevo')}
+            onChange={(e) => setApp(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && carpeta.trim() && !empezando) void empezar()
+            }}
+          />
+        </div>
         <div className="recibe">
           <div className="etiqueta">{t('CLAUDE CODE RECIBE')}</div>
           <div className="punto">{t('El plan del nexo: su orden y lo que falta por decidir.')}</div>
@@ -98,7 +114,7 @@ export function Desarrollar({ sintesis, alCerrar }: Props): React.JSX.Element {
           <div className="punto">{t('Que trabaje en español, pregunte antes de decidir y no publique nada.')}</div>
         </div>
         <div className="primero">
-          <Rico texto={t('**Lo primero que hará:** preguntarte lo que falta por decidir. No programa hasta que contestes.')} />
+          <Rico texto={t('**Lo primero que hará:** escribir una ficha corta de lo que va a construir y preguntarte lo que falte. No programa hasta que la apruebes.')} />
         </div>
         {error && <div className="nota aviso">{error}</div>}
         <div className="botones">
