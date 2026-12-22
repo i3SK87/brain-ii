@@ -1,5 +1,5 @@
 import type { Galaxia } from '../src/shared/tipos'
-import { esEnlaceWeb, nexoHecho, nexosEnFila, sinCategorias, sinHechas, trozosConEnlaces } from '../src/shared/vista'
+import { conLosQueSeVan, esEnlaceWeb, nexoHecho, nexosEnFila, nexosQueSeFueron, sinCategorias, sinHechas, trozosConEnlaces } from '../src/shared/vista'
 import { cierto, igual, prueba } from './ayudas'
 
 export async function pruebasOcultarYEnlaces(): Promise<void> {
@@ -39,6 +39,27 @@ export async function pruebasOcultarYEnlaces(): Promise<void> {
       igual(v.sintesis!.map((s) => [s.id, s.de, s.uniones]), [['mixto', ['a'], undefined], ['otro', ['a', 'b'], undefined], ['super', ['a', 'b'], ['otro']]])
       igual(v.enlaces!.map((e) => e.b), ['otro'])
       igual(conRed.ideas.find((i) => i.id === 'd')!.temas, ['viaje', 'casa'], 'la red de verdad no se toca')
+    })
+    await prueba('un nexo que la red quita sola sigue a la vista hasta que revienta; el borrado a mano, no (22/12)', () => {
+      const f = '2026-12-02T10:00:00.000Z'
+      const antes: Galaxia = {
+        ...g,
+        sintesis: [
+          { id: 'corto', titulo: 'Corto', texto: '', fecha: f, de: ['a', 'b'] },
+          { id: 'sigue', titulo: 'Sigue', texto: '', fecha: f, de: ['b', 'c'] },
+          { id: 'borrado', titulo: 'Borrado', texto: '', fecha: f, de: ['a', 'c'] },
+          { id: 'mayor', titulo: 'Mayor', texto: '', fecha: f, de: ['a', 'b', 'c'], uniones: ['corto', 'sigue'] }
+        ],
+        enlaces: [{ a: 'corto', b: 'sigue', motivo: 'x' }, { a: 'sigue', b: 'borrado', motivo: 'y' }]
+      }
+      const ahora: Galaxia = { ...antes, ideas: g.ideas.filter((i) => i.id !== 'a'), sintesis: [antes.sintesis![1]], enlaces: [] }
+      const idos = nexosQueSeFueron(antes, ahora, new Set(['borrado']))
+      igual(idos.map((x) => [x.s.id, x.enlaces.length]), [['corto', 1], ['mayor', 0]], 'el borrado a mano ya se despidió')
+      const v = conLosQueSeVan(ahora, new Map(idos.map((x) => [x.s.id, x])))
+      igual(v.sintesis!.map((s) => [s.id, s.de, s.uniones]), [['sigue', ['b', 'c'], undefined], ['corto', ['b'], undefined], ['mayor', ['b', 'c'], ['corto', 'sigue']]], 'con los nodos que les quedan')
+      igual(v.enlaces!.map((e) => `${e.a}|${e.b}`), ['corto|sigue'], 'y su línea dorada a lo que sigue')
+      igual(conLosQueSeVan(ahora, new Map()), ahora, 'sin ninguno, la red tal cual')
+      igual(conLosQueSeVan(antes, new Map(idos.map((x) => [x.s.id, x]))).sintesis!.length, 4, 'si vuelve a estar, no se repite')
     })
     await prueba('ocultar las hechas quita también los temas y subtemas que se quedan vacíos', () => {
       const v = sinHechas(g)

@@ -46,7 +46,7 @@ import { Manual } from './piezas/Manual'
 import { Bienvenida, type EstadoClaude, type PasoTutorial } from './piezas/Bienvenida'
 import { MedidorUso } from './piezas/Uso'
 import { Lista } from './piezas/Lista'
-import { nexoHecho, sinCategorias, sinHechas } from '@shared/vista'
+import { conLosQueSeVan, nexoHecho, nexosQueSeFueron, sinCategorias, sinHechas, type NexoQueSeVa } from '@shared/vista'
 import { Mostrar } from './piezas/Mostrar'
 import { avanceDelOrden } from '@shared/hitos'
 import { Atajo } from './piezas/Atajo'
@@ -410,6 +410,10 @@ export function App(): React.JSX.Element {
   const despedirRef = useRef<(ids: string[], escalon?: number, calma?: boolean, retraso?: number) => Promise<void>>(() => Promise.resolve())
   /** La última vez que se cambiaron las ocultas: lo que se despide de antes no pisa a lo nuevo. */
   const vezOcultas = useRef(0)
+  /** Los nexos que la red ha quitado sola (22/12): siguen a la vista hasta que revientan. */
+  const seVanSolos = useRef(new Map<string, NexoQueSeVa>())
+  /** Lo que se ha despedido a mano antes de borrarlo, y cuándo (performance.now()): eso no se despide dos veces. */
+  const despedidosAMano = useRef(new Map<string, number>())
   /** La subcategoría en la que se está, para seguirla si cambia de id. */
   const ramaVista = useRef<{ id: string; sub: string | null; notas: string[] } | null>(null)
   const cerrarAjustes = useCallback(() => setAjustes(false), [])
@@ -643,8 +647,9 @@ export function App(): React.JSX.Element {
 
   useEffect(() => {
     const pintar = (): void => {
-      const g = cruda.current
-      if (!g) return
+      const real = cruda.current
+      if (!real) return
+      const g = conLosQueSeVan(real, seVanSolos.current)
       // Las categorías ocultas, lo último: lo que queda se coloca como en la red de antes de ocultarlas.
       if (!ocultar.current) {
         apagando.current.clear()
@@ -672,8 +677,21 @@ export function App(): React.JSX.Element {
           }
           if (avisosOcultas.current.length > 0) setClas((c) => ({ ...c }))
         }
+        // Los nexos que se ha quedado sin nodos la red (22/12, él): se desconectan y revientan como al borrarlos.
+        const ahora = performance.now()
+        for (const [id, t0] of despedidosAMano.current) if (ahora - t0 > 60000) despedidosAMano.current.delete(id)
+        const idos = antes ? nexosQueSeFueron(antes, g, new Set(despedidosAMano.current.keys())) : []
+        for (const id of despedidosAMano.current.keys()) if (!(g.sintesis ?? []).some((s) => s.id === id)) despedidosAMano.current.delete(id)
+        for (const x of idos) seVanSolos.current.set(x.s.id, x)
         cruda.current = g
         pintar()
+        if (idos.length > 0) {
+          const ids = idos.map((x) => x.s.id)
+          void despedirRef.current(ids).then(() => {
+            for (const id of ids) seVanSolos.current.delete(id)
+            pintar()
+          })
+        }
       }, (e) => console.error(e))
     }
     const alOcultar = (si: boolean): void => {
@@ -2083,6 +2101,7 @@ export function App(): React.JSX.Element {
    * o en la lista) no espera. Lo que sigue por bloqueado no se despide.
    */
   const despedir = (ids: string[], escalon = 0.14, calma = false, retraso = 0): Promise<void> => {
+    if (!calma) for (const id of ids) despedidosAMano.current.set(id, performance.now())
     if (quieto.current || estado.current.modo === 'lista') return Promise.resolve()
     const t = reloj.current.t
     // Al ocultar (calma), a destiempo: cada cosa un poco antes o después de su turno.

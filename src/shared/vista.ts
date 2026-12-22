@@ -2,7 +2,7 @@
  * Lo que se enseña de las notas: la galaxia sin las hechas (si se ocultan) y
  * el texto de una nota partido en trozos de texto y enlaces.
  */
-import type { Galaxia } from './tipos'
+import type { EnlaceUnion, Galaxia, Sintesis } from './tipos'
 
 /**
  * La galaxia sin las notas hechas. Un tema o subtema que se queda sin notas
@@ -139,4 +139,41 @@ export function nexosEnFila(g: Galaxia, foco: string | null): Array<{ id: string
     // Los fijados, los primeros de su categoría (20/12, él), como los nodos fijados.
     .sort((a, b) => rango(a.tema) - rango(b.tema) || (b.s.fijada ? 1 : 0) - (a.s.fijada ? 1 : 0) || (a.s.fecha < b.s.fecha ? -1 : a.s.fecha > b.s.fecha ? 1 : a.s.id < b.s.id ? -1 : 1))
     .map(({ s, tema }) => ({ id: s.id, tema }))
+}
+
+/** Un nexo que la red ha quitado sola, mientras se despide: él y sus líneas doradas tal y como estaban. */
+export interface NexoQueSeVa {
+  s: Sintesis
+  enlaces: EnlaceUnion[]
+}
+
+/**
+ * Los nexos que estaban y ya no están (22/12, él: «cuando desaparece un nexo por falta de nodos, debe
+ * desaparecer con la animación de desconexión y reventón»), salvo los que se despidieron a mano.
+ */
+export function nexosQueSeFueron(antes: Galaxia, ahora: Galaxia, aMano: ReadonlySet<string>): NexoQueSeVa[] {
+  const siguen = new Set((ahora.sintesis ?? []).map((s) => s.id))
+  return (antes.sintesis ?? [])
+    .filter((s) => !siguen.has(s.id) && !aMano.has(s.id))
+    .map((s) => ({ s, enlaces: (antes.enlaces ?? []).filter((e) => e.a === s.id || e.b === s.id) }))
+}
+
+/**
+ * La red con los nexos que se están despidiendo aún en ella, para que se deshagan donde estaban: con los
+ * nodos que les quedan y sus líneas doradas a lo que sigue. Sin ninguno, la red tal cual.
+ */
+export function conLosQueSeVan(g: Galaxia, seVan: ReadonlyMap<string, NexoQueSeVa>): Galaxia {
+  if (seVan.size === 0) return g
+  const nodos = new Set(g.ideas.map((i) => i.id))
+  const suyas = [...seVan.values()].filter(({ s }) => !(g.sintesis ?? []).some((x) => x.id === s.id))
+  if (suyas.length === 0) return g
+  const nexos = new Set([...(g.sintesis ?? []).map((s) => s.id), ...suyas.map(({ s }) => s.id)])
+  const fantasmas = suyas.map(({ s }) => ({
+    ...s,
+    de: s.de.filter((id) => nodos.has(id)),
+    ...(s.uniones ? { uniones: s.uniones.filter((id) => nexos.has(id)) } : {})
+  }))
+  const ya = new Set((g.enlaces ?? []).map((e) => `${e.a}|${e.b}`))
+  const enlaces = suyas.flatMap(({ enlaces }) => enlaces).filter((e) => nexos.has(e.a) && nexos.has(e.b) && !ya.has(`${e.a}|${e.b}`) && (ya.add(`${e.a}|${e.b}`), true))
+  return { ...g, sintesis: [...(g.sintesis ?? []), ...fantasmas], enlaces: [...(g.enlaces ?? []), ...enlaces] }
 }
