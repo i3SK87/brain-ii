@@ -107,7 +107,6 @@ export function Mostrar({ galaxia, ocultas }: Props): React.JSX.Element | null {
               {t('Ocultar todas')}
             </button>
           )}
-          {oculto.size === 0 && <div className="menu-nota">{t('Desmarca una categoría para ocultarla. Lo oculto sigue vivo: Claude lo ordena y lo une igual.')}</div>}
         </div>
       )}
     </div>

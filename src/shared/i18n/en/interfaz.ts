@@ -192,7 +192,6 @@ const textos: Record<string, string> = {
   'Ocultar todas': 'Hide all',
   'Por Telegram, un mensaje que empieza por «?» es una pregunta, no un nodo: Claude lee tu red y te contesta en el chat. Necesita BRAIN II abierta en el PC.': 'On Telegram, a message that starts with “?” is a question, not a node: Claude reads your network and answers in the chat. BRAIN II needs to be open on your PC.',
   'El ojo, junto al buscador, oculta categorías para ver solo unas. Lo oculto sigue vivo: Claude lo ordena y lo une igual.': 'The eye, next to search, hides categories so you see only some. Hidden things stay alive: Claude still sorts and links them.',
-  'Desmarca una categoría para ocultarla. Lo oculto sigue vivo: Claude lo ordena y lo une igual.': 'Untick a category to hide it. Hidden things stay alive: Claude still sorts and links them.',
   'Guardado en {tema}, que tienes oculta': 'Saved in {tema}, which you have hidden'
 }
 
