@@ -23,6 +23,10 @@ Después, Claude se encarga del orden. Pone cada idea en su categoría y la une 
 
 Todo se queda en tu equipo. No hay servidor ni cuenta de BRAIN II.
 
+## Cómo funciona, en vídeo
+
+[![Una demo de 24 segundos, en inglés: una idea nueva cae en su categoría, se une por hilos a las que tienen que ver y, con ellas, forma un nexo con el plan que ha escrito Claude](docs/demo.png)](docs/demo.mp4)
+
 ## Lo principal
 
 - **Apuntar sin salir de lo que haces.** <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>N</kbd> abre el cuadro desde cualquier programa, también con la app escondida en la bandeja. Cada idea cabe en 140 caracteres, como un tuit.

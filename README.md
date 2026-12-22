@@ -23,6 +23,10 @@ Then Claude takes care of the order. It puts each idea in its category and links
 
 Everything stays on your computer. There is no BRAIN II server or account.
 
+## See it in action
+
+[![A 24-second demo: a new idea is sorted into its category, gets threads to related ideas and, with them, becomes a nexus whose plan Claude has written](docs/demo.png)](docs/demo.mp4)
+
 ## Highlights
 
 - **Jot things down without leaving what you're doing.** <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> opens the box from any program, even with the app hidden in the tray. Each idea fits in 140 characters, like a tweet.
