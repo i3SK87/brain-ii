@@ -2290,7 +2290,7 @@ export function App(): React.JSX.Element {
         >
           {/* Sin rótulo al pasar el ratón (lo pidió él): los créditos de la calavera van en el README. */}
           {/* Recortada con la mandíbula entera (19/12, él: «se corta por debajo»): el mismo tamaño y sitio que antes, con más borde. */}
-          <image href={calavera} x={-100.8} y={-102.7} width={201.6} height={205.4} style={{ mixBlendMode: 'screen' }} />
+          <image href={calavera} x={-87.64} y={-89.29} width={175.27} height={178.57} style={{ mixBlendMode: 'screen' }} />
         </g>
 
         {/* Las ramas: de cada categoría a sus subcategorías con bastantes notas (15/12). */}

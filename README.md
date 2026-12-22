@@ -150,6 +150,6 @@ The code, its comments and the data folders are in Spanish. Translations work ge
 
 ## Credits
 
-The skull in the middle is rendered in Blender from [Skull](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ScatteringSkull), a model by Vladimir Petkovic in the Khronos glTF Sample Assets, released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The animation is at 574 × 585 (`src/renderer/src/recursos/calavera.webp`).
+The skull in the middle is rendered in Blender from [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): its skull bones and teeth, joined and given a glass look. The animation is at 574 × 585 (`src/renderer/src/recursos/calavera.webp`).
 
 The typeface is [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (OFL license) and many of the icons are from [Lucide](https://lucide.dev) (ISC license).
