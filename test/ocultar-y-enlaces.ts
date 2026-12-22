@@ -1,5 +1,5 @@
 import type { Galaxia } from '../src/shared/tipos'
-import { conHuecosVacios, conLosQueSeVan, esEnlaceWeb, nexoHecho, nexosEnFila, nexosQueSeFueron, sinCategorias, sinHechas, trozosConEnlaces } from '../src/shared/vista'
+import { conHuecosVacios, conLosQueSeVan, nodosQueSeFueron, esEnlaceWeb, nexoHecho, nexosEnFila, nexosQueSeFueron, sinCategorias, sinHechas, trozosConEnlaces } from '../src/shared/vista'
 import { casaDeNexo, escena } from '../src/shared/galaxia'
 import { cierto, igual, prueba } from './ayudas'
 
@@ -80,6 +80,22 @@ export async function pruebasOcultarYEnlaces(): Promise<void> {
       cierto(sitio(ahora, 'tres')!.x !== t0.x || sitio(ahora, 'tres')!.y !== t0.y, 'sin el vacío, se habría movido')
       igual(conHuecosVacios(ahora, new Map()), ahora, 'sin vacíos, tal cual')
       igual(conHuecosVacios({ ...ahora, temas: [] }, vacios).sintesis!.length, 2, 'sin su categoría, no ocupa nada')
+    })
+    await prueba('un nodo borrado deja su sitio vacío: el nexo de su categoría no salta (22/12)', () => {
+      const f = (d: number): string => `2026-12-0${d}T10:00:00.000Z`
+      const ideas = ['p', 'q', 'r', 's', 't', 'u', 'v'].map((id, k) => ({ id, texto: id, fecha: f(1 + (k % 3)), temas: ['casa'], subtemas: {} }))
+      const antes: Galaxia = { ...g, ideas, hilos: [{ a: 'p', b: 'q', motivo: 'x' }], sintesis: [{ id: 'nx', titulo: 'Nexo', texto: '', fecha: f(5), de: ['t', 'u'] }] }
+      const reloj = { t: 0, giro: 0, fases: {}, abiertos: {} }
+      const sitio = (x: Galaxia) => escena({ galaxia: x, reloj, foco: null, camara: { x: 0, y: 0, z: 1 }, llegadas: {} }).huecos.find((h) => h.id === 'nx')!
+      const ahora: Galaxia = { ...antes, ideas: ideas.filter((i) => i.id !== 'p' && i.id !== 'q'), hilos: [] }
+      const idos = nodosQueSeFueron(antes, ahora)
+      igual(idos.map((x) => [x.idea.id, x.hilos.length]), [['p', 1], ['q', 1]])
+      const v = conHuecosVacios(ahora, new Map(), new Map(idos.map((x) => [x.idea.id, x])))
+      igual(v.ideas.length, 7, 'siguen ocupando su sitio')
+      igual(v.hilos!.length, 1, 'con su hilo')
+      const [a, b] = [sitio(antes), sitio(v)]
+      igual([Math.round(b.x), Math.round(b.y)], [Math.round(a.x), Math.round(a.y)], 'el nexo, donde estaba')
+      igual(conHuecosVacios({ ...ahora, temas: [] }, new Map(), new Map(idos.map((x) => [x.idea.id, x]))).ideas.length, 5, 'sin su categoría, no ocupan nada')
     })
     await prueba('ocultar las hechas quita también los temas y subtemas que se quedan vacíos', () => {
       const v = sinHechas(g)

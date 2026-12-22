@@ -2,7 +2,7 @@
  * Lo que se enseña de las notas: la galaxia sin las hechas (si se ocultan) y
  * el texto de una nota partido en trozos de texto y enlaces.
  */
-import type { EnlaceUnion, Galaxia, Sintesis } from './tipos'
+import type { EnlaceUnion, Galaxia, Hilo, Idea, Sintesis } from './tipos'
 
 /**
  * La galaxia sin las notas hechas. Un tema o subtema que se queda sin notas
@@ -145,15 +145,44 @@ export function nexosEnFila(g: Galaxia, foco: string | null): Array<{ id: string
  * La red para colocarla, con el sitio de los nexos que se han ido aún ocupado (22/12, él: «que los elementos de
  * alrededor no pierdan su sitio, como cuando los ocultamos»): huecos vacíos, sin nodos, que no se pintan.
  */
-export function conHuecosVacios(g: Galaxia, vacios: ReadonlyMap<string, Sintesis>): Galaxia {
-  if (vacios.size === 0) return g
+export function conHuecosVacios(g: Galaxia, vacios: ReadonlyMap<string, Sintesis>, nodos: ReadonlyMap<string, NodoQueSeFue> = new Map()): Galaxia {
+  if (vacios.size === 0 && nodos.size === 0) return g
   const ya = new Set((g.sintesis ?? []).map((s) => s.id))
   const temas = new Set(g.temas.map((t) => t.id))
   const nuevos = [...vacios.values()].filter((s) => !ya.has(s.id) && !!s.vacio && temas.has(s.vacio))
-  if (nuevos.length === 0 && !g.molde) return g
+  // Los nodos borrados (22/12, él: el nexo que se queda sin ellos «sigue cambiando de posición»): siguen en su
+  // sitio, sin pintarse, con sus hilos, para que su categoría no se recoloque. Solo en las categorías que quedan.
+  const hay = new Set(g.ideas.map((i) => i.id))
+  const sueltos = [...nodos.values()]
+    .filter(({ idea }) => !hay.has(idea.id) && idea.temas.some((t) => temas.has(t)))
+    .map(({ idea, hilos }) => ({ idea: { ...idea, temas: idea.temas.filter((t) => temas.has(t)) }, hilos }))
+  if (nuevos.length === 0 && sueltos.length === 0 && !g.molde) return g
   const nexos = new Set([...ya, ...nuevos.map((s) => s.id)])
   const huecos = nuevos.map((s): Sintesis => ({ ...s, de: [], plegada: false, espera: undefined, ...(s.uniones ? { uniones: s.uniones.filter((u) => nexos.has(u)) } : {}) }))
-  return { ...g, sintesis: [...(g.sintesis ?? []), ...huecos], ...(g.molde ? { molde: conHuecosVacios(g.molde, vacios) } : {}) }
+  const ideas = new Set([...hay, ...sueltos.map(({ idea }) => idea.id)])
+  const visto = new Set((g.hilos ?? []).map((h) => `${h.a}|${h.b}`))
+  const hilos = sueltos.flatMap(({ hilos }) => hilos).filter((h) => ideas.has(h.a) && ideas.has(h.b) && !visto.has(`${h.a}|${h.b}`) && (visto.add(`${h.a}|${h.b}`), true))
+  return {
+    ...g,
+    ideas: [...g.ideas, ...sueltos.map(({ idea }) => idea)],
+    hilos: [...(g.hilos ?? []), ...hilos],
+    sintesis: [...(g.sintesis ?? []), ...huecos],
+    ...(g.molde ? { molde: conHuecosVacios(g.molde, vacios, nodos) } : {})
+  }
+}
+
+/** Un nodo borrado cuyo sitio se queda vacío: él y sus hilos, tal y como estaban. */
+export interface NodoQueSeFue {
+  idea: Idea
+  hilos: Hilo[]
+}
+
+/** Los nodos que estaban y ya no están, con sus hilos de entonces. */
+export function nodosQueSeFueron(antes: Galaxia, ahora: Galaxia): NodoQueSeFue[] {
+  const siguen = new Set(ahora.ideas.map((i) => i.id))
+  return antes.ideas
+    .filter((i) => !siguen.has(i.id) && i.temas.length > 0)
+    .map((idea) => ({ idea, hilos: (antes.hilos ?? []).filter((h) => h.a === idea.id || h.b === idea.id) }))
 }
 
 /** Un nexo que la red ha quitado sola, mientras se despide: él y sus líneas doradas tal y como estaban. */

@@ -47,7 +47,7 @@ import { Manual } from './piezas/Manual'
 import { Bienvenida, type EstadoClaude, type PasoTutorial } from './piezas/Bienvenida'
 import { MedidorUso } from './piezas/Uso'
 import { Lista } from './piezas/Lista'
-import { conHuecosVacios, conLosQueSeVan, nexoHecho, nexosQueSeFueron, sinCategorias, sinHechas, type NexoQueSeVa } from '@shared/vista'
+import { conHuecosVacios, conLosQueSeVan, nexoHecho, nexosQueSeFueron, nodosQueSeFueron, sinCategorias, sinHechas, type NexoQueSeVa, type NodoQueSeFue } from '@shared/vista'
 import { Mostrar } from './piezas/Mostrar'
 import { avanceDelOrden } from '@shared/hitos'
 import { Atajo } from './piezas/Atajo'
@@ -419,13 +419,21 @@ export function App(): React.JSX.Element {
   const seVanSolos = useRef(new Map<string, NexoQueSeVa & { casa?: string }>())
   /** Y, ya reventados, su sitio vacío (22/12): lo de alrededor no se mueve hasta que nace otro nexo. */
   const huecosVacios = useRef(new Map<string, Sintesis>())
+  /** Y el de los nodos borrados (22/12): lo de su categoría, también el nexo que se queda sin ellos, no se mueve. */
+  const nodosVacios = useRef(new Map<string, NodoQueSeFue>())
   const conVacios = useRef(new WeakMap<Galaxia, Galaxia>())
-  /** La red para colocarla: con los huecos vacíos de los nexos que se han ido. */
+  /** La red para colocarla: con los huecos vacíos de los nexos y nodos que se han ido. */
   const disp = (g: Galaxia): Galaxia => {
-    if (huecosVacios.current.size === 0) return g
+    if (huecosVacios.current.size === 0 && nodosVacios.current.size === 0) return g
     let h = conVacios.current.get(g)
-    if (!h) conVacios.current.set(g, (h = conHuecosVacios(g, huecosVacios.current)))
+    if (!h) conVacios.current.set(g, (h = conHuecosVacios(g, huecosVacios.current, nodosVacios.current)))
     return h
+  }
+  /** La escena sin los nodos que solo guardan su sitio: ni ellos, ni sus rectas, ni una rama que solo tenga de esos. */
+  const sinVacios = (e: Escena): Escena => {
+    const v = nodosVacios.current
+    if (v.size === 0) return e
+    return { ...e, ideas: e.ideas.filter((n) => !v.has(n.id)), lineas: e.lineas.filter((l) => !l.idea || !v.has(l.idea)), ramas: e.ramas.filter((r) => r.notas.some((id) => !v.has(id))) }
   }
   /** Lo que se ha despedido a mano antes de borrarlo, y cuándo (performance.now()): eso no se despide dos veces. */
   const despedidosAMano = useRef(new Map<string, number>())
@@ -698,11 +706,20 @@ export function App(): React.JSX.Element {
         const idos = antes ? nexosQueSeFueron(antes, g, new Set(despedidosAMano.current.keys())) : []
         for (const id of despedidosAMano.current.keys()) if (!(g.sintesis ?? []).some((s) => s.id === id)) despedidosAMano.current.delete(id)
         for (const x of idos) seVanSolos.current.set(x.s.id, { ...x, casa: casaDeNexo(antes!, x.s.id) })
-        // Nace un nexo (o vuelve uno): la red se recoloca entera, y los sitios vacíos se olvidan.
+        // Nace un nexo (o vuelve uno) o llega un nodo a una categoría: la red se recoloca entera, y los sitios
+        // vacíos se olvidan. Si no, lo borrado deja el suyo.
         const habia = new Set((antes?.sintesis ?? []).map((s) => s.id))
-        if (huecosVacios.current.size > 0 && (g.sintesis ?? []).some((s) => !habia.has(s.id))) {
+        const yaEstaban = new Set((antes?.ideas ?? []).filter((i) => i.temas.length > 0).map((i) => i.id))
+        const recoloca = (g.sintesis ?? []).some((s) => !habia.has(s.id)) || g.ideas.some((i) => i.temas.length > 0 && !yaEstaban.has(i.id))
+        if (recoloca && huecosVacios.current.size + nodosVacios.current.size > 0) {
           huecosVacios.current.clear()
+          nodosVacios.current.clear()
           conVacios.current = new WeakMap()
+        }
+        if (antes && !recoloca) {
+          const idas = nodosQueSeFueron(antes, g)
+          for (const x of idas) nodosVacios.current.set(x.idea.id, x)
+          if (idas.length > 0) conVacios.current = new WeakMap()
         }
         cruda.current = g
         pintar()
@@ -1029,7 +1046,7 @@ export function App(): React.JSX.Element {
   const buscadas = useMemo(() => coincidencias(galaxia, consulta), [galaxia, consulta])
   // Dentro de un hexágono, solo brillan sus notas (como al buscar).
   const resaltar = subfoco?.tipo === 'hex' ? new Set(subfoco.notas) : (tandaVista?.ids ?? buscadas)
-  const esc = escena({ galaxia: disp(galaxia), reloj: reloj.current, foco: subfoco?.tipo === 'hex' ? null : foco, focoRama: subfoco?.tipo === 'rama' ? subfoco.id : null, camara: camara.current, llegadas: llegadas.current, resaltar, zoomRelativo: zoomDeAire(), sujetas: sujetas.current, transicion: transicion.current })
+  const esc = sinVacios(escena({ galaxia: disp(galaxia), reloj: reloj.current, foco: subfoco?.tipo === 'hex' ? null : foco, focoRama: subfoco?.tipo === 'rama' ? subfoco.id : null, camara: camara.current, llegadas: llegadas.current, resaltar, zoomRelativo: zoomDeAire(), sujetas: sujetas.current, transicion: transicion.current }))
   if (transicion.current && reloj.current.t > transicion.current.t0 + transicion.current.dura) transicion.current = null
   ultimaEscena.current = esc
   if (apagando.current.size) {
