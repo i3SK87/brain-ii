@@ -187,6 +187,8 @@ export interface Linea {
   op: number
   /** La nota de la que sale (en las rectas de nota a tema). */
   idea?: string
+  /** La categoría a la que llega: con ella se reconoce la línea aunque cambie de puesto en la lista. */
+  tema: string
 }
 
 /** El hueco de un nexo con sus nodos sueltos, o de un nexo mayor, en su categoría (19/12): dónde va su hexágono. */
@@ -896,7 +898,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
     for (const id of rama?.nexo ? temasValidos.slice(0, 1) : temasValidos) {
       // Las de una rama, unidas al centro de su rama (que a su vez sale del tema).
       const c = rama ? rama.centro : enPantalla.get(id)!
-      lineas.push({ x1: x, y1: y, x2: c.x, y2: c.y, color: galaxia.temas[indice.get(id)!].color, op, idea: idea.id })
+      lineas.push({ x1: x, y1: y, x2: c.x, y2: c.y, color: galaxia.temas[indice.get(id)!].color, op, idea: idea.id, tema: id })
     }
   }
 
@@ -987,6 +989,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
       x2: c.x,
       y2: c.y,
       color: x.color,
+      tema: x.id,
       op: !foco ? 0.3 : foco === x.id ? 0.35 : 0.06
     }
   })

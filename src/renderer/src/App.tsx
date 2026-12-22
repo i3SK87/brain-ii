@@ -2274,8 +2274,9 @@ export function App(): React.JSX.Element {
           </g>
         )}
 
-        {esc.rayos.map((r, i) => (
-          <line key={i} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke={r.color} strokeWidth="1.2" style={conLuz({ strokeOpacity: abierta || sel ? r.op * 0.15 : r.op, transition: 'stroke-opacity .6s ease' }, luz(`rayo:${i}`, galaxia.temas[i]?.id), 'strokeOpacity')} />
+        {/* Cada línea, por su categoría y no por su puesto (22/12): al ocultar una, la siguiente heredaba la apagada y parpadeaba. */}
+        {esc.rayos.map((r) => (
+          <line key={r.tema} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke={r.color} strokeWidth="1.2" style={conLuz({ strokeOpacity: abierta || sel ? r.op * 0.15 : r.op, transition: 'stroke-opacity .6s ease' }, luz(`rayo:${r.tema}`, r.tema), 'strokeOpacity')} />
         ))}
 
         <g
@@ -2325,8 +2326,8 @@ export function App(): React.JSX.Element {
           </g>
         ))}
 
-        {esc.lineas.filter((l) => !l.idea || enEscena.has(l.idea)).map((l, i) => (
-          <line key={i} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={l.color} strokeWidth="1" style={conLuz({ strokeOpacity: abierta || (sel && l.idea !== sel) ? l.op * 0.12 : l.op, transition: 'stroke-opacity .6s ease' }, luz(`linea:${l.idea ?? i}`, l.idea), 'strokeOpacity')} />
+        {esc.lineas.filter((l) => !l.idea || enEscena.has(l.idea)).map((l) => (
+          <line key={`${l.idea}|${l.tema}`} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={l.color} strokeWidth="1" style={conLuz({ strokeOpacity: abierta || (sel && l.idea !== sel) ? l.op * 0.12 : l.op, transition: 'stroke-opacity .6s ease' }, luz(`linea:${l.idea}`, l.idea), 'strokeOpacity')} />
         ))}
 
         {/* La red: los hilos entre notas, curvos y punteados, por encima de las rectas de los temas. */}
