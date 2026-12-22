@@ -27,9 +27,9 @@ Everything stays on your computer. There is no BRAIN II server or account.
 
 [![A 24-second demo: a new idea is sorted into its category, gets threads to related ideas and, with them, becomes a nexus whose plan Claude has written](docs/demo.png)](https://cdn.jsdelivr.net/gh/i3SK87/brain-ii@9b2b0b42673c8667b48d88e8830a411afba791c3/docs/demo.mp4)
 
-The full walkthrough, narrated (2:46):
+The full walkthrough, narrated (3:27):
 
-[![A narrated walkthrough: from the first idea and a voice note to a network full of threads across categories, nexuses and a supernexus, Develop with Claude Code, hiding categories and deleting](docs/demo-larga.png)](https://cdn.jsdelivr.net/gh/i3SK87/brain-ii@f404c64e25257fa980b4d9bea3e47bed64546874/docs/demo-larga.mp4)
+[![A narrated walkthrough: from the first idea and a voice note to a network full of threads across categories, nexuses and a supernexus, zooming into a subcategory, Claude’s suggestions on a node, Develop with Claude Code, a supernexus absorbing a finished nexus, hiding categories and deleting](docs/demo-larga.png)](https://cdn.jsdelivr.net/gh/i3SK87/brain-ii@43813af0a08744225b988b310352130922da6a47/docs/demo-larga.mp4)
 
 ## Highlights
 

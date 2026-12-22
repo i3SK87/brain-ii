@@ -27,9 +27,9 @@ Todo se queda en tu equipo. No hay servidor ni cuenta de BRAIN II.
 
 [![Una demo de 24 segundos, en inglés: una idea nueva cae en su categoría, se une por hilos a las que tienen que ver y, con ellas, forma un nexo con el plan que ha escrito Claude](docs/demo.png)](https://cdn.jsdelivr.net/gh/i3SK87/brain-ii@9b2b0b42673c8667b48d88e8830a411afba791c3/docs/demo.mp4)
 
-El recorrido completo, narrado en inglés (2:46):
+El recorrido completo, narrado en inglés (3:27):
 
-[![Un recorrido narrado: de la primera idea y una nota de voz a una red llena de hilos entre categorías, nexos y un supernexo, Desarrollar con Claude Code, ocultar categorías y borrar](docs/demo-larga.png)](https://cdn.jsdelivr.net/gh/i3SK87/brain-ii@f404c64e25257fa980b4d9bea3e47bed64546874/docs/demo-larga.mp4)
+[![Un recorrido narrado: de la primera idea y una nota de voz a una red llena de hilos entre categorías, nexos y un supernexo, el zoom en una subcategoría, las propuestas de Claude en un nodo, Desarrollar con Claude Code, un supernexo que absorbe un nexo concluido, ocultar categorías y borrar](docs/demo-larga.png)](https://cdn.jsdelivr.net/gh/i3SK87/brain-ii@43813af0a08744225b988b310352130922da6a47/docs/demo-larga.mp4)
 
 ## Lo principal
 
