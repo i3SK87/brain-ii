@@ -25,7 +25,7 @@ Everything stays on your computer. There is no BRAIN II server or account.
 
 ## See it in action
 
-[![A 24-second demo: a new idea is sorted into its category, gets threads to related ideas and, with them, becomes a nexus whose plan Claude has written](docs/demo.png)](docs/demo.mp4)
+[![A 24-second demo: a new idea is sorted into its category, gets threads to related ideas and, with them, becomes a nexus whose plan Claude has written](docs/demo.png)](https://cdn.jsdelivr.net/gh/i3SK87/brain-ii@9b2b0b42673c8667b48d88e8830a411afba791c3/docs/demo.mp4)
 
 ## Highlights
 
