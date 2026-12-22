@@ -147,6 +147,6 @@ La versión de Linux se compila en GitHub Actions (flujo **Linux**, lanzado a ma
 
 ## Créditos
 
-La calavera animada del centro es [Human skull - animation 02 bright](https://commons.wikimedia.org/wiki/File:Human_skull_-_animation_02_bright.gif), de Wikimedia Commons. Los datos de los polígonos son de BodyParts3D, © The Database Center for Life Science (DBCLS), y la animación es de Jahobr. Se publica con licencia [CC BY-SA 2.1 JP](https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en). Aquí va recortada y en gris, a 574 × 585 (`src/renderer/src/recursos/calavera.webp`), con la misma licencia.
+La calavera del centro está renderizada en Blender a partir de [Skull](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ScatteringSkull), un modelo de Vladimir Petkovic de los Khronos glTF Sample Assets, con licencia [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). La animación va a 574 × 585 (`src/renderer/src/recursos/calavera.webp`).
 
 La letra es [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (licencia OFL) y muchos de los iconos son de [Lucide](https://lucide.dev) (licencia ISC).

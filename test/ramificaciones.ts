@@ -154,9 +154,11 @@ export async function pruebasRamificaciones(): Promise<void> {
       const r = { t: 0, giro: 0, fases: {}, abiertos: {} } as Reloj
       const a = circulos(pocas, r)
       const b = circulos(llenas, r)
-      igual(a.radios.map(Math.round), [320], 'sin llenarse, el círculo de siempre:')
+      igual(a.radios.map(Math.round), [440], 'sin llenarse, el círculo de siempre:')
       cierto(b.radios.length > 1, `llenas, no se abre otro círculo: ${b.radios.map(Math.round)}`)
-      for (let k = 1; k < b.radios.length; k++) cierto(b.radios[k] > b.radios[k - 1], 'cada círculo, por fuera del anterior')
+      // Siempre a la misma distancia (22/12, él: «del mismo tamaño»): lo grande se aprieta, no empuja.
+      igual(b.radios.map(Math.round), b.radios.map((_, k) => 440 * (k + 1)), 'los círculos, a distancia fija:')
+      igual(a.aprieto, a.aprieto.map(() => 1), 'las pequeñas, sin apretar:')
       // Ninguna categoría pisa a otra: sus centros, bien separados.
       for (let i = 0; i < b.centros.length; i++)
         for (let j = i + 1; j < b.centros.length; j++) cierto(Math.hypot(b.centros[i].x - b.centros[j].x, b.centros[i].y - b.centros[j].y) > 60, `las categorías ${i} y ${j}, encima`)
@@ -166,7 +168,6 @@ export async function pruebasRamificaciones(): Promise<void> {
       cierto(c.radios.length >= 3, `60 categorías en ${c.radios.length} círculos`)
       const e = escena({ galaxia: llenas, reloj: r, foco: null, camara: CAMARA_NORMAL, llegadas: {} })
       igual(e.circulos.length, b.radios.length)
-      cierto(e.borde.rx > e.circulos[0].rx, 'el borde, por dentro del círculo')
     })
     await prueba('borrar una subcategoría desde su rama: las notas se quedan y la rama vuelve', () => {
       const dir = mkdtempSync(join(tmpdir(), 'brain-subtema-'))

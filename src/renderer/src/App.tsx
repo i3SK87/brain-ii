@@ -2240,7 +2240,6 @@ export function App(): React.JSX.Element {
         {/* Los círculos de las categorías alrededor de la calavera (15/12): se abren hacia fuera al llenarse. */}
         {modo === 'galaxia' && (
           <g aria-hidden="true" style={{ pointerEvents: 'none' }}>
-            <ellipse cx={esc.sol.x} cy={esc.sol.y} rx={esc.borde.rx} ry={esc.borde.ry} fill="#d8d8e0" fillOpacity={0.01} stroke="#d8d8e0" strokeOpacity={0.2} strokeDasharray="2 6" />
             {esc.circulos.map((c, i) => (
               <ellipse key={i} cx={esc.sol.x} cy={esc.sol.y} rx={c.rx} ry={c.ry} fill="none" stroke="#d8d8e0" strokeOpacity={0.12} />
             ))}
@@ -2262,7 +2261,7 @@ export function App(): React.JSX.Element {
         >
           {/* Sin rótulo al pasar el ratón (lo pidió él): los créditos de la calavera van en el README. */}
           {/* Recortada con la mandíbula entera (19/12, él: «se corta por debajo»): el mismo tamaño y sitio que antes, con más borde. */}
-          <image href={calavera} x={-87.94} y={-87.49} width={175.27} height={178.57} style={{ mixBlendMode: 'screen' }} />
+          <image href={calavera} x={-100.8} y={-102.7} width={201.6} height={205.4} style={{ mixBlendMode: 'screen' }} />
         </g>
 
         {/* Las ramas: de cada categoría a sus subcategorías con bastantes notas (15/12). */}

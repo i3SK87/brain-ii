@@ -150,6 +150,6 @@ The code, its comments and the data folders are in Spanish. Translations work ge
 
 ## Credits
 
-The animated skull in the middle is [Human skull - animation 02 bright](https://commons.wikimedia.org/wiki/File:Human_skull_-_animation_02_bright.gif), from Wikimedia Commons. The polygon data is from BodyParts3D, © The Database Center for Life Science (DBCLS), and the animation is by Jahobr. It's released under the [CC BY-SA 2.1 JP](https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en) license. Here it's cropped and grayscale, at 574 × 585 (`src/renderer/src/recursos/calavera.webp`), under the same license.
+The skull in the middle is rendered in Blender from [Skull](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ScatteringSkull), a model by Vladimir Petkovic in the Khronos glTF Sample Assets, released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The animation is at 574 × 585 (`src/renderer/src/recursos/calavera.webp`).
 
 The typeface is [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (OFL license) and many of the icons are from [Lucide](https://lucide.dev) (ISC license).

@@ -206,10 +206,9 @@ export interface Escena {
   lineas: Linea[]
   rayos: Linea[]
   sol: Punto
-  /** Los círculos de los temas, alrededor de la calavera, y el borde de la red: sus radios en pantalla (es una elipse: tumbada). */
+  /** Los círculos de los temas, alrededor de la calavera: sus radios en pantalla (es una elipse: tumbada). */
   circulos: { rx: number; ry: number }[]
-  borde: { rx: number; ry: number }
-  /** Cuánto mide la calavera (crece con el zoom, menos que la galaxia). */
+  /** Cuánto mide la calavera (crece con el zoom, menos que la galaxia, y encoge con la red). */
   solEscala: number
   /** Para el polvo de fondo: gira con todo y se acerca menos que la galaxia. */
   giro: { cos: number; sin: number }
@@ -269,20 +268,28 @@ export function escalaParaCaber(fuera: number): number {
   return Math.min(1, 300 / (PY * fuera), 510 / (PX * fuera))
 }
 
-/** Lo mínimo entre dos cúmulos vecinos, y entre la calavera y los del primer círculo. */
+/** Lo mínimo entre dos cúmulos vecinos. */
 const HUECO_CUMULOS = 34
-const LIBRE_CALAVERA = 150
 
 /** Cuánto aire, de más, se deja entre dos cúmulos vecinos de un mismo círculo antes de abrir otro (18/12). */
 const AIRE_CIRCULO = 1.15
-/** Lo mínimo entre un círculo y el siguiente, sin llenarse. */
-const PASO_CIRCULO = 220
+/**
+ * Los círculos, siempre a la misma distancia (22/12, él: «del mismo tamaño, que
+ * se creen por falta de espacio»), también de la calavera al primero: lo justo
+ * para dos categorías normales (medido en su red: hasta 200 de radio, con
+ * nexos; las de la demo, hasta 380, se aprietan).
+ */
+const PASO_CIRCULO = 440
+/** Lo más que se aprieta una categoría grande para caber en su banda: más, y sus nodos se amontonan. */
+const APRIETO_MINIMO = 0.6
 
 export interface Circulos {
   /** El centro de cada tema en el plano, ya en su círculo. */
   centros: Punto[]
-  /** El radio de cada círculo ocupado, en el plano. */
+  /** El radio de cada círculo ocupado, en el plano: 440, 880, 1320… */
   radios: number[]
+  /** Cuánto se aprieta cada tema para caber en su banda (1, nada). */
+  aprieto: number[]
   /** Hasta dónde llega lo más lejano, en el plano. */
   fuera: number
 }
@@ -293,15 +300,16 @@ export interface Circulos {
  * la red»). Las categorías, por su orden de creación, van llenando el círculo
  * de dentro; cuando la siguiente ya no cabe con aire entre sus vecinas (cuenta
  * lo que ocupa cada una, no cuántas son), se abre un círculo nuevo por fuera,
- * sin límite. Cada círculo, lo justo para no pisar la calavera ni el de dentro.
- * Sin llenarse, los de siempre (320, 540, 760…).
+ * sin límite. Los círculos, siempre a la misma distancia (22/12, él: «del mismo
+ * tamaño»): 440, 880, 1320… Una categoría más ancha que su banda no empuja a las
+ * demás: se aprieta (hasta `APRIETO_MINIMO`).
  */
 export function circulos(galaxia: Galaxia, reloj: Reloj): Circulos {
   // Con categorías ocultas (21/12), las que quedan, en el sitio que tienen en la red entera.
   if (galaxia.molde) {
     const c = circulos(galaxia.molde, reloj)
     const indice = new Map(galaxia.molde.temas.map((t, i) => [t.id, i]))
-    return { ...c, centros: galaxia.temas.map((t) => c.centros[indice.get(t.id) ?? -1] ?? { x: 0, y: 0 }) }
+    return { ...c, centros: galaxia.temas.map((t) => c.centros[indice.get(t.id) ?? -1] ?? { x: 0, y: 0 }), aprieto: galaxia.temas.map((t) => c.aprieto[indice.get(t.id) ?? -1] ?? 1) }
   }
   // Solo dependen de la galaxia y de cuánto está abierta cada categoría (el giro no cambia distancias).
   const porAbiertos = deMemoria(memoriaCirculos, galaxia, () => new Map<string, Circulos>())
@@ -324,43 +332,37 @@ function calcularCirculos(galaxia: Galaxia, reloj: Reloj): Circulos {
   const base = centrosTemas(galaxia.temas.length)
   const plegados = nexosPlegados(galaxia)
   // Lo que ocupa cada categoría alrededor de su centro (con sus ramas y sus nexos).
-  const ext = galaxia.temas.map((tema, i) => {
+  const medir = (r: Reloj): number[] => galaxia.temas.map((tema, i) => {
     const c = base[i]
-    const d = disponer(galaxia, tema.id, c, c, reloj, 1, plegados)
+    const d = disponer(galaxia, tema.id, c, c, r, 1, plegados)
     let e = 30
     for (const { p } of d.ideas) e = Math.max(e, Math.hypot(p.x - c.x, p.y - c.y) + 14)
     // Con su nombre, que va a lo ancho: lo que asoma por los lados también cuenta para encuadrar (18/12).
     for (const r of [...d.ramas, ...d.nexos, ...d.huecos]) e = Math.max(e, Math.hypot(r.centro.x - c.x, r.centro.y - c.y) + Math.max(r.alcance, r.ancho ?? 0) + 10)
     return e
   })
-  const grupos: number[][] = []
-  const radios: number[] = []
-  const radio = (k: number, suyos: number[]): number => {
-    const extMax = Math.max(...suyos.map((i) => ext[i]))
-    if (k === 0) return Math.max(ANILLOS[0].radio, LIBRE_CALAVERA + extMax)
-    const dentro = Math.max(...grupos[k - 1].map((i) => ext[i]))
-    return Math.max(ANILLOS[0].radio + PASO_CIRCULO * k, radios[k - 1] + dentro + extMax + HUECO_CUMULOS)
-  }
+  const ext = medir(reloj)
+  // Cada categoría, en su banda: medio paso a cada lado, menos el hueco con la vecina
+  // (en el primero, hacia dentro, lo mismo hasta la calavera).
+  // Lo que se aprieta, según lo que ocupa cerrada: abrirla la sigue ensanchando.
+  const banda = (PASO_CIRCULO - HUECO_CUMULOS) / 2
+  const cerradas = Object.values(reloj.abiertos).some((v) => v > 0) ? medir({ ...reloj, abiertos: {} }) : ext
+  const aprieto = cerradas.map((e) => Math.min(1, Math.max(APRIETO_MINIMO, banda / e)))
+  const ocupa = ext.map((e, i) => e * aprieto[i])
+  const radioDe = (k: number): number => PASO_CIRCULO * (k + 1)
   // Repartidas a partes iguales por el círculo: dos vecinas no se pisan, con aire.
   const caben = (R: number, suyos: number[]): boolean => {
     if (suyos.length < 2) return true
     const cuerda = 2 * R * Math.sin(Math.PI / suyos.length)
-    return suyos.every((i, j) => cuerda >= (ext[i] + ext[suyos[(j + 1) % suyos.length]]) * AIRE_CIRCULO + HUECO_CUMULOS)
+    return suyos.every((i, j) => cuerda >= (ocupa[i] + ocupa[suyos[(j + 1) % suyos.length]]) * AIRE_CIRCULO + HUECO_CUMULOS)
   }
+  const grupos: number[][] = []
   galaxia.temas.forEach((_, i) => {
     const k = grupos.length - 1
-    if (k >= 0) {
-      const con = [...grupos[k], i]
-      const R = radio(k, con)
-      if (caben(R, con)) {
-        grupos[k] = con
-        radios[k] = R
-        return
-      }
-    }
-    grupos.push([i])
-    radios.push(radio(grupos.length - 1, [i]))
+    if (k >= 0 && caben(radioDe(k), [...grupos[k], i])) grupos[k].push(i)
+    else grupos.push([i])
   })
+  const radios = grupos.map((_, k) => radioDe(k))
   const centros: Punto[] = galaxia.temas.map(() => ({ x: 0, y: 0 }))
   grupos.forEach((suyos, k) => {
     suyos.forEach((i, j) => {
@@ -368,8 +370,8 @@ function calcularCirculos(galaxia: Galaxia, reloj: Reloj): Circulos {
       centros[i] = { x: radios[k] * Math.cos(a), y: radios[k] * Math.sin(a) }
     })
   })
-  const fuera = grupos.flatMap((suyos, k) => suyos.map((i) => radios[k] + ext[i]))
-  return { centros, radios, fuera: Math.max(ANILLOS[0].radio + RADIO_CUMULO, ...fuera) }
+  const fuera = grupos.flatMap((suyos, k) => suyos.map((i) => radios[k] + ocupa[i]))
+  return { centros, radios, aprieto, fuera: Math.max(ANILLOS[0].radio + RADIO_CUMULO, ...fuera) }
 }
 
 /**
@@ -425,7 +427,7 @@ export function anclaRama(galaxia: Galaxia, temaId: string, ramaId: string, relo
   const i = galaxia.temas.findIndex((x) => x.id === temaId)
   if (i < 0) return null
   const c = circulos(galaxia, reloj)
-  const d = disponer(galaxia, temaId, c.centros[i], c.centros[i], reloj, aireDe(zoomRelativo))
+  const d = disponer(galaxia, temaId, c.centros[i], c.centros[i], reloj, aireDe(zoomRelativo) * c.aprieto[i])
   const r = d.ramas.find((x) => x.id === ramaId)
   return r ? proyectar(r.centro, reloj.giro, escalaParaCaber(c.fuera)) : null
 }
@@ -903,7 +905,7 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
   const validosDe = (i: Idea): string[] => i.temas.filter((id) => indice.has(id))
   for (const tema of galaxia.temas) {
     const base = enPlano.get(tema.id)!
-    const d = disponer(galaxia, tema.id, base, quietos[indice.get(tema.id)!], reloj, aire, plegados)
+    const d = disponer(galaxia, tema.id, base, quietos[indice.get(tema.id)!], reloj, aire * vivos.aprieto[indice.get(tema.id)!], plegados)
     const centros = new Map(d.ramas.map((r) => [r.id, pantalla(deCamino(`rama:${r.id}`, r.centro, base, r.notas))]))
     const centrosNexo = new Map(d.nexos.map((n) => [n.id, pantalla(deCamino(`nexo:${n.id}`, n.centro, base, n.notas))]))
     for (const { idea, p, rama, nexo } of d.ideas)
@@ -971,8 +973,9 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
   })
 
   const sol = pantalla({ x: 0, y: 0 })
-  // La calavera crece con el zoom, pero menos, para no tapar los temas al acercarse.
-  const solEscala = Math.min(1.6, Math.max(0.6, Math.sqrt(camara.z)))
+  // La calavera crece con el zoom, pero menos, para no tapar los temas al acercarse. Y se aleja con la red
+  // (22/12): si la red encoge para caber, porque ha abierto otro círculo, la calavera encoge con ella.
+  const solEscala = Math.min(1.6, Math.max(0.6, Math.sqrt(camara.z))) * k
   const rayos: Linea[] = galaxia.temas.map((x) => {
     const c = enPantalla.get(x.id)!
     const dx = c.x - sol.x
@@ -1004,7 +1007,6 @@ export function escena({ galaxia, reloj, foco, camara, llegadas, resaltar, zoomR
     rayos,
     sol,
     circulos: vivos.radios.map(elipse),
-    borde: elipse(vivos.fuera + 20),
     solEscala,
     giro: { cos: Math.cos(g), sin: Math.sin(g) },
     planos,
