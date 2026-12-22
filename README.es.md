@@ -27,6 +27,10 @@ Todo se queda en tu equipo. No hay servidor ni cuenta de BRAIN II.
 
 [![Una demo de 24 segundos, en inglés: una idea nueva cae en su categoría, se une por hilos a las que tienen que ver y, con ellas, forma un nexo con el plan que ha escrito Claude](docs/demo.png)](https://cdn.jsdelivr.net/gh/i3SK87/brain-ii@9b2b0b42673c8667b48d88e8830a411afba791c3/docs/demo.mp4)
 
+El recorrido completo, narrado en inglés (2:46):
+
+[![Un recorrido narrado: de la primera idea y una nota de voz a una red llena de hilos entre categorías, nexos y un supernexo, Desarrollar con Claude Code, ocultar categorías y borrar](docs/demo-larga.png)](https://cdn.jsdelivr.net/gh/i3SK87/brain-ii@f404c64e25257fa980b4d9bea3e47bed64546874/docs/demo-larga.mp4)
+
 ## Lo principal
 
 - **Apuntar sin salir de lo que haces.** <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>N</kbd> abre el cuadro desde cualquier programa, también con la app escondida en la bandeja. Cada idea cabe en 140 caracteres, como un tuit.
