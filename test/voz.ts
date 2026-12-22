@@ -129,7 +129,7 @@ export async function pruebasVoz(): Promise<void> {
     }
     igual(await contestar('qué tengo de ahorro', 'LA RED', carpeta, falso, 'claude.exe'), 'Tienes un plan de ahorro.')
     const prompt = promptPregunta('LA RED', 'qué tengo de ahorro', new Date('2026-12-21T12:00:00'))
-    igual(entradas, [prompt])
+    igual(entradas, [promptPregunta('LA RED', 'qué tengo de ahorro')], 'lo que se manda lleva la fecha de hoy')
     cierto(prompt.includes('Pregunta: qué tengo de ahorro') && prompt.endsWith('LA RED') && prompt.includes('21 de diciembre de 2026'), 'lleva pregunta, red y fecha')
     await lanza(() => contestar('x', 'r', carpeta, async () => JSON.stringify({ is_error: false, structured_output: { respuesta: '' } }), 'claude.exe'), /respuesta/)
     await lanza(() => contestar('x', 'r', carpeta, falso, null), /Claude Code/)
