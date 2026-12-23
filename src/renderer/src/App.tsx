@@ -3360,6 +3360,7 @@ export function App(): React.JSX.Element {
           alEncenderHilo={setHiloEncendido}
           alEncenderRama={setSitioEncendido}
           grupo={grupoTarjeta}
+          enRama={ideaVista ? esc.ramas.find((r) => r.id === ramaDeNota.get(ideaVista.id)) : undefined}
           alIrCategoria={(t) => {
             setSel(null)
             enfocar(t)

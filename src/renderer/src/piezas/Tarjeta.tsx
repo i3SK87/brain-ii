@@ -117,6 +117,8 @@ interface Props {
     /** En una subcategoría: su categoría, para volver a ella (16/12). */
     padre?: { id: string; nombre: string }
   } | null
+  /** La subcategoría en la que se ve el nodo en la red: la cabecera dice esa (23/12, él: «yo en la red veo 2 nodos en la subcategoría»). */
+  enRama?: { tema: string; nombre: string }
   /** Leyendo un nodo desde la tarjeta de su categoría (18/12): arriba, la categoría y sus subcategorías. */
   enCategoria?: boolean
   /**
@@ -314,7 +316,7 @@ function useSaliente<T>(valor: T | null | undefined): [T | null, boolean] {
   return saliendo && ultimo.current ? [ultimo.current, true] : [null, false]
 }
 
-export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, total, alPasar, ocultaHechas, alBorrar, parecida, alVer, alEncender, alEncenderHilo, alEncenderRama, grupo, alIrCategoria, alIrSubcategoria, alIrSubDelNodo, red: redActual, enCategoria, enNexo = false, alPlegar, despliega = false }: Props): React.JSX.Element | null {
+export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, total, alPasar, ocultaHechas, alBorrar, parecida, alVer, alEncender, alEncenderHilo, alEncenderRama, grupo, alIrCategoria, alIrSubcategoria, alIrSubDelNodo, red: redActual, enRama, enCategoria, enNexo = false, alPlegar, despliega = false }: Props): React.JSX.Element | null {
   // Al cerrarse el nodo, su tarjeta (y las de al lado) se quedan un momento con lo último que enseñaban, saliendo.
   const [idea, saleNodo] = useSaliente(ideaActual)
   const redGuardado = useRef(redActual)
@@ -681,7 +683,7 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
   /** La categoría de la cabecera (20/12): leyendo desde una, esa; si no, la primera del nodo. */
   const deGrupo = enCategoria && grupo ? enFrase(grupo.padre?.nombre ?? grupo.nombre) : null
   const principal = suyos.find((t) => deGrupo !== null && enFrase(t.nombre) === deGrupo) ?? suyos[0]
-  const subPrincipal = principal?.subtemas.find((x) => x.id === idea.subtemas[principal.id])
+  const subPrincipal = enRama && enRama.tema === principal?.id ? enRama : principal?.subtemas.find((x) => x.id === idea.subtemas[principal.id])
   /** Hecho y de un nexo con el desarrollo concluido (20/12, él): ya no se deshace, ni se edita, ni se borra. */
   const sinDeshacer = !!idea.hecha && !!red.nexo?.concluido
   /** Leído dentro de un nexo concluido (20/12, él): pedir ideas, la chincheta y el candado, a la vista pero deshabilitados. */
