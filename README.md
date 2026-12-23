@@ -13,6 +13,8 @@
 
 ![An idea is typed, lands in its category and, together with two related ones, becomes a nexus](docs/demo.gif)
 
+<sub>For Windows and Linux; there is no macOS version. To organize itself, it needs [Claude Code](#letting-the-network-think-for-itself) and a paid Claude account.</sub>
+
 </div>
 
 ## What it is
@@ -27,7 +29,7 @@ BRAIN II is an independent project. It runs on Claude Code, but it isn’t made,
 
 ## See it in action
 
-[![A 24-second demo: a new idea is sorted into its category, gets threads to related ideas and, with them, becomes a nexus whose plan Claude has written](docs/demo.png)](https://cdn.jsdelivr.net/gh/i3SK87/brain-ii@9b2b0b42673c8667b48d88e8830a411afba791c3/docs/demo.mp4)
+[![A 19-second demo: a new idea is sorted into its category and, with two related ones, becomes a nexus whose plan Claude has written](docs/demo.png)](https://cdn.jsdelivr.net/gh/i3SK87/brain-ii@39472cf384ee3a54ff797f496ac8f1391aa9655f/docs/demo.mp4)
 
 The full walkthrough, narrated (3:27):
 

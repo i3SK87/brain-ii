@@ -13,6 +13,8 @@
 
 ![Una idea se escribe, cae en su categoría y, con otras dos que tienen que ver, forma un nexo](docs/demo.gif)
 
+<sub>Para Windows y Linux; no hay versión para macOS. Para ordenarse sola necesita [Claude Code](#para-que-la-red-piense-sola) y una cuenta de pago de Claude.</sub>
+
 </div>
 
 ## Qué es
@@ -27,7 +29,7 @@ BRAIN II es un proyecto independiente. Funciona con Claude Code, pero no lo hace
 
 ## Cómo funciona, en vídeo
 
-[![Una demo de 24 segundos, en inglés: una idea nueva cae en su categoría, se une por hilos a las que tienen que ver y, con ellas, forma un nexo con el plan que ha escrito Claude](docs/demo.png)](https://cdn.jsdelivr.net/gh/i3SK87/brain-ii@9b2b0b42673c8667b48d88e8830a411afba791c3/docs/demo.mp4)
+[![Una demo de 19 segundos, en inglés: una idea nueva cae en su categoría y, con otras dos que tienen que ver, forma un nexo con el plan que ha escrito Claude](docs/demo.png)](https://cdn.jsdelivr.net/gh/i3SK87/brain-ii@39472cf384ee3a54ff797f496ac8f1391aa9655f/docs/demo.mp4)
 
 El recorrido completo, narrado en inglés (3:27):
 
