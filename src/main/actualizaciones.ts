@@ -42,7 +42,8 @@ export function iniciarActualizaciones(notificar: (e: EstadoActualizacion) => vo
   avisar = notificar
   // Sin empaquetar no hay nada que actualizar ni «app-update.yml» que leer. En Linux
   // solo se actualiza sola el AppImage: el .deb se actualiza bajando el nuevo.
-  if (!app.isPackaged || (process.platform === 'linux' && !process.env.APPIMAGE)) return
+  // La de Mac es de prueba y va sin firma de Apple: no puede actualizarse sola.
+  if (!app.isPackaged || process.platform === 'darwin' || (process.platform === 'linux' && !process.env.APPIMAGE)) return
 
   autoUpdater.autoDownload = false
   autoUpdater.autoInstallOnAppQuit = true

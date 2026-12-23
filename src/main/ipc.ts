@@ -1516,10 +1516,18 @@ export function registrarIpc(
     }
     return !!si
   })
+  /** En Mac la sesión va en el llavero, que no se toca: se mira si Claude Code tiene apuntada una cuenta. */
+  const sesionEnMac = (): boolean => {
+    try {
+      return readFileSync(join(homedir(), '.claude.json'), 'utf8').includes('"oauthAccount"')
+    } catch {
+      return false
+    }
+  }
   /** Si está Claude Code y tiene sesión: su archivo de credenciales, sin gastar nada en preguntarle. */
   manejar('claude:estado', () => ({
     encontrado: buscarClaude() !== null,
-    sesion: existsSync(join(homedir(), '.claude', '.credentials.json'))
+    sesion: existsSync(join(homedir(), '.claude', '.credentials.json')) || (process.platform === 'darwin' && sesionEnMac())
   }))
 
   manejar('clasificar:estado', () => estado)

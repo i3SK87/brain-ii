@@ -204,6 +204,15 @@ export function terminalesLinux(carpeta: string, orden: string[], terminal?: str
   return terminal ? [{ programa: terminal, args: ['-e', ...orden] }, ...lista] : lista
 }
 
+/** Un texto como un solo argumento de la terminal, con sus comillas simples. */
+const entreComillas = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`
+
+/** En Mac, la app Terminal: una ventana nueva en la carpeta, con Claude Code dentro. La orden va aparte, como argumento. */
+export function argumentosTerminalMac(carpeta: string, orden: string[]): string[] {
+  const linea = `cd ${entreComillas(carpeta)} && ${orden.map(entreComillas).join(' ')}`
+  return ['-e', 'on run argv', '-e', 'tell application "Terminal"', '-e', 'activate', '-e', 'do script (item 1 of argv)', '-e', 'end tell', '-e', 'end run', linea]
+}
+
 type Arrancar = (programa: string, args: string[], cwd: string) => Promise<void>
 
 /** Lanza un programa suelto, con su propia ventana; falla si no existe. */
@@ -223,6 +232,7 @@ const arrancar: Arrancar = (programa, args, cwd) =>
  */
 export async function abrirClaude(carpeta: string, exe: string | null, primera: boolean, lanzar: Arrancar = arrancar, plataforma: NodeJS.Platform = process.platform): Promise<void> {
   if (!exe) throw new Error(t('No encuentro Claude Code en este equipo.'))
+  if (plataforma === 'darwin') return lanzar('osascript', argumentosTerminalMac(carpeta, [exe, ...argumentosClaude(primera)]), carpeta)
   if (plataforma === 'linux') {
     for (const t of terminalesLinux(carpeta, [exe, ...argumentosClaude(primera)], process.env.TERMINAL)) {
       try {

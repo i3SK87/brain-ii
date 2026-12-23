@@ -761,6 +761,18 @@ export async function pruebasRed(): Promise<void> {
     igual(error, 'No encuentro ninguna terminal para abrir Claude Code.')
   })
 
+  await prueba('mac: encuentra Claude Code y lo abre en Terminal, con la carpeta y el encargo entre comillas', async () => {
+    const casa = join(carpeta, 'casa-mac')
+    mkdirSync(join(casa, '.local', 'bin'), { recursive: true })
+    igual(buscarClaude({ HOME: casa, PATH: '' }, 'darwin'), null, 'sin instalar, nada')
+    writeFileSync(join(casa, '.local', 'bin', 'claude'), '')
+    cierto(!!buscarClaude({ HOME: casa, PATH: '' }, 'darwin')?.endsWith('.local/bin/claude'), 'donde lo deja su instalador')
+    const lanzadas: Array<[string, string]> = []
+    const lanzar = async (programa: string, args: string[]): Promise<void> => void lanzadas.push([programa, args.at(-1)!])
+    await abrirClaude("/Users/yo/L'app", '/Users/yo/.local/bin/claude', false, lanzar, 'darwin')
+    igual(lanzadas, [['osascript', `cd '/Users/yo/L'\\''app' && '/Users/yo/.local/bin/claude' '--continue'`]])
+  })
+
   await prueba('linux: el arranque con el sistema, con la ruta entre comillas', () => {
     const d = escritorioDeArranque('/home/yo/Aplicaciones/BRAIN II.AppImage', '--bandeja')
     cierto(d.includes('Exec="/home/yo/Aplicaciones/BRAIN II.AppImage" --bandeja'), d)

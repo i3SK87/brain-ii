@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, Notification, Tray, dialog, session, shell } from 'electron'
+import { app, BrowserWindow, Menu, Notification, Tray, dialog, nativeImage, session, shell, systemPreferences } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Almacen } from './almacen'
@@ -162,9 +162,11 @@ function menuBandeja(): void {
 }
 
 function crearBandeja(): void {
-  bandeja = new Tray(rutaIcono)
+  // La barra de menús del Mac no encoge el icono: hay que dárselo pequeño. Y al pulsarlo sale su menú.
+  const enMac = process.platform === 'darwin'
+  bandeja = new Tray(enMac ? nativeImage.createFromPath(rutaIcono).resize({ width: 18, height: 18 }) : rutaIcono)
   menuBandeja()
-  bandeja.on('click', mostrar)
+  if (!enMac) bandeja.on('click', mostrar)
 }
 
 // En Linux con Wayland, los atajos globales pasan por el portal del escritorio.
@@ -175,6 +177,8 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   // Abrirla otra vez (desde Inicio, por ejemplo) saca la que ya está en la bandeja.
   app.on('second-instance', () => mostrar())
+  // En Mac, pulsar su icono del Dock.
+  app.on('activate', () => app.isReady() && mostrar())
 
   app.whenReady().then(() => {
     if (process.platform === 'win32') app.setAppUserModelId('com.brainii.desktop')
@@ -196,7 +200,10 @@ if (!app.requestSingleInstanceLock()) {
     // solo para las páginas propias (todas son locales). Lo demás, no.
     session.defaultSession.setPermissionRequestHandler((_wc, permiso, responder, detalles) => {
       const tipos = 'mediaTypes' in detalles ? (detalles.mediaTypes ?? []) : []
-      responder(permisoConcedido(permiso, tipos))
+      const vale = permisoConcedido(permiso, tipos)
+      // El Mac lo pregunta además él, la primera vez.
+      if (vale && permiso === 'media' && process.platform === 'darwin') void systemPreferences.askForMediaAccess('microphone').then(responder, () => responder(false))
+      else responder(vale)
     })
 
     if (app.isPackaged) arrancarConElSistema(EN_BANDEJA)

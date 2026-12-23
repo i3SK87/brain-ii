@@ -1,0 +1,32 @@
+# La versión de prueba para Mac (Apple Silicon): sin cuenta de Apple, con una
+# firma «ad hoc», así que macOS la bloquea hasta que se permite a mano. No se
+# publica. Se construye en GitHub Actions (.github/workflows/mac.yml).
+appId: com.brainii.desktop
+productName: BRAIN II
+directories:
+  buildResources: resources
+  output: release-mac
+files:
+  - out/**
+  - '!out/test/**'
+  - package.json
+  - resources/icon.png
+extraResources:
+  - from: vendor/whisper-mac
+    to: whisper
+    filter: ['whisper-cli']
+mac:
+  target:
+    - target: dmg
+      arch: [arm64]
+  icon: vendor/icono-mac.icns
+  category: public.app-category.productivity
+  identity: '-'
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  minimumSystemVersion: '13.0'
+  extendInfo:
+    NSMicrophoneUsageDescription: BRAIN II records your voice notes and turns them into text on this Mac.
+    NSAppleEventsUsageDescription: BRAIN II opens Claude Code in Terminal.
+dmg:
+  artifactName: BRAIN-II-${version}-mac-prueba.${ext}

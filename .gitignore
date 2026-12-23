@@ -4,3 +4,4 @@ release/
 *.tsbuildinfo
 vendor/
 release-linux/
+release-mac/

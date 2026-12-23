@@ -1,0 +1,62 @@
+# La versión de prueba para Mac: se compila aquí, en un M1. Solo salta al subir
+# la rama `mac-prueba` y deja el .dmg y unas capturas como artefactos. No publica nada.
+name: Mac
+on:
+  push:
+    branches: [mac-prueba]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      BRAIN_II_IDIOMA: es
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Whisper para Mac
+        run: bash scripts/whisper-mac.sh
+      - name: Icono
+        run: |
+          mkdir -p vendor/icono.iconset
+          for t in 16 32 128 256 512; do
+            sips -z $t $t resources/icon.png --out vendor/icono.iconset/icon_${t}x${t}.png
+            sips -z $((t * 2)) $((t * 2)) resources/icon.png --out vendor/icono.iconset/icon_${t}x${t}@2x.png
+          done
+          iconutil -c icns vendor/icono.iconset -o vendor/icono-mac.icns
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Empaquetar
+        run: npx electron-builder --mac --config electron-builder-mac.yml --publish never
+      - name: La firma y Whisper
+        run: |
+          APP="release-mac/mac-arm64/BRAIN II.app"
+          codesign --verify --deep --strict "$APP"
+          codesign -dv "$APP" 2>&1 | head -8
+          "$APP/Contents/Resources/whisper/whisper-cli" --help 2>&1 | head -5
+      - name: Capturas
+        run: |
+          npx esbuild test/linux/capturas.ts --bundle --platform=node --format=cjs --external:electron --alias:@shared=./src/shared --outfile=out/test/linux/capturas.cjs
+          mkdir -p capturas
+          npx electron out/test/linux/capturas.cjs > capturas/registro-arnes.txt 2>&1 & P=$!
+          for i in $(seq 90); do kill -0 $P 2>/dev/null || break; sleep 1; done; kill $P 2>/dev/null || true
+          cat capturas/registro-arnes.txt
+          # Y la app empaquetada de verdad, con unos datos vacíos.
+          "release-mac/mac-arm64/BRAIN II.app/Contents/MacOS/BRAIN II" --user-data-dir="$(mktemp -d)" > capturas/registro-app.txt 2>&1 & P=$!
+          sleep 20
+          screencapture -x capturas/0-empaquetada.png || true
+          kill -0 $P && echo "sigue abierta"
+          kill $P || true
+          cat capturas/registro-app.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: brain-ii-mac
+          path: |
+            release-mac/*.dmg
+            capturas/*

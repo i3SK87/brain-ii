@@ -164,7 +164,7 @@ export function errorLegible(texto: string, queHacia = t('clasificar los nodos')
  * en medio; el .exe se lanza directo.
  */
 export function buscarClaude(entorno: NodeJS.ProcessEnv = process.env, plataforma: NodeJS.Platform = process.platform): string | null {
-  if (plataforma === 'linux') return buscarClaudeLinux(entorno)
+  if (plataforma === 'linux' || plataforma === 'darwin') return buscarClaudeUnix(entorno)
   const carpetas = (entorno.PATH ?? entorno.Path ?? '').split(delimiter).filter(Boolean)
   for (const c of carpetas) {
     const exe = join(c, 'claude.exe')
@@ -194,15 +194,16 @@ export function buscarClaude(entorno: NodeJS.ProcessEnv = process.env, plataform
 }
 
 /**
- * En Linux: `claude` en el PATH o donde lo deja su instalador (`~/.local/bin`,
+ * En Linux y en Mac: `claude` en el PATH o donde lo deja su instalador (`~/.local/bin`,
  * que una app abierta desde el menú no siempre tiene en el PATH) o npm.
  */
-function buscarClaudeLinux(entorno: NodeJS.ProcessEnv): string | null {
+function buscarClaudeUnix(entorno: NodeJS.ProcessEnv): string | null {
   const casa = entorno.HOME ?? ''
   const carpetas = [
     ...(entorno.PATH ?? '').split(':').filter(Boolean),
     casa && posix.join(casa, '.local', 'bin'),
     casa && posix.join(casa, '.npm-global', 'bin'),
+    '/opt/homebrew/bin',
     '/usr/local/bin',
     '/usr/bin'
   ].filter(Boolean)

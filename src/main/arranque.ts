@@ -10,6 +10,8 @@ import { join } from 'node:path'
 import { escritorioDeArranque } from './escritorio'
 
 export function arrancarConElSistema(marca: string): void {
+  // La de Mac es de prueba: no se apunta sola en el arranque.
+  if (process.platform === 'darwin') return
   if (process.platform !== 'linux') {
     app.setLoginItemSettings({ openAtLogin: true, args: [marca] })
     return

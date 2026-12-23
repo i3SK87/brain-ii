@@ -8,8 +8,8 @@ export interface EstadoClaude {
   sesion: boolean
 }
 
-/** En Linux, los pasos con su terminal y su orden. */
-const EN_LINUX = navigator.userAgent.includes('Linux')
+/** En Linux y en Mac, los pasos con su terminal y su orden. */
+const EN_LINUX = /Linux|Macintosh/.test(navigator.userAgent)
 /** La orden de instalar, de la guía oficial de Claude Code: PowerShell sin ser administrador, o la terminal de Linux sin sudo. */
 const INSTALAR = EN_LINUX ? 'curl -fsSL https://claude.ai/install.sh | bash' : 'irm https://claude.ai/install.ps1 | iex'
 const GUIA = 'https://code.claude.com/docs/en/setup'
