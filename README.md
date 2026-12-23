@@ -33,7 +33,7 @@ BRAIN II is an independent project. It runs on Claude Code, but it isn’t made,
 
 The full walkthrough, narrated (3:27):
 
-[![A narrated walkthrough: from the first idea and a voice note to a network full of threads across categories, nexuses and a supernexus, zooming into a subcategory, Claude’s suggestions on a node, Develop with Claude Code, a supernexus absorbing a finished nexus, hiding categories and deleting](docs/demo-larga.png)](https://cdn.jsdelivr.net/gh/i3SK87/brain-ii@69e1a401e1f41b59ef92a3bd4efe073386e69a9d/docs/demo-larga.mp4)
+[![A narrated walkthrough: from the first idea and a voice note to a network full of threads across categories, nexuses and a supernexus, zooming into a subcategory, Claude’s suggestions on a node, Develop with Claude Code, a supernexus absorbing a finished nexus, hiding categories and deleting](docs/demo-larga.png)](https://cdn.jsdelivr.net/gh/i3SK87/brain-ii@7dcf7854ec106afe2d04d3e7068735ec26593cd4/docs/demo-larga.mp4)
 
 ## Highlights
 

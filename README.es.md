@@ -33,7 +33,7 @@ BRAIN II es un proyecto independiente. Funciona con Claude Code, pero no lo hace
 
 El recorrido completo, narrado en inglés (3:27):
 
-[![Un recorrido narrado: de la primera idea y una nota de voz a una red llena de hilos entre categorías, nexos y un supernexo, el zoom en una subcategoría, las propuestas de Claude en un nodo, Desarrollar con Claude Code, un supernexo que absorbe un nexo concluido, ocultar categorías y borrar](docs/demo-larga.png)](https://cdn.jsdelivr.net/gh/i3SK87/brain-ii@69e1a401e1f41b59ef92a3bd4efe073386e69a9d/docs/demo-larga.mp4)
+[![Un recorrido narrado: de la primera idea y una nota de voz a una red llena de hilos entre categorías, nexos y un supernexo, el zoom en una subcategoría, las propuestas de Claude en un nodo, Desarrollar con Claude Code, un supernexo que absorbe un nexo concluido, ocultar categorías y borrar](docs/demo-larga.png)](https://cdn.jsdelivr.net/gh/i3SK87/brain-ii@7dcf7854ec106afe2d04d3e7068735ec26593cd4/docs/demo-larga.mp4)
 
 ## Lo principal
 
