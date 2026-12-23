@@ -923,6 +923,14 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     setRamas((r) => (r && r.origen !== sel ? null : r))
   }, [sel])
+  // Aceptadas todas, la tarjeta de las propuestas se cierra (23/12, él: se quedaba vacía). Solo al pasar de
+  // haber a no haber: recién pensadas, aún no han llegado con la red y no hay que cerrarla.
+  const quedanPropuestas = ramas ? (galaxia.propuestas?.[ramas.origen]?.length ?? 0) : 0
+  const [habiaPropuestas, setHabiaPropuestas] = useState(0)
+  if (quedanPropuestas !== habiaPropuestas) {
+    setHabiaPropuestas(quedanPropuestas)
+    if (quedanPropuestas === 0 && ramas && !ramas.cargando) setRamas(null)
+  }
   // Una síntesis borrada (o una nota que ya no está en la unión) no se queda colgando.
   // También al abrir uno que ya no está, desde un aviso o el historial (19/12).
   useEffect(() => {
