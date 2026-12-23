@@ -1,7 +1,7 @@
 {
   "name": "brain-ii",
   "productName": "BRAIN II",
-  "version": "0.80.3",
+  "version": "0.80.4",
   "description": "Apunta una idea en un segundo y Claude la ordena en una red de nodos y nexos",
   "author": "okli2",
   "license": "PolyForm-Noncommercial-1.0.0",

@@ -164,7 +164,6 @@ const textos: Record<string, string> = {
   'Plegar «Dentro»': 'Collapse “Inside”',
   '{n} nexo': '{n} nexus',
   '{n} nexos': '{n} nexuses',
-  ', {n} en espera': ', {n} waiting',
   'Anterior de dentro': 'Previous inside',
   Anterior: 'Previous',
   'Siguiente de dentro': 'Next inside',

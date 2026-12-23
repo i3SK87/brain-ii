@@ -894,14 +894,8 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
       </div>
       <div className="cabeza">
         <span className="fecha">
-          {/* Sin cuántos nodos tiene (20/12, él: «o no cabrán todos los iconos»): ya se cuentan en ‹ › al leerlos. */}
-          {sintesis.uniones && (
-            <>
-              {tn(hijas.length, '{n} nexo', '{n} nexos')}
-              {enEspera.size > 0 && t(', {n} en espera', { n: enEspera.size })}
-              {fechaCorta(sintesis.fecha) && ' · '}
-            </>
-          )}
+          {/* Sin cuántos nodos tiene (20/12, él: «o no cabrán todos los iconos»): ya se cuentan en ‹ › al leerlos.
+              Ni cuántos nexos, en el supernexo (23/12): sacaba los iconos del panel, y lo dice la línea de debajo del título. */}
           {/* Fecha y hora, como en la tarjeta del nodo (20/12, él). */}
           {fechaCorta(sintesis.fecha)}
         </span>

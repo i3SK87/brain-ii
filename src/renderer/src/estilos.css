@@ -1190,6 +1190,9 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 /* …y del tamaño y sitio de la tarjeta del nodo (20/12, él: «igual que los nodos»): estrecha, abajo y de 400 px. */
 .sintesis.en-supernexo { top: auto; bottom: 22px; width: 344px; height: min(400px, calc(100vh - 110px)); padding: 16px 18px; }
 /* Su texto, de 140, con la letra del texto de un nodo (20/12). */
+/* Lleva un icono más (abrir) y, en inglés, «09:44 AM»: más juntos, para que quepan (23/12). */
+.sintesis.en-supernexo .cabeza { gap: 4px; }
+.sintesis.en-supernexo .copiar { gap: 0; }
 .sintesis.en-supernexo .corto { margin: 0; font: 400 14px/1.55 var(--mono); color: var(--texto); overflow-wrap: anywhere; }
 /* Pedir ideas, apagado (nexo concluido, en «Dentro»): gris como los demás, sin el fondo naranja de «rehaciendo». */
 .sintesis .flecha.rehacer.apagada:disabled { color: var(--apagado); opacity: .35; background: none; }
