@@ -1943,7 +1943,9 @@ export function App(): React.JSX.Element {
   })()
   // Leyendo una categoría (18/12, él: «ver nodos desde una categoría pierde todos los controles»): su nodo,
   // con la tarjeta entera, como al pincharlo; ‹ › pasan por los de la categoría.
-  const listaLector = !ideaSel && grupoTarjeta ? grupoTarjeta.nodos : []
+  // Los suyos y, detrás, los de cada subcategoría (23/12, él: «poder ver las notas de una subcategoría desde una
+  // categoría, para eso se crean dentro de ella»): con todos en subcategorías, la tarjeta salía vacía.
+  const listaLector = !ideaSel && grupoTarjeta ? [...grupoTarjeta.nodos, ...grupoTarjeta.secciones.flatMap((x) => x.nodos)] : []
   const idLector = listaLector.find((n) => n.id === leyendoCat)?.id ?? listaLector[0]?.id
   // El que se lee se fija (18/12): si no, era «el primero de la lista» y, al entrar una nota nueva en la
   // categoría, la tarjeta saltaba a ella y se perdía lo que se estuviera escribiendo.

@@ -407,7 +407,8 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
   }, [idLeyendo])
   // La subcategoría del chip brilla en la galaxia, y cambia con ‹ › (16/12: «al cambiar entre
   // subcategorías no veo que se iluminen en el lienzo»).
-  const ramaVista = !idea || enCategoria ? grupo?.secciones[subVista]?.id : undefined
+  // Leyendo un nodo de una subcategoría desde su categoría (23/12), brilla la suya.
+  const ramaVista = !idea || enCategoria ? (grupo?.secciones.find((x) => x.nodos.some((n) => n.id === idea?.id)) ?? grupo?.secciones[subVista])?.id : undefined
   useEffect(() => {
     if (!ramaVista) return
     alEncenderRama?.(ramaVista)
