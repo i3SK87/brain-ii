@@ -35,6 +35,7 @@ body:
     attributes:
       label: System
       options:
+        - Choose one…
         - Windows 11
         - Windows 10
         - Linux (AppImage)
@@ -46,6 +47,7 @@ body:
     attributes:
       label: Is Claude Code installed and signed in?
       options:
+        - Choose one…
         - "Yes"
         - "No"
         - I'm not sure
