@@ -62,8 +62,8 @@ const textos: Record<string, string> = {
   'Los recordatorios se marcan como hechos al día siguiente.': 'Reminders are marked as done the next day.',
   'Con Claude': 'With Claude',
   'Mientras Claude trabaja, lo que hace sale arriba a la izquierda, bajo el logo.': 'While Claude works, what it’s doing shows at the top left, under the logo.',
-  'La chispa naranja de arriba de un nodo le pide ideas a Claude para él, y gira mientras piensa. Solo cuando lo pulsas: si editas el nodo, las que tuviera se quitan y las vuelves a pedir tú.':
-    'The orange spark at the top of a node asks Claude for ideas for it, and spins while it thinks. Only when you click it: if you edit the node, any ideas it had are removed and you ask for new ones yourself.',
+  'El icono naranja de arriba de un nodo, el que se abre en tres, le pide ideas a Claude para él, y gira mientras piensa. Solo cuando lo pulsas: si editas el nodo, las que tuviera se quitan y las vuelves a pedir tú.':
+    'The orange icon at the top of a node, the one that branches into three, asks Claude for ideas for it, and spins while it thinks. Only when you click it: if you edit the node, any ideas it had are removed and you ask for new ones yourself.',
   'El texto de un nexo lo escribe Claude: si sus nodos cambian, pulsa la flecha naranja de arriba para que lo reescriba. Concluido, ya no se reescribe.':
     'Claude writes a nexus’s text: if its nodes change, click the orange arrow at the top to have it rewritten. Once it’s wrapped up, it isn’t rewritten anymore.',
   'Si hay algo que tengas que decidir tú, sale en «Por decidir»: dices «Sí» o «No», o pulsas «Cambiar» y lo escribes a tu manera.':

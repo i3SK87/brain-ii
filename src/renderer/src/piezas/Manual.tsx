@@ -316,7 +316,7 @@ const como = (): Array<{ titulo: string; cosas: string[] }> => [
     titulo: t('Con Claude'),
     cosas: [
       t('Mientras Claude trabaja, lo que hace sale arriba a la izquierda, bajo el logo.'),
-      t('La chispa naranja de arriba de un nodo le pide ideas a Claude para él, y gira mientras piensa. Solo cuando lo pulsas: si editas el nodo, las que tuviera se quitan y las vuelves a pedir tú.'),
+      t('El icono naranja de arriba de un nodo, el que se abre en tres, le pide ideas a Claude para él, y gira mientras piensa. Solo cuando lo pulsas: si editas el nodo, las que tuviera se quitan y las vuelves a pedir tú.'),
       t('El texto de un nexo lo escribe Claude: si sus nodos cambian, pulsa la flecha naranja de arriba para que lo reescriba. Concluido, ya no se reescribe.'),
       t('Si hay algo que tengas que decidir tú, sale en «Por decidir»: dices «Sí» o «No», o pulsas «Cambiar» y lo escribes a tu manera.'),
       t('Un nexo guarda dentro de su hexágono los nodos completos, los que marcas como hechos o los que completa su desarrollo. Los demás siguen en la red, unidos a él por su línea. Te avisa cuando absorbe alguno, y los lees uno a uno en la tarjeta de su lado.'),

@@ -803,7 +803,7 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
     </div>
   ) : nodoVisto ? (
     // Sus nodos, uno cada vez en la tarjeta del nodo, con ‹ › (20/12, él: «como los nodos, con sus opciones
-    // pertinentes»): sin chincheta ni chispa, que dentro del hexágono no pintan nada.
+    // pertinentes»): sin chincheta ni pedir ideas, que dentro del hexágono no pintan nada.
     <Tarjeta
       enNexo
       alPlegar={() => plegarPrimera(true)}
@@ -935,11 +935,11 @@ export function PanelSintesis({ sintesis, galaxia, usarClaude, alVerUnion, alEnc
         )}
         {!editando && (
           <div className="pasar copiar">
-            {/* En «Dentro», con el nexo concluido, como la tarjeta del nodo (20/12, él): chispa, chincheta y candado apagados. */}
+            {/* En «Dentro», con el nexo concluido, como la tarjeta del nodo (20/12, él): pedir ideas, chincheta y candado apagados. */}
             {/* Reescribir es cosa de Claude: en su naranja; apagado con el nexo concluido, que ya no se rehace (20/12). */}
             {usarClaude && (
               <button type="button" className={rehaciendo ? 'flecha rehacer girando' : cerrado ? 'flecha rehacer apagada' : 'flecha rehacer'} disabled={rehaciendo || !!cerrado} aria-label={rehaciendo ? t('Reescribiendo…') : t('Reescribir con Claude')} title={rehaciendo ? t('Reescribiendo…') : cerrado ? t('El nexo está concluido') : t('Reescribir con Claude')} onClick={() => void rehacer()}>
-                {/* Su propio icono (20/12, él: «otro»): la chispa es pedir ideas en el nodo; esto reescribe el nexo. */}
+                {/* Su propio icono (20/12, él: «otro»): el otro es pedir ideas en el nodo; esto reescribe el nexo. */}
                 <Icono que="rehacer" tam={13} />
               </button>
             )}

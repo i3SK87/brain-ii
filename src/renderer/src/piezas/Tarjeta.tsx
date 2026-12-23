@@ -121,7 +121,7 @@ interface Props {
   enCategoria?: boolean
   /**
    * Uno de los nodos de un nexo, junto a su panel (20/12, él: «Sus nodos» como la tarjeta del nodo): sin la chincheta
-   * (dentro del hexágono no brilla), sin la chispa ni sus tarjetas de al lado (no caben), y la cabecera solo dice dónde vive.
+   * (dentro del hexágono no brilla), sin el icono de pedir ideas ni sus tarjetas de al lado (no caben), y la cabecera solo dice dónde vive.
    */
   enNexo?: boolean
   /** En un nexo, plegarla en su franja, como las tarjetas de al lado (20/12, él). */
@@ -320,7 +320,7 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
   const redGuardado = useRef(redActual)
   if (ideaActual) redGuardado.current = redActual
   const redBase = saleNodo ? redGuardado.current : redActual
-  // Las propuestas también se van solas (Descartar, la chispa): con lo último que había.
+  // Las propuestas también se van solas (Descartar, el icono de pedirlas): con lo último que había.
   const [ramasVista, salenRamas] = useSaliente(redBase.ramas)
   const red = ramasVista === redBase.ramas ? redBase : { ...redBase, ramas: ramasVista }
   /** De qué nodo son las propuestas que se ven: al pasar a otro, las que se van siguen siendo del anterior (20/12). */
@@ -683,7 +683,7 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
   const subPrincipal = principal?.subtemas.find((x) => x.id === idea.subtemas[principal.id])
   /** Hecho y de un nexo con el desarrollo concluido (20/12, él): ya no se deshace, ni se edita, ni se borra. */
   const sinDeshacer = !!idea.hecha && !!red.nexo?.concluido
-  /** Leído dentro de un nexo concluido (20/12, él): la chispa, la chincheta y el candado, a la vista pero deshabilitados. */
+  /** Leído dentro de un nexo concluido (20/12, él): pedir ideas, la chincheta y el candado, a la vista pero deshabilitados. */
   const nexoCerrado = enNexo && !!red.nexo?.concluido
   /** Plegada de verdad (editando, nunca); y las de al lado, fuera mientras tanto. */
   const nodoPlegado = nodoPlegadoYa && !enNexo && !editando
@@ -795,7 +795,7 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
                 title={!red.usarClaude ? t('Claude está apagado en los ajustes') : nexoCerrado ? t('El nexo está concluido') : red.ramas?.cargando ? t('Pensando ideas…') : red.ramas ? t('Quitar las ideas') : idea.hecha ? t('El nodo ya está hecho') : t('Pedir ideas a Claude')}
                 onClick={red.ramas ? red.alCerrarRamas : red.alPedirIdeas}
               >
-                <Icono que="chispa" tam={13} />
+                <Icono que="proponer" tam={13} />
               </button>
             )}
             <button
@@ -1120,7 +1120,7 @@ export function Tarjeta({ idea: ideaActual, titulo, temas, hayIdeas, posicion, t
           </div>
           {/* Las acciones de las ideas, en su caja (15/12): el pie se queda con Borrar, Hecha y Editar. */}
           <div className="propone-acciones">
-            {/* Cambia la lista entera por otras que no repiten las vistas. Con Claude apagado, a la vista pero deshabilitado, como la chispa. */}
+            {/* Cambia la lista entera por otras que no repiten las vistas. Con Claude apagado, a la vista pero deshabilitado, como el icono de pedir ideas. */}
             <button
               type="button"
               className="accion"

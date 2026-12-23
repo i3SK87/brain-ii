@@ -2,7 +2,7 @@
 
 # BRAIN II
 
-**Apunta una idea en un segundo. Claude la ordena en una red de nodos y nexos.**
+**Tus ideas se ordenan solas. Las que son una app, las programa Claude Code.**
 
 [![Última versión](https://img.shields.io/github/v/release/i3SK87/brain-ii?label=versi%C3%B3n&color=f0c674)](https://github.com/i3SK87/brain-ii/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-2b2b30)](https://github.com/i3SK87/brain-ii/releases/latest)
@@ -11,7 +11,7 @@
 
 [English](README.md) · **Español**
 
-![La red de BRAIN II: categorías y subcategorías en círculos alrededor de la calavera, nexos, un supernexo y líneas doradas entre ellos](docs/red.png)
+![Una idea se escribe, cae en su categoría y, con otras dos que tienen que ver, forma un nexo](docs/demo.gif)
 
 </div>
 
@@ -22,6 +22,8 @@ BRAIN II es una aplicación de escritorio, en español y en inglés, para soltar
 Después, Claude se encarga del orden. Pone cada idea en su categoría y la une con las que tienen que ver. Cuando varias forman algo más grande, un plan o un proyecto, las junta en un **nexo**. Si un nexo es una app, **Desarrollar** la programa con Claude Code.
 
 Todo se queda en tu equipo. No hay servidor ni cuenta de BRAIN II.
+
+BRAIN II es un proyecto independiente. Funciona con Claude Code, pero no lo hace, respalda ni patrocina Anthropic.
 
 ## Cómo funciona, en vídeo
 
@@ -36,7 +38,7 @@ El recorrido completo, narrado en inglés (3:27):
 - **Apuntar sin salir de lo que haces.** <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>N</kbd> abre el cuadro desde cualquier programa, también con la app escondida en la bandeja. Cada idea cabe en 140 caracteres, como un tuit.
 - **Notas de voz.** Con <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>G</kbd> grabas, Whisper lo pasa a texto en tu equipo y Claude lo resume. Si dices varias cosas, sale un nodo por cada una.
 - **Una red que se ordena sola.** Las ideas se agrupan en categorías y subcategorías, se unen por hilos y, cuando hay de dónde, forman nexos y supernexos. El ojo junto al buscador oculta categorías, para ver solo tus ideas de trabajo, por ejemplo, sin partir la red.
-- **Ideas de Claude cuando las pides.** La chispa naranja de un nodo le pide tres ideas para seguir tirando de él. Eliges las que quieras y entran en la red.
+- **Ideas de Claude cuando las pides.** El icono naranja de un nodo le pide tres ideas para seguir tirando de él. Eliges las que quieras y entran en la red.
 - **De la idea al código.** Un nexo marcado con `</>` es una app: **Desarrollar** le prepara una carpeta con su plan y abre Claude Code en ella. BRAIN II sigue su avance y marca lo que ya está programado.
 - **Recordatorios.** «Dentista el día 30 a las 7» se convierte en un recordatorio que avisa una hora antes. Con Google Calendar, el aviso llega también al móvil.
 - **Desde el móvil.** Con un bot de Telegram propio, lo que le escribes (texto, audio, fotos o archivos) entra como nodo. Si empiezas el mensaje con «?», le preguntas por tu red y Claude te contesta en el chat.
@@ -150,3 +152,7 @@ La versión de Linux se compila en GitHub Actions (flujo **Linux**, lanzado a ma
 La calavera del centro está renderizada en Blender a partir de [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science, con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es): sus huesos del cráneo y sus dientes, unidos y con aspecto de vidrio. La animación va a 574 × 585 (`src/renderer/src/recursos/calavera.webp`).
 
 La letra es [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (licencia OFL) y muchos de los iconos son de [Lucide](https://lucide.dev) (licencia ISC).
+
+## Licencia
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md): el código está disponible y puedes usarlo, cambiarlo y compartirlo sin fines comerciales. Para un uso comercial, abre una «issue» y pide permiso. La calavera, la tipografía y los iconos conservan sus propias licencias, que están en los créditos.

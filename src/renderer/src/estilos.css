@@ -275,12 +275,12 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .tarjeta .flecha.fijada { color: #f0c674; }
 /* Bloqueadas (19/12): el candado, en blanco. */
 .tarjeta .flecha.bloqueada { color: #e6e6ea; }
-/* Ideas de Claude (20/12): la chispa, en el naranja de Claude; pedidas, con su fondo; pensando, gira (lo único que se anima en la app). */
+/* Ideas de Claude (20/12): su icono, en el naranja de Claude; pedidas, con su fondo; pensando, gira (lo único que se anima en la app). */
 .tarjeta .flecha.ideas, .tarjeta .flecha.ideas:hover { color: #d97757; }
 .tarjeta .flecha.ideas.on { background: rgba(217, 119, 87, .16); }
 .tarjeta .pasar .flecha.ideas:disabled { color: #d97757; opacity: 1; cursor: default; background: rgba(217, 119, 87, .16); }
 .tarjeta .flecha.ideas.girando svg { animation: girar 1.8s linear infinite; }
-/* Con Claude apagado (20/12, él): la chispa se queda, apagada como cualquier botón deshabilitado. */
+/* Con Claude apagado (20/12, él): el icono se queda, apagada como cualquier botón deshabilitado. */
 .tarjeta .pasar .flecha.ideas.sin-claude:disabled { color: var(--apagado); opacity: .35; background: none; }
 
 /* Avisos y notas parecidas: una línea en la tarjeta y en el cuadro de apuntar. */
@@ -910,7 +910,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .accion.aceptar { color: #9be29b; border-color: rgba(155, 226, 155, .45); background: rgba(155, 226, 155, .07); position: relative; z-index: 1; }
 .accion.aceptar:hover:not(:disabled) { color: #b9f0b9; border-color: rgba(155, 226, 155, .75); background: rgba(155, 226, 155, .12); }
 /* Mientras Claude piensa las propuestas (20/12, él: sin texto y sutil): huecos con el borde de las propuestas
-   y dos rayas grises dentro, como texto que aún no ha llegado. Quietos: lo que gira es la chispa del nodo. */
+   y dos rayas grises dentro, como texto que aún no ha llegado. Quietos: lo que gira es el icono del nodo. */
 .tarjeta.propuestas .pensando-huecos { display: flex; flex-direction: column; gap: 6px; }
 .tarjeta.propuestas .hueco { flex: none; height: 58px; box-sizing: border-box; display: flex; flex-direction: column; gap: 9px; padding: 14px 12px; background: #18181c; border-radius: 8px; }
 /* Las rayas, «cargándose» (20/12, él): un brillo suave las recorre de izquierda a derecha. Excepción suya a «solo giran». */
@@ -1191,7 +1191,7 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .sintesis.en-supernexo { top: auto; bottom: 22px; width: 344px; height: min(400px, calc(100vh - 110px)); padding: 16px 18px; }
 /* Su texto, de 140, con la letra del texto de un nodo (20/12). */
 .sintesis.en-supernexo .corto { margin: 0; font: 400 14px/1.55 var(--mono); color: var(--texto); overflow-wrap: anywhere; }
-/* La chispa apagada (nexo concluido, en «Dentro»): gris como los demás, sin el fondo naranja de «rehaciendo». */
+/* Pedir ideas, apagado (nexo concluido, en «Dentro»): gris como los demás, sin el fondo naranja de «rehaciendo». */
 .sintesis .flecha.rehacer.apagada:disabled { color: var(--apagado); opacity: .35; background: none; }
 /* ── Tarjetas de nexo: plegar, esperar, pasar y cambiar de estado (20/12, él: «sorpréndeme») ── */
 /* Plegado, el panel grande se queda en su cabecera, su fila y su título; su icono es el de plegar, de pie. */

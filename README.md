@@ -2,7 +2,7 @@
 
 # BRAIN II
 
-**Jot down an idea in a second. Claude sorts it into a network of nodes and nexuses.**
+**Your ideas organize themselves. Claude Code builds the ones that are apps.**
 
 [![Latest version](https://img.shields.io/github/v/release/i3SK87/brain-ii?label=version&color=f0c674)](https://github.com/i3SK87/brain-ii/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-2b2b30)](https://github.com/i3SK87/brain-ii/releases/latest)
@@ -11,7 +11,7 @@
 
 **English** · [Español](README.es.md)
 
-![The BRAIN II network: categories and subcategories in circles around the skull, nexuses and a supernexus, and golden lines between them](docs/red.png)
+![An idea is typed, lands in its category and, together with two related ones, becomes a nexus](docs/demo.gif)
 
 </div>
 
@@ -22,6 +22,8 @@ BRAIN II is a desktop app, in English and Spanish, for catching ideas on the fly
 Then Claude takes care of the order. It puts each idea in its category and links it to the ones it relates to. When several of them add up to something bigger, a plan or a project, it brings them together in a **nexus**. If a nexus is an app, **Develop** builds it with Claude Code.
 
 Everything stays on your computer. There is no BRAIN II server or account.
+
+BRAIN II is an independent project. It runs on Claude Code, but it isn’t made, endorsed or sponsored by Anthropic.
 
 ## See it in action
 
@@ -36,7 +38,7 @@ The full walkthrough, narrated (3:27):
 - **Jot things down without leaving what you're doing.** <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> opens the box from any program, even with the app hidden in the tray. Each idea fits in 140 characters, like a tweet.
 - **Voice notes.** <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> records, Whisper turns it into text on your computer and Claude sums it up. If you say several things, you get one node for each.
 - **A network that sorts itself.** Ideas are grouped into categories and subcategories, linked by threads and, when there's enough to go on, they form nexuses and supernexuses. The eye next to search hides categories, to see only your work ideas, say, without splitting the network.
-- **Ideas from Claude when you ask for them.** A node's orange spark asks for three ideas to keep pulling on it. You pick the ones you want and they join the network.
+- **Ideas from Claude when you ask for them.** A node's orange icon asks for three ideas to keep pulling on it. You pick the ones you want and they join the network.
 - **From idea to code.** A nexus marked `</>` is an app: **Develop** sets up a folder with its plan and opens Claude Code in it. BRAIN II follows its progress and marks what's already built.
 - **Reminders.** “Dentist on the 30th at 7” becomes a reminder that alerts you an hour before. With Google Calendar, the alert reaches your phone too.
 - **From your phone.** With a Telegram bot of your own, whatever you send it (text, audio, photos or files) comes in as a node. Start a message with “?” to ask it about your network instead, and Claude answers in the chat.
@@ -153,3 +155,7 @@ The code, its comments and the data folders are in Spanish. Translations work ge
 The skull in the middle is rendered in Blender from [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): its skull bones and teeth, joined and given a glass look. The animation is at 574 × 585 (`src/renderer/src/recursos/calavera.webp`).
 
 The typeface is [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (OFL license) and many of the icons are from [Lucide](https://lucide.dev) (ISC license).
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md): the source code is available, and you can use it, change it and share it for any noncommercial purpose. For commercial use, open an issue to ask for permission. The skull, the typeface and the icons keep their own licenses, listed in the credits.
