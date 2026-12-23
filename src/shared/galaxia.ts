@@ -633,7 +633,7 @@ const LETRA_PLANO = 5.8
 export interface RamaDe {
   /** «tema/la nota más antigua de la rama»: no cambia mientras siga esa nota. */
   id: string
-  /** La subcategoría que más se repite entre sus notas ('' si ninguna tiene). */
+  /** Su subcategoría ('' si ninguna de sus notas tiene). */
   sub: string
   /** La nota con más hilos: su título nombra la rama si no hay subcategoría. */
   nucleo: string
@@ -641,62 +641,64 @@ export interface RamaDe {
 }
 
 /**
- * Las ramas de una categoría, sin números fijos (15/12, él: «definir es
- * limitar»): «líneas que no se tocan». Cada grupo de notas unidas por hilos es
- * una línea de pensamiento; si la categoría tiene dos o más que no se tocan,
- * salen en rama, y las sueltas (sin hilos) se quedan en la categoría. Sin
- * sueltas, la línea mayor se queda como categoría. Las devueltas a mano
- * (`fundidas`) se quedan dentro.
+ * Las ramas de una categoría: sus subcategorías a la vista.
  *
- * Cada nexo con sus nodos plegados en la categoría cuenta como una línea más
- * (`nexos`), que ya ocupa su sitio fuera del centro (16/12: al plegarse los 10
- * de un nexo, la rama de al lado no puede quedarse sin salir por estar sola).
+ * - Cada subcategoría con dos nodos o más sale en rama, los una un hilo o no (23/12, él: el dentista y la
+ *   rodilla son citas médicas y van juntos). Con uno solo, el nodo se queda suelto en la categoría.
+ * - Un hilo no cambia de subcategoría a un nodo que tiene la suya. El que no tiene va con los que está
+ *   unido, también a través de otros sin ella.
+ * - Los que no tienen y solo se unen entre sí forman una línea sin subcategoría, con el nombre de su nota
+ *   con más hilos. Sale solo si no es lo único de la categoría y, si no hay sueltas ni subcategorías, la
+ *   línea mayor se queda como categoría (15/12, él: «líneas que no se tocan»).
+ *
+ * Las devueltas a mano (`fundidas`) se quedan dentro. Cada nexo con sus nodos plegados en la categoría
+ * cuenta como una línea más (`nexos`), que ya ocupa su sitio fuera del centro (16/12).
  */
 export function ramasDe(suyas: Idea[], temaId: string, hilos: { a: string; b: string }[] = [], fundidas: string[] = [], nexos = 0): RamaDe[] {
-  const ids = new Set(suyas.map((i) => i.id))
-  const padre = new Map([...ids].map((id) => [id, id]))
+  const subDe = new Map(suyas.map((i) => [i.id, i.subtemas[temaId] ?? '']))
+  const padre = new Map([...subDe.keys()].map((id) => [id, id]))
   const raiz = (x: string): string => {
     while (padre.get(x) !== x) x = padre.get(x)!
     return x
   }
+  const suyos = hilos.filter((h) => subDe.has(h.a) && subDe.has(h.b) && h.a !== h.b)
   const grado = new Map<string, number>()
-  for (const h of hilos) {
-    if (!ids.has(h.a) || !ids.has(h.b) || h.a === h.b) continue
-    padre.set(raiz(h.a), raiz(h.b))
+  for (const h of suyos) {
     grado.set(h.a, (grado.get(h.a) ?? 0) + 1)
     grado.set(h.b, (grado.get(h.b) ?? 0) + 1)
+    if (!subDe.get(h.a) && !subDe.get(h.b)) padre.set(raiz(h.a), raiz(h.b))
   }
-  const grupos = new Map<string, Idea[]>()
-  for (const i of suyas) grupos.set(raiz(i.id), [...(grupos.get(raiz(i.id)) ?? []), i])
+  // A qué subcategorías están unidos los que no tienen, grupo a grupo: van a la que más se repite.
+  const vecinas = new Map<string, Map<string, number>>()
+  for (const h of suyos)
+    for (const [sin, con] of [[h.a, h.b], [h.b, h.a]]) {
+      const sub = subDe.get(con)
+      if (subDe.get(sin) || !sub) continue
+      const cuenta = vecinas.get(raiz(sin)) ?? new Map<string, number>()
+      vecinas.set(raiz(sin), cuenta.set(sub, (cuenta.get(sub) ?? 0) + 1))
+    }
+  const grupos = new Map<string, { sub: string; ideas: Idea[] }>()
+  for (const i of suyas) {
+    const sub = subDe.get(i.id) || ([...(vecinas.get(raiz(i.id)) ?? [])].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0] ?? '')
+    const clave = sub ? `s:${sub}` : `n:${raiz(i.id)}`
+    const g = grupos.get(clave)
+    if (g) g.ideas.push(i)
+    else grupos.set(clave, { sub, ideas: [i] })
+  }
   const fuera = new Set(fundidas)
-  const clave = (g: Idea[]): string => g.map((i) => i.id).sort().join(',')
-  const subDe = (l: Idea[]): string => {
-    const cuenta = new Map<string, number>()
-    for (const i of l) if (i.subtemas[temaId]) cuenta.set(i.subtemas[temaId], (cuenta.get(i.subtemas[temaId]) ?? 0) + 1)
-    return [...cuenta].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0] ?? ''
+  const lineas = [...grupos.values()]
+    .filter((g) => g.ideas.length >= 2)
+    .map((g) => ({ sub: g.sub, ideas: g.ideas.sort((a, b) => (a.id < b.id ? -1 : 1)) }))
+    .filter((g) => !fuera.has(g.ideas.map((i) => i.id).join(',')))
+    .sort((a, b) => b.ideas.length - a.ideas.length || (a.ideas[0].id < b.ideas[0].id ? -1 : 1))
+  let salen = lineas
+  if (!lineas.some((g) => g.sub)) {
+    if (lineas.length + nexos < 2) return []
+    if (!nexos && lineas.reduce((n, g) => n + g.ideas.length, 0) === suyas.length) salen = lineas.slice(1)
   }
-  const porId = (g: Idea[]): Idea[] => [...g].sort((a, b) => (a.id < b.id ? -1 : 1))
-  const mayorPrimero = (a: Idea[], b: Idea[]): number => b.length - a.length || (a[0].id < b[0].id ? -1 : 1)
-  const sueltas = [...grupos.values()].filter((g) => g.length >= 2 && !fuera.has(clave(g))).map(porId)
-  // 17/12, él: «categorías o subcategorías repetidas sin fusionarse» no tienen sentido: dos líneas con la
-  // misma subcategoría son una sola rama (aunque ningún hilo las una).
-  const porSub = new Map<string, Idea[]>()
-  const lineas: Idea[][] = []
-  for (const g of sueltas) {
-    const sub = subDe(g)
-    if (!sub) { lineas.push(g); continue }
-    const hay = porSub.get(sub)
-    if (hay) hay.push(...g)
-    else { const nueva = [...g]; porSub.set(sub, nueva); lineas.push(nueva) }
-  }
-  const finales = lineas.map(porId).filter((l) => !fuera.has(clave(l))).sort(mayorPrimero)
-  if (finales.length + nexos < 2) return []
-  const enLinea = finales.reduce((n, l) => n + l.length, 0)
-  const salen = enLinea === suyas.length && !nexos ? finales.slice(1) : finales
-  return salen.map((l) => {
-    const sub = subDe(l)
-    const nucleo = [...l].sort((a, b) => (grado.get(b.id) ?? 0) - (grado.get(a.id) ?? 0) || (a.id < b.id ? -1 : 1))[0].id
-    return { id: `${temaId}/${l[0].id}`, sub, nucleo, ideas: l }
+  return salen.map(({ sub, ideas }) => {
+    const nucleo = [...ideas].sort((a, b) => (grado.get(b.id) ?? 0) - (grado.get(a.id) ?? 0) || (a.id < b.id ? -1 : 1))[0].id
+    return { id: `${temaId}/${ideas[0].id}`, sub, nucleo, ideas }
   })
 }
 

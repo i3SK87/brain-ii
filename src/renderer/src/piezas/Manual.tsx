@@ -376,7 +376,7 @@ export function Manual({ alCerrar }: { alCerrar: () => void }): React.JSX.Elemen
             <p>
               <Rico
                 texto={t(
-                  'Claude pone cada nodo en una **categoría**. Las categorías salen de la calavera del centro, cada una con su color. Cuando dentro de una categoría hay dos o más líneas de pensamiento que no se tocan (nodos unidos entre sí por hilos), cada una sale como una **subcategoría**: una rama con sus propios nodos. Pulsa una para entrar en ella.'
+                  'Claude pone cada nodo en una **categoría**. Las categorías salen de la calavera del centro, cada una con su color. Cuando dentro de una categoría hay dos nodos o más que van de lo mismo, salen juntos como una **subcategoría**: una rama con sus propios nodos. Si solo hay uno, se queda en la categoría y su tarjeta dice cuál sería. Pulsa una para entrar en ella.'
                 )}
               />
             </p>

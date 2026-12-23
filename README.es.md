@@ -87,7 +87,7 @@ En **Ajustes** eliges dos modelos, cada uno con su esfuerzo: uno para ordenar, q
 | | |
 |---|---|
 | **Nodo** | Una idea: un archivo `.md` de hasta 140 caracteres. Se fija con la chincheta, se bloquea con el candado para que no se borre y se marca como hecho. |
-| **Categoría** | Un tema, con su color. Las categorías se colocan en círculos alrededor de la calavera, y dentro de cada una las líneas de pensamiento salen como subcategorías. |
+| **Categoría** | Un tema, con su color. Las categorías se colocan en círculos alrededor de la calavera, y dentro de cada una los nodos que van de lo mismo salen juntos como subcategorías. |
 | **Hilo** | La línea entre dos nodos que tienen que ver, con el porqué escrito por Claude. |
 | **Nexo** | Un hexágono dorado que junta varios nodos en algo más grande, con un plan escrito por Claude. Si hay algo que tienes que decidir tú, sale en «Por decidir». |
 | **Supernexo** | Un hexágono mayor que junta tres o más nexos que son piezas de un mismo todo. Solo absorbe los nexos concluidos; los demás esperan fuera. |

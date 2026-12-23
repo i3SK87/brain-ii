@@ -89,7 +89,7 @@ In **Settings** you pick two models, each with its own effort: one for sorting, 
 | | |
 |---|---|
 | **Node** | An idea: a `.md` file of up to 140 characters. Pin it with the pin, lock it with the padlock so it can't be deleted, and mark it as done. |
-| **Category** | A topic, with its own color. Categories sit in circles around the skull, and inside each one the lines of thought show up as subcategories. |
+| **Category** | A topic, with its own color. Categories sit in circles around the skull, and inside each one the nodes about the same thing show up together as subcategories. |
 | **Thread** | The line between two related nodes, with the reason written by Claude. |
 | **Nexus** | A golden hexagon that brings several nodes together into something bigger, with a plan written by Claude. Anything you need to decide yourself shows up under “To decide”. |
 | **Supernexus** | A bigger hexagon that brings together three or more nexuses that are pieces of the same whole. It only absorbs wrapped-up nexuses; the rest wait outside. |

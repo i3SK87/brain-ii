@@ -25,15 +25,17 @@ export async function pruebasGalaxia(): Promise<void> {
       console.log(`      x ${peor.x.map((v) => v.toFixed(0)).join('–')}, y ${peor.y.map((v) => v.toFixed(0)).join('–')}`)
     })
   }
-  await prueba('las ideas con subtema giran alrededor de su tema, unidas a él, sin nodos de subtema', () => {
+  await prueba('las ideas con subtema giran alrededor de su subcategoría, unidas a ella (23/12)', () => {
     const g = muchas(2, 9, 0, 0, 3)
     const e = escena({ galaxia: g, reloj: reloj(5), foco: null, camara: CAMARA_NORMAL, llegadas: {} })
     cierto(!('subtemas' in e), 'sigue habiendo nodos de subtema')
     const t0 = e.temas.find((x) => x.id === 't0')!
     for (const idea of g.ideas.filter((i) => i.temas[0] === 't0')) {
       const p = e.ideas.find((x) => x.id === idea.id)!
-      cierto(e.lineas.some((l) => Math.hypot(l.x1 - p.x, l.y1 - p.y) < 0.01 && Math.hypot(l.x2 - t0.x, l.y2 - t0.y) < 0.01), `${idea.id} no está unida a su tema`)
-      cierto(Math.hypot(p.x - t0.x, p.y - t0.y) < 90, `${idea.id} lejos de su tema`)
+      const suya = e.ramas.find((r) => r.tema === 't0' && r.sub === idea.subtemas.t0)!
+      cierto(!!suya, `${idea.id} sin su subcategoría a la vista`)
+      cierto(e.lineas.some((l) => Math.hypot(l.x1 - p.x, l.y1 - p.y) < 0.01 && Math.hypot(l.x2 - suya.x, l.y2 - suya.y) < 0.01), `${idea.id} no está unida a su subcategoría`)
+      cierto(Math.hypot(p.x - suya.x, p.y - suya.y) < Math.hypot(p.x - t0.x, p.y - t0.y), `${idea.id} más cerca de su tema que de su subcategoría`)
     }
   })
   await prueba('con el ratón encima, un tema se abre y sus ideas se separan', () => {

@@ -15,28 +15,41 @@ export async function pruebasRamificaciones(): Promise<void> {
     const idea = (id: string, sub?: string): Idea => ({ id, texto: id, fecha: '2026-12-01T00:00:00Z', temas: ['t'], subtemas: sub ? { t: sub } : {} })
     const ids = (r: { sub: string; ideas: Idea[] }[]): string[] => r.map((x) => `${x.sub}:${x.ideas.map((i) => i.id).join('+')}`)
     const h = (a: string, b: string): { a: string; b: string } => ({ a, b })
-    await prueba('ramas sin números: salen las líneas de hilos que no se tocan; las sueltas se quedan', () => {
-      // Dos líneas (pan y planificación) y una suelta: salen las dos.
+    await prueba('ramas: salen las subcategorías con dos nodos o más y las líneas sin subcategoría; las sueltas se quedan', () => {
+      // Dos subcategorías (pan y planificación) y una suelta: salen las dos.
       const lista = [idea('p1', 'pan'), idea('p2', 'pan'), idea('p3', 'pan'), idea('l1', 'plan'), idea('l2', 'plan'), idea('s1')]
       const hilos = [h('p1', 'p2'), h('p2', 'p3'), h('l1', 'l2')]
       igual(ids(ramasDe(lista, 't', hilos)), ['pan:p1+p2+p3', 'plan:l1+l2'])
-      // Una sola línea: la categoría es esa línea, no hay rama.
-      igual(ids(ramasDe(lista, 't', [h('p1', 'p2'), h('p2', 'p3')])), [])
-      // Sin sueltas, la línea mayor se queda como categoría.
-      igual(ids(ramasDe(lista.slice(0, 5), 't', hilos)), ['plan:l1+l2'])
-      // Un hilo entre las dos las junta en una: ya no hay ramas.
-      igual(ids(ramasDe(lista, 't', [...hilos, h('p3', 'l1')])), [])
-      // Dos notas de pan sin hilos no son rama, aunque compartan subcategoría.
-      igual(ids(ramasDe([idea('a', 'pan'), idea('b', 'pan'), idea('c'), idea('d')], 't', [h('c', 'd')])), [])
-      // La devuelta a mano se queda dentro, y deja de contar como línea.
-      igual(ids(ramasDe(lista, 't', hilos, ['l1,l2'])), [])
-      // Con un nexo plegado en la categoría, una sola línea ya sale en rama; y si todas están en línea, también la mayor (16/12).
-      igual(ids(ramasDe(lista.slice(3), 't', hilos)), [])
-      igual(ids(ramasDe(lista.slice(3), 't', hilos, [], 1)), ['plan:l1+l2'])
-      igual(ids(ramasDe(lista.slice(3, 5), 't', hilos, [], 1)), ['plan:l1+l2'])
-      // Nombre: la subcategoría que más se repite; sin ninguna, '' (la nombra su nota con más hilos).
+      // Con hilos, sin ellos o con uno entre las dos, son las mismas (23/12).
+      igual(ids(ramasDe(lista, 't')), ['pan:p1+p2+p3', 'plan:l1+l2'])
+      igual(ids(ramasDe(lista, 't', [...hilos, h('p3', 'l1')])), ['pan:p1+p2+p3', 'plan:l1+l2'])
+      // Sin sueltas, también las dos.
+      igual(ids(ramasDe(lista.slice(0, 5), 't', hilos)), ['pan:p1+p2+p3', 'plan:l1+l2'])
+      // La devuelta a mano se queda dentro.
+      igual(ids(ramasDe(lista, 't', hilos, ['l1,l2'])), ['pan:p1+p2+p3'])
+      // Sin subcategoría: una sola línea es la categoría misma, salvo con un nexo plegado en ella (16/12).
+      const libres = [idea('c'), idea('d'), idea('e')]
+      igual(ids(ramasDe(libres, 't', [h('c', 'd')])), [])
+      igual(ids(ramasDe(libres, 't', [h('c', 'd')], [], 1)), [':c+d'])
+      igual(ids(ramasDe(libres.slice(0, 2), 't', [h('c', 'd')], [], 1)), [':c+d'])
+      // Y con una subcategoría al lado, sale también.
+      igual(ids(ramasDe([idea('a', 'pan'), idea('b', 'pan'), ...libres], 't', [h('c', 'd')])), ['pan:a+b', ':c+d'])
+      // Nombre: su subcategoría; sin ella, '' (la nombra su nota con más hilos).
       const sin = ramasDe([idea('x1'), idea('x2'), idea('x3'), idea('y1'), idea('y2'), idea('z')], 't', [h('x1', 'x2'), h('x2', 'x3'), h('y1', 'y2')])
       igual(sin.map((r) => [r.sub, r.nucleo]), [['', 'x2'], ['', 'y1']])
+    })
+    await prueba('subcategorías por de qué van los nodos, no por sus hilos (23/12, él: «el dentista y la rodilla»)', () => {
+      // Dos citas médicas sin hilo: su subcategoría sale, aunque no haya nada más en la categoría.
+      igual(ids(ramasDe([idea('dentista', 'citas'), idea('rodilla', 'citas')], 't')), ['citas:dentista+rodilla'])
+      igual(ids(ramasDe([idea('dentista', 'citas'), idea('rodilla', 'citas'), idea('s1')], 't')), ['citas:dentista+rodilla'])
+      // Con uno solo, suelto en la categoría.
+      igual(ids(ramasDe([idea('dentista', 'citas'), idea('s1'), idea('b', 'otra')], 't', [], [], 1)), [])
+      // Un hilo no saca a un nodo de su subcategoría ni junta dos.
+      igual(ids(ramasDe([idea('a1', 'a'), idea('a2', 'a'), idea('b1', 'b'), idea('b2', 'b')], 't', [h('a1', 'b1')])), ['a:a1+a2', 'b:b1+b2'])
+      igual(ids(ramasDe([idea('a1', 'a'), idea('b1', 'b')], 't', [h('a1', 'b1')], [], 1)), [])
+      // El que no tiene subcategoría va con el que está unido, también a través de otro sin ella.
+      igual(ids(ramasDe([idea('boton'), idea('nexo', 'nodos')], 't', [h('boton', 'nexo')], [], 7)), ['nodos:boton+nexo'])
+      igual(ids(ramasDe([idea('x1'), idea('x2'), idea('y', 'nodos')], 't', [h('x1', 'x2'), h('x2', 'y')])), ['nodos:x1+x2+y'])
     })
     await prueba('ramas en la escena: sus notas, alrededor de su rama, y la rama fuera del cúmulo', () => {
       const g: Galaxia = {
@@ -185,7 +198,7 @@ export async function pruebasRamificaciones(): Promise<void> {
         igual(g.temas[0].subtemas.map((x) => x.nombre), ['Compra'])
         igual(g.fundidas, [[n[0].id, n[1].id].sort().join(',')])
         const suyas = g.ideas.filter((i) => i.temas[0] === cocina.id)
-        igual(ramasDe(suyas, cocina.id, g.hilos, g.fundidas).length, 0, 'pan vuelve y compra se queda sola: sin ramas')
+        igual(ramasDe(suyas, cocina.id, g.hilos, g.fundidas).map((r) => g.temas[0].subtemas.find((x) => x.id === r.sub)?.nombre), ['Compra'], 'pan vuelve y compra sigue')
       } finally {
         rmSync(dir, { recursive: true, force: true })
       }
