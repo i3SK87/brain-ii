@@ -3,7 +3,7 @@
  * el texto de una nota partido en trozos de texto y enlaces.
  */
 import type { EnlaceUnion, Galaxia, Hilo, Idea, Sintesis } from './tipos'
-import { nexosPlegados } from './galaxia'
+import { casaDeNexo, nexosPlegados } from './galaxia'
 
 /**
  * La galaxia sin las notas hechas. Un tema o subtema que se queda sin notas
@@ -146,8 +146,8 @@ export function nexosEnFila(g: Galaxia, foco: string | null): Array<{ id: string
  * La red para colocarla, con el sitio de los nexos que se han ido aún ocupado (22/12, él: «que los elementos de
  * alrededor no pierdan su sitio, como cuando los ocultamos»): huecos vacíos, sin nodos, que no se pintan.
  */
-export function conHuecosVacios(g: Galaxia, vacios: ReadonlyMap<string, Sintesis>, nodos: ReadonlyMap<string, NodoQueSeFue> = new Map()): Galaxia {
-  if (vacios.size === 0 && nodos.size === 0) return g
+export function conHuecosVacios(g: Galaxia, vacios: ReadonlyMap<string, Sintesis>, nodos: ReadonlyMap<string, NodoQueSeFue> = new Map(), piezas: ReadonlyMap<string, PiezasIdas> = new Map()): Galaxia {
+  if (vacios.size === 0 && nodos.size === 0 && piezas.size === 0) return g
   const ya = new Set((g.sintesis ?? []).map((s) => s.id))
   const temas = new Set(g.temas.map((t) => t.id))
   const nuevos = [...vacios.values()].filter((s) => !ya.has(s.id) && !!s.vacio && temas.has(s.vacio))
@@ -157,8 +157,18 @@ export function conHuecosVacios(g: Galaxia, vacios: ReadonlyMap<string, Sintesis
   const sueltos = [...nodos.values()]
     .filter(({ idea }) => !hay.has(idea.id) && idea.temas.some((t) => temas.has(t)))
     .map(({ idea, hilos }) => ({ idea: { ...idea, temas: idea.temas.filter((t) => temas.has(t)) }, hilos }))
-  if (nuevos.length === 0 && sueltos.length === 0 && !g.molde) return g
+  if (nuevos.length === 0 && sueltos.length === 0 && piezas.size === 0 && !g.molde) return g
   const nexos = new Set([...ya, ...nuevos.map((s) => s.id)])
+  // Cada supernexo, con las piezas que se le han ido: así sigue en su categoría (23/12).
+  const conSusPiezas = (s: Sintesis): Sintesis => {
+    const idas = s.uniones && piezas.get(s.id)
+    if (!idas) return s
+    const tiene = new Set([...s.uniones!, ...(s.espera ?? [])])
+    const faltan = (ids: string[]): string[] => ids.filter((u) => nexos.has(u) && !tiene.has(u))
+    const [uniones, espera] = [faltan(idas.uniones), faltan(idas.espera)]
+    if (uniones.length + espera.length === 0) return s
+    return { ...s, uniones: [...s.uniones!, ...uniones], espera: [...(s.espera ?? []), ...espera], ...(uniones.length > 0 && idas.plegada ? { plegada: true } : {}) }
+  }
   const huecos = nuevos.map((s): Sintesis => ({ ...s, de: [], plegada: false, espera: undefined, ...(s.uniones ? { uniones: s.uniones.filter((u) => nexos.has(u)) } : {}) }))
   const ideas = new Set([...hay, ...sueltos.map(({ idea }) => idea.id)])
   const visto = new Set((g.hilos ?? []).map((h) => `${h.a}|${h.b}`))
@@ -167,9 +177,48 @@ export function conHuecosVacios(g: Galaxia, vacios: ReadonlyMap<string, Sintesis
     ...g,
     ideas: [...g.ideas, ...sueltos.map(({ idea }) => idea)],
     hilos: [...(g.hilos ?? []), ...hilos],
-    sintesis: [...(g.sintesis ?? []), ...huecos],
-    ...(g.molde ? { molde: conHuecosVacios(g.molde, vacios, nodos) } : {})
+    sintesis: [...(g.sintesis ?? []).map(conSusPiezas), ...huecos],
+    ...(g.molde ? { molde: conHuecosVacios(g.molde, vacios, nodos, piezas) } : {})
   }
+}
+
+/** Las piezas de un supernexo que ya no están en la red, y si las tenía dentro. */
+export interface PiezasIdas {
+  uniones: string[]
+  espera: string[]
+  plegada?: boolean
+}
+
+/**
+ * De cada supernexo que sigue, las piezas que ha perdido porque ya no están en la red (23/12): vive en la categoría
+ * en la que tiene más, y sin contarlas saltaría a otra.
+ */
+export function piezasQueSeFueron(antes: Galaxia, ahora: Galaxia): Map<string, PiezasIdas> {
+  const siguen = new Set((ahora.sintesis ?? []).map((s) => s.id))
+  const idas = new Map<string, PiezasIdas>()
+  for (const m of antes.sintesis ?? []) {
+    if (!m.uniones || !siguen.has(m.id)) continue
+    const uniones = m.uniones.filter((u) => !siguen.has(u))
+    const espera = (m.espera ?? []).filter((u) => !siguen.has(u))
+    if (uniones.length + espera.length > 0) idas.set(m.id, { uniones, espera, plegada: m.plegada })
+  }
+  return idas
+}
+
+/**
+ * El hueco de los nexos borrados a mano (23/12): ya se han despedido, y su sitio se queda vacío desde ya. Los que
+ * quita la red sola dejan el suyo al reventar. `antes` es la red colocada, con los huecos que ya hubiera.
+ */
+export function huecosDeBorrados(antes: Galaxia, ahora: Galaxia, aMano: ReadonlySet<string>): Map<string, Sintesis> {
+  const siguen = new Set((ahora.sintesis ?? []).map((s) => s.id))
+  const huecos = new Map<string, Sintesis>()
+  for (const s of antes.sintesis ?? []) {
+    if (siguen.has(s.id) || !aMano.has(s.id)) continue
+    // Uno que ya iba dentro de su supernexo no tiene sitio propio, pero sigue contando para el de él.
+    const casa = casaDeNexo(antes, s.id) ?? nexosPlegados(antes).find((n) => n.id === s.id)?.casa
+    if (casa) huecos.set(s.id, { ...s, vacio: casa })
+  }
+  return huecos
 }
 
 /**

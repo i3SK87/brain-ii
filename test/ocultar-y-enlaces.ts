@@ -1,5 +1,5 @@
 import type { Galaxia } from '../src/shared/tipos'
-import { conAbsorbidosEnSuSitio, conHuecosVacios, recienAbsorbidos, conLosQueSeVan, nodosQueSeFueron, esEnlaceWeb, nexoHecho, nexosEnFila, nexosQueSeFueron, sinCategorias, sinHechas, trozosConEnlaces } from '../src/shared/vista'
+import { conAbsorbidosEnSuSitio, conHuecosVacios, huecosDeBorrados, piezasQueSeFueron, recienAbsorbidos, conLosQueSeVan, nodosQueSeFueron, esEnlaceWeb, nexoHecho, nexosEnFila, nexosQueSeFueron, sinCategorias, sinHechas, trozosConEnlaces } from '../src/shared/vista'
 import { casaDeNexo, escena } from '../src/shared/galaxia'
 import { cierto, igual, prueba } from './ayudas'
 
@@ -80,6 +80,43 @@ export async function pruebasOcultarYEnlaces(): Promise<void> {
       cierto(sitio(ahora, 'tres')!.x !== t0.x || sitio(ahora, 'tres')!.y !== t0.y, 'sin el vacío, se habría movido')
       igual(conHuecosVacios(ahora, new Map()), ahora, 'sin vacíos, tal cual')
       igual(conHuecosVacios({ ...ahora, temas: [] }, vacios).sintesis!.length, 2, 'sin su categoría, no ocupa nada')
+    })
+    await prueba('al borrar a mano un nexo de un supernexo, ni el supernexo ni los demás nexos se mueven (23/12)', () => {
+      const f = (d: number): string => `2026-12-0${d}T10:00:00.000Z`
+      const idea = (id: string, tema: string) => ({ id, texto: id, fecha: f(1), temas: [tema], subtemas: {} })
+      const ideas = [...['p', 'q', 'r', 's', 'x', 'y'].map((id) => idea(id, 'viaje')), idea('t', 'casa'), idea('u', 'casa')]
+      const n = (id: string, d: number, de: string[]) => ({ id, titulo: id, texto: '', fecha: f(d), de })
+      // Dos piezas en Viaje y una en Casa: vive en Viaje. Sin una de las dos, empata, y Casa va antes.
+      const sup = { ...n('sup', 6, []), uniones: [] as string[], espera: ['v1', 'v2', 'c1'] }
+      const antes: Galaxia = { ...g, ideas, sintesis: [n('v1', 2, ['p', 'q']), n('v2', 3, ['r', 's']), n('c1', 4, ['t', 'u']), n('suelto', 5, ['x', 'y']), sup] }
+      const ahora: Galaxia = { ...antes, sintesis: [...antes.sintesis!.slice(1, 4), { ...sup, espera: ['v2', 'c1'] }] }
+      igual([casaDeNexo(antes, 'sup'), casaDeNexo(ahora, 'sup')], ['viaje', 'casa'], 'sin guardar su sitio, cambiaría de categoría')
+      const reloj = { t: 0, giro: 0, fases: {}, abiertos: {} }
+      const huecos = (x: Galaxia) => new Map(escena({ galaxia: x, reloj, foco: null, camara: { x: 0, y: 0, z: 1 }, llegadas: {} }).huecos.map((h) => [h.id, [Math.round(h.x), Math.round(h.y)]]))
+      const vacios = huecosDeBorrados(antes, ahora, new Set(['v1']))
+      igual([...vacios].map(([id, s]) => [id, s.vacio]), [['v1', 'viaje']], 'el borrado deja su hueco')
+      igual(huecosDeBorrados(antes, ahora, new Set()).size, 0, 'el que quita la red sola lo deja al reventar')
+      const piezas = piezasQueSeFueron(antes, ahora)
+      igual([...piezas], [['sup', { uniones: [], espera: ['v1'], plegada: undefined }]])
+      const v = conHuecosVacios(ahora, vacios, new Map(), piezas)
+      const [a, b] = [huecos(antes), huecos(v)]
+      for (const id of ['v2', 'c1', 'suelto', 'sup']) igual(b.get(id), a.get(id), `${id}, donde estaba`)
+      igual(ahora.sintesis!.find((s) => s.id === 'sup')!.espera, ['v2', 'c1'], 'la red de verdad no se toca')
+      igual(piezasQueSeFueron(ahora, ahora).size, 0, 'sin borrar nada, nada que guardar')
+    })
+    await prueba('al borrar un nexo ya absorbido, su supernexo no cambia de categoría (23/12)', () => {
+      const f = (d: number): string => `2026-12-0${d}T10:00:00.000Z`
+      const idea = (id: string, tema: string, hecha = false) => ({ id, texto: id, fecha: f(1), temas: [tema], subtemas: {}, hecha })
+      const n = (id: string, d: number, de: string[]) => ({ id, titulo: id, texto: '', fecha: f(d), de })
+      const sup = { ...n('sup', 6, ['p', 'q']), uniones: ['v1'], espera: ['v2', 'c1'], plegada: true }
+      const antes: Galaxia = {
+        ...g,
+        ideas: [idea('p', 'viaje', true), idea('q', 'viaje', true), idea('r', 'viaje'), idea('s', 'viaje'), idea('t', 'casa'), idea('u', 'casa')],
+        sintesis: [n('v1', 2, ['p', 'q']), n('v2', 3, ['r', 's']), n('c1', 4, ['t', 'u']), sup]
+      }
+      const ahora: Galaxia = { ...antes, sintesis: [...antes.sintesis!.slice(1, 3), { ...sup, de: [], uniones: [], espera: ['v2', 'c1'], plegada: undefined }] }
+      const v = conHuecosVacios(ahora, huecosDeBorrados(antes, ahora, new Set(['v1'])), new Map(), piezasQueSeFueron(antes, ahora))
+      igual([casaDeNexo(antes, 'sup'), casaDeNexo(ahora, 'sup'), casaDeNexo(v, 'sup')], ['viaje', 'casa', 'viaje'])
     })
     await prueba('un nodo borrado deja su sitio vacío: el nexo de su categoría no salta (22/12)', () => {
       const f = (d: number): string => `2026-12-0${d}T10:00:00.000Z`

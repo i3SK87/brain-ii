@@ -47,7 +47,7 @@ import { Manual } from './piezas/Manual'
 import { Bienvenida, type EstadoClaude, type PasoTutorial } from './piezas/Bienvenida'
 import { MedidorUso } from './piezas/Uso'
 import { Lista } from './piezas/Lista'
-import { conAbsorbidosEnSuSitio, conHuecosVacios, conLosQueSeVan, nexoHecho, nexosQueSeFueron, nodosQueSeFueron, recienAbsorbidos, sinCategorias, sinHechas, type NexoQueSeVa, type NodoQueSeFue } from '@shared/vista'
+import { conAbsorbidosEnSuSitio, conHuecosVacios, conLosQueSeVan, huecosDeBorrados, nexoHecho, nexosQueSeFueron, nodosQueSeFueron, piezasQueSeFueron, recienAbsorbidos, sinCategorias, sinHechas, type NexoQueSeVa, type NodoQueSeFue, type PiezasIdas } from '@shared/vista'
 import { Mostrar } from './piezas/Mostrar'
 import { avanceDelOrden } from '@shared/hitos'
 import { Atajo } from './piezas/Atajo'
@@ -421,6 +421,8 @@ export function App(): React.JSX.Element {
   const huecosVacios = useRef(new Map<string, Sintesis>())
   /** Y el de los nodos borrados (22/12): lo de su categoría, también el nexo que se queda sin ellos, no se mueve. */
   const nodosVacios = useRef(new Map<string, NodoQueSeFue>())
+  /** Y las piezas que se le han ido a cada supernexo (23/12): sin contarlas, saltaría a otra categoría. */
+  const piezasIdas = useRef(new Map<string, PiezasIdas>())
   /**
    * Y lo recién absorbido (22/12, él: que al absorber nada pierda su sitio, como al borrar): sus nodos se
    * colocan donde estaban, sin pintarse, y cada supernexo con sus piezas de antes, hasta que nace otro nexo.
@@ -430,9 +432,9 @@ export function App(): React.JSX.Element {
   const conVacios = useRef(new WeakMap<Galaxia, Galaxia>())
   /** La red para colocarla: con los huecos vacíos de los nexos y nodos que se han ido, y lo absorbido en su sitio. */
   const disp = (g: Galaxia): Galaxia => {
-    if (huecosVacios.current.size === 0 && nodosVacios.current.size === 0 && absorbidasFuera.current.size === 0) return g
+    if (huecosVacios.current.size === 0 && nodosVacios.current.size === 0 && piezasIdas.current.size === 0 && absorbidasFuera.current.size === 0) return g
     let h = conVacios.current.get(g)
-    if (!h) conVacios.current.set(g, (h = conAbsorbidosEnSuSitio(conHuecosVacios(g, huecosVacios.current, nodosVacios.current), absorbidasFuera.current, mayoresFuera.current)))
+    if (!h) conVacios.current.set(g, (h = conAbsorbidosEnSuSitio(conHuecosVacios(g, huecosVacios.current, nodosVacios.current, piezasIdas.current), absorbidasFuera.current, mayoresFuera.current)))
     return h
   }
   /**
@@ -721,6 +723,7 @@ export function App(): React.JSX.Element {
         const ahora = performance.now()
         for (const [id, t0] of despedidosAMano.current) if (ahora - t0 > 60000) despedidosAMano.current.delete(id)
         const idos = antes ? nexosQueSeFueron(antes, g, new Set(despedidosAMano.current.keys())) : []
+        const borrados = antes ? huecosDeBorrados(disp(antes), g, new Set(despedidosAMano.current.keys())) : new Map<string, Sintesis>()
         for (const id of despedidosAMano.current.keys()) if (!(g.sintesis ?? []).some((s) => s.id === id)) despedidosAMano.current.delete(id)
         for (const x of idos) seVanSolos.current.set(x.s.id, { ...x, casa: casaDeNexo(antes!, x.s.id) })
         // Nace un nexo (o vuelve uno) o llega un nodo a una categoría: la red se recoloca entera, y los sitios
@@ -728,9 +731,10 @@ export function App(): React.JSX.Element {
         const habia = new Set((antes?.sintesis ?? []).map((s) => s.id))
         const yaEstaban = new Set((antes?.ideas ?? []).filter((i) => i.temas.length > 0).map((i) => i.id))
         const recoloca = (g.sintesis ?? []).some((s) => !habia.has(s.id)) || g.ideas.some((i) => i.temas.length > 0 && !yaEstaban.has(i.id))
-        if (recoloca && huecosVacios.current.size + nodosVacios.current.size + absorbidasFuera.current.size > 0) {
+        if (recoloca && huecosVacios.current.size + nodosVacios.current.size + piezasIdas.current.size + absorbidasFuera.current.size > 0) {
           huecosVacios.current.clear()
           nodosVacios.current.clear()
+          piezasIdas.current.clear()
           absorbidasFuera.current.clear()
           mayoresFuera.current.clear()
           conVacios.current = new WeakMap()
@@ -739,6 +743,14 @@ export function App(): React.JSX.Element {
           const idas = nodosQueSeFueron(antes, g)
           for (const x of idas) nodosVacios.current.set(x.idea.id, x)
           if (idas.length > 0) conVacios.current = new WeakMap()
+          // Los nexos borrados a mano dejan su hueco, y su supernexo sigue contándolos (23/12).
+          for (const [id, s] of borrados) huecosVacios.current.set(id, s)
+          const piezas = piezasQueSeFueron(antes, g)
+          for (const [id, p] of piezas) {
+            const ya = piezasIdas.current.get(id)
+            piezasIdas.current.set(id, ya ? { uniones: [...ya.uniones, ...p.uniones], espera: [...ya.espera, ...p.espera], plegada: ya.plegada || p.plegada } : p)
+          }
+          if (borrados.size + piezas.size > 0) conVacios.current = new WeakMap()
           // Lo que acaba de absorber un nexo o un supernexo: guarda su sitio, como lo borrado (lo primero que se vio).
           const abs = recienAbsorbidos(antes, g)
           for (const [id, hecha] of abs.ideas) if (!absorbidasFuera.current.has(id)) absorbidasFuera.current.set(id, hecha)
