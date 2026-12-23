@@ -2,7 +2,9 @@
 
 # BRAIN II
 
-**Your ideas organize themselves. Claude Code builds the ones that are apps.**
+**The one that actually finishes what it starts.**
+
+Drop in an idea. It sorts it, connects it and turns it into a plan. If it can be built, it builds it.
 
 [![Latest version](https://img.shields.io/github/v/release/i3SK87/brain-ii?label=version&color=f0c674)](https://github.com/i3SK87/brain-ii/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-2b2b30)](https://github.com/i3SK87/brain-ii/releases/latest)
@@ -19,9 +21,9 @@
 
 ## What it is
 
-BRAIN II is a desktop app, in English and Spanish, for catching ideas on the fly without stopping to organize them. A keyboard shortcut brings up a small box wherever you are: you type the idea (or say it out loud) and get back to what you were doing.
+BRAIN II is a desktop app for the ideas you'd otherwise leave half-finished.
 
-Then Claude takes care of the order. It puts each idea in its category and links it to the ones it relates to. When several of them add up to something bigger, a plan or a project, it brings them together in a **nexus**. If a nexus is an app, **Develop** builds it with Claude Code.
+You press a shortcut, type an idea (or say it) and carry on with what you were doing. BRAIN II puts it in a category and links it to related ideas. When a few of them add up to something bigger, it turns them into a plan, called a **nexus**. If it's something that can be programmed (an app, a website, a script, a game), one button sets up a folder and gets it built.
 
 Everything stays on your computer. There is no BRAIN II server or account.
 
@@ -41,7 +43,7 @@ The full walkthrough, narrated (3:31):
 - **Voice notes.** <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> records, Whisper turns it into text on your computer and Claude sums it up. If you say several things, you get one node for each.
 - **A network that sorts itself.** Ideas are grouped into categories and subcategories, linked by threads and, when there's enough to go on, they form nexuses and supernexuses. The eye next to search hides categories, to see only your work ideas, say, without splitting the network.
 - **Ideas from Claude when you ask for them.** A node's orange icon asks for three ideas to keep pulling on it. You pick the ones you want and they join the network.
-- **From idea to code.** A nexus marked `</>` is an app: **Develop** sets up a folder with its plan and opens Claude Code in it. BRAIN II follows its progress and marks what's already built.
+- **From idea to code.** A nexus marked `</>` can be programmed, whether it's an app, a website, a script or a game: **Develop** sets up a folder with its plan and opens Claude Code in it. BRAIN II follows its progress and marks what's already built.
 - **Reminders.** “Dentist on the 30th at 7” becomes a reminder that alerts you an hour before. With Google Calendar, the alert reaches your phone too.
 - **From your phone.** With a Telegram bot of your own, whatever you send it (text, audio, photos or files) comes in as a node. Start a message with “?” to ask it about your network instead, and Claude answers in the chat.
 

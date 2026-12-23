@@ -2,7 +2,9 @@
 
 # BRAIN II
 
-**Tus ideas se ordenan solas. Las que son una app, las programa Claude Code.**
+**El que sí termina lo que empieza.**
+
+Suelta una idea. La ordena, la une con otras y la convierte en un plan. Si se puede programar, la programa.
 
 [![Última versión](https://img.shields.io/github/v/release/i3SK87/brain-ii?label=versi%C3%B3n&color=f0c674)](https://github.com/i3SK87/brain-ii/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-2b2b30)](https://github.com/i3SK87/brain-ii/releases/latest)
@@ -19,9 +21,9 @@
 
 ## Qué es
 
-BRAIN II es una aplicación de escritorio, en español y en inglés, para soltar ideas al vuelo, sin pararte a ordenarlas. Con un atajo de teclado, estés donde estés, sale un cuadro pequeño: escribes la idea (o la dices en voz alta) y vuelves a lo que hacías.
+BRAIN II es una aplicación de escritorio para las ideas que, si no, dejarías a medias.
 
-Después, Claude se encarga del orden. Pone cada idea en su categoría y la une con las que tienen que ver. Cuando varias forman algo más grande, un plan o un proyecto, las junta en un **nexo**. Si un nexo es una app, **Desarrollar** la programa con Claude Code.
+Pulsas un atajo, escribes una idea (o la dices) y sigues con lo que estabas haciendo. BRAIN II la pone en una categoría y la une con las que tienen que ver. Cuando varias forman algo más grande, las convierte en un plan, que se llama **nexo**. Si es algo que se puede programar (una app, una web, un script, un juego), un botón le prepara una carpeta y lo programa.
 
 Todo se queda en tu equipo. No hay servidor ni cuenta de BRAIN II.
 
@@ -41,7 +43,7 @@ El recorrido completo, narrado en inglés (3:31):
 - **Notas de voz.** Con <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>G</kbd> grabas, Whisper lo pasa a texto en tu equipo y Claude lo resume. Si dices varias cosas, sale un nodo por cada una.
 - **Una red que se ordena sola.** Las ideas se agrupan en categorías y subcategorías, se unen por hilos y, cuando hay de dónde, forman nexos y supernexos. El ojo junto al buscador oculta categorías, para ver solo tus ideas de trabajo, por ejemplo, sin partir la red.
 - **Ideas de Claude cuando las pides.** El icono naranja de un nodo le pide tres ideas para seguir tirando de él. Eliges las que quieras y entran en la red.
-- **De la idea al código.** Un nexo marcado con `</>` es una app: **Desarrollar** le prepara una carpeta con su plan y abre Claude Code en ella. BRAIN II sigue su avance y marca lo que ya está programado.
+- **De la idea al código.** Un nexo marcado con `</>` se puede programar, sea una app, una web, un script o un juego: **Desarrollar** le prepara una carpeta con su plan y abre Claude Code en ella. BRAIN II sigue su avance y marca lo que ya está programado.
 - **Recordatorios.** «Dentista el día 30 a las 7» se convierte en un recordatorio que avisa una hora antes. Con Google Calendar, el aviso llega también al móvil.
 - **Desde el móvil.** Con un bot de Telegram propio, lo que le escribes (texto, audio, fotos o archivos) entra como nodo. Si empiezas el mensaje con «?», le preguntas por tu red y Claude te contesta en el chat.
 
