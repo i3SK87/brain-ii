@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question or idea
+    url: https://github.com/i3SK87/brain-ii/discussions
+    about: Ask how something works or tell me what you'd like it to do.
