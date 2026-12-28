@@ -153,7 +153,7 @@ La versión de Linux se compila en GitHub Actions (flujo **Linux**, lanzado a ma
 
 ## Créditos
 
-La calavera del centro está renderizada en Blender a partir de [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science, con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es): sus huesos del cráneo y sus dientes, unidos y con aspecto de vidrio. La animación va a 574 × 585 (`src/renderer/src/recursos/calavera.webp`).
+La calavera del centro está renderizada en Blender a partir de [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science, con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es): sus huesos del cráneo y sus dientes, unidos y con aspecto de vidrio, sin las raíces de los dientes, con la espina nasal rebajada y la mandíbula un poco abierta. La animación va a 574 × 585 (`src/renderer/src/recursos/calavera.webp`).
 
 La letra es [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (licencia OFL) y muchos de los iconos son de [Lucide](https://lucide.dev) (licencia ISC).
 
