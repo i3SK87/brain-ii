@@ -15,20 +15,20 @@ export async function pruebasAtajos(): Promise<void> {
     cierto(!permisoConcedido('notifications') && !permisoConcedido('geolocation') && !permisoConcedido('clipboard-read'), 'lo demás')
   })
 
-  await prueba('guardar y apuntar otra: su atajo, con Mayús pero sin tapar letras', () => {
+  await prueba('guardar y apuntar otra: su atajo, con Shift pero sin tapar letras', () => {
     const p = (code: string, m: Partial<{ ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean }> = {}) => ({ code, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...m })
     igual(SEGUIR_POR_DEFECTO, 'Shift+Enter')
     igual(aAtajoCuadro(p('Enter', { shiftKey: true })), { acelerador: 'Shift+Enter' })
     igual(aAtajoCuadro(p('F2', { shiftKey: true })), { acelerador: 'Shift+F2' })
     igual(aAtajoCuadro(p('KeyS', { altKey: true })), { acelerador: 'Alt+S' })
-    cierto('falta' in (aAtajoCuadro(p('KeyA', { shiftKey: true })) ?? {}), 'Mayús+A escribiría una A')
+    cierto('falta' in (aAtajoCuadro(p('KeyA', { shiftKey: true })) ?? {}), 'Shift+A escribiría una A')
     cierto('falta' in (aAtajoCuadro(p('Enter')) ?? {}), 'Intro solo es salto de línea')
     cierto('falta' in (aAtajoCuadro(p('Enter', { ctrlKey: true })) ?? {}), 'Ctrl+Intro ya es guardar y cerrar')
     igual(aAtajoCuadro(p('ShiftLeft', { shiftKey: true })), null, 'solo el modificador, aún nada')
-    cierto(esAtajo('Shift+Enter', p('Enter', { shiftKey: true })), 'Mayús+Intro')
+    cierto(esAtajo('Shift+Enter', p('Enter', { shiftKey: true })), 'Shift+Intro')
     cierto(!esAtajo('Shift+Enter', p('Enter', { shiftKey: true, ctrlKey: true })), 'con otro modificador de más, no')
     cierto(!esAtajo('Shift+Enter', p('Enter')), 'Intro solo, no')
-    igual(aTexto('Shift+Enter'), 'Mayús+Enter')
+    igual(aTexto('Shift+Enter'), 'Shift+Enter')
     // En los ajustes: de serie, y se guarda el cambiado.
     const dir = join(carpeta, 'ajustes-seguir')
     mkdirSync(dir, { recursive: true })
@@ -44,6 +44,6 @@ export async function pruebasAtajos(): Promise<void> {
     igual(aAcelerador(p('ControlLeft', { ctrlKey: true })), null, 'solo modificadores:')
     igual(aAcelerador(p('KeyN', { shiftKey: true })), { falta: 'Tiene que llevar Ctrl, Alt o Win' })
     igual(aTexto('Control+Alt+N'), 'Ctrl+Alt+N')
-    igual(aTexto('Shift+Super+Space'), 'Mayús+Win+Espacio')
+    igual(aTexto('Shift+Super+Space'), 'Shift+Win+Espacio')
   })
 }

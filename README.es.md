@@ -39,8 +39,8 @@ El recorrido completo, narrado en inglés (3:31):
 
 ## Lo principal
 
-- **Apuntar sin salir de lo que haces.** <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>N</kbd> abre el cuadro desde cualquier programa, también con la app escondida en la bandeja. Cada idea cabe en 140 caracteres, como un tuit.
-- **Notas de voz.** Con <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>G</kbd> grabas, Whisper lo pasa a texto en tu equipo y Claude lo resume. Si dices varias cosas, sale un nodo por cada una.
+- **Apuntar sin salir de lo que haces.** <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> abre el cuadro desde cualquier programa, también con la app escondida en la bandeja. Cada idea cabe en 140 caracteres, como un tuit.
+- **Notas de voz.** Con <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> grabas, Whisper lo pasa a texto en tu equipo y Claude lo resume. Si dices varias cosas, sale un nodo por cada una.
 - **Una red que se ordena sola.** Las ideas se agrupan en categorías y subcategorías, se unen por hilos y, cuando hay de dónde, forman nexos y supernexos. El ojo junto al buscador oculta categorías, para ver solo tus ideas de trabajo, por ejemplo, sin partir la red.
 - **Ideas de Claude cuando las pides.** El icono naranja de un nodo le pide tres ideas para seguir tirando de él. Eliges las que quieras y entran en la red.
 - **De la idea al código.** Un nexo marcado con `</>` se puede programar, sea una app, una web, un script o un juego: **Desarrollar** le prepara una carpeta con su plan y abre Claude Code en ella. BRAIN II sigue su avance y marca lo que ya está programado.
@@ -99,9 +99,9 @@ El manual ilustrado (ⓘ, arriba a la derecha) lo explica con dibujos y recoge t
 
 | Atajo | Qué hace |
 |---|---|
-| <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>N</kbd> | Apuntar un nodo, desde cualquier programa |
-| <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>G</kbd> | Grabar una nota de voz |
-| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> / <kbd>Mayús</kbd>+<kbd>Enter</kbd> | Guardar / guardar y apuntar otro |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> | Apuntar un nodo, desde cualquier programa |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> | Grabar una nota de voz |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> / <kbd>Shift</kbd>+<kbd>Enter</kbd> | Guardar / guardar y apuntar otro |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> | Buscar nodos, categorías y nexos |
 | <kbd>←</kbd> <kbd>→</kbd> | Pasar por los nodos del mismo grupo |
 | <kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd> | Volver al nodo o nexo de antes, o ir al siguiente |

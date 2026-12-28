@@ -318,7 +318,12 @@ body.grabacion { background: transparent; display: flex; justify-content: center
 .lista-dentro { max-width: 640px; margin-left: max(24px, calc((100vw - 368px - 640px) / 2)); padding: 4px 0 130px; }
 .clasificar, .atajo, .tarjeta, .zoom { z-index: 2; }
 /* Los avisos de abajo (los de Clasificar y los del atajo), por encima de cualquier menú abierto (19/12, él). */
-.clasificar, .atajo { z-index: 50; }
+.clasificar { z-index: 50; }
+/* «Nuevo nodo» y su atajo, detrás de las tarjetas (28/12, él); solo sus avisos siguen por encima. Sin capa propia en
+   `.atajo`, para que cada parte tenga la suya. */
+.atajo { z-index: auto; }
+.atajo > * { position: relative; z-index: 1; }
+.atajo > .avisos { position: absolute; z-index: 50; }
 .lista h2 { margin: 18px 0 6px 10px; font: 400 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--apagado); }
 .lista section:first-child h2 { margin-top: 6px; }
 .lista ul { list-style: none; margin: 0; padding: 0; }

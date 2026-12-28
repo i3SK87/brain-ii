@@ -2,7 +2,7 @@
  * Plegar y desplegar, por pasos y sin parpadeos (20/12, él: «no van bien en el orden que tienen que ir, hazlas
  * suaves y estoy viendo títulos e iconos parpadear»). Con animaciones de código (Web Animations), que no pisan las
  * de entrada de cada tarjeta: con clases, al quitarlas el navegador volvía a la de entrada y la repetía entera.
- * El orden, siempre el mismo: al plegar, se va la de al lado y luego se recoge ella; al desplegar, se abre ella y
+ * El orden, siempre el mismo: al plegar, se van las de al lado, de fuera adentro, y luego se recoge ella; al desplegar, se abre ella y
  * luego vuelve la de al lado.
  */
 
@@ -18,12 +18,19 @@ export const MS = { lado: 180, recoge: 300, abre: 340, apaga: 110 }
 
 const acabada = (a: Animation): Promise<unknown> => a.finished.catch(() => undefined)
 
-/** Las de al lado se van hacia fuera y se quedan sin verse hasta que React las quite. */
-export function irseLados(lados: Element[]): Promise<Animation[]> {
-  const as = lados.map((el) =>
-    el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(24px)' }], { duration: MS.lado, easing: SALE, fill: 'forwards' })
-  )
-  return Promise.all(as.map(acabada)).then(() => as)
+/**
+ * Las de al lado se van y se quedan sin verse hasta que React las quite. De una en una (28/12, él: «en orden, no a la
+ * vez»): primero la más lejana de la principal, que está a la derecha, y luego la siguiente.
+ */
+export async function irseLados(lados: Element[]): Promise<Animation[]> {
+  const enOrden = lados.map((el) => ({ el, x: el.getBoundingClientRect().left })).sort((a, b) => a.x - b.x)
+  const as: Animation[] = []
+  for (const { el } of enOrden) {
+    const a = el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(24px)' }], { duration: MS.lado, easing: SALE, fill: 'forwards' })
+    as.push(a)
+    await acabada(a)
+  }
+  return as
 }
 
 /** Apagarse suave y quedarse apagado (hasta `cancelar`, ya con lo nuevo puesto). */

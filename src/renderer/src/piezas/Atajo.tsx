@@ -81,7 +81,7 @@ export function usarAtajo(cual: 'nota' | 'voz' | 'seguir'): {
     setAviso(null)
     setGrabando((g) => !g)
   }
-  // «Mayús+↵», como en los botones del cuadro de apuntar: cabe en la fila sin partir el nombre.
+  // «Shift+↵», como en los botones del cuadro de apuntar: cabe en la fila sin partir el nombre.
   return { estado, texto: estado ? aTexto(estado.acelerador).replace(/Enter$/, '↵') : '…', grabando, aviso, alternar }
 }
 

@@ -161,10 +161,9 @@ const textos: Record<string, string> = {
 
   // shared/atajos.ts
   'Tiene que llevar Ctrl, Alt o Win': 'It has to include Ctrl, Alt or Win',
-  Mayús: 'Shift',
   Espacio: 'Space',
-  'Tiene que llevar Mayús, Ctrl, Alt o Win': 'It has to include Shift, Ctrl, Alt or Win',
-  'Con solo Mayús, tiene que ser Intro, una F u otra tecla que no escriba': 'With only Shift, it has to be Enter, an F key or another key that doesn’t type',
+  'Tiene que llevar Shift, Ctrl, Alt o Win': 'It has to include Shift, Ctrl, Alt or Win',
+  'Con solo Shift, tiene que ser Intro, una F u otra tecla que no escriba': 'With only Shift, it has to be Enter, an F key or another key that doesn’t type',
   'Ctrl+Intro ya es guardar y cerrar': 'Ctrl+Enter is already save and close',
 
   // shared/avisoCorto.ts

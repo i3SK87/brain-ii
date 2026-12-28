@@ -24,7 +24,7 @@ const comparable = (s: string): string => normalizar(s).replace(/\s*\/\s*/g, '/'
 
 /**
  * El cuadro de apuntar: escribes, Ctrl+Enter (o el botón Guardar) guarda y se
- * va; Mayús+Enter guarda y se queda abierto, vacío, para apuntar otra (15/12,
+ * va; Shift+Enter guarda y se queda abierto, vacío, para apuntar otra (15/12,
  * él: varias seguidas sin repetir el atajo); Esc (o Cerrar) se va sin guardar. Si la nota empieza por «#», salen las
  * categorías que ya hay para elegir una: «#Tema#» o «#Tema/Subtema#».
  */
@@ -37,7 +37,7 @@ export function Captura(): React.JSX.Element {
   /** Esc esconde la lista hasta que se vuelva a escribir. */
   const [sinLista, setSinLista] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  /** Recién guardada con Mayús+Enter: el pie lo dice un momento. */
+  /** Recién guardada con Shift+Enter: el pie lo dice un momento. */
   const [guardada, setGuardada] = useState(false)
   const quitarGuardada = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const guardando = useRef(false)
@@ -152,7 +152,7 @@ export function Captura(): React.JSX.Element {
   const aviso = recordatorio === null ? buscarAviso(texto) : null
 
   const guardar = async (seguir = false): Promise<void> => {
-    // Un Ctrl+Enter doble (o Mayús+Enter con la tecla pulsada) guardaba la nota dos veces (18/12).
+    // Un Ctrl+Enter doble (o Shift+Enter con la tecla pulsada) guardaba la nota dos veces (18/12).
     if (!texto.trim() || guardando.current) return
     guardando.current = true
     const enviado = texto
